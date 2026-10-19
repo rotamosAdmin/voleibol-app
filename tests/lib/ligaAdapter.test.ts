@@ -166,6 +166,57 @@ describe('LigaAdapter', () => {
     expect(visitante).toMatchObject({ estado: 'finalizado', setsFavor: 1, setsContra: 2, detalleSets: [{ favor: 20, contra: 25 }, { favor: 25, contra: 20 }, { favor: 10, contra: 15 }] })
   })
 
+  it('un finalizado lleva su acta (feature #877): árbitro, horas, sets y puntos; los pendientes, ninguna', async () => {
+    const e = await crearEscenario()
+    const personaId = limpieza.persona(randomUUID())
+    const apellido = randomUUID()
+    const nombreArbitro = `Árbitro ${apellido}`
+    await conTransaccionPropietario(async (client) => {
+      await client.query('insert into personas (id, nombre_pila, primer_apellido) values ($1, $2, $3)', [personaId, 'Árbitro', apellido])
+      await client.query(
+        `update liga_partidos set inicio_en = '2033-11-05T09:00:00Z', fin_en = '2033-11-05T10:00:00Z', arbitro_inicia_id = $4
+          where edicion_id = $1 and local_id = $2 and visitante_id = $3`,
+        [e.edicionId, e.p1.id, e.p2.id, personaId]
+      )
+    })
+    await finalizar(e.edicionId, e.p1.id, e.p2.id)
+    await conTransaccionPropietario(async (client) => {
+      const { rows } = await client.query<{ id: string }>('select id from liga_partidos where edicion_id = $1 and local_id = $2 and visitante_id = $3', [e.edicionId, e.p1.id, e.p2.id])
+      await client.query(
+        `insert into liga_partidos_puntos (partido_id, set_numero, tipo, puntos_local, puntos_visitante) values ($1, 1, 'punto', 1, 0), ($1, 1, 'punto', 1, 1)`,
+        [rows[0].id]
+      )
+    })
+
+    const resultados = await new LigaAdapter(e.contexto).getResults({ externalId: e.p1.id, temporadaExterna: '' })
+
+    const finalizado = resultados.find((r) => r.estado === 'finalizado')!
+    expect(finalizado.acta).toMatchObject({
+      arbitroInicia: nombreArbitro,
+      inicioEn: '2033-11-05T09:00:00.000Z',
+      finEn: '2033-11-05T10:00:00.000Z',
+      localNombre: e.equipo1.nombre,
+      visitanteNombre: e.equipo2.nombre,
+    })
+    expect(finalizado.acta!.sets).toHaveLength(3)
+    expect(finalizado.acta!.sets[0].puntos).toHaveLength(2)
+    expect(resultados.find((r) => r.estado !== 'finalizado')).not.toHaveProperty('acta')
+  })
+
+  it('da todos los partidos de la edición, no solo los del equipo, para los resultados de la jornada (feature #877)', async () => {
+    const e = await crearEscenario()
+    await finalizar(e.edicionId, e.x.id, e.p1.id)
+
+    const partidos = await new LigaAdapter(e.contexto).getCompetitionMatches({ externalId: e.p2.id, temporadaExterna: '' })
+
+    expect(partidos).toHaveLength(2)
+    expect(partidos.every((p) => p.jornada === '1')).toBe(true)
+    const ajeno = partidos.find((p) => p.localNombre === 'Club X 1')!
+    expect(ajeno).toMatchObject({ visitanteNombre: e.equipo1.nombre, estado: 'finalizado', setsLocal: 2, setsVisitante: 1 })
+    expect(ajeno.detalleSets).toEqual([{ local: 25, visitante: 20 }, { local: 20, visitante: 25 }, { local: 15, visitante: 10 }])
+    expect(partidos.find((p) => p.localNombre === e.equipo1.nombre)).toMatchObject({ estado: 'confirmado' })
+  })
+
   it('un partido anulado (no jugado) deja de ser un partido del equipo', async () => {
     const e = await crearEscenario()
     await conTransaccionPropietario((client) => client.query(`update liga_partidos set estado = 'no_jugado' where edicion_id = $1 and local_id = $2`, [e.edicionId, e.x.id]))
@@ -235,5 +286,21 @@ describe('sincronizar una liga con CompetitionService', () => {
       )
     )
     expect(rows[0]).toMatchObject({ estado: 'finalizado', sets_favor: 1, sets_contra: 2 })
+
+    // Feature #877: el acta se guarda con el resultado y desaparece si el partido deja de estar finalizado.
+    const actaGuardada = () =>
+      conTransaccionPropietario((client) =>
+        client.query<{ acta_liga: { localNombre: string; sets: unknown[] } | null }>(
+          `select p.acta_liga from partidos p join eventos ev on ev.id = p.evento_id where ev.equipo_id = $1`,
+          [e.equipo2.id]
+        )
+      ).then((r) => r.rows[0].acta_liga)
+    expect(await actaGuardada()).toMatchObject({ localNombre: e.equipo1.nombre })
+    expect((await actaGuardada())!.sets).toHaveLength(3)
+    await conTransaccionPropietario((client) =>
+      client.query(`update liga_partidos set estado = 'pendiente', sets_local = null, sets_visitante = null, set1_local = null, set1_visitante = null, set2_local = null, set2_visitante = null, set3_local = null, set3_visitante = null where edicion_id = $1 and local_id = $2 and visitante_id = $3`, [e.edicionId, e.p1.id, e.p2.id])
+    )
+    await servicio.sincronizarSinSesion(ids[e.equipo2.id])
+    expect(await actaGuardada()).toBeNull()
   })
 })

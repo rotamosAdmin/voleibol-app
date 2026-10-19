@@ -234,7 +234,7 @@ function FilaEntrada({
         >
           {texto}
         </button>
-        {finalizado && partido.actaUrl && <EnlaceActa url={partido.actaUrl} className="relative z-10" />}
+        {finalizado && <EnlaceActa url={partido.actaUrl} actaLiga={partido.actaLiga} className="relative z-10" />}
         {puedeActualizarResultadoPartido(partido, entrada.resultadoSincronizable) && (
           <button
             type="button"

@@ -3698,6 +3698,7 @@ CREATE TABLE IF NOT EXISTS "public"."partidos" (
     "canchas_manual" boolean DEFAULT false NOT NULL,
     "acta_url" "text",
     "cierre_material_en" timestamp with time zone,
+    "acta_liga" "jsonb",
     CONSTRAINT "partidos_estado_check" CHECK (("estado" = ANY (ARRAY['pendiente_programacion'::"text", 'confirmado'::"text", 'finalizado'::"text", 'solicitud_aplazamiento'::"text", 'aplazado'::"text", 'cancelado'::"text"]))),
     CONSTRAINT "partidos_origen_check" CHECK (("origen" = ANY (ARRAY['manual'::"text", 'sincronizado'::"text"]))),
     CONSTRAINT "partidos_posicion_propia_check" CHECK (("posicion_propia" > 0)),
@@ -4086,7 +4087,11 @@ CREATE OR REPLACE VIEW "public"."web_publica_partidos" AS
         CASE
             WHEN ("pc"."ofrece_acta" AND ("p"."estado" = 'finalizado'::"text")) THEN "p"."acta_url"
             ELSE NULL::"text"
-        END AS "acta_url"
+        END AS "acta_url",
+        CASE
+            WHEN ("p"."estado" = 'finalizado'::"text") THEN ((("p"."acta_liga" - 'arbitroInicia'::"text") - 'arbitroFinaliza'::"text") - 'correcciones'::"text")
+            ELSE NULL::"jsonb"
+        END AS "acta_liga"
    FROM ((((((("public"."partidos" "p"
      JOIN "public"."eventos" "e" ON (("e"."id" = "p"."evento_id")))
      JOIN "public"."equipos" "eq" ON (("eq"."id" = "e"."equipo_id")))

@@ -180,6 +180,55 @@ describe('obtenerDatosWebPublica (feature #728)', () => {
     expect(esDatosWebPublicaValidos(JSON.parse(JSON.stringify(datos)))).toBe(true)
   })
 
+  it('el acta de un partido de liga (feature #877) llega con todos los puntos y sin el nombre del árbitro ni de quien corrigió; el club la ve completa', async () => {
+    const idAdmin = await idPerfilPorEmail('admin@test.local')
+    const arbitro = `Árbitro Reservado ${randomUUID()}`
+    const corrector = `Corrector Reservado ${randomUUID()}`
+    const acta = {
+      inicioEn: '2031-11-08T09:00:00.000Z',
+      finEn: '2031-11-08T10:00:00.000Z',
+      arbitroInicia: arbitro,
+      arbitroFinaliza: corrector,
+      sets: [
+        {
+          local: 25,
+          visitante: 20,
+          inicioEn: '2031-11-08T09:00:00.000Z',
+          finEn: '2031-11-08T09:25:00.000Z',
+          irregular: false,
+          puntos: [
+            { tipo: 'punto', local: 1, visitante: 0, en: '2031-11-08T09:01:00.000Z', irregular: false },
+            { tipo: 'punto', local: 1, visitante: 1, en: '2031-11-08T09:02:00.000Z', irregular: false },
+          ],
+        },
+      ],
+      correcciones: [{ nombre: corrector, en: '2031-11-08T11:00:00.000Z' }],
+      localNombre: 'Local acta',
+      visitanteNombre: 'Visitante acta',
+    }
+    const { id: equipoId, clubId } = await crearEquipo()
+    const finalizado = await crearPartido(equipoId, construirFechaHora('2031-11-08', '10:00'), { estado: 'finalizado', sets_favor: 2, sets_contra: 0, acta_liga: acta })
+    const pendiente = await crearPartido(equipoId, construirFechaHora('2031-11-15', '10:00'), { estado: 'confirmado', acta_liga: acta })
+
+    const { datos } = await datosWebPublica(clubId)
+    const { partidos: deAdmin } = await obtenerPartidosAdmin(idAdmin, 'temporada')
+
+    const publico = datos.partidos.find((p) => p.id === finalizado)!.actaLiga!
+    expect(publico.sets[0].puntos).toHaveLength(2)
+    expect(publico).toMatchObject({ localNombre: 'Local acta', visitanteNombre: 'Visitante acta', finEn: acta.finEn })
+    expect(publico).not.toHaveProperty('arbitroInicia')
+    expect(publico).not.toHaveProperty('arbitroFinaliza')
+    expect(publico).not.toHaveProperty('correcciones')
+    const json = JSON.stringify(datos)
+    expect(json).not.toContain(arbitro)
+    expect(json).not.toContain(corrector)
+    // Un partido que no está finalizado no enseña acta, ni en el club ni en la web.
+    expect(datos.partidos.find((p) => p.id === pendiente)!.actaLiga).toBeNull()
+    expect(deAdmin.find((p) => p.id === pendiente)!.actaLiga).toBeNull()
+    // El club sí ve el nombre: es dato de la app.
+    expect(deAdmin.find((p) => p.id === finalizado)!.actaLiga).toMatchObject({ arbitroInicia: arbitro, correcciones: [{ nombre: corrector }] })
+  })
+
   it('solo la temporada activa: ni equipos ni partidos de otra temporada', async () => {
     const { id: equipoActivo, nombre, clubId } = await crearEquipo()
     const idTemporadaInactiva = randomUUID()

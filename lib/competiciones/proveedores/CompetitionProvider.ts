@@ -1,4 +1,5 @@
 import type { EstadoPartido } from '../../estadosPartido'
+import type { ActaLigaClub } from '../../partidos/actaLiga'
 
 // Interfaz común a todo adaptador de competición externa (issue #358, Fase A
 // del análisis #356). CompetitionService (../CompetitionService.ts) solo
@@ -85,6 +86,8 @@ export type ResultadoDTO = {
   setsFavor?: number | null
   setsContra?: number | null
   detalleSets?: { favor: number; contra: number }[] | null
+  /** Feature #877: acta del partido, solo de la liga del club (`LigaAdapter`); el resto de organizadores dan un enlace (`obtenerActa`). */
+  acta?: ActaLigaClub | null
 }
 
 // DTO de `getCompetitionMatches()` (feature #868): un partido cualquiera del

@@ -436,6 +436,26 @@ export class CompetitionService {
 
         await guardarActas(client, competicionId, actas)
 
+        // Feature #877: acta de la liga del club (solo `LigaAdapter` la da). Un
+        // partido que ya no está finalizado o sin acta la pierde.
+        const idsConActaLiga: string[] = []
+        for (const r of resultadosAplicables) {
+          if (!r.acta) continue
+          idsConActaLiga.push(r.externalId)
+          await client.query('update partidos set acta_liga = $1::jsonb where competicion_id = $2 and external_id = $3', [
+            JSON.stringify(r.acta),
+            competicionId,
+            r.externalId,
+          ])
+        }
+        const idsSinActaLiga = resultadosAplicables.map((r) => r.externalId).filter((id) => !idsConActaLiga.includes(id))
+        if (idsSinActaLiga.length > 0) {
+          await client.query('update partidos set acta_liga = null where competicion_id = $1 and external_id = any($2::text[]) and acta_liga is not null', [
+            competicionId,
+            idsSinActaLiga,
+          ])
+        }
+
         if (externalIdsActaIrregular.length > 0) {
           // Sin marcador, aunque una sincronización anterior hubiera guardado
           // uno — salvo un resultado manual (feature #799), que se mantiene.

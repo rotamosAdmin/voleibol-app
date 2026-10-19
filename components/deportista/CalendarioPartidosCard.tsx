@@ -286,7 +286,7 @@ function FilaPartido({ partido, onAbrir }: { partido: PartidoCalendarioDeportist
         {etiquetaTipoPartido(partido)}
       </span>
     </button>
-    {haySets && partido.actaUrl && <EnlaceActa url={partido.actaUrl} />}
+    {haySets && <EnlaceActa url={partido.actaUrl} actaLiga={partido.actaLiga} />}
     </div>
   )
 }

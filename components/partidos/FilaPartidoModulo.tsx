@@ -248,9 +248,9 @@ export default function FilaPartidoModulo({ partido, onAbrir, acciones, huecoAcc
             <EnlaceResultadosJornada partidoId={partido.id} competicionId={partido.competicionId} jornada={partido.jornada} variante="fila" />
           )
         ) : (
-          finalizado && (partido.actaUrl || partido.competicionId) && (
+          finalizado && (partido.actaUrl || partido.actaLiga || partido.competicionId) && (
           <div className="flex flex-col items-end">
-            {partido.actaUrl && <EnlaceActa url={partido.actaUrl} />}
+            {(partido.actaUrl || partido.actaLiga) && <EnlaceActa url={partido.actaUrl} actaLiga={partido.actaLiga} />}
             {/* Feature #868 */}
             <EnlaceResultadosJornada partidoId={partido.id} competicionId={partido.competicionId} jornada={partido.jornada} variante="fila" />
           </div>

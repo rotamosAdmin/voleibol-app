@@ -1,6 +1,8 @@
 import type { PoolClient } from 'pg'
 import { conTransaccionSistema } from '@/lib/db/conTransaccion'
 import { obtenerClasificacionEdicion } from '@/lib/ligas/clasificacionDb'
+import { obtenerActaPartido } from '@/lib/ligas/resultadosLigaDb'
+import type { ActaLigaClub } from '@/lib/partidos/actaLiga'
 import type {
   CampoConfiguracionOrganizador,
   ClasificacionDTO,
@@ -9,6 +11,7 @@ import type {
   CompetitionRef,
   ContextoOrganizador,
   FixtureDTO,
+  PartidoCompeticionDTO,
   ResultadoDTO,
 } from './CompetitionProvider'
 import { datoClubOrganizador } from './datoClubOrganizador'
@@ -44,6 +47,7 @@ type FilaPartido = {
   fecha_hora: Date | string
   local_id: string
   visitante_id: string
+  ausente_id: string | null
   estado: string
   sets_local: number | null
   sets_visitante: number | null
@@ -71,7 +75,7 @@ async function partidosDelParticipante(client: PoolClient, participanteId: strin
   const edicionId = await edicionDelParticipante(client, participanteId)
   const sets = [1, 2, 3, 4, 5].flatMap((n) => [`lpa.set${n}_local`, `lpa.set${n}_visitante`]).join(', ')
   const { rows } = await client.query<FilaPartido>(
-    `select lpa.id, lpa.fecha_hora, lpa.local_id, lpa.visitante_id, lpa.estado, lpa.sets_local, lpa.sets_visitante, ${sets},
+    `select lpa.id, lpa.fecha_hora, lpa.local_id, lpa.visitante_id, lpa.ausente_id, lpa.estado, lpa.sets_local, lpa.sets_visitante, ${sets},
             j.numero as jornada,
             coalesce(pab.nombre, lp.nombre) as pabellon,
             coalesce(pab.direccion, lp.direccion) as direccion,
@@ -144,7 +148,19 @@ export class LigaAdapter implements CompetitionProvider {
   }
 
   async getResults(ref: CompetitionRef): Promise<ResultadoDTO[]> {
-    const partidos = await conTransaccionSistema((client) => partidosDelParticipante(client, ref.externalId))
+    // Feature #877: el acta de cada partido finalizado viaja con su resultado.
+    const { partidos, actas } = await conTransaccionSistema(async (client) => {
+      const partidos = await partidosDelParticipante(client, ref.externalId)
+      const actas = new Map<string, ActaLigaClub>()
+      for (const p of partidos) {
+        if (p.estado !== 'finalizado' || p.sets_local === null || p.sets_visitante === null) continue
+        const acta = await obtenerActaPartido(client, p.id)
+        if (!acta) continue
+        const ausenteNombre = p.ausente_id === p.local_id ? p.local_nombre : p.ausente_id === p.visitante_id ? p.visitante_nombre : null
+        actas.set(p.id, { ...acta, localNombre: p.local_nombre, visitanteNombre: p.visitante_nombre, ausenteNombre })
+      }
+      return { partidos, actas }
+    })
     return partidos.map((p): ResultadoDTO => {
       if (p.estado !== 'finalizado' || p.sets_local === null || p.sets_visitante === null) {
         return { externalId: p.id, estado: 'confirmado' }
@@ -162,7 +178,53 @@ export class LigaAdapter implements CompetitionProvider {
         setsFavor: esLocal ? p.sets_local : p.sets_visitante,
         setsContra: esLocal ? p.sets_visitante : p.sets_local,
         ...(detalleSets.length > 0 && { detalleSets }),
+        acta: actas.get(p.id) ?? null,
       }
+    })
+  }
+
+  // Feature #877: todos los partidos de la edición (no solo los del equipo), para
+  // «Resultados de la jornada» y el análisis del rival. Local y visitante tal cual.
+  async getCompetitionMatches(ref: CompetitionRef): Promise<PartidoCompeticionDTO[]> {
+    const partidos = await conTransaccionSistema(async (client) => {
+      const edicionId = await edicionDelParticipante(client, ref.externalId)
+      const sets = [1, 2, 3, 4, 5].flatMap((n) => [`lpa.set${n}_local`, `lpa.set${n}_visitante`]).join(', ')
+      const { rows } = await client.query<FilaPartido>(
+        `select lpa.id, lpa.fecha_hora, lpa.local_id, lpa.visitante_id, lpa.ausente_id, lpa.estado, lpa.sets_local, lpa.sets_visitante, ${sets},
+                j.numero as jornada,
+                coalesce(eql.nombre, pl.nombre) as local_nombre,
+                coalesce(eqv.nombre, pv.nombre) as visitante_nombre
+           from liga_partidos lpa
+           join liga_jornadas j on j.id = lpa.jornada_id
+           join liga_participantes pl on pl.id = lpa.local_id
+           left join equipos eql on eql.id = pl.equipo_id
+           join liga_participantes pv on pv.id = lpa.visitante_id
+           left join equipos eqv on eqv.id = pv.equipo_id
+          where lpa.edicion_id = $1 and lpa.estado <> 'no_jugado'
+          order by lpa.fecha_hora, lpa.franja`,
+        [edicionId]
+      )
+      return rows
+    })
+    return partidos.map((p): PartidoCompeticionDTO => {
+      const base: PartidoCompeticionDTO = {
+        externalId: p.id,
+        jornada: String(p.jornada),
+        fechaHoraISO: new Date(p.fecha_hora).toISOString(),
+        fechaPorConfirmar: false,
+        localNombre: p.local_nombre,
+        localClubIdExterno: p.local_id,
+        visitanteNombre: p.visitante_nombre,
+        visitanteClubIdExterno: p.visitante_id,
+        estado: 'confirmado',
+      }
+      if (p.estado !== 'finalizado' || p.sets_local === null || p.sets_visitante === null) return base
+      const detalleSets = [1, 2, 3, 4, 5].flatMap((n) => {
+        const local = p[`set${n}_local`]
+        const visitante = p[`set${n}_visitante`]
+        return local == null || visitante == null ? [] : [{ local, visitante }]
+      })
+      return { ...base, estado: 'finalizado', setsLocal: p.sets_local, setsVisitante: p.sets_visitante, ...(detalleSets.length > 0 && { detalleSets }) }
     })
   }
 
