@@ -1,4 +1,5 @@
 import { conTransaccion } from '@/lib/db/conTransaccion'
+import { textoContraRival } from '@/lib/partidos/descanso'
 import { exigirPermiso, puede } from '@/lib/auth/permisos'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 import { detectarAlertasEntrenamientoInsuficiente } from '@/lib/operaciones/detectarAlertasEntrenamientoInsuficiente'
@@ -125,7 +126,7 @@ export default async function PaginaOperaciones({ searchParams }: { searchParams
           } else if (fila.sesion_equipo_nombre) {
             contexto = `${fila.sesion_equipo_nombre} · ${fila.sesion_pabellon_nombre ?? ''}${fila.sesion_cancha_nombre ? ' · ' + fila.sesion_cancha_nombre : ''} (entrenamiento)`
           } else if (fila.partido_equipo_nombre) {
-            contexto = `${fila.partido_equipo_nombre} vs ${fila.partido_rival} (partido)`
+            contexto = `${textoContraRival(fila.partido_equipo_nombre, fila.partido_rival)} (partido)`
           } else if (fila.general_pabellon_nombre) {
             contexto = `${fila.general_pabellon_nombre}${fila.general_cancha_nombre ? ' · ' + fila.general_cancha_nombre : ''}`
           } else if (fila.creador_nombre) {

@@ -1,4 +1,5 @@
 import { CalendarDays } from 'lucide-react'
+import { esEquipoDescanso, TEXTO_DESCANSA_JORNADA } from '@/lib/partidos/descanso'
 import type { PartidoResultado } from '@/lib/competiciones/obtenerResultados'
 
 /**
@@ -33,7 +34,7 @@ export function ListaResultadosCompacta({ partidos }: { partidos: PartidoResulta
             <div className="min-w-0">
               <p className="truncate font-body text-sm font-medium text-ink">
                 {partido.jornada && <span className="font-normal text-text-secondary">Jornada {partido.jornada} · </span>}
-                {partido.esLocal ? 'vs' : '@'} {partido.rival}
+                {esEquipoDescanso(partido.rival) ? TEXTO_DESCANSA_JORNADA : `${partido.esLocal ? 'vs' : '@'} ${partido.rival}`}
               </p>
               <p className="mt-0.5 flex items-center gap-1.5 font-body text-xs text-text-secondary">
                 <CalendarDays size={14} strokeWidth={1.75} className="shrink-0" aria-hidden="true" />

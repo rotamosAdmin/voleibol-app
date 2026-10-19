@@ -1513,6 +1513,12 @@ Sin mockup: se reutilizan los componentes de los detalles de partido.
   centrados en `text-xs`. Un partido no disputado lleva «vs» en vez del
   marcador, sin hora ni resultado (`StatusBadge` «Aplazado» si lo está).
   Sin más partidos, `EmptyState compacta`.
+  Feature #870: los nombres van en `TextoRecortado` (una línea con «…», se
+  leen enteros en el popover solo si no caben, como en la clasificación) y el
+  encuentro contra «DESCANSA» sale como escudo + nombre + «· Descansa». En
+  `FilaPartidoModulo`, un rival «DESCANSA» se pinta como escudo + «Equipo ·
+  Descansa esta jornada» (`text-text-secondary`), sin hora, lugar, estado ni
+  `ChevronRight`, y la fila no se abre.
 * **Resultado manual**: `StatusBadge` neutro «Resultado manual» bajo los
   parciales de la fila y del detalle disputado; «· manual» en
   `text-text-secondary` tras el marcador de las listas compactas.

@@ -9,6 +9,7 @@ import type { PartidoCalendarioDeportista } from '@/lib/deportista/obtenerCalend
 import { textoLugarPartido } from '@/lib/partidos/lugarPartido'
 import { urlEscudo } from '@/lib/competiciones/urlEscudo'
 import StatusBadge from '@/components/ui/StatusBadge'
+import { esEquipoDescanso, textoContraRival } from '@/lib/partidos/descanso'
 import EquipoDetallePartido from '@/components/partidos/EquipoDetallePartido'
 import EnlaceActa from '@/components/partidos/EnlaceActa'
 import EnlaceResultadosJornada from '@/components/partidos/EnlaceResultadosJornada'
@@ -44,6 +45,7 @@ type DetallePartidoJugadoModalProps = {
  * muestran su `tipoCompeticion` real (mismo criterio que la fila de origen).
  */
 export default function DetallePartidoJugadoModal({ partido, onCerrar, pie }: DetallePartidoJugadoModalProps) {
+  const descansa = esEquipoDescanso(partido.rival)
   const fecha = new Date(partido.fechaHora)
   const hora = fecha.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Madrid' })
   const diaSemana = fecha.toLocaleDateString('es-ES', { weekday: 'short', timeZone: 'Europe/Madrid' }).slice(0, 3).toUpperCase()
@@ -74,7 +76,7 @@ export default function DetallePartidoJugadoModal({ partido, onCerrar, pie }: De
 
         <div className="min-w-0 flex-1">
           <h2 className="font-body text-base font-bold text-ink">
-            {partido.equipoNombre} vs {partido.rival}
+            {textoContraRival(partido.equipoNombre, partido.rival)}
           </h2>
           <p className="mt-0.5 truncate font-body text-sm text-text-secondary">
             {hora}
@@ -102,28 +104,32 @@ export default function DetallePartidoJugadoModal({ partido, onCerrar, pie }: De
        */}
       <div className="mt-4 flex items-start justify-center gap-4 rounded-lg border border-line bg-marfil py-4">
         <EquipoDetallePartido nombre={partido.equipoNombre} escudoSrc={escudoPropioSrc} propio posicion={partido.posicionPropia} />
-        <div className="flex h-12 shrink-0 items-center">
-          {haySets ? (
-            <span className={`whitespace-nowrap font-display text-2xl font-bold ${gano ? 'text-club' : 'text-danger'}`}>
-              {partido.setsFavor} - {partido.setsContra}
-            </span>
-          ) : (
-            <span className="whitespace-nowrap font-body text-xs font-medium text-text-secondary">vs</span>
-          )}
-        </div>
-        <EquipoDetallePartido
-          nombre={partido.rival}
-          escudoSrc={escudoRivalSrc}
-          propio={false}
-          posicion={partido.posicionRival}
-          analisis={{
-            partidoId: partido.id,
-            competicionId: partido.competicionId,
-            rivalClubIdExterno: partido.rivalClubIdExterno,
-            proveedorCode: partido.proveedorCode,
-            equipoNombre: partido.equipoNombre,
-          }}
-        />
+        {!descansa && (
+          <>
+          <div className="flex h-12 shrink-0 items-center">
+            {haySets ? (
+              <span className={`whitespace-nowrap font-display text-2xl font-bold ${gano ? 'text-club' : 'text-danger'}`}>
+                {partido.setsFavor} - {partido.setsContra}
+              </span>
+            ) : (
+              <span className="whitespace-nowrap font-body text-xs font-medium text-text-secondary">vs</span>
+            )}
+          </div>
+          <EquipoDetallePartido
+            nombre={partido.rival}
+            escudoSrc={escudoRivalSrc}
+            propio={false}
+            posicion={partido.posicionRival}
+            analisis={{
+              partidoId: partido.id,
+              competicionId: partido.competicionId,
+              rivalClubIdExterno: partido.rivalClubIdExterno,
+              proveedorCode: partido.proveedorCode,
+              equipoNombre: partido.equipoNombre,
+            }}
+          />
+          </>
+        )}
       </div>
 
       {detalleSetsTexto && <p className="mt-2 text-center font-body text-xs text-text-secondary">{detalleSetsTexto}</p>}
@@ -150,7 +156,7 @@ export default function DetallePartidoJugadoModal({ partido, onCerrar, pie }: De
       <dl className="mt-3 flex flex-col gap-3">
         <FilaInformacion icono={<Layers size={18} strokeWidth={1.75} />} etiqueta="Categoría" valor={categoria || '—'} />
         <FilaInformacion icono={<User size={18} strokeWidth={1.75} />} etiqueta="Equipo" valor={partido.equipoNombre} />
-        <FilaInformacion icono={<Shield size={18} strokeWidth={1.75} />} etiqueta="Rival" valor={partido.rival} />
+        {!descansa && <FilaInformacion icono={<Shield size={18} strokeWidth={1.75} />} etiqueta="Rival" valor={partido.rival} />}
         <FilaInformacion icono={<Tag size={18} strokeWidth={1.75} />} etiqueta="Tipo" valor={etiquetaTipo} />
         {partido.jornada && <FilaInformacion icono={<Hash size={18} strokeWidth={1.75} />} etiqueta="Jornada" valor={partido.jornada} />}
         {lugar && <FilaInformacion icono={<MapPin size={18} strokeWidth={1.75} />} etiqueta="Instalación" valor={lugar} />}

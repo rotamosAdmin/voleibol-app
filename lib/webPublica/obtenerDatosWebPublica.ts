@@ -8,6 +8,7 @@ import type { ClasificacionDeEquipo } from '@/lib/competiciones/obtenerClasifica
 import { desgloseDeFilaBD, type DesgloseClasificacionBD } from '@/lib/competiciones/desgloseClasificacion'
 import { VERSION_FORMATO_WEB_PUBLICA, type DatosWebPublica } from './formato'
 import { marcarResultadosManuales } from '@/lib/competiciones/filaRivalClasificacion'
+import { jornadaTerminada } from '@/lib/partidos/descanso'
 import { mapearPartidoCompeticion, type FilaPartidoCompeticion } from '@/lib/competiciones/obtenerPartidosCompeticion'
 
 type FilaClub = {
@@ -110,6 +111,7 @@ export async function obtenerDatosWebPublica(
     [club.id]
   )
 
+  const partidosCompeticion = filasPartidosCompeticion.map(mapearPartidoCompeticion)
   const partidos: PartidoAdmin[] = filasPartidos.map((p) => ({
     ...mapearPartidoCalendario(p),
     // ISO estricto: el formato de Postgres (`2026-10-12 10:00:00+00`) no lo
@@ -128,6 +130,8 @@ export async function obtenerDatosWebPublica(
         })
       : p.competicion_libre || null,
     resultadoSincronizable: false,
+    // Feature #870
+    jornadaTerminada: jornadaTerminada(p.competicion_id ?? null, p.jornada ?? null, partidosCompeticion),
     entrenadorId: null,
     entrenadorNombre: null,
   }))
@@ -188,7 +192,7 @@ export async function obtenerDatosWebPublica(
         ),
       })),
       patrocinadores: [],
-      partidosCompeticion: filasPartidosCompeticion.map(mapearPartidoCompeticion),
+      partidosCompeticion,
     },
     escudoClubOrigen: club.escudo_url,
     patrocinadoresOrigen,

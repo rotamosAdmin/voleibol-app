@@ -1,3 +1,5 @@
+import { esEquipoDescanso, TEXTO_DESCANSA_JORNADA } from '@/lib/partidos/descanso'
+
 /**
  * Feature #799: posición en la clasificación con la que cada equipo llega
  * al partido («3º»). La guarda `CompetitionService` en
@@ -22,5 +24,6 @@ export function textoEnfrentamiento(partido: {
   posicionPropia?: number | null
   posicionRival?: number | null
 }): string {
+  if (esEquipoDescanso(partido.rival)) return `${nombreConPosicion(partido.equipoNombre, partido.posicionPropia)} · ${TEXTO_DESCANSA_JORNADA}`
   return `${nombreConPosicion(partido.equipoNombre, partido.posicionPropia)} vs ${nombreConPosicion(partido.rival, partido.posicionRival)}`
 }

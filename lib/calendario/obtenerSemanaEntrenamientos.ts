@@ -1,4 +1,5 @@
 import { conTransaccion } from '@/lib/db/conTransaccion'
+import { textoContraRival } from '@/lib/partidos/descanso'
 import { construirFechaHora, fechaHoyEnZonaClub, sumarDias } from '@/lib/zonaHoraria'
 import { DURACION_PARTIDO_MINUTOS_POR_DEFECTO } from '@/lib/duracionPartido'
 import { textoLugarPartido } from '@/lib/partidos/lugarPartido'
@@ -197,7 +198,7 @@ export async function obtenerSemanaEntrenamientos(
         finMinutos: aMinutos(inicio) + duracionMin,
         horaInicio: inicio,
         horaRango: `${inicio}–${minutosAHora(aMinutos(inicio) + duracionMin)}`,
-        equipoNombre: `${p.equipo_nombre ?? '—'} vs ${p.rival}`,
+        equipoNombre: textoContraRival(p.equipo_nombre ?? '—', p.rival),
         pabellonNombre: textoLugarPartido({
           esLocal: p.es_local,
           pabellonNombre: p.pabellon_nombre,

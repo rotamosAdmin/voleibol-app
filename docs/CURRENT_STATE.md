@@ -1624,6 +1624,20 @@ En la app (las cuatro áreas) y en la web pública:
     en sets y parciales; los no disputados, «vs» sin hora ni resultado.
     Se actualiza en cada sincronización. Solo con competición sincronizada
     y jornada.
+  - **Equipo que descansa (feature #870).** Si el rival es «DESCANSA»
+    (jornada con número impar de equipos), la fila de Partidos muestra
+    «Descansa esta jornada» en lugar del enfrentamiento, sin hora, lugar,
+    estado ni detalle, y «Resultados jornada» cuando todos los demás
+    encuentros de la jornada están finalizados (`jornadaTerminada`,
+    `obtenerPartidosAdmin`). En la modal de resultados ese encuentro sale
+    como «<equipo> · Descansa» y los nombres se recortan con «…»
+    (`TextoRecortado`). El rival es «DESCANSA…» (cualquier nombre que
+    empiece por esa palabra, `esEquipoDescanso`) y se trata igual en todas
+    partes donde se muestra un partido: listas compactas
+    (`textoEnfrentamiento`), cuadrantes, «Hoy», Mi semana, detalle de un
+    día, resultados, operaciones e incidencias (`textoContraRival`) y los
+    dos detalles de partido (sin escudo de rival, mapa ni «Guardar en
+    calendario»).
   - **Detalle de resultados del rival.** En «Análisis de {rival}», tras
     Contundencia, desplegable «Detalle de resultados del rival (N)» (también
     accesible desde las filas de Partidos: el nombre del rival es un enlace al

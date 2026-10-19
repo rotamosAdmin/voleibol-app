@@ -116,3 +116,32 @@ describe('FilaPartidoModulo · resultados de la jornada y análisis del rival (f
     expect(onAbrir).toHaveBeenCalled()
   })
 })
+
+describe('FilaPartidoModulo · equipo que descansa (feature #870)', () => {
+  const descansa = (extra: Partial<PartidoAdmin> = {}) =>
+    partido({ rival: 'DESCANSA', estado: 'confirmado', setsFavor: null, setsContra: null, actaUrl: null, ...extra })
+
+  it('muestra «Descansa esta jornada» en lugar del enfrentamiento y no se abre como partido', () => {
+    const onAbrir = renderizar(descansa())
+    expect(screen.getAllByText('Descansa esta jornada').length).toBeGreaterThan(0)
+    expect(screen.queryByText('DESCANSA')).not.toBeInTheDocument()
+    expect(screen.queryByTitle('Ver análisis del rival')).not.toBeInTheDocument()
+    expect(screen.queryByText('Confirmado')).not.toBeInTheDocument()
+    fireEvent.click(screen.getAllByText('Cadete Negro')[0])
+    expect(onAbrir).not.toHaveBeenCalled()
+  })
+
+  it('«Resultados jornada» solo cuando la jornada ha terminado', async () => {
+    const { unmount } = render(
+      <ProveedorAnalisisRival cargar={vi.fn()} cargarJornada={vi.fn().mockResolvedValue(JORNADA)}>
+        <FilaPartidoModulo partido={descansa({ jornadaTerminada: false })} onAbrir={() => {}} />
+      </ProveedorAnalisisRival>
+    )
+    expect(screen.queryByRole('button', { name: /Resultados jornada/ })).not.toBeInTheDocument()
+    unmount()
+    renderizar(descansa({ jornadaTerminada: true }))
+    fireEvent.click(screen.getByRole('button', { name: /Resultados jornada/ }))
+    expect(await screen.findByRole('dialog', { name: 'Resultados de la jornada' })).toBeInTheDocument()
+  })
+})
+

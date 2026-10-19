@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import { textoContraRival } from '@/lib/partidos/descanso'
 import { conTransaccion } from '@/lib/db/conTransaccion'
 import { comprobarPermiso, exigirPermiso } from '@/lib/auth/permisos'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
@@ -429,7 +430,7 @@ export default async function PaginaCuadrante({
             <TrainingCard
               horaInicio={e.hora.split('–')[0]}
               horaRango={e.hora}
-              equipoNombre={esPartido ? `${e.equipo?.nombre ?? '—'} vs ${e.rival}` : e.equipo?.nombre ?? '—'}
+              equipoNombre={esPartido ? textoContraRival(e.equipo?.nombre ?? '—', e.rival) : e.equipo?.nombre ?? '—'}
               equipoHref={!esPartido && e.equipo?.id && e.equipo?.temporada_id ? `/admin/temporadas/${e.equipo.temporada_id}/equipos/${e.equipo.id}` : undefined}
               pabellonNombre={
                 esPartido

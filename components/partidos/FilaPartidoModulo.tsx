@@ -9,6 +9,7 @@ import { formatearDetalleSets } from '@/lib/formatearDetalleSets'
 import { textoLugarPartido } from '@/lib/partidos/lugarPartido'
 import { TEXTO_FECHA_POR_CONFIRMAR } from '@/lib/partidos/fechaPorConfirmar'
 import type { PartidoAdmin } from '@/lib/partidos/obtenerPartidosAdmin'
+import { esEquipoDescanso, TEXTO_DESCANSA_JORNADA } from '@/lib/partidos/descanso'
 import { textoPosicion } from '@/lib/partidos/posicionEquipo'
 import { ETIQUETA_RESULTADO_MANUAL } from '@/lib/partidos/resultadoManual'
 import EnlaceActa from './EnlaceActa'
@@ -68,6 +69,11 @@ type Lado = { nombre: string; clubIdExterno: string | null; propio: boolean; pos
  * también se alcanza con teclado desde el detalle) y la modal cuelga de la
  * fila, no del botón: los clics de una modal burbujean por el árbol de React.
  *
+ * Feature #870: si el rival es «DESCANSA» (jornada en la que el equipo
+ * descansa), en lugar del enfrentamiento sale «Descansa esta jornada», sin
+ * hora, lugar, estado ni detalle (no es un partido). Cuando la jornada ha
+ * terminado (`jornadaTerminada`) lleva «Resultados jornada».
+ *
  * Sin datos de sets (partido manual) el marcador es "—": no se inventa un
  * resultado. Por debajo de `lg` (móvil y tablet, sin mockup propio): la
  * columna de hora/lugar o parciales baja bajo los equipos, los dos equipos
@@ -92,6 +98,7 @@ export default function FilaPartidoModulo({ partido, onAbrir, acciones, huecoAcc
   const rival: Lado = { nombre: partido.rival, clubIdExterno: partido.rivalClubIdExterno, propio: false, posicion: partido.posicionRival }
   const [local, visitante] = partido.esLocal ? [propio, rival] : [rival, propio]
 
+  const descansa = esEquipoDescanso(partido.rival)
   const finalizado = partido.estado === 'finalizado'
   const haySets = finalizado && partido.setsFavor !== null && partido.setsContra !== null
   const gano = haySets && partido.setsFavor! > partido.setsContra!
@@ -144,7 +151,7 @@ export default function FilaPartidoModulo({ partido, onAbrir, acciones, huecoAcc
     </span>
   )
 
-  const detalle = finalizado ? (
+  const detalle = descansa ? null : finalizado ? (
     (parciales || partido.resultadoManual) && (
       <div className="flex flex-col items-start gap-1">
         {parciales && <p className="font-body text-xs text-text-secondary">{parciales}</p>}
@@ -166,13 +173,15 @@ export default function FilaPartidoModulo({ partido, onAbrir, acciones, huecoAcc
     </div>
   )
 
+  const Principal = descansa ? 'div' : 'button'
+
   return (
     // Orden de la derecha: [acciones] · estado · ›. Un botón no puede ir
     // dentro de otro, así que estado y ChevronRight son una segunda zona
     // pulsable (fuera del orden de tabulación y oculta a lectores de
     // pantalla: el botón principal ya lleva el estado en texto accesible).
     <div className="flex flex-wrap items-stretch gap-x-2 hover:bg-marfil lg:flex-nowrap">
-      <button type="button" onClick={onAbrir} className="flex min-w-0 flex-1 basis-full items-center gap-3 py-3 text-left lg:basis-auto lg:gap-4">
+      <Principal {...(descansa ? {} : { type: 'button' as const, onClick: onAbrir })} className="flex min-w-0 flex-1 basis-full items-center gap-3 py-3 text-left lg:basis-auto lg:gap-4">
         <div className="flex w-14 shrink-0 flex-col items-center rounded-lg bg-club/10 py-1.5 font-body text-xs leading-tight text-club">
           <span>{diaSemana}</span>
           <span className="font-display text-xl font-bold">{diaNumero}</span>
@@ -195,6 +204,16 @@ export default function FilaPartidoModulo({ partido, onAbrir, acciones, huecoAcc
            * centrado en su propia columna de 5rem, con aire a ambos lados, y
            * los equipos alineados de una fila a otra, como en el mockup.
            */}
+          {descansa ? (
+            <div className="mt-1.5 flex min-w-0 items-center gap-2">
+              <EscudoEquipo clubIdExterno={partido.clubIdExterno} proveedorCode={partido.proveedorCode} grande />
+              <span className="truncate font-body text-sm text-ink">
+                <span className="font-semibold">{partido.equipoNombre}</span>
+                {' · '}
+                <span className="text-text-secondary">{TEXTO_DESCANSA_JORNADA}</span>
+              </span>
+            </div>
+          ) : (
           <div className="mt-1.5 grid max-w-sm grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 lg:max-w-none lg:grid-cols-[minmax(0,1fr)_5rem_minmax(0,1fr)] lg:gap-3">
             {equipo(local, 'izquierda')}
             <span className="col-start-2 row-span-2 row-start-1 flex justify-center lg:row-span-1">
@@ -208,12 +227,13 @@ export default function FilaPartidoModulo({ partido, onAbrir, acciones, huecoAcc
             </span>
             {equipo(visitante, 'derecha')}
           </div>
+          )}
           <div className="mt-2 lg:hidden">{detalle}</div>
         </div>
 
         <div className="hidden w-48 shrink-0 lg:block">{detalle}</div>
-        <span className="sr-only">{etiquetaEstado}</span>
-      </button>
+        <span className="sr-only">{descansa ? TEXTO_DESCANSA_JORNADA : etiquetaEstado}</span>
+      </Principal>
 
       {/*
        * Ancho fijo (más el hueco de `acciones` si se reserva): el estado
@@ -223,18 +243,26 @@ export default function FilaPartidoModulo({ partido, onAbrir, acciones, huecoAcc
        */}
       <div className={`flex shrink-0 basis-full items-center justify-end gap-1 pb-3 lg:basis-auto lg:pb-0 ${huecoAcciones ? 'lg:w-60' : 'lg:w-48'}`}>
         {/* Feature #860: el acta de un partido finalizado, antes de las acciones del rol. */}
-        {finalizado && (partido.actaUrl || partido.competicionId) && (
+        {descansa ? (
+          partido.jornadaTerminada && (
+            <EnlaceResultadosJornada partidoId={partido.id} competicionId={partido.competicionId} jornada={partido.jornada} variante="fila" />
+          )
+        ) : (
+          finalizado && (partido.actaUrl || partido.competicionId) && (
           <div className="flex flex-col items-end">
             {partido.actaUrl && <EnlaceActa url={partido.actaUrl} />}
             {/* Feature #868 */}
             <EnlaceResultadosJornada partidoId={partido.id} competicionId={partido.competicionId} jornada={partido.jornada} variante="fila" />
           </div>
+          )
         )}
-        {acciones}
-        <button type="button" onClick={onAbrir} tabIndex={-1} aria-hidden="true" className="flex items-center gap-2 self-stretch">
-          <StatusBadge label={etiquetaEstado} tono={TONO_ESTADO_PARTIDO[partido.estado] ?? 'neutral'} />
-          <ChevronRight size={18} strokeWidth={1.75} className="text-text-secondary" />
-        </button>
+        {!descansa && acciones}
+        {!descansa && (
+          <button type="button" onClick={onAbrir} tabIndex={-1} aria-hidden="true" className="flex items-center gap-2 self-stretch">
+            <StatusBadge label={etiquetaEstado} tono={TONO_ESTADO_PARTIDO[partido.estado] ?? 'neutral'} />
+            <ChevronRight size={18} strokeWidth={1.75} className="text-text-secondary" />
+          </button>
+        )}
       </div>
 
       {analisisAbierto && cargarAnalisis && (

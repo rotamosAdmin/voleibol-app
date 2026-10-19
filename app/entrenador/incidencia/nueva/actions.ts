@@ -1,5 +1,6 @@
 'use server'
 
+import { textoContraRival } from '@/lib/partidos/descanso'
 import { randomUUID } from 'node:crypto'
 import { conTransaccion } from '@/lib/db/conTransaccion'
 import { notificarIncidencia } from '@/lib/notificarIncidencia'
@@ -96,7 +97,7 @@ export async function cargarContextoIncidencia(
       if (!d) return { contexto: null, pabellones: [] }
       return {
         contexto: {
-          equipo: `${d.equipo_nombre ?? 'Partido'} vs ${d.rival}`,
+          equipo: textoContraRival(d.equipo_nombre ?? 'Partido', d.rival),
           lugar: `${d.pabellon_nombre ?? ''}${d.cancha_nombre ? ' · ' + d.cancha_nombre : ''}`,
           entrenador: d.entrenador_nombre ?? '—',
         },
