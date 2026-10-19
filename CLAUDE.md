@@ -546,6 +546,8 @@ Y, desde la feature #870 (equipos que descansan): sin componentes nuevos —
 el rival «DESCANSA…» en todas las pantallas que muestran partidos
 (`textoContraRival`, `textoEnfrentamiento`, detalles de partido).
 
+Y, desde la feature #876 (flujo del partido del árbitro y acta): `MarcadorSetEnCurso`, `ResumenFinalizarPartidoLiga`, `TablaSetsLiga`, `ModalActaPartidoLiga` y `SetDelActa` (set desplegable con la evolución de los puntos) y `AvisoPuntosIrregulares` (aviso que el árbitro debe aceptar para anotar puntos que incumplen las reglas de la edición) (`components/ligas/`) — los tres pasos del mockup `public/Mocks/league/Referee_Match_Detail_Mobile.png` (detalle, set en curso, «¿Finalizar partido?») y el acta («Ver acta»), dentro de `ModalResultadoPartidoLiga`, que sustituye al formulario de sets; sin componentes genéricos nuevos (reutiliza `Modal`, `PrimaryButton`, `SecondaryButton`, `StatusBadge` y `EscudoPartidoLiga`).
+
 No crear variantes nuevas si una existente puede adaptarse. Todos los
 colores deben proceder de los tokens de `@theme` en `app/globals.css`
 (clases Tailwind `bg-club`, `text-danger`, etc. — ver `docs/DESIGN.md` §2),

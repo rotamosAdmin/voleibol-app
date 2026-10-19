@@ -28,6 +28,16 @@ export const MAXIMO_SETS_LIGA = 5
 /** Puntos de un set, desde el equipo local. */
 export type SetLiga = { local: number; visitante: number }
 
+/**
+ * Cómo se anotó un cambio de puntos (feature #876): `paso` con el + o el −
+ * (de uno en uno) o `manual` escribiendo el valor. El servidor decide qué
+ * queda en el acta: solo un paso de ±1 en un equipo cuenta como punto.
+ */
+export type OrigenCambioPuntos = 'paso' | 'manual'
+
+/** Anotación de la evolución de un set en el acta: un punto, la corrección de uno o puntos escritos a mano. */
+export type TipoAnotacionPuntos = 'punto' | 'correccion' | 'manual'
+
 /** Quién puede hacer cada cambio de estado: el árbitro solo lleva el partido, el organizador (admin/DT) además lo anula. */
 export type Actor = 'arbitro' | 'organizador'
 
@@ -71,15 +81,22 @@ function esPuntuacion(n: unknown): n is number {
   return typeof n === 'number' && Number.isInteger(n) && n >= 0 && n <= 99
 }
 
-/**
- * Error del set `indice` si no es un set terminado válido, o `null`: el
- * ganador llega al objetivo con la diferencia mínima, y pasado el objetivo
- * gana exactamente por esa diferencia (26-24, no 27-24).
- */
-export function errorDeSet(reglas: ReglasMarcador, indice: number, set: SetLiga): string | null {
+/** Error duro del set: puntos que no son enteros o un empate. Ni con aviso aceptado se puede anotar. */
+function errorDuroDeSet(indice: number, set: SetLiga): string | null {
   const nombre = `Set ${indice + 1}`
   if (!esPuntuacion(set.local) || !esPuntuacion(set.visitante)) return `${nombre}: indica los puntos de los dos equipos.`
   if (set.local === set.visitante) return `${nombre}: no puede terminar en empate.`
+  return null
+}
+
+/**
+ * Error de reglas del set `indice` (feature #876): un set terminado gana
+ * quien llega al objetivo con la diferencia mínima, y pasado el objetivo gana
+ * exactamente por esa diferencia (26-24, no 27-24). Un set que lo incumple es
+ * «irregular»: el árbitro solo puede anotarlo aceptando el aviso.
+ */
+export function errorDeReglasDelSet(reglas: ReglasMarcador, indice: number, set: SetLiga): string | null {
+  const nombre = `Set ${indice + 1}`
   const mayor = Math.max(set.local, set.visitante)
   const menor = Math.min(set.local, set.visitante)
   const objetivo = objetivoDelSet(reglas, indice)
@@ -89,6 +106,45 @@ export function errorDeSet(reglas: ReglasMarcador, indice: number, set: SetLiga)
     return `${nombre}: pasado el ${objetivo} se gana por ${reglas.diferenciaMinima} puntos de diferencia, ni más ni menos.`
   }
   return null
+}
+
+/** Error del set `indice` si no es un set terminado válido, o `null`. */
+export function errorDeSet(reglas: ReglasMarcador, indice: number, set: SetLiga): string | null {
+  return errorDuroDeSet(indice, set) ?? errorDeReglasDelSet(reglas, indice, set)
+}
+
+/**
+ * Aviso de puntos irregulares al anotar un cambio en el set `indice` (feature
+ * #876), o `null` si es regular. Es irregular llegar a un marcador que no se
+ * puede dar jugando (27-20 en un set a 25 con diferencia de 2) y, solo al
+ * sumar con el + (`paso`), sumar un punto a un set que ya estaba terminado
+ * (25-20 → 25-21). Escribir un marcador a mano solo se juzga por el resultado.
+ */
+export function avisoCambioPuntos(reglas: ReglasMarcador, indice: number, antes: SetLiga, despues: SetLiga, origen: OrigenCambioPuntos): string | null {
+  if (!esPuntuacion(despues.local) || !esPuntuacion(despues.visitante)) return null
+  const nombre = `Set ${indice + 1}`
+  const mayor = Math.max(despues.local, despues.visitante)
+  const menor = Math.min(despues.local, despues.visitante)
+  const objetivo = objetivoDelSet(reglas, indice)
+  if (mayor > objetivo && mayor - menor > reglas.diferenciaMinima) {
+    return `${nombre}: ${despues.local}-${despues.visitante} no se puede dar jugando; pasado el ${objetivo} se gana por ${reglas.diferenciaMinima} puntos de diferencia.`
+  }
+  const suma = despues.local > antes.local || despues.visitante > antes.visitante
+  if (origen === 'paso' && suma && errorDeSet(reglas, indice, antes) === null) {
+    return `${nombre}: ya estaba terminado con ${antes.local}-${antes.visitante}.`
+  }
+  return null
+}
+
+/** Texto del aviso que ve el árbitro antes de aceptar puntos irregulares. */
+export const AVISO_PUNTOS_IRREGULARES = 'Los puntos que vas a introducir si sigues adelante son irregulares, y se reflejará así en el acta.'
+
+/**
+ * Sets terminados de una lista de sets anotados: todos menos el último, que
+ * está en juego mientras no cumpla las reglas (10-8 todavía no cuenta).
+ */
+export function setsTerminados(reglas: ReglasMarcador, sets: readonly SetLiga[]): SetLiga[] {
+  return sets.filter((set, i) => i < sets.length - 1 || errorDeSet(reglas, i, set) === null)
 }
 
 export type Marcador = { setsLocal: number; setsVisitante: number }
@@ -103,11 +159,16 @@ export function contarSets(sets: readonly SetLiga[]): Marcador {
   }
 }
 
+/** Error del set: con el aviso aceptado solo cuentan los errores duros; las reglas del torneo se pueden incumplir. */
+function errorDeSetSegunAviso(reglas: ReglasMarcador, indice: number, set: SetLiga, aceptaIrregular: boolean): string | null {
+  return aceptaIrregular ? errorDuroDeSet(indice, set) : errorDeSet(reglas, indice, set)
+}
+
 /**
- * Marcador final: todos los sets terminados y válidos, un ganador que llega
+ * Marcador final: todos los sets terminados (válidos, o irregulares con el aviso aceptado), un ganador que llega
  * a los sets necesarios (2-0 o 2-1 en un partido a 3) y ningún set después.
  */
-export function validarMarcadorFinal(reglas: ReglasMarcador, sets: unknown): ResultadoValidacionMarcador {
+export function validarMarcadorFinal(reglas: ReglasMarcador, sets: unknown, aceptaIrregular = false): ResultadoValidacionMarcador {
   if (!Array.isArray(sets) || sets.length === 0) return { ok: false, error: 'Indica los puntos de los sets.' }
   if (sets.length > reglas.setsPartido) return { ok: false, error: `Un partido tiene como mucho ${reglas.setsPartido} sets.` }
   const paraGanar = setsParaGanar(reglas.setsPartido)
@@ -115,7 +176,7 @@ export function validarMarcadorFinal(reglas: ReglasMarcador, sets: unknown): Res
   let visitante = 0
   for (const [i, set] of (sets as SetLiga[]).entries()) {
     if (local === paraGanar || visitante === paraGanar) return { ok: false, error: `Set ${i + 1}: el partido ya había terminado.` }
-    const error = errorDeSet(reglas, i, set ?? { local: NaN, visitante: NaN })
+    const error = errorDeSetSegunAviso(reglas, i, set ?? { local: NaN, visitante: NaN }, aceptaIrregular)
     if (error) return { ok: false, error }
     if (set.local > set.visitante) local += 1
     else visitante += 1
@@ -124,6 +185,36 @@ export function validarMarcadorFinal(reglas: ReglasMarcador, sets: unknown): Res
     return { ok: false, error: `Para finalizar, un equipo tiene que ganar ${paraGanar} sets.` }
   }
   return { ok: true, marcador: { setsLocal: local, setsVisitante: visitante } }
+}
+
+/** ¿Ha ganado alguien el partido? Cuenta los sets terminados (un 10-8 en juego no cuenta). */
+export function partidoDecidido(reglas: ReglasMarcador, sets: readonly SetLiga[]): boolean {
+  const { setsLocal, setsVisitante } = contarSets(setsTerminados(reglas, sets))
+  const paraGanar = setsParaGanar(reglas.setsPartido)
+  return setsLocal >= paraGanar || setsVisitante >= paraGanar
+}
+
+/**
+ * «Finalizar set» (feature #876): todos los sets anotados hasta el actual
+ * (el último) están terminados y son válidos, y ninguno viene después de que
+ * el partido ya estuviera decidido. `decidido` indica que con este set ya hay
+ * ganador: en vez de abrir otro set se ofrece terminar el partido.
+ */
+export function validarFinalizarSet(reglas: ReglasMarcador, sets: unknown, aceptaIrregular = false): { ok: true; decidido: boolean } | { ok: false; error: string } {
+  const parcial = validarMarcadorParcial(reglas, sets)
+  if (!parcial.ok) return parcial
+  if (parcial.sets.length === 0) return { ok: false, error: 'Indica los puntos del set.' }
+  const paraGanar = setsParaGanar(reglas.setsPartido)
+  let local = 0
+  let visitante = 0
+  for (const [i, set] of parcial.sets.entries()) {
+    if (local === paraGanar || visitante === paraGanar) return { ok: false, error: `Set ${i + 1}: el partido ya había terminado.` }
+    const error = errorDeSetSegunAviso(reglas, i, set, aceptaIrregular)
+    if (error) return { ok: false, error }
+    if (set.local > set.visitante) local += 1
+    else visitante += 1
+  }
+  return { ok: true, decidido: local === paraGanar || visitante === paraGanar }
 }
 
 /**

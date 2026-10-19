@@ -8,12 +8,12 @@ import {
   guardarParticipanteExternoLiga,
 } from '@/app/admin/ligas/actions'
 import { asignarArbitroLiga, guardarArbitrosDelObjetivoLiga, quitarAsignacionArbitroLiga } from '@/app/admin/ligas/arbitrosActions'
-import { cambiarEstadoPartidoLiga, finalizarPartidoLiga, guardarMarcadorLiga, noPresentadoLiga } from '@/app/arbitro/actions'
+import { cambiarEstadoPartidoLiga, finalizarPartidoLiga, finalizarSetLiga, guardarMarcadorLiga, noPresentadoLiga, obtenerActaLiga } from '@/app/arbitro/actions'
 import { conTransaccion } from '@/lib/db/conTransaccion'
 import { obtenerAsignacionesDeArbitro, obtenerAsignacionesEdicion, obtenerArbitros } from '@/lib/ligas/arbitrosLigaDb'
 import { crearSesion } from '@/lib/auth/sesion'
 import { obtenerCabeceraEdicion, obtenerParticipantes, obtenerPabellonesLiga } from '@/lib/ligas/edicionLiga'
-import { obtenerPartidosLiga } from '@/lib/ligas/resultadosLigaDb'
+import { obtenerActaPartido, obtenerPartidosLiga } from '@/lib/ligas/resultadosLigaDb'
 import { REGLAS_LIGA_POR_DEFECTO } from '@/lib/ligas/reglasLiga'
 import { accionComo, construirCookieSesion } from '../setup/peticionComo'
 import { almacenCookiePeticion } from '../setup/mockNextHeaders'
@@ -269,7 +269,284 @@ describe('no presentado', () => {
     await accionComo('admin', () => noPresentadoLiga(id, 'local', 'derrota'))
 
     expect(await comoArbitro(() => cambiarEstadoPartidoLiga(id, 'en_curso'))).toEqual({ ok: true })
-    expect(await partidoDe(e, id)).toMatchObject({ estado: 'en_curso', setsLocal: null, sets: [], ausenteId: null })
+    // Reabrir sin marcador que conservar abre el set 1 a 0-0, como al empezar el partido.
+    expect(await partidoDe(e, id)).toMatchObject({ estado: 'en_curso', setsLocal: 0, setsVisitante: 0, sets: [{ local: 0, visitante: 0 }], ausenteId: null })
+  })
+})
+
+describe('acta del partido (feature #876)', () => {
+  const acta = (id: string) => conTransaccionPropietario((client) => obtenerActaPartido(client, id))
+
+  it('empezar abre el set 1 a 0-0 y guarda la hora y quién arbitra', async () => {
+    const e = await crearEscenario()
+    const id = await programar(e, e.x, e.y)
+    expect(await partidoDe(e, id)).toMatchObject({ inicioEn: null, finEn: null })
+
+    expect(await comoArbitro(() => cambiarEstadoPartidoLiga(id, 'en_curso'))).toEqual({ ok: true })
+    const vista = await partidoDe(e, id)
+    expect(vista).toMatchObject({ estado: 'en_curso', sets: [{ local: 0, visitante: 0 }], setsLocal: 0, setsVisitante: 0 })
+    expect(vista.inicioEn).not.toBeNull()
+    const guardada = await acta(id)
+    expect(guardada).toMatchObject({ finEn: null, arbitroInicia: expect.any(String), arbitroFinaliza: null, correcciones: [] })
+    expect(guardada!.sets).toHaveLength(1)
+    expect(guardada!.sets[0].inicioEn).not.toBeNull()
+    expect(guardada!.sets[0].finEn).toBeNull()
+  })
+
+  it('finalizar set valida las reglas, abre el siguiente y, con ganador, no abre otro', async () => {
+    const e = await crearEscenario()
+    const id = await programar(e, e.x, e.y)
+    await comoArbitro(() => cambiarEstadoPartidoLiga(id, 'en_curso'))
+
+    // Un set sin terminar o sin la diferencia mínima no se puede cerrar.
+    expect((await comoArbitro(() => finalizarSetLiga(id, [{ local: 10, visitante: 8 }]))).ok).toBe(false)
+    expect((await comoArbitro(() => finalizarSetLiga(id, [{ local: 25, visitante: 24 }]))).ok).toBe(false)
+    expect((await partidoDe(e, id)).sets).toEqual([{ local: 0, visitante: 0 }])
+
+    expect(await comoArbitro(() => finalizarSetLiga(id, [{ local: 25, visitante: 20 }]))).toEqual({ ok: true, decidido: false })
+    expect(await partidoDe(e, id)).toMatchObject({
+      sets: [
+        { local: 25, visitante: 20 },
+        { local: 0, visitante: 0 },
+      ],
+      setsLocal: 1,
+      setsVisitante: 0,
+    })
+    let guardada = await acta(id)
+    expect(guardada!.sets[0].finEn).not.toBeNull()
+    expect(guardada!.sets[1].finEn).toBeNull()
+    expect(guardada!.sets[1].inicioEn).not.toBeNull()
+
+    expect(await comoArbitro(() => finalizarSetLiga(id, SETS_2_0))).toEqual({ ok: true, decidido: true })
+    expect(await partidoDe(e, id)).toMatchObject({ estado: 'en_curso', sets: SETS_2_0, setsLocal: 2, setsVisitante: 0 })
+    guardada = await acta(id)
+    expect(guardada!.sets).toHaveLength(2)
+    expect(guardada!.sets[1].finEn).not.toBeNull()
+
+    // Con el partido decidido no cabe otro set.
+    expect((await comoArbitro(() => finalizarSetLiga(id, [...SETS_2_0, { local: 25, visitante: 10 }]))).ok).toBe(false)
+  })
+
+  it('finalizar guarda la hora de fin y no repite al árbitro que ya empezó; otra persona queda anotada', async () => {
+    const e = await crearEscenario()
+    const id = await programar(e, e.x, e.y)
+    await comoArbitro(() => cambiarEstadoPartidoLiga(id, 'en_curso'))
+    await comoArbitro(() => finalizarSetLiga(id, [{ local: 25, visitante: 20 }]))
+    await comoArbitro(() => finalizarSetLiga(id, SETS_2_0))
+    expect(await comoArbitro(() => finalizarPartidoLiga(id, SETS_2_0))).toEqual({ ok: true })
+
+    const mismo = await acta(id)
+    expect((await partidoDe(e, id)).finEn).not.toBeNull()
+    expect(mismo!.arbitroFinaliza).toBeNull()
+    expect(mismo!.sets.every((s) => s.inicioEn && s.finEn)).toBe(true)
+
+    // Otra persona (el administrador) lo empieza y el árbitro lo finaliza: quedan las dos.
+    const otro = await programar(e, e.propio, e.x, '2033-11-12')
+    await accionComo('admin', () => cambiarEstadoPartidoLiga(otro, 'en_curso'))
+    expect(await comoArbitro(() => finalizarPartidoLiga(otro, SETS_2_0))).toEqual({ ok: true })
+    const distintos = await acta(otro)
+    expect(distintos!.arbitroInicia).not.toBeNull()
+    expect(distintos!.arbitroFinaliza).not.toBeNull()
+    expect(distintos!.arbitroFinaliza).not.toBe(distintos!.arbitroInicia)
+  })
+
+  it('corregir un finalizado queda anotado en el acta y quita la hora de fin hasta volver a finalizar', async () => {
+    const e = await crearEscenario()
+    const id = await programar(e, e.x, e.y)
+    await comoArbitro(() => cambiarEstadoPartidoLiga(id, 'en_curso'))
+    await comoArbitro(() => finalizarSetLiga(id, [{ local: 25, visitante: 20 }]))
+    await comoArbitro(() => finalizarSetLiga(id, SETS_2_0))
+    await comoArbitro(() => finalizarPartidoLiga(id, SETS_2_0))
+    const antes = (await acta(id))!.inicioEn
+
+    expect(await comoArbitro(() => cambiarEstadoPartidoLiga(id, 'en_curso'))).toEqual({ ok: true })
+    const corregido = await acta(id)
+    expect(corregido).toMatchObject({ inicioEn: antes, finEn: null })
+    expect(corregido!.sets).toHaveLength(2)
+    expect(corregido!.sets[1].finEn).toBeNull()
+    expect(corregido!.correcciones).toHaveLength(1)
+
+    await comoArbitro(() => finalizarPartidoLiga(id, SETS_2_0))
+    expect((await acta(id))!.correcciones).toHaveLength(1)
+    expect((await partidoDe(e, id)).finEn).not.toBeNull()
+  })
+
+  it('volver a pendiente borra el acta; un no presentado no deja horas ni árbitros', async () => {
+    const e = await crearEscenario()
+    const id = await programar(e, e.x, e.y)
+    await comoArbitro(() => cambiarEstadoPartidoLiga(id, 'en_curso'))
+    expect(await comoArbitro(() => cambiarEstadoPartidoLiga(id, 'pendiente'))).toEqual({ ok: true })
+    expect(await acta(id)).toMatchObject({ inicioEn: null, arbitroInicia: null, sets: [] })
+
+    await comoArbitro(() => cambiarEstadoPartidoLiga(id, 'en_curso'))
+    expect(await accionComo('admin', () => noPresentadoLiga(id, 'local', 'derrota'))).toEqual({ ok: true })
+    expect(await acta(id)).toMatchObject({ inicioEn: null, finEn: null, arbitroInicia: null })
+    expect((await partidoDe(e, id)).ausenteId).toBe(e.x)
+  })
+
+  it('el acta guarda cómo se fueron sumando los puntos anotados con el + y el −', async () => {
+    const e = await crearEscenario()
+    const id = await programar(e, e.x, e.y)
+    await comoArbitro(() => cambiarEstadoPartidoLiga(id, 'en_curso'))
+    const guardar = (local: number, visitante: number, origen: string) => comoArbitro(() => guardarMarcadorLiga(id, [{ local, visitante }], origen))
+
+    expect(await guardar(1, 0, 'paso')).toEqual({ ok: true })
+    await guardar(1, 1, 'paso')
+    await guardar(1, 0, 'paso') // −1 al visitante: corrección
+    await guardar(1, 0, 'paso') // sin cambio: no anota nada
+    await guardar(12, 5, 'manual')
+    await guardar(13, 5, 'manual') // varios escritos seguidos quedan en uno
+    await guardar(14, 5, 'paso')
+    await guardar(16, 5, 'paso') // un salto de 2 no es un paso: puntos escritos
+
+    const puntos = (await acta(id))!.sets[0].puntos
+    expect(puntos.map((p) => [p.tipo, p.local, p.visitante])).toEqual([
+      ['punto', 1, 0],
+      ['punto', 1, 1],
+      ['correccion', 1, 0],
+      ['manual', 13, 5],
+      ['punto', 14, 5],
+      ['manual', 16, 5],
+    ])
+    expect(puntos.every((p) => !Number.isNaN(Date.parse(p.en)))).toBe(true)
+  })
+
+  it('sin punto a punto el acta solo refleja el contaje final del set', async () => {
+    const e = await crearEscenario()
+    const id = await programar(e, e.x, e.y)
+    await comoArbitro(() => cambiarEstadoPartidoLiga(id, 'en_curso'))
+    await comoArbitro(() => guardarMarcadorLiga(id, [{ local: 20, visitante: 15 }], 'manual'))
+    expect(await comoArbitro(() => finalizarSetLiga(id, [{ local: 25, visitante: 20 }]))).toEqual({ ok: true, decidido: false })
+
+    const guardada = await acta(id)
+    expect(guardada!.sets[0]).toMatchObject({ local: 25, visitante: 20, puntos: [] })
+  })
+
+  it('el origen que manda el cliente solo cuenta como paso si el cambio es de un punto; cualquier otro valor es «manual»', async () => {
+    const e = await crearEscenario()
+    const id = await programar(e, e.x, e.y)
+    await comoArbitro(() => cambiarEstadoPartidoLiga(id, 'en_curso'))
+    await comoArbitro(() => guardarMarcadorLiga(id, [{ local: 1, visitante: 0 }], 'paso'))
+    await comoArbitro(() => guardarMarcadorLiga(id, [{ local: 5, visitante: 0 }], 'inventado'))
+    await comoArbitro(() => guardarMarcadorLiga(id, [{ local: 6, visitante: 0 }]))
+
+    expect((await acta(id))!.sets[0].puntos.map((p) => [p.tipo, p.local])).toEqual([
+      ['punto', 1],
+      ['manual', 6],
+    ])
+  })
+
+  it('volver a pendiente o abrir de nuevo el partido borra la evolución de los puntos', async () => {
+    const e = await crearEscenario()
+    const id = await programar(e, e.x, e.y)
+    await comoArbitro(() => cambiarEstadoPartidoLiga(id, 'en_curso'))
+    await comoArbitro(() => guardarMarcadorLiga(id, [{ local: 1, visitante: 0 }], 'paso'))
+    await comoArbitro(() => cambiarEstadoPartidoLiga(id, 'pendiente'))
+    await comoArbitro(() => cambiarEstadoPartidoLiga(id, 'en_curso'))
+    expect((await acta(id))!.sets[0].puntos).toEqual([])
+  })
+
+  it('corregir un finalizado conserva la evolución de los puntos', async () => {
+    const e = await crearEscenario()
+    const id = await programar(e, e.x, e.y)
+    await comoArbitro(() => cambiarEstadoPartidoLiga(id, 'en_curso'))
+    await comoArbitro(() => guardarMarcadorLiga(id, [{ local: 1, visitante: 0 }], 'paso'))
+    await comoArbitro(() => finalizarSetLiga(id, [{ local: 25, visitante: 20 }]))
+    await comoArbitro(() => finalizarSetLiga(id, SETS_2_0))
+    await comoArbitro(() => finalizarPartidoLiga(id, SETS_2_0))
+    await comoArbitro(() => cambiarEstadoPartidoLiga(id, 'en_curso'))
+
+    expect((await acta(id))!.sets[0].puntos.length).toBeGreaterThan(0)
+  })
+
+  it('el acta solo la lee quien lleva el partido: el árbitro asignado y el organizador', async () => {
+    const e = await crearEscenario()
+    const id = await programar(e, e.x, e.y)
+    await comoArbitro(() => cambiarEstadoPartidoLiga(id, 'en_curso'))
+
+    expect((await comoArbitro(() => obtenerActaLiga(id))).ok).toBe(true)
+    expect((await accionComo('admin', () => obtenerActaLiga(id))).ok).toBe(true)
+
+    const sinAsignar = await nuevoArbitro()
+    expect((await comoArbitro(() => obtenerActaLiga(id), sinAsignar)).ok).toBe(false)
+    expect((await accionComo('entrenadorPrincipal', () => obtenerActaLiga(id))).ok).toBe(false)
+    expect((await comoArbitro(() => obtenerActaLiga('no-es-un-uuid'))).ok).toBe(false)
+  })
+
+  it('finalizar un set exige los mismos permisos que llevar el partido', async () => {
+    const e = await crearEscenario()
+    const id = await programar(e, e.x, e.y)
+    await comoArbitro(() => cambiarEstadoPartidoLiga(id, 'en_curso'))
+    const sinAsignar = await nuevoArbitro()
+    expect((await comoArbitro(() => finalizarSetLiga(id, [{ local: 25, visitante: 20 }]), sinAsignar)).ok).toBe(false)
+    expect((await accionComo('secretaria', () => finalizarSetLiga(id, [{ local: 25, visitante: 20 }]))).ok).toBe(false)
+  })
+
+  describe('puntos irregulares', () => {
+    it('mientras sigue irregular (25-21 tras terminar el set) el acta lo marca', async () => {
+      const e = await crearEscenario()
+      const id = await programar(e, e.x, e.y)
+      await comoArbitro(() => cambiarEstadoPartidoLiga(id, 'en_curso'))
+      await comoArbitro(() => guardarMarcadorLiga(id, [{ local: 25, visitante: 20 }], 'manual'))
+      await comoArbitro(() => guardarMarcadorLiga(id, [{ local: 27, visitante: 20 }], 'paso', true))
+      await comoArbitro(() => finalizarSetLiga(id, [{ local: 27, visitante: 20 }], true))
+      const set = (await acta(id))!.sets[0]
+      expect(set.irregular).toBe(true)
+    })
+
+    async function enCurso() {
+      const e = await crearEscenario()
+      const id = await programar(e, e.x, e.y)
+      await comoArbitro(() => cambiarEstadoPartidoLiga(id, 'en_curso'))
+      return { e, id }
+    }
+
+    it('el servidor no guarda un marcador imposible (27-20) ni un punto tras terminar el set sin el aviso aceptado', async () => {
+      const { e, id } = await enCurso()
+      await comoArbitro(() => guardarMarcadorLiga(id, [{ local: 25, visitante: 20 }], 'manual'))
+
+      const sinAceptar = await comoArbitro(() => guardarMarcadorLiga(id, [{ local: 25, visitante: 21 }], 'paso'))
+      expect(sinAceptar).toMatchObject({ ok: false, error: expect.stringMatching(/ya estaba terminado.*son irregulares/) })
+      expect((await comoArbitro(() => guardarMarcadorLiga(id, [{ local: 27, visitante: 20 }], 'manual'))).ok).toBe(false)
+      expect((await partidoDe(e, id)).sets).toEqual([{ local: 25, visitante: 20 }])
+
+      expect(await comoArbitro(() => guardarMarcadorLiga(id, [{ local: 27, visitante: 20 }], 'manual', true))).toEqual({ ok: true })
+      expect((await partidoDe(e, id)).sets).toEqual([{ local: 27, visitante: 20 }])
+    })
+
+    it('un marcador posible no necesita aviso: 25-24 y 26-24 se anotan sin aceptar nada', async () => {
+      const { id } = await enCurso()
+      expect(await comoArbitro(() => guardarMarcadorLiga(id, [{ local: 25, visitante: 24 }], 'manual'))).toEqual({ ok: true })
+      expect(await comoArbitro(() => guardarMarcadorLiga(id, [{ local: 26, visitante: 24 }], 'paso'))).toEqual({ ok: true })
+    })
+
+    it('terminar un set sin acabar (22-20) o finalizar con él solo se admite con el aviso aceptado, y el acta lo marca como irregular', async () => {
+      const { id } = await enCurso()
+      expect((await comoArbitro(() => finalizarSetLiga(id, [{ local: 22, visitante: 20 }]))).ok).toBe(false)
+      expect(await comoArbitro(() => finalizarSetLiga(id, [{ local: 22, visitante: 20 }], true))).toEqual({ ok: true, decidido: false })
+      await comoArbitro(() => guardarMarcadorLiga(id, [{ local: 22, visitante: 20 }, { local: 25, visitante: 20 }], 'manual'))
+      expect((await comoArbitro(() => finalizarPartidoLiga(id, [{ local: 22, visitante: 20 }, { local: 25, visitante: 20 }]))).ok).toBe(false)
+      expect(await comoArbitro(() => finalizarPartidoLiga(id, [{ local: 22, visitante: 20 }, { local: 25, visitante: 20 }], true))).toEqual({ ok: true })
+
+      const guardada = (await acta(id))!
+      expect(guardada.sets.map((s) => s.irregular)).toEqual([true, false])
+    })
+
+    it('un empate no se admite ni aceptando el aviso', async () => {
+      const { id } = await enCurso()
+      expect((await comoArbitro(() => finalizarSetLiga(id, [{ local: 20, visitante: 20 }], true))).ok).toBe(false)
+    })
+
+    it('un set irregular que se corrige deja de estar marcado como irregular', async () => {
+      const { id } = await enCurso()
+      await comoArbitro(() => guardarMarcadorLiga(id, [{ local: 25, visitante: 20 }], 'manual'))
+      await comoArbitro(() => guardarMarcadorLiga(id, [{ local: 25, visitante: 21 }], 'paso', true))
+      await comoArbitro(() => finalizarSetLiga(id, [{ local: 25, visitante: 20 }]))
+
+      const set = (await acta(id))!.sets[0]
+      expect(set.irregular).toBe(false)
+      expect(set.puntos.every((p) => !p.irregular)).toBe(true)
+    })
   })
 })
 

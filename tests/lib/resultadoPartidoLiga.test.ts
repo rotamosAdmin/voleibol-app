@@ -1,10 +1,15 @@
 import { describe, it, expect } from 'vitest'
 import {
+  avisoCambioPuntos,
+  errorDeReglasDelSet,
   errorDeSet,
   objetivoDelSet,
+  partidoDecidido,
   puedeCambiarEstado,
   resultadoEditable,
   setsDeIncomparecencia,
+  setsTerminados,
+  validarFinalizarSet,
   validarMarcadorFinal,
   validarMarcadorParcial,
 } from '@/lib/ligas/resultadoPartidoLiga'
@@ -142,5 +147,140 @@ describe('transiciones de estado', () => {
     expect(resultadoEditable('en_curso')).toBe(true)
     expect(resultadoEditable('finalizado')).toBe(false)
     expect(resultadoEditable('no_jugado')).toBe(false)
+  })
+})
+
+// Feature #876: «Finalizar set» y partido decidido.
+describe('validarFinalizarSet', () => {
+  it('acepta un set terminado y avisa de que todavía no hay ganador', () => {
+    expect(validarFinalizarSet(REGLAS, [{ local: 25, visitante: 20 }])).toEqual({ ok: true, decidido: false })
+  })
+
+  it('con el segundo set ganado por el mismo equipo, el partido está decidido', () => {
+    expect(
+      validarFinalizarSet(REGLAS, [
+        { local: 25, visitante: 20 },
+        { local: 25, visitante: 22 },
+      ])
+    ).toEqual({ ok: true, decidido: true })
+  })
+
+  it('con un set para cada uno, el desempate se juega a 15', () => {
+    const dos = [
+      { local: 25, visitante: 20 },
+      { local: 18, visitante: 25 },
+    ]
+    expect(validarFinalizarSet(REGLAS, dos)).toEqual({ ok: true, decidido: false })
+    expect(validarFinalizarSet(REGLAS, [...dos, { local: 15, visitante: 13 }])).toEqual({ ok: true, decidido: true })
+    expect(validarFinalizarSet(REGLAS, [...dos, { local: 14, visitante: 12 }])).toMatchObject({ ok: false })
+  })
+
+  it('rechaza un set sin terminar, sin diferencia o vacío', () => {
+    expect(validarFinalizarSet(REGLAS, [{ local: 10, visitante: 8 }])).toMatchObject({ ok: false, error: expect.stringMatching(/25 puntos/) })
+    expect(validarFinalizarSet(REGLAS, [{ local: 25, visitante: 24 }])).toMatchObject({ ok: false, error: expect.stringMatching(/diferencia/) })
+    expect(validarFinalizarSet(REGLAS, [])).toMatchObject({ ok: false })
+    expect(validarFinalizarSet(REGLAS, 'no son sets')).toMatchObject({ ok: false })
+  })
+
+  it('rechaza un set anotado cuando el partido ya estaba decidido', () => {
+    expect(
+      validarFinalizarSet(REGLAS, [
+        { local: 25, visitante: 20 },
+        { local: 25, visitante: 22 },
+        { local: 25, visitante: 10 },
+      ])
+    ).toMatchObject({ ok: false, error: expect.stringMatching(/ya había terminado/) })
+  })
+})
+
+describe('partidoDecidido', () => {
+  it('cuenta solo los sets terminados: un set en juego no decide', () => {
+    expect(partidoDecidido(REGLAS, [{ local: 25, visitante: 20 }, { local: 20, visitante: 15 }])).toBe(false)
+    expect(partidoDecidido(REGLAS, [{ local: 25, visitante: 20 }, { local: 25, visitante: 15 }])).toBe(true)
+    expect(partidoDecidido(REGLAS, [])).toBe(false)
+  })
+
+  it('respeta el número de sets de la edición', () => {
+    const cinco = { ...REGLAS, setsPartido: 5 }
+    const dos = [
+      { local: 25, visitante: 20 },
+      { local: 25, visitante: 22 },
+    ]
+    expect(partidoDecidido(cinco, dos)).toBe(false)
+    expect(partidoDecidido(cinco, [...dos, { local: 25, visitante: 10 }])).toBe(true)
+  })
+})
+
+describe('reglas del torneo en cada set', () => {
+  const cinco = { ...REGLAS, setsPartido: 5 }
+
+  it('a 3 sets los dos primeros van a 25 con diferencia de 2 y el último a 15', () => {
+    expect([0, 1, 2].map((i) => objetivoDelSet(REGLAS, i))).toEqual([25, 25, 15])
+    expect(errorDeSet(REGLAS, 2, { local: 15, visitante: 13 })).toBeNull()
+    expect(errorDeSet(REGLAS, 2, { local: 15, visitante: 14 })).toMatch(/diferencia/)
+    expect(errorDeSet(REGLAS, 1, { local: 15, visitante: 10 })).toMatch(/25 puntos/)
+  })
+
+  it('a 5 sets los cuatro primeros van a 25 y solo el quinto a 15', () => {
+    expect([0, 1, 2, 3, 4].map((i) => objetivoDelSet(cinco, i))).toEqual([25, 25, 25, 25, 15])
+    expect(errorDeSet(cinco, 2, { local: 15, visitante: 10 })).toMatch(/25 puntos/)
+    expect(errorDeSet(cinco, 4, { local: 15, visitante: 10 })).toBeNull()
+  })
+
+  it('25-24 no gana: hace falta 26-24 o 27-25', () => {
+    expect(errorDeSet(REGLAS, 0, { local: 25, visitante: 24 })).not.toBeNull()
+    expect(errorDeSet(REGLAS, 0, { local: 26, visitante: 24 })).toBeNull()
+    expect(errorDeSet(REGLAS, 0, { local: 27, visitante: 25 })).toBeNull()
+    expect(errorDeReglasDelSet(REGLAS, 0, { local: 27, visitante: 24 })).toMatch(/ni más ni menos/)
+  })
+})
+
+describe('avisoCambioPuntos', () => {
+  const cambio = (antes: [number, number], despues: [number, number], origen: 'paso' | 'manual', indice = 0) =>
+    avisoCambioPuntos(REGLAS, indice, { local: antes[0], visitante: antes[1] }, { local: despues[0], visitante: despues[1] }, origen)
+
+  it('no avisa mientras se juega: 24-24, 25-24, 26-24 o 25-20', () => {
+    expect(cambio([24, 23], [24, 24], 'paso')).toBeNull()
+    expect(cambio([24, 24], [25, 24], 'paso')).toBeNull()
+    expect(cambio([25, 24], [26, 24], 'paso')).toBeNull()
+    expect(cambio([24, 20], [25, 20], 'paso')).toBeNull()
+    expect(cambio([0, 0], [1, 0], 'paso')).toBeNull()
+  })
+
+  it('avisa de un marcador que no se puede dar jugando: 27-20, 30-24', () => {
+    expect(cambio([26, 20], [27, 20], 'paso')).toMatch(/27-20 no se puede dar jugando/)
+    expect(cambio([0, 0], [27, 20], 'manual')).toMatch(/Set 1/)
+    expect(cambio([29, 24], [30, 24], 'paso')).not.toBeNull()
+  })
+
+  it('avisa de sumar con el + a un set ya terminado, pero no de restar ni de corregir un valor escrito', () => {
+    expect(cambio([25, 20], [25, 21], 'paso')).toMatch(/ya estaba terminado con 25-20/)
+    expect(cambio([25, 20], [26, 20], 'paso')).not.toBeNull()
+    expect(cambio([25, 20], [24, 20], 'paso')).toBeNull()
+    expect(cambio([25, 20], [25, 22], 'manual')).toBeNull()
+  })
+
+  it('en el set decisivo el objetivo es 15', () => {
+    expect(cambio([15, 10], [15, 11], 'paso', 2)).toMatch(/Set 3/)
+    expect(cambio([14, 10], [15, 10], 'paso', 2)).toBeNull()
+    expect(cambio([16, 14], [17, 14], 'paso', 2)).not.toBeNull()
+  })
+})
+
+describe('con el aviso de puntos irregulares aceptado', () => {
+  const irregular = [{ local: 22, visitante: 20 }, { local: 25, visitante: 10 }]
+
+  it('un set que incumple las reglas solo se admite aceptando; un empate, nunca', () => {
+    expect(validarMarcadorFinal(REGLAS, irregular).ok).toBe(false)
+    expect(validarMarcadorFinal(REGLAS, irregular, true)).toEqual({ ok: true, marcador: { setsLocal: 2, setsVisitante: 0 } })
+    expect(validarMarcadorFinal(REGLAS, [{ local: 20, visitante: 20 }, { local: 25, visitante: 10 }], true).ok).toBe(false)
+    expect(validarFinalizarSet(REGLAS, [{ local: 22, visitante: 20 }]).ok).toBe(false)
+    expect(validarFinalizarSet(REGLAS, [{ local: 22, visitante: 20 }], true)).toEqual({ ok: true, decidido: false })
+    expect(validarFinalizarSet(REGLAS, [{ local: 20, visitante: 20 }], true).ok).toBe(false)
+  })
+
+  it('el último set cuenta para el partido solo cuando está terminado', () => {
+    expect(setsTerminados(REGLAS, [{ local: 25, visitante: 20 }, { local: 10, visitante: 8 }])).toEqual([{ local: 25, visitante: 20 }])
+    expect(setsTerminados(REGLAS, [{ local: 22, visitante: 20 }, { local: 10, visitante: 8 }])).toHaveLength(1)
   })
 })
