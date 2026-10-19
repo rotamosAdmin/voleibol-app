@@ -15,7 +15,7 @@ export const PESTANAS_AJUSTES: { id: IdPestanaAjustes; etiqueta: string; titulo:
   { id: 'identidad', etiqueta: 'Identidad', titulo: 'Identidad del club', Icono: Shield },
   { id: 'apariencia', etiqueta: 'Apariencia', titulo: 'Apariencia', Icono: Palette },
   { id: 'general', etiqueta: 'General', titulo: 'General', Icono: Settings },
-  { id: 'administrador', etiqueta: 'Administrador', titulo: 'Administrador', Icono: User },
+  { id: 'administrador', etiqueta: 'Administración', titulo: 'Administración', Icono: User },
   { id: 'patrocinadores', etiqueta: 'Patrocinadores', titulo: 'Patrocinadores', Icono: Handshake },
 ]
 

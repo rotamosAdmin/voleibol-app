@@ -14,6 +14,10 @@ vi.mock('next/navigation', () => ({
   useRouter: () => ({ refresh: routerRefresh, push: routerPush }),
 }))
 
+const guardarEmailProteccionDatos = vi.fn()
+vi.mock('@/app/admin/ajustes/administrador/actions', () => ({
+  guardarEmailProteccionDatos: (email: string) => guardarEmailProteccionDatos(email),
+}))
 const guardarDatosCuentaPropia = vi.fn()
 const enviarEnlaceCambioContrasena = vi.fn()
 vi.mock('@/lib/actions/cuentaPropia', () => ({
@@ -63,7 +67,9 @@ const SECRETARIA = persona({
 
 function montar(datos: Partial<DatosAjustesAdministrador> = {}) {
   return render(
-    <PestanaAdministrador propia={{ ...persona(), emailPendiente: null, ...datos.propia }} equipo={datos.equipo ?? [SECRETARIA]} />
+    <PestanaAdministrador propia={{ ...persona(), emailPendiente: null, ...datos.propia }} equipo={datos.equipo ?? [SECRETARIA]}
+      emailProteccionDatos={'emailProteccionDatos' in datos ? datos.emailProteccionDatos! : 'datos@club.test'}
+    />
   )
 }
 
@@ -71,6 +77,7 @@ const resumen = () => screen.getByRole('complementary', { name: 'Resumen' })
 const guardar = () => screen.getByRole('button', { name: /Guardar cambios/ })
 
 beforeEach(() => {
+  guardarEmailProteccionDatos.mockReset()
   guardarDatosCuentaPropia.mockReset()
   enviarEnlaceCambioContrasena.mockReset()
   routerRefresh.mockReset()
@@ -228,5 +235,36 @@ describe('PestanaAdministrador', () => {
     expect(screen.getByText('Nadie más en administración')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Ir a Personas' }))
     expect(routerPush).toHaveBeenCalledWith('/admin/personas')
+  })
+
+  describe('email de protección de datos (feature #879)', () => {
+    it('muestra el email actual, o «Sin configurar»', () => {
+      const { unmount } = montar()
+      expect(screen.getByText('datos@club.test')).toBeTruthy()
+      unmount()
+      montar({ emailProteccionDatos: null })
+      expect(screen.getByText('Sin configurar')).toBeTruthy()
+    })
+
+    it('«Editar» abre el modal con el aviso de versión nueva y guarda el email nuevo', async () => {
+      guardarEmailProteccionDatos.mockResolvedValue({ ok: true, email: 'nuevo@club.test' })
+      montar()
+      fireEvent.click(screen.getByRole('button', { name: 'Editar email de protección de datos' }))
+      expect(screen.getByText(/versión nueva de la política de privacidad/)).toBeTruthy()
+      fireEvent.change(screen.getByLabelText('Email *'), { target: { value: 'nuevo@club.test' } })
+      fireEvent.click(screen.getByRole('button', { name: 'Guardar' }))
+      await waitFor(() => expect(guardarEmailProteccionDatos).toHaveBeenCalledWith('nuevo@club.test'))
+      await waitFor(() => expect(routerRefresh).toHaveBeenCalled())
+      expect(screen.queryByLabelText('Email *')).toBeNull()
+    })
+
+    it('muestra el error del servidor junto al campo y no cierra el modal', async () => {
+      guardarEmailProteccionDatos.mockResolvedValue({ ok: false, error: 'Revisa el email.', errorEmail: 'Email no válido.' })
+      montar()
+      fireEvent.click(screen.getByRole('button', { name: 'Editar email de protección de datos' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Guardar' }))
+      expect(await screen.findByText('Email no válido.')).toBeTruthy()
+      expect(routerRefresh).not.toHaveBeenCalled()
+    })
   })
 })
