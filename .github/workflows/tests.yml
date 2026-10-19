@@ -243,10 +243,13 @@ jobs:
 
       - name: Restaurar las imágenes de Supabase
         # Evita descargar ~9 imágenes en cada ejecución (2m25s de arranque
-        # y los "toomanyrequests" de ghcr.io). Si no hay caché, se guardan
-        # al final del job (paso posterior automático de actions/cache).
+        # y los "toomanyrequests" de ghcr.io). Solo restaura (techdebt #873):
+        # la caché la crea cache-supabase.yml en `main`, que es la que leen
+        # todos los PR. Si no existe (versión de la CLI nueva, caché
+        # expulsada), se descargan las imágenes como siempre y este job no
+        # paga guardarlas.
         id: cache-imagenes
-        uses: actions/cache@v4
+        uses: actions/cache/restore@v4
         with:
           path: ~/supabase-imagenes.tar
           key: supabase-imagenes-${{ steps.version-supabase.outputs.version }}-${{ runner.os }}
@@ -282,10 +285,6 @@ jobs:
           done
           echo "::error::No se pudo levantar Supabase local tras 5 intentos."
           exit 1
-
-      - name: Guardar las imágenes de Supabase para la caché
-        if: steps.cache-imagenes.outputs.cache-hit != 'true'
-        run: docker save -o ~/supabase-imagenes.tar $(docker images --format '{{.Repository}}:{{.Tag}}' | grep 'supabase/')
 
       - name: Aplicar migraciones de node-pg-migrate
         # supabase start solo reproduce supabase/migrations/*.
