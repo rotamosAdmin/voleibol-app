@@ -472,18 +472,38 @@ darse por vencido; se mantiene el `docker login` porque no hace daño y
 podría ayudar en otros escenarios de cuota, pero no es la mitigación
 real de este error.
 
-### Caché de las imágenes (techdebt #865)
+### Caché de las imágenes (techdebt #865, #873)
 
 Para no descargarlas en cada ejecución (~2m25s de arranque, y con ello el
-throttling de arriba), el job de integración guarda las imágenes
-`supabase/*` con `actions/cache` (`docker save` → `~/supabase-imagenes.tar`) y
-las restaura con `docker load` antes de `supabase start`. La clave es
-`supabase-imagenes-<versión de npx supabase>-<SO>`: `npx supabase` usa la
-versión de `package.json`, no la de `supabase/setup-cli`. Al subir la CLI la
-clave cambia sola y se descargan las imágenes nuevas una vez. Tras una
-ejecución sin caché, la siguiente debe tardar ~1m menos en ese paso. Una
-caché creada en un PR solo la lee ese PR; `main` crea la suya tras el merge.
-`postgres-meta` se excluye también (`-x`): solo lo usa Studio.
+throttling de arriba), las imágenes `supabase/*` se guardan con
+`actions/cache` (`docker save` → `~/supabase-imagenes.tar`) y el job de
+integración las restaura con `docker load` antes de `supabase start`. La clave
+es `supabase-imagenes-<versión de npx supabase>-<SO>`: `npx supabase` usa la
+versión de `package.json`, no la de `supabase/setup-cli`. `postgres-meta` se
+excluye también (`-x`): solo lo usa Studio.
+
+**Quién la crea (#873).** Las cachés de Actions se aíslan por rama: una creada
+en un PR solo la lee ese PR, y la de `main` la leen todos. Con la #865 el propio
+job de integración la guardaba, pero en `main` ese job casi nunca corre
+(`decidir` salta la suite si el PR ya probó ese árbol), así que `main` no la
+creaba: cada PR descargaba todo y encima pagaba `docker save` y la subida
+(~1 min más, sin beneficio). Ahora:
+
+- `.github/workflows/cache-supabase.yml` la crea en `main`: al mergear cambios
+  en `package.json`, `package-lock.json` o el propio workflow, los lunes y
+  jueves (una caché sin leer 7 días se expulsa; los PR la renuevan al leerla) y
+  a mano (`workflow_dispatch`). Si la clave ya existe no hace nada.
+- El job de integración de `tests.yml` solo la **restaura**
+  (`actions/cache/restore`); nunca guarda. Si no existe (versión de la CLI
+  nueva y el workflow aún no ha corrido, o caché expulsada), descarga las
+  imágenes como siempre.
+
+Al subir la CLI de Supabase, la clave cambia: los PR descargan hasta que
+`cache-supabase.yml` corre en `main` (se lanza solo al mergear el cambio de
+`package.json`/`package-lock.json`). Las exclusiones (`-x`) y el reintento de
+"Levantar Supabase local" deben mantenerse iguales en ambos workflows: deben
+descargar el mismo conjunto de imágenes. Comprobación: en un PR, "Restaurar las
+imágenes de Supabase" debe terminar con `cache-hit: true`.
 
 ---
 
