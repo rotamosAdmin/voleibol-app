@@ -512,6 +512,15 @@ Y, desde la feature #847 (pruebas, accesibilidad y responsive de
 Pabellones): sin componentes nuevos — solo tests; las canchas iniciales del
 alta de `PanelPabellon` se llaman «Cancha única» / «Cancha 1» / «Cancha 2».
 
+Y, desde la feature #875 (asignaciones de árbitros, épica #871): sin
+componentes genéricos nuevos — `ModalArbitrosLiga` (`app/admin/ligas/`) y
+`FichaArbitro` + `ModalAsignarArbitro` (`app/admin/personas/arbitros/[id]/`);
+la pestaña «Árbitros» de `PersonasExplorer`, la prop `rolFijo` de
+`FormularioEntrenador` («Nuevo árbitro») y la prop `soloAsignados` de
+`PartidosLigaExplorer` (aviso «Sin partidos asignados»), y
+`EscudoPartidoLiga` (`components/ligas/`) — escudo de un equipo de un partido
+de liga en `FilaPartidoLiga` y `ModalResultadoPartidoLiga`.
+
 Y, desde la feature #450 (checklist de cierre del pabellón):
 `ChecklistCierreModal` y `AvisoCierresPendientes`
 (`components/pabellones/`) — la checklist que se pasa al cerrar la última

@@ -2691,8 +2691,9 @@ con permiso `gestionarDeportivo` (admin y director técnico; el entrenador no).
     de alta desde Personas (opción «Árbitro» de `FormularioEntrenador`, la ve
     también la secretaría) y cuya área propia es **`/arbitro`** (permiso
     `accederArbitro`; aterriza ahí tras el login). Sin acceso a Administración
-    ni a datos de personas: ve los partidos de **todas las ligas** en
-    temporadas abiertas con solo nombres de equipo. El permiso
+    ni a datos de personas: ve los partidos de las ligas en temporadas
+    abiertas con solo nombres de equipo — desde la #875, **solo los que tiene
+    asignados** (más abajo); antes veía todas las ligas. El permiso
     `introducirResultadosLiga` lo tienen el árbitro, el administrador y el
     director técnico; estos dos lo hacen desde la columna «Resultado» de la
     pestaña Jornadas de la edición.
@@ -2718,6 +2719,42 @@ con permiso `gestionarDeportivo` (admin y director técnico; el entrenador no).
       ausente» lo finaliza con 25-0, 25-0 (`setsDeIncomparecencia`);
       `ausente_id` guarda quién faltó. Reabrir un anulado («Reabrir partido»)
       falla si otro partido ya ocupa su cruce.
+  * **Asignaciones de árbitros** (feature #875, sub-issue 1/3 de la épica
+    #871; migración `1792500000000_875-arbitros-asignaciones`). Un árbitro
+    (persona con rol `arbitro`) arbitra una **edición de liga completa**
+    (cubre también las jornadas y partidos que se creen después), una
+    **jornada** o **partidos concretos** (`liga_arbitros_asignaciones`); un
+    partido puede tener varios árbitros y una edición uno solo. Cubre un
+    partido cualquier asignación de su edición, de su jornada o suya
+    (`cubrePartido`, `lib/ligas/arbitrosLiga.ts`).
+    * **Visibilidad:** `/arbitro` y sus Server Actions
+      (`app/arbitro/actions.ts`) solo ven y modifican partidos cubiertos por
+      una asignación del usuario (`SQL_PARTIDO_ASIGNADO_AL_USUARIO`, también
+      en servidor: un partido no asignado se rechaza). Sin asignaciones,
+      `EmptyState` «Sin partidos asignados». El administrador y el director
+      técnico (`gestionarDeportivo`) siguen sin restricción.
+    * **Quién asigna:** `gestionarDeportivo` (administrador y director
+      técnico), con las Server Actions de `app/admin/ligas/arbitrosActions.ts`.
+      Una temporada cerrada no admite cambios (se ven, no se tocan). Solo se
+      asigna a personas con rol `arbitro` y sin baja.
+    * **Escudos y lugar:** las filas de `/arbitro` y el detalle del partido
+      muestran el escudo del club de cada equipo (`localEscudoUrl`/
+      `visitanteEscudoUrl`: Identidad en un equipo propio, el del club de la
+      liga en uno externo; `Shield` sin él) y, en el detalle, el pabellón y la
+      cancha en líneas propias.
+    * **Desde Personas:** nueva pestaña **«Árbitros»** (`Whistle`, junto a
+      Entrenadores) con búsqueda, filtros Competición y Estado, columna de
+      asignaciones, «Nuevo árbitro» (`FormularioEntrenador` con `rolFijo`) y
+      ficha propia `/admin/personas/arbitros/[id]` (`FichaArbitro`: datos como
+      los del entrenador y «Competiciones que arbitra», con «Asignar» —
+      `ModalAsignarArbitro`: edición, jornada o partidos concretos — y quitar
+      cada asignación). La secretaría ve la ficha pero no asigna.
+    * **Desde la competición:** pestaña Jornadas de la edición — línea «Árbitros
+      de la edición», «Árbitros» en cada jornada y `Whistle` en cada partido,
+      con `ModalArbitrosLiga` (marca los directos y lista aparte, solo como
+      información, los que ya cubren por un nivel superior).
+    * Las asignaciones guardan datos de personas solo en el área de
+      administración: nunca salen en la API pública ni en la web pública.
   * **Clasificación** (feature #832, sub-issue 6/8 de la analysis #826;
     migración `1792190000000_832-liga-sorteos`). Cuarta pestaña de la edición,
     «Clasificación» (`BarChart3`, `?pestana=clasificacion`): la clasificación
@@ -2838,6 +2875,7 @@ con permiso `gestionarDeportivo` (admin y director técnico; el entrenador no).
 * `app/admin/ligas/` — `page.tsx`, `LigasExplorer`, `ModalLiga`, `ModalEdicionLiga`, `actions.ts`; y, desde la #829, `[ligaId]/[temporadaId]/page.tsx`, `EdicionLigaExplorer`, `ModalParticipanteLiga`, `ModalPabellonLiga`, `ModalQuitarLiga`; y, desde la #830, `ModalJornadaLiga` y `ListaJornadasLiga`.
 * `lib/ligas/generadorJornada.ts` y `jornadasLiga.ts` (generador y validación puros, #830) y `jornadasLigaDb.ts` (lecturas, propuesta, confirmación y borrado).
 * `app/arbitro/` (`layout.tsx`, `page.tsx`, `actions.ts`, `cuenta/`) y `components/ligas/` (`PartidosLigaExplorer`, `FilaPartidoLiga`, `ModalResultadoPartidoLiga`) — área del árbitro y resultados (#831); `lib/ligas/resultadoPartidoLiga.ts` (estados y marcador, puro) y `resultadosLigaDb.ts` (lecturas y escrituras).
+* `lib/ligas/arbitrosLiga.ts` (niveles y cobertura de una asignación, puro), `arbitrosLigaDb.ts` (lecturas, escrituras y el filtro SQL del árbitro), `app/admin/ligas/arbitrosActions.ts` y `ModalArbitrosLiga.tsx`, `app/admin/personas/arbitros/[id]/` (`FichaArbitro`, `ModalAsignarArbitro`) y la pestaña Árbitros de `PersonasExplorer` — asignaciones de árbitros (#875).
 * `app/admin/ligas/ClasificacionLiga.tsx` y `ModalSorteoLiga.tsx`, `lib/ligas/clasificacion.ts` (cálculo puro) y `clasificacionDb.ts` (lecturas y sorteo) — clasificación de la edición (#832).
 * `lib/ligas/apiPublica.ts`, `apiPublicaDb.ts` y `respuestaApiLiga.ts`, y `app/api/ligas/[liga]/[edicion]/` — API pública de la edición (#834).
 * `lib/ligas/reglasLiga.ts`, `participantesLiga.ts` y `pabellonesLiga.ts` (validación pura) y `lib/ligas/ligasDeClub.ts` y `edicionLiga.ts` (consultas y escrituras).

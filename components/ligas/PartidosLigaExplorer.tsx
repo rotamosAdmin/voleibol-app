@@ -37,9 +37,19 @@ function coincide(p: PartidoLigaVista, filtros: Record<string, string>): boolean
  * estado; «Por jugar» al entrar), la lista de filas por fecha ascendente y,
  * al abrir una, el modal para llevar el partido y anotar sus sets. Sin
  * clasificación ni datos de personas. `puedeAnular` (organizador: admin y
- * director técnico) añade «No presentado» al modal.
+ * director técnico) añade «No presentado» al modal. `soloAsignados` (feature
+ * #875: un árbitro solo ve lo que tiene asignado) cambia el aviso de la lista
+ * vacía.
  */
-export default function PartidosLigaExplorer({ partidos, puedeAnular }: { partidos: PartidoLigaVista[]; puedeAnular: boolean }) {
+export default function PartidosLigaExplorer({
+  partidos,
+  puedeAnular,
+  soloAsignados = false,
+}: {
+  partidos: PartidoLigaVista[]
+  puedeAnular: boolean
+  soloAsignados?: boolean
+}) {
   const [filtros, setFiltros] = useState<Record<string, string>>({ liga: TODOS, jornada: TODOS, estado: POR_JUGAR })
   const [abiertoId, setAbiertoId] = useState<string | null>(null)
   const [filasVisibles, setFilasVisibles] = useState(FILAS_POR_TANDA)
@@ -96,8 +106,12 @@ export default function PartidosLigaExplorer({ partidos, puedeAnular }: { partid
           <EmptyState
             compacta
             icono={<VolleyballIcon size={32} className="text-club" />}
-            titulo="Sin partidos de liga"
-            descripcion="Todavía no hay jornadas programadas en ninguna liga."
+            titulo={soloAsignados ? 'Sin partidos asignados' : 'Sin partidos de liga'}
+            descripcion={
+              soloAsignados
+                ? 'Todavía no tienes partidos asignados. Cuando el organizador te asigne una liga, una jornada o partidos, aparecerán aquí.'
+                : 'Todavía no hay jornadas programadas en ninguna liga.'
+            }
           />
         ) : visibles.length === 0 ? (
           <EmptyState

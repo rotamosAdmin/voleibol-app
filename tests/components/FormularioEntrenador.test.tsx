@@ -147,6 +147,27 @@ describe('FormularioEntrenador', () => {
     expect(screen.queryByRole('button', { name: 'Material' })).not.toBeInTheDocument()
   })
 
+  // Feature #875: «Nuevo árbitro» de la pestaña Árbitros no elige el rol.
+  it('con rolFijo "arbitro" no ofrece el selector de rol e invita siempre como árbitro', async () => {
+    const usuario = userEvent.setup()
+    vi.mocked(fetch).mockResolvedValueOnce({ ok: true, json: async () => ({ ok: true, username: 'ana.ruilop' }) } as Response)
+    render(<FormularioEntrenador rolFijo="arbitro" />)
+
+    expect(screen.queryByText('Rol')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Entrenador' })).not.toBeInTheDocument()
+
+    await rellenarNombre(usuario)
+    await usuario.type(screen.getByLabelText('Email'), 'ana.ruiz@email.com')
+    await usuario.click(screen.getByRole('button', { name: /Invitar árbitro\/a/ }))
+
+    await waitFor(() =>
+      expect(fetch).toHaveBeenCalledWith(
+        '/api/entrenadores',
+        expect.objectContaining({ body: expect.stringContaining('"rol":"arbitro"') })
+      )
+    )
+  })
+
   it('si la API devuelve error, lo muestra y no refresca', async () => {
     const usuario = userEvent.setup()
     vi.mocked(fetch).mockResolvedValueOnce({

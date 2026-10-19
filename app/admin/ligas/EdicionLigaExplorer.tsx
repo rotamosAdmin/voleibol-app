@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { BarChart3, CalendarDays, ChevronLeft, MapPin, Pencil, Plus, Trash2, Users } from 'lucide-react'
+import { BarChart3, CalendarDays, ChevronLeft, MapPin, Pencil, Plus, Trash2, Users, Whistle } from 'lucide-react'
 import DataTable, { type DataTableColumna } from '@/components/ui/DataTable'
 import EmptyState from '@/components/ui/EmptyState'
 import PageHeader from '@/components/ui/PageHeader'
@@ -23,10 +23,12 @@ import type { AvisoConflicto, JornadaVista, PartidoJornadaVista } from '@/lib/li
 import { eliminarClubDeLiga, eliminarJornadaLiga, eliminarPartidoDeLiga, quitarPabellonDeLiga, quitarParticipanteLiga } from './actions'
 import ModalResultadoPartidoLiga from '@/components/ligas/ModalResultadoPartidoLiga'
 import type { PartidoLigaVista } from '@/lib/ligas/resultadosLigaDb'
+import type { ArbitroOpcion, AsignacionEdicion } from '@/lib/ligas/arbitrosLigaDb'
 import ClasificacionLiga from './ClasificacionLiga'
 import ClubsParticipantesLiga from './ClubsParticipantesLiga'
 import ModalClubLiga from './ModalClubLiga'
 import ListaJornadasLiga from './ListaJornadasLiga'
+import ModalArbitrosLiga from './ModalArbitrosLiga'
 import ModalJornadaLiga from './ModalJornadaLiga'
 import ModalPabellonLiga from './ModalPabellonLiga'
 import ModalParticipanteLiga from './ModalParticipanteLiga'
@@ -46,6 +48,9 @@ type Abierto =
   | { tipo: 'quitar-pabellon'; pabellon: PabellonLiga }
   | { tipo: 'jornada' }
   | { tipo: 'eliminar-jornada'; jornada: JornadaVista }
+  | { tipo: 'arbitros-edicion' }
+  | { tipo: 'arbitros-jornada'; jornada: JornadaVista }
+  | { tipo: 'arbitros-partido'; partido: PartidoJornadaVista; jornada: JornadaVista }
 
 const BOTON_FILA = 'rounded-lg p-1.5 hover:bg-marfil'
 
@@ -69,6 +74,8 @@ export default function EdicionLigaExplorer({
   yaCruzados,
   duracionPartidoMin,
   clasificacion,
+  arbitros,
+  asignaciones,
 }: {
   edicion: CabeceraEdicion
   pestana: PestanaEdicion
@@ -85,6 +92,9 @@ export default function EdicionLigaExplorer({
   duracionPartidoMin: number
   /** Clasificación provisional de la edición (feature #832). */
   clasificacion: ClasificacionEdicion
+  /** Árbitros dados de alta y los de esta edición (feature #875). */
+  arbitros: ArbitroOpcion[]
+  asignaciones: AsignacionEdicion[]
 }) {
   const router = useRouter()
   const [abierto, setAbierto] = useState<Abierto | null>(null)
@@ -195,7 +205,20 @@ export default function EdicionLigaExplorer({
       ) : pestana === 'clasificacion' ? (
         <ClasificacionLiga edicionId={edicion.id} clasificacion={clasificacion} soloConsulta={edicion.cerrada} onGuardado={alGuardar} />
       ) : pestana === 'jornadas' ? (
-        jornadas.length === 0 ? (
+        <>
+        <p className="flex items-center gap-1.5 font-body text-sm text-text-secondary">
+          <Whistle size={16} className="shrink-0" aria-hidden="true" />
+          {asignaciones
+            .filter((a) => a.nivel === 'edicion')
+            .map((a) => a.nombre)
+            .join(', ') || 'Sin árbitros de toda la edición'}
+          {!edicion.cerrada && (
+            <button type="button" onClick={() => abrir({ tipo: 'arbitros-edicion' })} className="ml-1 font-medium text-club hover:underline">
+              Árbitros de la edición
+            </button>
+          )}
+        </p>
+        {jornadas.length === 0 ? (
           <EmptyState
             icono={<CalendarDays size={48} strokeWidth={1.75} className="text-club" />}
             titulo="Sin jornadas"
@@ -207,8 +230,9 @@ export default function EdicionLigaExplorer({
             primario={edicion.cerrada || !puedeCrearJornada ? undefined : { label: 'Añadir jornada', icono: <Plus size={16} aria-hidden="true" />, onClick: () => abrir(altaAbierta) }}
           />
         ) : (
-          <ListaJornadasLiga jornadas={jornadas} partidosLiga={partidosLiga} soloConsulta={edicion.cerrada} onResultado={setResultadoId} onEliminar={(jornada) => abrir({ tipo: 'eliminar-jornada', jornada })} onEliminarPartido={(partido) => abrir({ tipo: 'borrar-partido', partido })} />
-        )
+          <ListaJornadasLiga jornadas={jornadas} partidosLiga={partidosLiga} soloConsulta={edicion.cerrada} onResultado={setResultadoId} onEliminar={(jornada) => abrir({ tipo: 'eliminar-jornada', jornada })} onEliminarPartido={(partido) => abrir({ tipo: 'borrar-partido', partido })} asignaciones={asignaciones} onArbitrosJornada={(jornada) => abrir({ tipo: 'arbitros-jornada', jornada })} onArbitrosPartido={(partido, jornada) => abrir({ tipo: 'arbitros-partido', partido, jornada })} />
+        )}
+        </>
       ) : pabellones.length === 0 ? (
         <EmptyState
           icono={<MapPin size={48} strokeWidth={1.75} className="text-club" />}
@@ -318,6 +342,44 @@ export default function EdicionLigaExplorer({
           pregunta={`¿Quitar «${abierto.pabellon.nombre}» de la liga?${abierto.pabellon.delClub ? ' El pabellón del club no se borra.' : ''}`}
           quitar={() => quitarPabellonDeLiga(abierto.pabellon.id)}
           onQuitado={alGuardar}
+          onCerrar={() => setAbierto(null)}
+        />
+      )}
+      {abierto?.tipo === 'arbitros-edicion' && (
+        <ModalArbitrosLiga
+          titulo="Árbitros de la edición"
+          nivel="edicion"
+          objetivoId={edicion.id}
+          arbitros={arbitros}
+          seleccionados={asignaciones.filter((a) => a.nivel === 'edicion').map((a) => a.personaId)}
+          heredados={[]}
+          onGuardado={alGuardar}
+          onCerrar={() => setAbierto(null)}
+        />
+      )}
+      {abierto?.tipo === 'arbitros-jornada' && (
+        <ModalArbitrosLiga
+          titulo={`Árbitros de la jornada ${abierto.jornada.numero}`}
+          nivel="jornada"
+          objetivoId={abierto.jornada.id}
+          arbitros={arbitros}
+          seleccionados={asignaciones.filter((a) => a.jornadaId === abierto.jornada.id).map((a) => a.personaId)}
+          heredados={asignaciones.filter((a) => a.nivel === 'edicion').map((a) => ({ nombre: a.nombre, desde: 'Edición completa' }))}
+          onGuardado={alGuardar}
+          onCerrar={() => setAbierto(null)}
+        />
+      )}
+      {abierto?.tipo === 'arbitros-partido' && (
+        <ModalArbitrosLiga
+          titulo={`Árbitros: ${abierto.partido.localNombre} - ${abierto.partido.visitanteNombre}`}
+          nivel="partido"
+          objetivoId={abierto.partido.id}
+          arbitros={arbitros}
+          seleccionados={asignaciones.filter((a) => a.partidoId === abierto.partido.id).map((a) => a.personaId)}
+          heredados={asignaciones
+            .filter((a) => a.nivel === 'edicion' || a.jornadaId === abierto.jornada.id)
+            .map((a) => ({ nombre: a.nombre, desde: a.nivel === 'edicion' ? 'Edición completa' : `Jornada ${abierto.jornada.numero}` }))}
+          onGuardado={alGuardar}
           onCerrar={() => setAbierto(null)}
         />
       )}

@@ -10,6 +10,7 @@ import {
   obtenerPabellonesLiga,
   obtenerParticipantes,
 } from '@/lib/ligas/edicionLiga'
+import { obtenerArbitros, obtenerAsignacionesEdicion } from '@/lib/ligas/arbitrosLigaDb'
 import { obtenerClasificacionEdicion } from '@/lib/ligas/clasificacionDb'
 import { obtenerCrucesPrevios, obtenerDuracionPartidoEdicion, obtenerJornadas } from '@/lib/ligas/jornadasLigaDb'
 import { obtenerPartidosLiga } from '@/lib/ligas/resultadosLigaDb'
@@ -52,6 +53,8 @@ export default async function PaginaEdicionLiga({
       yaCruzados: await obtenerCrucesPrevios(client, edicion.id),
       duracionPartidoMin: await obtenerDuracionPartidoEdicion(client, edicion.id),
       clasificacion: await obtenerClasificacionEdicion(client, edicion.id),
+      arbitros: await obtenerArbitros(client),
+      asignaciones: await obtenerAsignacionesEdicion(client, edicion.id),
     }
   }, usuarioId)
   if (!datos) notFound()

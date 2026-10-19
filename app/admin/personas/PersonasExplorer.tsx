@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { User, Users, Home, Pencil, Trash2, RotateCcw, Phone, TriangleAlert } from 'lucide-react'
+import { User, Users, Home, Pencil, Trash2, RotateCcw, Phone, TriangleAlert, Whistle } from 'lucide-react'
 import AdminPageHeader from '@/components/ui/AdminPageHeader'
 import SegmentTabs from '@/components/ui/SegmentTabs'
 import FilterBar from '@/components/ui/FilterBar'
@@ -65,6 +65,30 @@ export type Deportista = {
   temporadas: string[]
 }
 
+/**
+ * Árbitro (feature #875): persona con cuenta y rol `arbitro`; `id` es el de su
+ * cuenta, como el entrenador. `competiciones` son las ediciones de liga que
+ * tiene asignadas («Liga · Temporada») y `asignaciones` su número.
+ */
+export type Arbitro = {
+  id: string
+  persona_id: string
+  nombre: string
+  telefono: string | null
+  email_contacto: string | null
+  direccion: string | null
+  email: string | null
+  username: string | null
+  activo: boolean
+  ultimo_login_en: string | null
+  /** Baja lógica (feature #585). */
+  fecha_baja: string | null
+  /** Feature #646: la llave envía el enlace (true) o genera una contraseña temporal (false). */
+  tiene_email_recuperacion?: boolean
+  asignaciones: number
+  competiciones: string[]
+}
+
 type TutorFamilia = {
   nombre: string
   telefono: string | null
@@ -88,7 +112,7 @@ export type Familia = {
 // Familia queda fuera de esta unión (issue #303): ya no es una fila por
 // persona con email/estado propios, sino una unidad con varios tutores — se
 // gestiona con sus propias funciones de filtrado/columnas/acciones más abajo.
-type Persona = Entrenador | Deportista
+type Persona = Entrenador | Deportista | Arbitro
 
 /** Cuenta de la persona: el id de un entrenador ya es el de su cuenta. */
 function usuarioIdDe(persona: Persona): string | null {
@@ -109,6 +133,7 @@ function estadoFiltro(persona: Persona): 'activo' | 'inactivo' | 'baja' {
 
 type PersonasExplorerProps = {
   entrenadoresIniciales: Entrenador[]
+  arbitrosIniciales?: Arbitro[]
   deportistasIniciales: Deportista[]
   familiasIniciales: Familia[]
   deportistasDisponibles: { id: string; nombre: string }[]
@@ -120,9 +145,14 @@ type PersonasExplorerProps = {
   error: string | null
 }
 
-type Pestana = 'entrenadores' | 'deportistas' | 'familias'
+type Pestana = 'entrenadores' | 'arbitros' | 'deportistas' | 'familias'
 
 const TODOS = 'todos'
+
+/** «1 asignación», «3 asignaciones». */
+function textoAsignaciones(n: number): string {
+  return `${n} ${n === 1 ? 'asignación' : 'asignaciones'}`
+}
 
 function iniciales(nombre: string) {
   return nombre.split(' ').map((p) => p[0]).slice(0, 2).join('').toUpperCase()
@@ -153,6 +183,7 @@ function opcionesDe(valores: (string | null)[], etiquetaTodos: string) {
 
 export default function PersonasExplorer({
   entrenadoresIniciales,
+  arbitrosIniciales = [],
   deportistasIniciales,
   familiasIniciales,
   deportistasDisponibles,
@@ -164,7 +195,7 @@ export default function PersonasExplorer({
   const router = useRouter()
   const [pestana, setPestana] = useState<Pestana>('entrenadores')
   const [busqueda, setBusqueda] = useState('')
-  const [filtros, setFiltros] = useState<Record<string, string>>({ equipo: TODOS, temporada: TODOS, estado: TODOS, categoria: TODOS })
+  const [filtros, setFiltros] = useState<Record<string, string>>({ equipo: TODOS, temporada: TODOS, estado: TODOS, categoria: TODOS, competicion: TODOS })
   const [modalAltaAbierto, setModalAltaAbierto] = useState(false)
   const [altaCompletada, setAltaCompletada] = useState<AltaCompletada | null>(null)
   const [procesandoId, setProcesandoId] = useState<string | null>(null)
@@ -172,7 +203,7 @@ export default function PersonasExplorer({
   function cambiarPestana(id: string) {
     setPestana(id as Pestana)
     setBusqueda('')
-    setFiltros({ equipo: TODOS, temporada: TODOS, estado: TODOS, categoria: TODOS })
+    setFiltros({ equipo: TODOS, temporada: TODOS, estado: TODOS, categoria: TODOS, competicion: TODOS })
   }
 
   const entrenadoresFiltrados = useMemo(
@@ -185,6 +216,17 @@ export default function PersonasExplorer({
           (filtros.estado === TODOS || filtros.estado === estadoFiltro(e))
       ),
     [entrenadoresIniciales, busqueda, filtros]
+  )
+
+  const arbitrosFiltrados = useMemo(
+    () =>
+      arbitrosIniciales.filter(
+        (a) =>
+          coincideBusqueda(a.nombre, a.email, a.username, busqueda) &&
+          (filtros.competicion === TODOS || a.competiciones.includes(filtros.competicion)) &&
+          (filtros.estado === TODOS || filtros.estado === estadoFiltro(a))
+      ),
+    [arbitrosIniciales, busqueda, filtros]
   )
 
   const deportistasFiltrados = useMemo(
@@ -233,6 +275,7 @@ export default function PersonasExplorer({
             // de editar en un modal sobre la lista; los campos solo se
             // editan ya desde la ficha.
             if (pestana === 'entrenadores') router.push(`/admin/personas/entrenadores/${persona.id}`)
+            else if (pestana === 'arbitros') router.push(`/admin/personas/arbitros/${persona.id}`)
             else router.push(`/admin/personas/deportistas/${persona.id}`)
           }}
           className="rounded-lg p-1.5 text-text-secondary hover:bg-marfil hover:text-ink"
@@ -370,8 +413,8 @@ export default function PersonasExplorer({
     )
   }
 
-  function tarjetaMovil(persona: Persona, subtitulo: string, etiquetaEquipos: string, incidencias: number | null, href?: string) {
-    const datos: DataCardDato[] = [{ icono: <Users size={16} />, etiqueta: 'Equipos', valor: etiquetaEquipos }]
+  function tarjetaMovil(persona: Persona, subtitulo: string, etiquetaEquipos: string, incidencias: number | null, href?: string, etiquetaDato = 'Equipos') {
+    const datos: DataCardDato[] = [{ icono: <Users size={16} />, etiqueta: etiquetaDato, valor: etiquetaEquipos }]
     if (persona.telefono) datos.push({ icono: <Phone size={16} />, etiqueta: 'Teléfono', valor: persona.telefono })
     if (incidencias !== null) {
       datos.push({
@@ -410,6 +453,20 @@ export default function PersonasExplorer({
     { id: 'incidencias', etiqueta: 'Incidencias', ordenable: true, valorOrden: (e) => e.incidencias, render: (e) => <StatusBadge label={String(e.incidencias)} tono={e.incidencias > 0 ? 'error' : 'neutral'} /> },
   ]
 
+  const columnasArbitros: DataTableColumna<Arbitro>[] = [
+    { id: 'nombre', etiqueta: 'Nombre', ordenable: true, valorOrden: (a) => a.nombre, render: (a) => celdaNombre(a, a.competiciones.join(', ')) },
+    {
+      id: 'asignaciones',
+      etiqueta: 'Asignaciones',
+      ordenable: true,
+      valorOrden: (a) => a.asignaciones,
+      render: (a) => (a.asignaciones === 0 ? <span className="text-text-secondary">Sin asignaciones</span> : textoAsignaciones(a.asignaciones)),
+    },
+    { id: 'telefono', etiqueta: 'Teléfono', ordenable: true, valorOrden: (a) => a.telefono ?? '', render: (a) => a.telefono ?? '—' },
+    { id: 'estado', etiqueta: 'Estado', ordenable: true, valorOrden: (a) => etiquetaEstado(a).label, render: (a) => <StatusBadge {...etiquetaEstado(a)} /> },
+    { id: 'actividad', etiqueta: 'Última actividad', ordenable: true, valorOrden: (a) => a.ultimo_login_en ?? '', render: (a) => formatoFecha(a.ultimo_login_en) },
+  ]
+
   const columnasDeportistas: DataTableColumna<Deportista>[] = [
     { id: 'nombre', etiqueta: 'Nombre', ordenable: true, valorOrden: (d) => d.nombre, render: (d) => celdaNombre(d, d.equipos.join(', ')) },
     { id: 'equipo', etiqueta: 'Equipo', ordenable: true, valorOrden: (d) => d.equipos.join(', '), render: (d) => d.equipos.join(', ') || '—' },
@@ -441,6 +498,17 @@ export default function PersonasExplorer({
         { id: 'estado', etiqueta: 'Estado', opciones: ESTADO_OPCIONES_PERSONAS },
       ],
       formulario: <FormularioEntrenador puedeAltaAdministracion={puedeAltaAdministracion} />,
+    },
+    arbitros: {
+      botonLabel: 'Nuevo árbitro',
+      buscarPlaceholder: 'Buscar árbitro…',
+      filas: arbitrosFiltrados,
+      columnas: columnasArbitros,
+      filtros: [
+        { id: 'competicion', etiqueta: 'Competición', opciones: opcionesDe(arbitrosIniciales.flatMap((a) => a.competiciones), 'Todas') },
+        { id: 'estado', etiqueta: 'Estado', opciones: ESTADO_OPCIONES_PERSONAS },
+      ],
+      formulario: <FormularioEntrenador rolFijo="arbitro" />,
     },
     deportistas: {
       botonLabel: 'Nuevo deportista',
@@ -500,6 +568,7 @@ export default function PersonasExplorer({
         onCambiar={cambiarPestana}
         opciones={[
           { id: 'entrenadores', etiqueta: 'Entrenadores', icono: <User size={18} /> },
+          { id: 'arbitros', etiqueta: 'Árbitros', icono: <Whistle size={18} /> },
           { id: 'deportistas', etiqueta: 'Deportistas', icono: <Users size={18} /> },
           { id: 'familias', etiqueta: 'Familias', icono: <Home size={18} /> },
         ]}
@@ -531,6 +600,26 @@ export default function PersonasExplorer({
             )
           }
           estadoVacio={<p className="text-sm font-body text-text-secondary">No hay entrenadores que coincidan con la búsqueda o los filtros.</p>}
+        />
+      )}
+      {!error && pestana === 'arbitros' && (
+        <DataTable
+          columnas={columnasArbitros}
+          filas={arbitrosFiltrados}
+          claveFila={(a) => a.id}
+          accionesPorFila={accionesFila}
+          filaHref={(a) => `/admin/personas/arbitros/${a.id}`}
+          renderMobile={(a) =>
+            tarjetaMovil(
+              a,
+              a.competiciones.join(', '),
+              a.asignaciones === 0 ? 'Sin asignaciones' : textoAsignaciones(a.asignaciones),
+              null,
+              `/admin/personas/arbitros/${a.id}`,
+              'Arbitra'
+            )
+          }
+          estadoVacio={<p className="text-sm font-body text-text-secondary">No hay árbitros que coincidan con la búsqueda o los filtros.</p>}
         />
       )}
       {!error && pestana === 'deportistas' && (

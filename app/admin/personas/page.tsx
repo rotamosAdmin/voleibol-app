@@ -3,7 +3,7 @@ import { comprobarPermiso, exigirPermiso, puede } from '@/lib/auth/permisos'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 import { nombreAgregadoFamilia } from '@/lib/familia/nombreFamilia'
 import { personasConEmailDeRecuperacion } from '@/lib/auth/recuperacion'
-import PersonasExplorer, { type Entrenador, type Deportista, type Familia } from './PersonasExplorer'
+import PersonasExplorer, { type Arbitro, type Entrenador, type Deportista, type Familia } from './PersonasExplorer'
 
 export default async function PaginaPersonas() {
   const identidad = await exigirPermiso('gestionarPersonas')
@@ -12,7 +12,7 @@ export default async function PaginaPersonas() {
   const datos = usuarioId
     ? await conTransaccion(async (client) => {
         if (!(await comprobarPermiso(client, 'gestionarPersonas'))) {
-          return { entrenadores: [] as Entrenador[], deportistas: [] as Deportista[], familias: [] as Familia[], error: { message: 'No tienes permiso para ver esto' } }
+          return { entrenadores: [] as Entrenador[], arbitros: [] as Arbitro[], deportistas: [] as Deportista[], familias: [] as Familia[], error: { message: 'No tienes permiso para ver esto' } }
         }
 
         const { rows: entrenadores } = await client.query<Entrenador>(
@@ -34,6 +34,27 @@ export default async function PaginaPersonas() {
              left join lateral (
                select count(*) as total from incidencias i where i.reportado_por = u.id
              ) inc on true
+            order by p.nombre`
+        )
+
+        // Árbitros (feature #875): con las ediciones de liga que tienen asignadas.
+        const { rows: arbitros } = await client.query<Arbitro>(
+          `select u.id, p.id as persona_id, p.nombre, p.telefono, p.email as email_contacto, p.direccion,
+                  u.email, u.username, u.activo, u.ultimo_login_en, p.fecha_baja,
+                  coalesce(asg.total, 0)::int as asignaciones,
+                  coalesce(asg.competiciones, '{}') as competiciones
+             from usuarios u
+             join personas p on p.id = u.persona_id
+             join persona_roles pr on pr.persona_id = p.id and pr.rol = 'arbitro'
+             left join lateral (
+               select count(*) as total,
+                      array_agg(distinct (pc.nombre || ' · ' || t.nombre)) as competiciones
+                 from liga_arbitros_asignaciones a
+                 join liga_ediciones e on e.id = a.edicion_id
+                 join proveedores_competicion pc on pc.id = e.proveedor_id
+                 join temporadas t on t.id = e.temporada_id
+                where a.persona_id = p.id
+             ) asg on true
             order by p.nombre`
         )
 
@@ -63,9 +84,11 @@ export default async function PaginaPersonas() {
         // contraseña temporal.
         const conEmail = await personasConEmailDeRecuperacion(client, [
           ...entrenadores.map((e) => e.persona_id),
+          ...arbitros.map((a) => a.persona_id),
           ...deportistas.map((d) => d.id),
         ])
         for (const e of entrenadores) e.tiene_email_recuperacion = conEmail.has(e.persona_id)
+        for (const a of arbitros) a.tiene_email_recuperacion = conEmail.has(a.persona_id)
         for (const d of deportistas) d.tiene_email_recuperacion = conEmail.has(d.id)
 
         // Agrupado por unidad familiar, no una fila por tutor (issue #303) —
@@ -168,10 +191,11 @@ export default async function PaginaPersonas() {
             order by p.nombre`
         )
 
-        return { entrenadores, deportistas, familias, deportistasDisponibles, personasVinculables, error: null as { message: string } | null }
+        return { entrenadores, arbitros, deportistas, familias, deportistasDisponibles, personasVinculables, error: null as { message: string } | null }
       }, usuarioId)
     : {
         entrenadores: [] as Entrenador[],
+        arbitros: [] as Arbitro[],
         deportistas: [] as Deportista[],
         familias: [] as Familia[],
         deportistasDisponibles: [] as { id: string; nombre: string }[],
@@ -182,6 +206,7 @@ export default async function PaginaPersonas() {
   return (
     <PersonasExplorer
       entrenadoresIniciales={datos.entrenadores}
+      arbitrosIniciales={datos.arbitros}
       deportistasIniciales={datos.deportistas}
       familiasIniciales={datos.familias}
       deportistasDisponibles={datos.deportistasDisponibles ?? []}

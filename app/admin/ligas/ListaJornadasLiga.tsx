@@ -1,8 +1,10 @@
 'use client'
 
-import { Trash2 } from 'lucide-react'
+import { Trash2, Whistle } from 'lucide-react'
 import DataTable, { type DataTableColumna } from '@/components/ui/DataTable'
 import StatusBadge from '@/components/ui/StatusBadge'
+import { arbitrosDelPartido } from '@/lib/ligas/arbitrosLiga'
+import type { AsignacionEdicion } from '@/lib/ligas/arbitrosLigaDb'
 import { ETIQUETA_ESTADO_PARTIDO_LIGA, TONO_ESTADO_PARTIDO_LIGA } from '@/lib/ligas/resultadoPartidoLiga'
 import type { PartidoLigaVista } from '@/lib/ligas/resultadosLigaDb'
 import type { JornadaVista, PartidoJornadaVista } from '@/lib/ligas/jornadasLigaDb'
@@ -16,7 +18,8 @@ function fechaLarga(fechaISO: string): string {
 /**
  * Jornadas de una edición (feature #830): una caja por jornada, con su título
  * en Oswald y sus datos, y una `DataTable` de sus partidos. Misma composición
- * que las ediciones de cada liga en `LigasExplorer`.
+ * que las ediciones de cada liga en `LigasExplorer`. Desde la #875 muestra los
+ * árbitros de cada jornada y partido, con `Whistle` para asignarlos.
  */
 export default function ListaJornadasLiga({
   jornadas,
@@ -25,6 +28,9 @@ export default function ListaJornadasLiga({
   onResultado,
   onEliminar,
   onEliminarPartido,
+  asignaciones,
+  onArbitrosJornada,
+  onArbitrosPartido,
 }: {
   jornadas: JornadaVista[]
   partidosLiga: PartidoLigaVista[]
@@ -34,6 +40,10 @@ export default function ListaJornadasLiga({
   onEliminar: (jornada: JornadaVista) => void
   /** Borra un partido pendiente (feature #851). */
   onEliminarPartido: (partido: PartidoJornadaVista) => void
+  /** Árbitros de la edición, con su nivel (feature #875). */
+  asignaciones: AsignacionEdicion[]
+  onArbitrosJornada: (jornada: JornadaVista) => void
+  onArbitrosPartido: (partido: PartidoJornadaVista, jornada: JornadaVista) => void
 }) {
   return (
     <div className="flex flex-col gap-6">
@@ -43,6 +53,29 @@ export default function ListaJornadasLiga({
           { id: 'cancha', etiqueta: 'Cancha', render: (p) => <span className="text-text-secondary">{jornada.canchas[p.cancha - 1] ?? `Cancha ${p.cancha}`}</span> },
           { id: 'local', etiqueta: 'Local', render: (p) => <span className="text-ink">{p.localNombre}</span> },
           { id: 'visitante', etiqueta: 'Visitante', render: (p) => <span className="text-ink">{p.visitanteNombre}</span> },
+          {
+            id: 'arbitros',
+            etiqueta: 'Árbitros',
+            render: (p) => {
+              const nombres = arbitrosDelPartido(asignaciones, { id: p.id, jornadaId: jornada.id }).map((a) => a.nombre)
+              return (
+                <span className="flex items-center gap-2">
+                  <span className="text-text-secondary">{nombres.join(', ') || '—'}</span>
+                  {!soloConsulta && (
+                    <button
+                      type="button"
+                      onClick={() => onArbitrosPartido(p, jornada)}
+                      className="rounded-lg p-1.5 text-text-secondary hover:bg-marfil hover:text-ink"
+                      aria-label={`Árbitros del partido ${p.localNombre} - ${p.visitanteNombre}`}
+                      title="Árbitros del partido"
+                    >
+                      <Whistle size={16} />
+                    </button>
+                  )}
+                </span>
+              )
+            },
+          },
           {
             id: 'estado',
             etiqueta: 'Estado',
@@ -86,6 +119,18 @@ export default function ListaJornadasLiga({
                 <p className="font-body text-sm capitalize text-text-secondary">{fechaLarga(jornada.fecha)}</p>
                 <p className="font-body text-sm text-text-secondary">
                   {jornada.pabellonNombre} · {jornada.horaInicio} · {jornada.duracionMin} min · {jornada.partidosPorEquipo} partidos por equipo
+                </p>
+                <p className="flex items-center gap-1.5 font-body text-sm text-text-secondary">
+                  <Whistle size={16} className="shrink-0" aria-hidden="true" />
+                  {asignaciones
+                    .filter((a) => a.nivel === 'jornada' && a.jornadaId === jornada.id)
+                    .map((a) => a.nombre)
+                    .join(', ') || 'Sin árbitros propios de la jornada'}
+                  {!soloConsulta && (
+                    <button type="button" onClick={() => onArbitrosJornada(jornada)} className="ml-1 font-medium text-club hover:underline">
+                      Árbitros
+                    </button>
+                  )}
                 </p>
               </div>
               {!soloConsulta && (

@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import PersonasExplorer, { type Entrenador, type Deportista, type Familia } from '@/app/admin/personas/PersonasExplorer'
+import PersonasExplorer, { type Arbitro, type Entrenador, type Deportista, type Familia } from '@/app/admin/personas/PersonasExplorer'
 import {
   actualizarDatosPersona,
   alternarActivoPersona,
@@ -118,6 +118,39 @@ const DEPORTISTAS: Deportista[] = [
   },
 ]
 
+const ARBITROS: Arbitro[] = [
+  {
+    id: 'arb-1',
+    persona_id: 'per-arb-1',
+    nombre: 'Ana Árbitra',
+    telefono: '600555444',
+    email_contacto: null,
+    direccion: null,
+    email: 'ana@test.local',
+    username: null,
+    activo: true,
+    ultimo_login_en: null,
+    fecha_baja: null,
+    asignaciones: 2,
+    competiciones: ['Liga Adultos · 2033-34'],
+  },
+  {
+    id: 'arb-2',
+    persona_id: 'per-arb-2',
+    nombre: 'Beto Referee',
+    telefono: null,
+    email_contacto: null,
+    direccion: null,
+    email: 'beto@test.local',
+    username: null,
+    activo: true,
+    ultimo_login_en: null,
+    fecha_baja: null,
+    asignaciones: 0,
+    competiciones: [],
+  },
+]
+
 const TUTOR_PRINCIPAL = {
   nombre: 'Marta García',
   telefono: '600999888',
@@ -140,11 +173,12 @@ const FAMILIAS: Familia[] = [
 ]
 
 function renderExplorer(
-  overrides: { entrenadoresIniciales?: Entrenador[]; familiasIniciales?: Familia[]; deportistasIniciales?: Deportista[]; puedeImportarDeportistas?: boolean } = {}
+  overrides: { entrenadoresIniciales?: Entrenador[]; arbitrosIniciales?: Arbitro[]; familiasIniciales?: Familia[]; deportistasIniciales?: Deportista[]; puedeImportarDeportistas?: boolean } = {}
 ) {
   return render(
     <PersonasExplorer
       entrenadoresIniciales={overrides.entrenadoresIniciales ?? ENTRENADORES}
+      arbitrosIniciales={overrides.arbitrosIniciales ?? ARBITROS}
       deportistasIniciales={overrides.deportistasIniciales ?? DEPORTISTAS}
       familiasIniciales={overrides.familiasIniciales ?? FAMILIAS}
       deportistasDisponibles={[]}
@@ -202,6 +236,33 @@ describe('PersonasExplorer — pestañas', () => {
     await usuario.click(screen.getByRole('button', { name: /Deportistas/ }))
 
     expect(screen.queryByRole('button', { name: 'Importar CSV' })).not.toBeInTheDocument()
+  })
+
+  it('cambia a Árbitros, con sus asignaciones, y su ficha y alta propias (feature #875)', async () => {
+    const usuario = userEvent.setup()
+    renderExplorer()
+
+    await usuario.click(screen.getByRole('button', { name: /Árbitros/ }))
+
+    expect(tabla().getByText('Ana Árbitra')).toBeInTheDocument()
+    expect(tabla().getByText('2 asignaciones')).toBeInTheDocument()
+    expect(tabla().getByText('Sin asignaciones')).toBeInTheDocument()
+    expect(tabla().queryByText('Roberto García')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Nuevo árbitro/ })).toBeInTheDocument()
+
+    await usuario.click(within(screen.getByRole('table')).getAllByRole('button', { name: 'Editar' })[0])
+    expect(routerPush).toHaveBeenCalledWith('/admin/personas/arbitros/arb-1')
+  })
+
+  it('filtra los árbitros por competición asignada (feature #875)', async () => {
+    const usuario = userEvent.setup()
+    renderExplorer()
+    await usuario.click(screen.getByRole('button', { name: /Árbitros/ }))
+
+    await usuario.selectOptions(selectDeFiltro('Competición'), 'Liga Adultos · 2033-34')
+
+    expect(tabla().getByText('Ana Árbitra')).toBeInTheDocument()
+    expect(tabla().queryByText('Beto Referee')).not.toBeInTheDocument()
   })
 
   it('cambia a Familias y muestra los hijos vinculados', async () => {
