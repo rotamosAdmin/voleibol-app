@@ -271,7 +271,7 @@ function FilaCalendario({ partido, onAbrir }: { partido: PartidoCalendarioDeport
       <button type="button" onClick={onAbrir} className="flex min-w-0 flex-1 items-start gap-3 py-3 text-left">
         {contenido}
       </button>
-      {haySets && partido.actaUrl && <EnlaceActa url={partido.actaUrl} className="mt-2" />}
+      {haySets && <EnlaceActa url={partido.actaUrl} actaLiga={partido.actaLiga} className="mt-2" />}
     </div>
   )
 }

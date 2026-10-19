@@ -521,6 +521,13 @@ la pestaña «Árbitros» de `PersonasExplorer`, la prop `rolFijo` de
 `EscudoPartidoLiga` (`components/ligas/`) — escudo de un equipo de un partido
 de liga en `FilaPartidoLiga` y `ModalResultadoPartidoLiga`.
 
+Y, desde la feature #877 (acta visible en el club y en la web pública): sin componentes
+genéricos nuevos — `EnlaceActa` admite la prop `actaLiga` (botón que abre el acta de un
+partido de liga en un `Modal`, en lugar del enlace a la web de la federación) y
+`ContenidoActaPartidoLiga` (`components/ligas/`, extraído de `ModalActaPartidoLiga` y
+compartido con él; sin Server Actions, sirve en la web pública); `ActaLigaClub`
+(`lib/partidos/actaLiga.ts`) es el acta guardada en `partidos.acta_liga`.
+
 Y, desde la feature #450 (checklist de cierre del pabellón):
 `ChecklistCierreModal` y `AvisoCierresPendientes`
 (`components/pabellones/`) — la checklist que se pasa al cerrar la última

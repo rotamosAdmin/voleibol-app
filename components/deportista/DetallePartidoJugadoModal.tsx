@@ -138,10 +138,10 @@ export default function DetallePartidoJugadoModal({ partido, onCerrar, pie }: De
           <StatusBadge label={ETIQUETA_RESULTADO_MANUAL} tono="neutral" />
         </div>
       )}
-      {/* Feature #860 */}
-      {partido.actaUrl && (
+      {/* Features #860 y #877 */}
+      {(partido.actaUrl || partido.actaLiga) && (
         <div className="mt-1 flex justify-center">
-          <EnlaceActa url={partido.actaUrl} variante="detalle" />
+          <EnlaceActa url={partido.actaUrl} actaLiga={partido.actaLiga} variante="detalle" />
         </div>
       )}
       {/* Feature #868: bajo el acta; solo con competición sincronizada y jornada. */}

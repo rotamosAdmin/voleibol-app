@@ -2753,6 +2753,23 @@ con permiso `gestionarDeportivo` (admin y director técnico; el entrenador no).
     irregulares, y se reflejará así en el acta»), y el servidor lo exige (`aceptaIrregular`; los empates nunca se
     admiten). No hay columna nueva: el acta deduce la irregularidad de la evolución de los puntos y del marcador
     final con las reglas de la edición (etiqueta «Irregular» en el set y anotaciones en amarillo).
+  * **Acta visible en el club y en la web pública** (feature #877, sub-issue 3/3 de la épica #871;
+    migración `1792800000000_877-acta-liga-visible`). El acta de un partido de liga se ve fuera del
+    área del árbitro. `LigaAdapter.getResults` añade `acta` (`ActaLigaClub`, `lib/partidos/actaLiga.ts`:
+    el acta del árbitro más los nombres de ambos equipos y quién no se presentó) a cada resultado
+    finalizado, y `CompetitionService` la guarda al sincronizar en `partidos.acta_liga` (jsonb); un
+    partido que deja de estar finalizado, o sin acta, la pierde. **No se guarda al anotar el resultado:
+    llega con la sincronización.** `obtenerCalendarioPartidosDeportista` la devuelve como `actaLiga` solo
+    con el partido `finalizado`. «Acta» / «Ver acta» (`EnlaceActa`, prop `actaLiga`) pasa a ser un
+    botón que abre el acta en un `Modal` (`ContenidoActaPartidoLiga`, extraído de `ModalActaPartidoLiga`
+    y compartido con él): horas, sets y cada set desplegable con **todos los puntos uno a uno**
+    (`SetDelActa`). En el club lleva el nombre del árbitro (dato de la app); en la web pública, la vista
+    `web_publica_partidos` (`acta_liga`) quita `arbitroInicia`, `arbitroFinaliza` y `correcciones`, así
+    que `datos.json` no lleva ningún dato de personas (prueba explícita). La API pública de liga (#834)
+    **no cambia**: añadir el acta a «resultados» modificaría su contrato, y los árbitros siguen sin
+    exponerse. `LigaAdapter` implementa además `getCompetitionMatches`
+    (todos los partidos de la edición): sin él, «Resultados de la jornada» de una liga del club decía que no había
+    resultados porque `partidos_competicion` quedaba vacía; se rellena en la siguiente sincronización.
   * **Asignaciones de árbitros** (feature #875, sub-issue 1/3 de la épica
     #871; migración `1792500000000_875-arbitros-asignaciones`). Un árbitro
     (persona con rol `arbitro`) arbitra una **edición de liga completa**

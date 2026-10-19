@@ -1,5 +1,6 @@
 import type { PoolClient } from 'pg'
 import { conTransaccion } from '@/lib/db/conTransaccion'
+import type { ActaLigaClub } from '@/lib/partidos/actaLiga'
 import type { ProximoPartidoDeportista } from './obtenerProximoPartidoDeportista'
 import { sqlConvocadaEnPartido, sqlEstadoConvocatoria, type EstadoConvocatoria } from './convocatoria'
 
@@ -14,6 +15,8 @@ export type PartidoCalendarioDeportista = ProximoPartidoDeportista & {
   resultadoManual?: boolean
   /** Feature #860: enlace al acta del organizador; solo si el partido está `finalizado` y su organizador ofrece acta (`proveedores_competicion.ofrece_acta`). */
   actaUrl?: string | null
+  /** Feature #877: acta del partido de una liga del club (`partidos.acta_liga`, guardada al sincronizar), solo si está `finalizado`. En la web pública, sin ningún dato de personas. */
+  actaLiga?: ActaLigaClub | null
 }
 
 /**
@@ -126,6 +129,8 @@ export type FilaPartidoCalendario = {
   posicion_rival?: number | null
   /** Feature #860: ya filtrada (organizador con acta y partido finalizado) por la consulta y por `web_publica_partidos`. */
   acta_url?: string | null
+  /** Feature #877: ya filtrada por la consulta y, en la web pública, sin datos de personas por `web_publica_partidos`. */
+  acta_liga?: ActaLigaClub | null
 }
 
 const CONDICION_FILTRO = {
@@ -156,6 +161,7 @@ async function consultarPartidosCalendario(
        p.set4_favor, p.set4_contra, p.set5_favor, p.set5_contra,
        p.competicion_id, p.resultado_manual, p.posicion_propia, p.posicion_rival,
        case when pc.ofrece_acta and p.estado = 'finalizado' then p.acta_url end as acta_url,
+       case when p.estado = 'finalizado' then p.acta_liga end as acta_liga,
        e.fecha_hora, e.duracion_minutos,
        eq.id as equipo_id, eq.nombre as equipo_nombre, eq.tipo_liga, eq.categoria,
        c.grupo as competicion_grupo, c.tipo_competicion,
@@ -225,6 +231,7 @@ export function mapearPartidoCalendario(p: FilaPartidoCalendario): Omit<PartidoC
     posicionPropia: p.posicion_propia ?? null,
     posicionRival: p.posicion_rival ?? null,
     actaUrl: p.acta_url ?? null,
+    actaLiga: p.acta_liga ?? null,
   }
 }
 
