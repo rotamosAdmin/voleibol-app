@@ -1,5 +1,6 @@
 import type { PoolClient } from 'pg'
 import { errorTemporadaCerradaPorId } from '@/lib/db/comprobarTemporadaAbierta'
+import { SQL_PARTIDO_ASIGNADO_AL_USUARIO } from './arbitrosLigaDb'
 import {
   puedeCambiarEstado,
   setsDeIncomparecencia,
@@ -38,6 +39,9 @@ export type PartidoLigaVista = {
   visitanteId: string
   localNombre: string
   visitanteNombre: string
+  /** Escudo del club de cada equipo (URL de Storage), `null` si no tiene. */
+  localEscudoUrl: string | null
+  visitanteEscudoUrl: string | null
   estado: EstadoPartidoLiga
   /** Sets ganados por cada lado; `null` sin marcador. */
   setsLocal: number | null
@@ -62,6 +66,8 @@ type FilaPartido = {
   visitante_id: string
   local_nombre: string
   visitante_nombre: string
+  local_escudo_url: string | null
+  visitante_escudo_url: string | null
   estado: EstadoPartidoLiga
   sets_local: number | null
   sets_visitante: number | null
@@ -83,6 +89,8 @@ const CONSULTA_PARTIDOS = `
          lpa.local_id, lpa.visitante_id,
          coalesce(el.nombre, pl.nombre) as local_nombre,
          coalesce(ev.nombre, pv.nombre) as visitante_nombre,
+         case when pl.equipo_id is not null then cl.escudo_url else lcl.escudo_url end as local_escudo_url,
+         case when pv.equipo_id is not null then cv.escudo_url else lcv.escudo_url end as visitante_escudo_url,
          lpa.estado, lpa.sets_local, lpa.sets_visitante, lpa.ausente_id, ${COLUMNAS_SETS},
          e.sets_partido, e.puntos_set, e.puntos_set_decisivo, e.diferencia_minima
     from liga_partidos lpa
@@ -96,8 +104,12 @@ const CONSULTA_PARTIDOS = `
     left join canchas c2 on c2.id = lp.cancha_2_id
     join liga_participantes pl on pl.id = lpa.local_id
     left join equipos el on el.id = pl.equipo_id
+    join liga_clubes lcl on lcl.id = pl.liga_club_id
+    left join clubes cl on cl.id = pl.club_id
     join liga_participantes pv on pv.id = lpa.visitante_id
-    left join equipos ev on ev.id = pv.equipo_id`
+    left join equipos ev on ev.id = pv.equipo_id
+    join liga_clubes lcv on lcv.id = pv.liga_club_id
+    left join clubes cv on cv.id = pv.club_id`
 
 function aVista(f: FilaPartido): PartidoLigaVista {
   const sets: SetLiga[] = []
@@ -120,6 +132,8 @@ function aVista(f: FilaPartido): PartidoLigaVista {
     visitanteId: f.visitante_id,
     localNombre: f.local_nombre,
     visitanteNombre: f.visitante_nombre,
+    localEscudoUrl: f.local_escudo_url,
+    visitanteEscudoUrl: f.visitante_escudo_url,
     estado: f.estado,
     setsLocal: f.sets_local,
     setsVisitante: f.sets_visitante,
@@ -137,12 +151,18 @@ function aVista(f: FilaPartido): PartidoLigaVista {
 /**
  * Partidos de todas las ligas en temporadas abiertas, por fecha, o los de
  * una edición (cualquiera que sea su temporada). Solo los
- * datos del partido (equipos por nombre): nada de personas.
+ * datos del partido (equipos por nombre): nada de personas. Con
+ * `soloAsignados` (feature #875), solo los que cubre una asignación del
+ * usuario de la sesión: lo que ve un árbitro.
  */
-export async function obtenerPartidosLiga(client: PoolClient, edicionId?: string): Promise<PartidoLigaVista[]> {
+export async function obtenerPartidosLiga(
+  client: PoolClient,
+  edicionId?: string,
+  { soloAsignados = false }: { soloAsignados?: boolean } = {}
+): Promise<PartidoLigaVista[]> {
   const { rows } = await client.query<FilaPartido>(
     `${CONSULTA_PARTIDOS}
-      where ${edicionId ? 'lpa.edicion_id = $1' : 'not t.cerrada'}
+      where ${edicionId ? 'lpa.edicion_id = $1' : 'not t.cerrada'}${soloAsignados ? ` and ${SQL_PARTIDO_ASIGNADO_AL_USUARIO}` : ''}
       order by lpa.fecha_hora, j.numero, lpa.cancha`,
     edicionId ? [edicionId] : []
   )

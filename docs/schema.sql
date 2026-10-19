@@ -3316,6 +3316,21 @@ CREATE TABLE IF NOT EXISTS "public"."intentos_acceso" (
 ALTER TABLE "public"."intentos_acceso" OWNER TO "postgres";
 
 
+CREATE TABLE IF NOT EXISTS "public"."liga_arbitros_asignaciones" (
+    "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
+    "club_id" "uuid" DEFAULT "public"."club_unico_id"() NOT NULL,
+    "persona_id" "uuid" NOT NULL,
+    "edicion_id" "uuid" NOT NULL,
+    "jornada_id" "uuid",
+    "partido_id" "uuid",
+    "created_at" timestamp with time zone DEFAULT "now"() NOT NULL,
+    CONSTRAINT "liga_arbitros_asignaciones_un_nivel_check" CHECK ((("jornada_id" IS NULL) OR ("partido_id" IS NULL)))
+);
+
+
+ALTER TABLE "public"."liga_arbitros_asignaciones" OWNER TO "postgres";
+
+
 CREATE TABLE IF NOT EXISTS "public"."liga_clubes" (
     "id" integer NOT NULL,
     "club_id" "uuid" DEFAULT "public"."club_unico_id"() NOT NULL,
@@ -4299,6 +4314,11 @@ ALTER TABLE ONLY "public"."intentos_acceso"
 
 
 
+ALTER TABLE ONLY "public"."liga_arbitros_asignaciones"
+    ADD CONSTRAINT "liga_arbitros_asignaciones_pkey" PRIMARY KEY ("id");
+
+
+
 ALTER TABLE ONLY "public"."liga_clubes"
     ADD CONSTRAINT "liga_clubes_pkey" PRIMARY KEY ("id");
 
@@ -4341,6 +4361,11 @@ ALTER TABLE ONLY "public"."liga_pabellones"
 
 ALTER TABLE ONLY "public"."liga_participantes"
     ADD CONSTRAINT "liga_participantes_pkey" PRIMARY KEY ("id");
+
+
+
+ALTER TABLE ONLY "public"."liga_partidos"
+    ADD CONSTRAINT "liga_partidos_id_edicion_key" UNIQUE ("id", "edicion_id");
 
 
 
@@ -4619,6 +4644,18 @@ CREATE INDEX "idx_historial_sincronizaciones_competicion_proveedor_id" ON "publi
 
 
 
+CREATE INDEX "idx_liga_arbitros_asignaciones_edicion_id" ON "public"."liga_arbitros_asignaciones" USING "btree" ("edicion_id");
+
+
+
+CREATE INDEX "idx_liga_arbitros_asignaciones_jornada_id" ON "public"."liga_arbitros_asignaciones" USING "btree" ("jornada_id") WHERE ("jornada_id" IS NOT NULL);
+
+
+
+CREATE INDEX "idx_liga_arbitros_asignaciones_partido_id" ON "public"."liga_arbitros_asignaciones" USING "btree" ("partido_id") WHERE ("partido_id" IS NOT NULL);
+
+
+
 CREATE INDEX "idx_liga_ediciones_club_id" ON "public"."liga_ediciones" USING "btree" ("club_id");
 
 
@@ -4736,6 +4773,18 @@ CREATE INDEX "intentos_acceso_identificador_idx" ON "public"."intentos_acceso" U
 
 
 CREATE INDEX "intentos_acceso_ip_idx" ON "public"."intentos_acceso" USING "btree" ("tipo", "ip_hash", "creado_en") WHERE ("ip_hash" IS NOT NULL);
+
+
+
+CREATE UNIQUE INDEX "liga_arbitros_asignaciones_edicion_key" ON "public"."liga_arbitros_asignaciones" USING "btree" ("persona_id", "edicion_id") WHERE (("jornada_id" IS NULL) AND ("partido_id" IS NULL));
+
+
+
+CREATE UNIQUE INDEX "liga_arbitros_asignaciones_jornada_key" ON "public"."liga_arbitros_asignaciones" USING "btree" ("persona_id", "jornada_id") WHERE ("jornada_id" IS NOT NULL);
+
+
+
+CREATE UNIQUE INDEX "liga_arbitros_asignaciones_partido_key" ON "public"."liga_arbitros_asignaciones" USING "btree" ("persona_id", "partido_id") WHERE ("partido_id" IS NOT NULL);
 
 
 
@@ -5279,6 +5328,31 @@ ALTER TABLE ONLY "public"."incidencias"
 
 
 
+ALTER TABLE ONLY "public"."liga_arbitros_asignaciones"
+    ADD CONSTRAINT "liga_arbitros_asignaciones_club_id_fkey" FOREIGN KEY ("club_id") REFERENCES "public"."clubes"("id") ON DELETE RESTRICT;
+
+
+
+ALTER TABLE ONLY "public"."liga_arbitros_asignaciones"
+    ADD CONSTRAINT "liga_arbitros_asignaciones_edicion_id_fkey" FOREIGN KEY ("edicion_id") REFERENCES "public"."liga_ediciones"("id") ON DELETE CASCADE;
+
+
+
+ALTER TABLE ONLY "public"."liga_arbitros_asignaciones"
+    ADD CONSTRAINT "liga_arbitros_asignaciones_jornada_edicion_fkey" FOREIGN KEY ("jornada_id", "edicion_id") REFERENCES "public"."liga_jornadas"("id", "edicion_id") ON DELETE CASCADE;
+
+
+
+ALTER TABLE ONLY "public"."liga_arbitros_asignaciones"
+    ADD CONSTRAINT "liga_arbitros_asignaciones_partido_edicion_fkey" FOREIGN KEY ("partido_id", "edicion_id") REFERENCES "public"."liga_partidos"("id", "edicion_id") ON DELETE CASCADE;
+
+
+
+ALTER TABLE ONLY "public"."liga_arbitros_asignaciones"
+    ADD CONSTRAINT "liga_arbitros_asignaciones_persona_id_fkey" FOREIGN KEY ("persona_id") REFERENCES "public"."personas"("id") ON DELETE CASCADE;
+
+
+
 ALTER TABLE ONLY "public"."liga_clubes"
     ADD CONSTRAINT "liga_clubes_club_id_fkey" FOREIGN KEY ("club_id") REFERENCES "public"."clubes"("id") ON DELETE RESTRICT;
 
@@ -5726,6 +5800,10 @@ CREATE POLICY "Acceso de la aplicación (RLS real pendiente)" ON "public"."inten
 
 
 
+CREATE POLICY "Acceso de la aplicación (RLS real pendiente)" ON "public"."liga_arbitros_asignaciones" TO "app_voleibol" USING (true) WITH CHECK (true);
+
+
+
 CREATE POLICY "Acceso de la aplicación (RLS real pendiente)" ON "public"."liga_clubes" TO "app_voleibol" USING (true) WITH CHECK (true);
 
 
@@ -6001,6 +6079,10 @@ CREATE POLICY "Sin acceso vía PostgREST" ON "public"."historial_sincronizacione
 
 
 CREATE POLICY "Sin acceso vía PostgREST" ON "public"."intentos_acceso" TO "authenticated", "anon" USING (false);
+
+
+
+CREATE POLICY "Sin acceso vía PostgREST" ON "public"."liga_arbitros_asignaciones" TO "authenticated", "anon" USING (false);
 
 
 
@@ -6307,6 +6389,9 @@ ALTER TABLE "public"."incidencias" ENABLE ROW LEVEL SECURITY;
 
 
 ALTER TABLE "public"."intentos_acceso" ENABLE ROW LEVEL SECURITY;
+
+
+ALTER TABLE "public"."liga_arbitros_asignaciones" ENABLE ROW LEVEL SECURITY;
 
 
 ALTER TABLE "public"."liga_clubes" ENABLE ROW LEVEL SECURITY;
@@ -6992,6 +7077,11 @@ GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."incidencias" TO "app_voleib
 
 GRANT ALL ON TABLE "public"."intentos_acceso" TO "service_role";
 GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."intentos_acceso" TO "app_voleibol";
+
+
+
+GRANT ALL ON TABLE "public"."liga_arbitros_asignaciones" TO "service_role";
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."liga_arbitros_asignaciones" TO "app_voleibol";
 
 
 

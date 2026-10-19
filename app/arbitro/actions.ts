@@ -5,6 +5,7 @@ import type { PoolClient } from 'pg'
 import { conTransaccion } from '@/lib/db/conTransaccion'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 import { comprobarPermiso } from '@/lib/auth/permisos'
+import { usuarioArbitraPartido } from '@/lib/ligas/arbitrosLigaDb'
 import { cambiarEstadoPartido, finalizarPartido, guardarMarcadorParcial, marcarNoPresentado } from '@/lib/ligas/resultadosLigaDb'
 import { ESTADOS_PARTIDO_LIGA, type Actor, type DecisionNoPresentado, type EstadoPartidoLiga } from '@/lib/ligas/resultadoPartidoLiga'
 
@@ -12,6 +13,8 @@ import { ESTADOS_PARTIDO_LIGA, type Actor, type DecisionNoPresentado, type Estad
  * Resultados de los partidos de liga (feature #831): los llevan el árbitro y
  * el organizador (admin y director técnico), con `introducirResultadosLiga`.
  * Anular un no presentado es solo del organizador (`gestionarDeportivo`).
+ * Un árbitro solo actúa sobre los partidos que cubre una asignación suya
+ * (feature #875); el organizador, sobre cualquiera.
  * La validación que cuenta es la de lib/ligas/resultadosLigaDb.ts.
  */
 
@@ -40,6 +43,9 @@ async function conPermiso(
       if (soloOrganizador && !organizador) return { resultado: { ok: false, error: 'Solo el organizador de la liga puede anular un partido.' } as Resultado }
       if (!organizador && !(await comprobarPermiso(client, 'introducirResultadosLiga'))) {
         return { resultado: { ok: false, error: 'No tienes permiso para introducir resultados.' } as Resultado }
+      }
+      if (!organizador && !(await usuarioArbitraPartido(client, partidoId))) {
+        return { resultado: { ok: false, error: 'Ese partido no está entre los que tienes asignados.' } as Resultado }
       }
       return { resultado: await accion(client, organizador ? 'organizador' : 'arbitro') }
     }, usuarioId)

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, fireEvent, waitFor } from '@testing-library/react'
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
 import PartidosLigaExplorer from '@/components/ligas/PartidosLigaExplorer'
 import type { PartidoLigaVista } from '@/lib/ligas/resultadosLigaDb'
 
@@ -37,6 +37,8 @@ function partido(extra: Partial<PartidoLigaVista> = {}): PartidoLigaVista {
     visitanteId: 'p-2',
     localNombre: 'ADULTOS 1',
     visitanteNombre: 'Club X 1',
+    localEscudoUrl: null,
+    visitanteEscudoUrl: null,
     estado: 'pendiente',
     setsLocal: null,
     setsVisitante: null,
@@ -81,11 +83,36 @@ describe('PartidosLigaExplorer', () => {
     expect(screen.getByText('Sin partidos de liga')).toBeInTheDocument()
   })
 
+  it('un árbitro sin partidos asignados lo ve explicado (feature #875)', () => {
+    render(<PartidosLigaExplorer partidos={[]} puedeAnular={false} soloAsignados />)
+    expect(screen.getByText('Sin partidos asignados')).toBeInTheDocument()
+    expect(screen.getByText(/Cuando el organizador te asigne/)).toBeInTheDocument()
+  })
+
   it('con filtros que lo ocultan todo ofrece quitarlos', () => {
     render(<PartidosLigaExplorer partidos={[FINALIZADO]} puedeAnular={false} />)
     expect(screen.getByText('Sin partidos')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Quitar filtros' }))
     expect(screen.getByText('Club P 1')).toBeInTheDocument()
+  })
+
+  it('la lista muestra el escudo de cada club o un icono sin él', () => {
+    render(<PartidosLigaExplorer partidos={[partido({ localEscudoUrl: 'https://x/escudo-local.png' })]} puedeAnular={false} />)
+
+    expect(screen.getByAltText('Escudo de ADULTOS 1')).toHaveAttribute('src', 'https://x/escudo-local.png')
+    expect(screen.getByLabelText('Club X 1 sin escudo')).toBeInTheDocument()
+  })
+
+  // El detalle muestra el escudo de cada club (o un icono sin él), el pabellón y la cancha.
+  it('el detalle muestra los escudos, el pabellón y la cancha', () => {
+    render(<PartidosLigaExplorer partidos={[partido({ localEscudoUrl: 'https://x/escudo-local.png' })]} puedeAnular={false} />)
+    fireEvent.click(screen.getByText('ADULTOS 1'))
+
+    const detalle = within(screen.getByRole('dialog'))
+    expect(detalle.getByAltText('Escudo de ADULTOS 1')).toHaveAttribute('src', 'https://x/escudo-local.png')
+    expect(detalle.getByLabelText('Club X 1 sin escudo')).toBeInTheDocument()
+    expect(screen.getByText('Pabellón: Pabellón Municipal')).toBeInTheDocument()
+    expect(screen.getByText('Cancha: Pista A')).toBeInTheDocument()
   })
 
   it('empezar un partido pendiente llama a la acción y refresca', async () => {

@@ -48,6 +48,11 @@ vi.mock('@/app/admin/ligas/actions', () => ({
   fijarSorteoLiga: (...a: unknown[]) => acciones.fijarSorteoLiga(...a),
 }))
 
+const guardarArbitros = vi.fn()
+vi.mock('@/app/admin/ligas/arbitrosActions', () => ({
+  guardarArbitrosDelObjetivoLiga: (...a: unknown[]) => guardarArbitros(...a),
+}))
+
 const EDICION: CabeceraEdicion = {
   id: 'e-1',
   ligaId: 'liga-1',
@@ -113,6 +118,8 @@ function pantalla(props: Partial<Parameters<typeof EdicionLigaExplorer>[0]> = {}
       yaCruzados={[]}
       duracionPartidoMin={60}
       clasificacion={SIN_CLASIFICACION}
+      arbitros={[]}
+      asignaciones={[]}
       {...props}
     />
   )
@@ -400,6 +407,80 @@ describe('EdicionLigaExplorer · jornadas', () => {
 
     expect(screen.queryByRole('button', { name: /Añadir jornada/ })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Eliminar la jornada 1' })).not.toBeInTheDocument()
+  })
+})
+
+// Feature #875: árbitros de la edición, de cada jornada y de cada partido.
+describe('EdicionLigaExplorer · árbitros', () => {
+  const ARBITROS = [
+    { personaId: 'a-1', nombre: 'Ana Árbitra' },
+    { personaId: 'a-2', nombre: 'Beto Referee' },
+  ]
+  const ASIGNACIONES = [
+    { id: 'as-1', personaId: 'a-1', nombre: 'Ana Árbitra', nivel: 'edicion' as const, jornadaId: null, partidoId: null },
+    { id: 'as-2', personaId: 'a-2', nombre: 'Beto Referee', nivel: 'jornada' as const, jornadaId: 'j-1', partidoId: null },
+  ]
+
+  it('muestra los árbitros de la edición y de cada partido (edición + jornada + partido)', () => {
+    pantalla({ pestana: 'jornadas', jornadas: [JORNADA], arbitros: ARBITROS, asignaciones: ASIGNACIONES })
+
+    expect(screen.getByText((_, el) => el?.tagName === 'P' && !!el.textContent?.startsWith('Ana Árbitra') && el.textContent.includes('Árbitros de la edición'))).toBeInTheDocument()
+    // Árbitros propios de la jornada y árbitros efectivos del partido.
+    expect(screen.getByText('Ana Árbitra, Beto Referee')).toBeInTheDocument()
+  })
+
+  it('sin árbitros lo dice', () => {
+    pantalla({ pestana: 'jornadas', jornadas: [JORNADA], arbitros: ARBITROS })
+
+    expect(screen.getByText(/Sin árbitros de toda la edición/)).toBeInTheDocument()
+    expect(screen.getByText(/Sin árbitros propios de la jornada/)).toBeInTheDocument()
+  })
+
+  it('asigna los árbitros de la edición completa', async () => {
+    guardarArbitros.mockResolvedValue({ ok: true })
+    pantalla({ pestana: 'jornadas', jornadas: [JORNADA], arbitros: ARBITROS, asignaciones: ASIGNACIONES })
+
+    fireEvent.click(screen.getByRole('button', { name: 'Árbitros de la edición' }))
+    fireEvent.click(screen.getByLabelText('Beto Referee'))
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar' }))
+
+    await waitFor(() => expect(guardarArbitros).toHaveBeenCalledWith('edicion', 'e-1', ['a-1', 'a-2']))
+    await waitFor(() => expect(refrescar).toHaveBeenCalled())
+    expect(screen.getByText('Árbitros guardados.')).toBeInTheDocument()
+  })
+
+  it('asigna los de una jornada y enseña aparte los que la cubren por la edición', async () => {
+    guardarArbitros.mockResolvedValue({ ok: true })
+    pantalla({ pestana: 'jornadas', jornadas: [JORNADA], arbitros: ARBITROS, asignaciones: ASIGNACIONES })
+
+    fireEvent.click(screen.getByRole('button', { name: 'Árbitros' }))
+    expect(screen.getByText('Ana Árbitra · Edición completa')).toBeInTheDocument()
+    expect(screen.getByLabelText('Beto Referee')).toBeChecked()
+    fireEvent.click(screen.getByLabelText('Beto Referee'))
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar' }))
+
+    await waitFor(() => expect(guardarArbitros).toHaveBeenCalledWith('jornada', 'j-1', []))
+  })
+
+  it('asigna los de un partido', async () => {
+    guardarArbitros.mockResolvedValue({ ok: true })
+    pantalla({ pestana: 'jornadas', jornadas: [JORNADA], arbitros: ARBITROS, asignaciones: ASIGNACIONES })
+
+    fireEvent.click(screen.getByRole('button', { name: 'Árbitros del partido ADULTOS 1 - Club X 1' }))
+    expect(screen.getByText('Beto Referee · Jornada 1')).toBeInTheDocument()
+    fireEvent.click(screen.getByLabelText('Ana Árbitra'))
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar' }))
+
+    await waitFor(() => expect(guardarArbitros).toHaveBeenCalledWith('partido', 'lp-1', ['a-1']))
+  })
+
+  it('en una temporada cerrada se ven pero no se asignan', () => {
+    pantalla({ pestana: 'jornadas', jornadas: [JORNADA], arbitros: ARBITROS, asignaciones: ASIGNACIONES, edicion: { ...EDICION, cerrada: true } })
+
+    expect(screen.getByText('Ana Árbitra, Beto Referee')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Árbitros de la edición' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Árbitros' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Árbitros del partido/ })).not.toBeInTheDocument()
   })
 })
 

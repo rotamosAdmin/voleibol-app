@@ -4,14 +4,16 @@ import { ChevronRight, Clock, MapPin } from 'lucide-react'
 import StatusBadge from '@/components/ui/StatusBadge'
 import type { PartidoLigaVista } from '@/lib/ligas/resultadosLigaDb'
 import { ETIQUETA_ESTADO_PARTIDO_LIGA, TONO_ESTADO_PARTIDO_LIGA } from '@/lib/ligas/resultadoPartidoLiga'
+import EscudoPartidoLiga from './EscudoPartidoLiga'
 import { textoParcialesLiga } from './textoPartidoLiga'
 
 /**
  * Fila de un partido de liga (feature #831): la misma anatomía que
  * `FilaPartidoModulo` del módulo Partidos (casilla de fecha, «LIGA · Jornada
  * N», local – marcador – visitante, hora y lugar o parciales, estado y `›`),
- * sin escudos ni posición en la tabla: los participantes de una liga no los
- * tienen. El marcador se ve en cuanto hay sets anotados (también en curso).
+ * con el escudo del club de cada equipo (feature #875; `Shield` si no tiene) y
+ * sin posición en la tabla. El marcador se ve en cuanto hay sets anotados
+ * (también en curso).
  */
 export default function FilaPartidoLiga({ partido, onAbrir }: { partido: PartidoLigaVista; onAbrir: () => void }) {
   const fecha = new Date(partido.fechaHora)
@@ -26,12 +28,13 @@ export default function FilaPartidoLiga({ partido, onAbrir }: { partido: Partido
   const conParciales = partido.estado === 'finalizado' || partido.estado === 'en_curso'
   const parciales = conParciales ? textoParcialesLiga(partido.sets) : null
 
-  const equipo = (nombre: string, alLado: 'izquierda' | 'derecha') => (
+  const equipo = (nombre: string, escudoUrl: string | null, alLado: 'izquierda' | 'derecha') => (
     <span
       className={`col-start-1 flex min-w-0 items-center gap-2 ${
         alLado === 'izquierda' ? 'row-start-1 lg:justify-end lg:text-right' : 'row-start-2 lg:col-start-3 lg:row-start-1'
       }`}
     >
+      <EscudoPartidoLiga url={escudoUrl} nombre={nombre} />
       <span className="truncate font-body text-sm text-ink">{nombre}</span>
     </span>
   )
@@ -69,7 +72,7 @@ export default function FilaPartidoLiga({ partido, onAbrir }: { partido: Partido
             <span className="font-medium text-ink">Jornada {partido.jornadaNumero}</span>
           </p>
           <div className="mt-1.5 grid max-w-sm grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 lg:max-w-none lg:grid-cols-[minmax(0,1fr)_5rem_minmax(0,1fr)] lg:gap-3">
-            {equipo(partido.localNombre, 'izquierda')}
+            {equipo(partido.localNombre, partido.localEscudoUrl, 'izquierda')}
             <span className="col-start-2 row-span-2 row-start-1 flex justify-center lg:row-span-1">
               {marcador ? (
                 <span className="whitespace-nowrap rounded-lg bg-marfil px-2 py-0.5 font-display text-base font-bold text-club">{marcador}</span>
@@ -77,7 +80,7 @@ export default function FilaPartidoLiga({ partido, onAbrir }: { partido: Partido
                 <span className="font-body text-sm font-bold text-text-secondary">-</span>
               )}
             </span>
-            {equipo(partido.visitanteNombre, 'derecha')}
+            {equipo(partido.visitanteNombre, partido.visitanteEscudoUrl, 'derecha')}
           </div>
           <div className="mt-2 lg:hidden">{detalle}</div>
         </div>

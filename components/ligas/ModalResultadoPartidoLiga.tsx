@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
+import { CalendarDays, LayoutGrid, MapPin } from 'lucide-react'
 import Modal from '@/components/ui/Modal'
 import PrimaryButton from '@/components/ui/PrimaryButton'
 import SecondaryButton from '@/components/ui/SecondaryButton'
@@ -20,6 +21,7 @@ import {
   objetivoDelSet,
   type SetLiga,
 } from '@/lib/ligas/resultadoPartidoLiga'
+import EscudoPartidoLiga from './EscudoPartidoLiga'
 import { textoFechaHoraPartidoLiga } from './textoPartidoLiga'
 
 const CLASE_PUNTOS =
@@ -106,19 +108,34 @@ export default function ModalResultadoPartidoLiga({
   return (
     <Modal titulo={`${local} - ${visitante}`} onCerrar={onCerrar} ancho="md" conCerrar>
       <div className="flex flex-col gap-4 pr-8">
-        <div className="flex flex-col gap-1">
+        <div className="flex flex-col gap-1.5">
           <p className="font-body text-xs text-text-secondary">
             <span className="font-semibold uppercase text-ink">{partido.ligaNombre}</span> · Jornada {partido.jornadaNumero}
           </p>
-          <p className="font-body text-xs text-text-secondary">
-            {textoFechaHoraPartidoLiga(partido.fechaHora)} · {partido.pabellonNombre} · {partido.canchaNombre}
+          <p className="flex items-center gap-1.5 font-body text-sm text-ink">
+            <CalendarDays size={16} strokeWidth={1.75} className="shrink-0 text-club" aria-hidden="true" />
+            {textoFechaHoraPartidoLiga(partido.fechaHora)}
+          </p>
+          <p className="flex items-center gap-1.5 font-body text-sm text-ink">
+            <MapPin size={16} strokeWidth={1.75} className="shrink-0 text-club" aria-hidden="true" />
+            Pabellón: {partido.pabellonNombre}
+          </p>
+          <p className="flex items-center gap-1.5 font-body text-sm text-ink">
+            <LayoutGrid size={16} strokeWidth={1.75} className="shrink-0 text-club" aria-hidden="true" />
+            Cancha: {partido.canchaNombre}
           </p>
         </div>
 
         <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3">
-          <p className="text-right font-display text-lg font-bold uppercase leading-tight text-ink">{local}</p>
+          <div className="flex min-w-0 flex-col items-center gap-2 text-center">
+            <EscudoPartidoLiga url={partido.localEscudoUrl} nombre={local} tamano="detalle" />
+            <p className="font-display text-lg font-bold uppercase leading-tight text-ink">{local}</p>
+          </div>
           <p className="rounded-lg bg-marfil px-3 py-1 font-display text-2xl font-bold text-ink">{marcador ?? '-'}</p>
-          <p className="font-display text-lg font-bold uppercase leading-tight text-ink">{visitante}</p>
+          <div className="flex min-w-0 flex-col items-center gap-2 text-center">
+            <EscudoPartidoLiga url={partido.visitanteEscudoUrl} nombre={visitante} tamano="detalle" />
+            <p className="font-display text-lg font-bold uppercase leading-tight text-ink">{visitante}</p>
+          </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">

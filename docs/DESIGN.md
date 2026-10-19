@@ -2873,9 +2873,19 @@ Sin mockup propio; se compone con la tabla expandida de Deportista/web pública 
 Sin mockup propio; se compone con la ventana de Partidos (`PartidosExplorer`, mockup `public/Mocks/matches/Partidos_Entrenador_Desktop.png`), sin clasificación.
 
 * `/arbitro`: `CabeceraPartidos` (balón, sin pestañas), `FilterBar` (Liga, Jornada, Estado; «Por jugar» al entrar) en `md+` y `FiltrosPartidosMovil` en móvil, y una caja `border-line rounded-lg bg-surface` con `CalendarDays` y «Partidos de liga». Sidebar y `BottomNav` con «Partidos» (balón) y «Privacidad» (`FileText`).
-* `FilaPartidoLiga`: misma anatomía que `FilaPartidoModulo` (casilla de fecha `bg-club/10`, «LIGA · Jornada N», local – marcador – visitante, hora y lugar o parciales, `StatusBadge` y `ChevronRight`), sin escudos ni posición. El marcador es `bg-marfil` en `text-club`, visible también en curso.
+* `FilaPartidoLiga`: misma anatomía que `FilaPartidoModulo` (casilla de fecha `bg-club/10`, «LIGA · Jornada N», local – marcador – visitante, hora y lugar o parciales, `StatusBadge` y `ChevronRight`), con el escudo del club de cada equipo (feature #875: `EscudoPartidoLiga`, `Shield` sin él; `h-7 w-7` en la fila, caja de `h-14 w-14` con borde en el detalle) y sin posición. El marcador es `bg-marfil` en `text-club`, visible también en curso.
 * `ModalResultadoPartidoLiga` (`Modal` `md` con `conCerrar`): equipos en Oswald mayúsculas con el marcador en sets entre ambos, `StatusBadge` del estado, filas «Set N» con dos campos de 44 px (`font-display`, `focus:border-club`) y «a 25». Acciones a la derecha: «Empezar partido» (`PrimaryButton`), «Guardar marcador» (`SecondaryButton`) y «Finalizar partido» (`tono="accion"`, acción de competición), «Corregir resultado». «No presentado» (solo el organizador) abre un bloque con borde con las dos decisiones y «Confirmar» (`tono="peligro"`).
 * Pestaña Jornadas de la edición: columna «Resultado» de `ListaJornadasLiga` con el marcador y un enlace «Resultado» que abre el mismo modal.
+
+### Asignaciones de árbitros (feature #875)
+
+Sin mockup propio (el mock `public/Mocks/league/Referee_Main*.png` es de la lista del árbitro, que sigue siendo la ventana de Partidos); se compone con Personas y la pestaña Jornadas.
+
+* Personas: pestaña «Árbitros» de `SegmentTabs` con `Whistle`, entre Entrenadores y Deportistas; misma anatomía que Entrenadores (`DataTable`, `FilterBar` con Competición y Estado, `DataCard` en móvil con el dato «Arbitra») y alta «Nuevo árbitro» en un `Modal`.
+* Ficha del árbitro (`FichaArbitro`): la del entrenador (`PersonHeader`, «Datos personales», «Administración», `BloqueProteccionDatos`) con un `InfoBlock` «Competiciones que arbitra» en lugar de equipos e historial. Cada asignación es una fila con el título (equipos, «Jornada N» o «Edición completa»), un `StatusBadge` neutral con su nivel y la competición en `text-text-secondary`; `Trash2` en `text-danger` para quitarla; sin asignaciones, `EmptyState compacta`. «Asignar» es la `accion` del `InfoBlock`.
+* `ModalAsignarArbitro` (`Modal`, `FormField`): edición, «Qué arbitra» (edición completa / una jornada / partidos concretos), jornada y casillas de 44 px con los partidos.
+* Pestaña Jornadas: una línea con `Whistle` (`text-text-secondary`) y el enlace «Árbitros de la edición» sobre la lista; por jornada, otra con los árbitros propios y «Árbitros» (`text-club`); en la tabla de partidos, columna «Árbitros» con los efectivos y un botón `Whistle` por fila. `ModalArbitrosLiga` (`Modal`): casillas de 44 px con borde (como la lista de equipos de `ModalJornadaLiga`) y «Ya lo cubren» aparte, solo informativo.
+* `/arbitro` sin asignaciones: `EmptyState compacta` «Sin partidos asignados».
 
 ### Jornadas de una edición (feature #830)
 
