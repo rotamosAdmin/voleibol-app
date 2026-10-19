@@ -267,6 +267,13 @@ Y, desde la feature #675 (Ajustes › Administrador): `LogoGoogle`
 (`components/ui/`) — logo "G" de Google, extraído de `FormularioLogin` y
 reutilizado tal cual en el método de acceso de la pestaña Administrador.
 
+Y, desde la feature #879 (email de protección de datos editable; pestaña
+renombrada «Administración»): `BloqueProteccionDatosClub`
+(`app/admin/ajustes/administrador/`) — email de contacto del club con lápiz y
+`Modal`; guardar publica una versión nueva de la política de privacidad
+(`lib/compliance/emailProteccionDatos.ts`); sin componentes genéricos nuevos
+(reutiliza `Modal`, `FormField`, `PrimaryButton` y `SecondaryButton`).
+
 Y, desde la feature #704 (módulo Partidos, épica #703):
 `PartidosExplorer` (`components/partidos/`, antes en `app/admin/partidos/`)
 — vista general de partidos de Admin y Entrenador (`modo`), con

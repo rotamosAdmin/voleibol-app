@@ -70,7 +70,7 @@ Al dar de alta un club nuevo (`docs/INSTALACION_CLUB.md`, paso 10):
 |-----------|----------|-----------|
 | 01 Registro del responsable | Sí | Generarlo con los datos del club y entregárselo |
 | 02 Registro del encargado | Una fila | Añadir el club a la tabla de responsables, con la fecha del contrato |
-| 03 Política de privacidad | Sí, automática | La publica `npm run club:instalar` (versión 1) con los datos del responsable |
+| 03 Política de privacidad | Sí, automática | La publica `npm run club:instalar` (versión 1) con los datos del responsable. Si cambia el email de protección de datos, se cambia en Ajustes › Administración y se publica solo una versión nueva (#879) |
 | 04 Contrato de encargo | Sí | Firmarlo con el club antes de meter datos reales; guardarlo fuera del repositorio |
 | 05 Proveedores | No | Los DPA son por cuenta de proveedor. Solo comprobar que el proyecto Supabase nuevo está en la UE |
 | 06-09 Riesgos y procedimientos | No | Comunes a todos los clubes |

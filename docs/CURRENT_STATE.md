@@ -3024,7 +3024,8 @@ con permiso `gestionarDeportivo` (admin y director técnico; el entrenador no).
   cancelación" (esa regla no existe: solo se bloquea cancelar lo ya
   terminado, bugfix #146) ni "Organizaciones de competición" (son de
   Temporadas).
-- **Administrador (feature #675):** la cuenta de quien está en la
+- **Administración (feature #675; pestaña renombrada de «Administrador» en
+  la #879, misma ruta `/admin/ajustes/administrador`):** la cuenta de quien está en la
   sesión. Nombre y apellidos editables (el usuario de acceso se recalcula
   y se avisa de ello). El correo solo cambia tras confirmarlo: al guardar
   uno nuevo se envía un enlace (24 h) a esa dirección y un aviso a la
@@ -3035,7 +3036,15 @@ con permiso `gestionarDeportivo` (admin y director técnico; el entrenador no).
   solo con contraseña local, y envía el enlace de recuperación de siempre
   — con solo Google no hay formulario de contraseña. Nunca se muestran
   contraseñas, hashes ni tokens. "Descartar"/"Guardar cambios" y aviso al
-  salir, como en las demás pestañas. **Equipo de administración:** el
+  salir, como en las demás pestañas. **Protección de datos (feature #879):**
+  bloque con el email de contacto de protección de datos del club
+  (`clubes.email_proteccion_datos`, el que muestra la política de privacidad)
+  y un lápiz que abre un `Modal` para cambiarlo. Guardar actualiza la columna
+  y, en la misma transacción, publica una versión nueva de la política
+  (`textos_legales`: la vigente con el email antiguo sustituido, `version`
+  siguiente), así que todas las personas tienen que volver a acusarla; el
+  modal lo avisa. Sin cambios no publica nada. Solo `gestionarClub`.
+  **Equipo de administración:** el
   resto de personas de alta con rol admin, secretaría, dirección técnica,
   material o tesorería — no tenían ninguna pantalla en la que editarse —,
   con el lápiz (`ModalEditarDatosPersonales`) y la llave de restablecer

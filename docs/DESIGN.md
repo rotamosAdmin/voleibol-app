@@ -1043,8 +1043,10 @@ duplicadas. Panel `rounded-lg border` con dos columnas en `lg` (datos |
 Resumen de 22rem) y el pie Descartar/Guardar a todo el ancho; en móvil, el
 pie tras los datos y el Resumen al final.
 
-* **Ajustes › Administrador:** tarjeta "Administrador del club" con los
-  datos, debajo "En futuras versiones" | "Cambiar contraseña" y el
+* **Ajustes › Administración** (antes «Administrador», #879): tarjeta
+  "Administrador del club" con los datos, debajo "En futuras versiones" |
+  "Cambiar contraseña", el bloque "Protección de datos" (email + lápiz que
+  abre un `Modal`, como `ModalDatosClub`) y el
   "Equipo de administración"; Resumen "del administrador" o "del usuario"
   seleccionado ("Ver el mío").
 * **Mi cuenta** (`/admin/cuenta`, `/entrenador/cuenta`,

@@ -262,8 +262,10 @@ Mejora la imagen institucional y la entregabilidad del correo.
 La migración de la feature #575 dejó `clubes.email_proteccion_datos` con
 un Gmail personal provisional y `clubes.dpd_contacto` vacío. Sustituir el
 email por uno del club (en línea con la #586) y confirmar si el club tiene
-DPD. Hasta la épica de "Ajustes", el cambio se hace con una migración de
-datos (`UPDATE clubes ...`), para que local y Producción no diverjan.
+DPD. Desde la #879 el email se cambia en Ajustes › Administración (publica
+solo la versión nueva de la política); el DPD (`dpd_contacto`) sigue sin
+pantalla y se cambia con una migración de datos (`UPDATE clubes ...`), para
+que local y Producción no diverjan.
 
 Desde la #577, la política publicada no lee `clubes` al pintarse: lleva
 los datos dentro de su versión inmutable de `textos_legales`. La misma

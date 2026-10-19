@@ -16,7 +16,7 @@ describe('PestanasAjustes', () => {
     render(<PestanasAjustes />)
 
     const enlaces = screen.getAllByRole('link')
-    expect(enlaces.map((enlace) => enlace.textContent)).toEqual(['Identidad', 'Apariencia', 'General', 'Administrador', 'Patrocinadores'])
+    expect(enlaces.map((enlace) => enlace.textContent)).toEqual(['Identidad', 'Apariencia', 'General', 'Administración', 'Patrocinadores'])
     expect(enlaces.map((enlace) => enlace.getAttribute('href'))).toEqual([
       '/admin/ajustes/identidad',
       '/admin/ajustes/apariencia',

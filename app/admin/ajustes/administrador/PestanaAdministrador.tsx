@@ -12,12 +12,13 @@ import DatosCuentaPropia from '@/components/cuenta/DatosCuentaPropia'
 import CambiarContrasenaCuenta from '@/components/cuenta/CambiarContrasenaCuenta'
 import ResumenCuenta from '@/components/cuenta/ResumenCuenta'
 import { AvisoCambiosCuenta, BotonesGuardarCuenta } from '@/components/cuenta/GuardarCuentaPropia'
+import BloqueProteccionDatosClub from './BloqueProteccionDatosClub'
 import type { DatosAjustesAdministrador, PersonaAdministracion } from './datos'
 
-const AVISO_SALIR = 'Tienes cambios sin guardar en Administrador. ¿Salir y descartarlos?'
+const AVISO_SALIR = 'Tienes cambios sin guardar en Administración. ¿Salir y descartarlos?'
 
 /**
- * Ajustes › Administrador (feature #675, épica #669 · mockup
+ * Ajustes › Administración (feature #675, antes «Administrador»; renombrada en la #879, épica #669 · mockup
  * `public/Mocks/adjustments/Administrador_Desktop.png`). La cuenta propia:
  * nombre y apellidos editables (la base de datos recalcula el usuario de
  * acceso), correo que solo cambia tras confirmarlo desde el enlace enviado a
@@ -27,7 +28,7 @@ const AVISO_SALIR = 'Tienes cambios sin guardar en Administrador. ¿Salir y desc
  * no tiene otra pantalla en la que editarse; pulsar una persona muestra su
  * resumen, con sus privilegios, en la columna derecha.
  */
-export default function PestanaAdministrador({ propia, equipo }: DatosAjustesAdministrador) {
+export default function PestanaAdministrador({ propia, equipo, emailProteccionDatos }: DatosAjustesAdministrador) {
   const router = useRouter()
   const cuenta = useCuentaPropia(propia, AVISO_SALIR)
   const [seleccionadaId, setSeleccionadaId] = useState<string | null>(null)
@@ -77,6 +78,8 @@ export default function PestanaAdministrador({ propia, equipo }: DatosAjustesAdm
             className="border-t border-line pt-6 md:border-l md:border-t-0 md:pl-6 md:pt-0"
           />
         </div>
+
+        <BloqueProteccionDatosClub email={emailProteccionDatos} />
 
         <EquipoAdministracion
           equipo={equipo}

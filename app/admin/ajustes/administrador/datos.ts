@@ -1,3 +1,4 @@
+import { obtenerResponsableTratamiento } from '@/lib/club'
 import { conTransaccion } from '@/lib/db/conTransaccion'
 import { ROLES_EQUIPO_ADMINISTRACION } from '@/lib/auth/privilegios'
 import { personasConEmailDeRecuperacion } from '@/lib/auth/recuperacion'
@@ -16,6 +17,8 @@ export type PersonaAdministracion = PersonaCuenta
 export type DatosAjustesAdministrador = {
   propia: CuentaPropia
   equipo: PersonaAdministracion[]
+  /** Contacto de protección de datos del club (feature #879); `null` si aún no se ha configurado. */
+  emailProteccionDatos: string | null
 }
 
 /**
@@ -42,8 +45,10 @@ export async function obtenerDatosAjustesAdministrador(usuarioId: string): Promi
     return { filas: rows, conEmail }
   }, usuarioId)
 
+  const { emailProteccionDatos } = await obtenerResponsableTratamiento()
   return {
     propia: await obtenerCuentaPropia(usuarioId),
     equipo: filas.map((f) => aPersonaCuenta(f, conEmail)),
+    emailProteccionDatos,
   }
 }
