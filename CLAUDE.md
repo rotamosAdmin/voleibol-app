@@ -531,6 +531,12 @@ del rival (N)» en `AnalisisRivalModal`); `ProveedorAnalisisRival` recibe la
 segunda función de carga `cargarJornada`; sin componentes genéricos nuevos
 (reutilizan `Modal`, `EmptyState`, `StatusBadge` y `EscudoEquipo`).
 
+Y, desde la feature #870 (equipos que descansan): sin componentes nuevos —
+`lib/partidos/descanso.ts` (`esEquipoDescanso`) y la fila de
+`FilaPartidoModulo` y `ResultadosJornadaModal` (con `TextoRecortado`) para
+el rival «DESCANSA…» en todas las pantallas que muestran partidos
+(`textoContraRival`, `textoEnfrentamiento`, detalles de partido).
+
 No crear variantes nuevas si una existente puede adaptarse. Todos los
 colores deben proceder de los tokens de `@theme` en `app/globals.css`
 (clases Tailwind `bg-club`, `text-danger`, etc. — ver `docs/DESIGN.md` §2),

@@ -97,6 +97,17 @@ describe('EnlaceResultadosJornada + ResultadosJornadaModal', () => {
     expect(within(modal).getByRole('heading', { name: 'Jornada 5' })).toBeInTheDocument()
   })
 
+  it('el encuentro contra DESCANSA sale como «<equipo> · Descansa», sin «vs»', async () => {
+    const descanso = partido({ id: 'd', local: equipo('CV Fuenlabrada'), visitante: equipo('DESCANSA'), estado: 'confirmado', setsLocal: null, setsVisitante: null })
+    renderizarEnlace(vi.fn().mockResolvedValue({ ...JORNADA, partidos: [descanso] }))
+    fireEvent.click(screen.getByRole('button', { name: 'Resultados de la jornada' }))
+    const modal = screen.getByRole('dialog', { name: 'Resultados de la jornada' })
+    expect(await within(modal).findByText('CV Fuenlabrada')).toBeInTheDocument()
+    expect(within(modal).getByText('· Descansa')).toBeInTheDocument()
+    expect(within(modal).queryByText('DESCANSA')).not.toBeInTheDocument()
+    expect(within(modal).queryByText('vs')).not.toBeInTheDocument()
+  })
+
   it('sin más partidos en la jornada, estado vacío', async () => {
     renderizarEnlace(vi.fn().mockResolvedValue({ ...JORNADA, partidos: [] }))
     fireEvent.click(screen.getByRole('button', { name: 'Resultados de la jornada' }))

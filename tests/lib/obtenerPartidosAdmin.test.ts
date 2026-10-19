@@ -115,6 +115,52 @@ describe('obtenerPartidosAdmin (feature #632)', () => {
     expect(porId.get(sinNada)?.competicionEtiqueta).toBeNull()
   })
 
+  it('feature #870: jornadaTerminada cuando el resto de encuentros de la jornada (sin DESCANSA) están finalizados', async () => {
+    const idAdmin = await idPerfilPorEmail('admin@test.local')
+    const { id: equipoId } = await crearEquipoDePrueba()
+    const { data: proveedor } = await admin.from('proveedores_competicion').select('id').eq('code', 'fmvb').single()
+    const { data: competicion } = await admin
+      .from('competiciones')
+      .insert({ equipo_id: equipoId, proveedor_id: proveedor!.id, external_id: randomUUID(), temporada_externa: '2031-2032', categoria: 'infantil', genero: 'femenino' })
+      .select('id')
+      .single()
+    limpieza.competicion(competicion!.id as string)
+    const competicionId = competicion!.id as string
+
+    const descanso = (jornada: string, fecha: string) =>
+      crearPartido(equipoId, construirFechaHora(fecha, '18:00'), {
+        origen: 'sincronizado',
+        competicion_id: competicionId,
+        external_id: randomUUID(),
+        jornada,
+        rival: 'DESCANSA',
+      })
+    const enCompeticion = (jornada: string, local: string, visitante: string, estado: string) =>
+      admin.from('partidos_competicion').insert({
+        competicion_id: competicionId,
+        external_id: randomUUID(),
+        jornada,
+        fecha_hora: construirFechaHora('2031-10-08', '18:00'),
+        local_nombre: local,
+        visitante_nombre: visitante,
+        estado,
+      })
+
+    const terminada = await descanso('1', '2031-10-08')
+    const enCurso = await descanso('2', '2031-10-09')
+    const sinDatos = await descanso('3', '2031-10-10')
+    await enCompeticion('1', 'A', 'DESCANSA 4', 'confirmado')
+    await enCompeticion('1', 'B', 'C', 'finalizado')
+    await enCompeticion('2', 'A', 'DESCANSA', 'confirmado')
+    await enCompeticion('2', 'B', 'C', 'confirmado')
+
+    const { partidos } = await obtenerPartidosAdmin(idAdmin, SEMANA)
+    const porId = new Map(partidos.map((p) => [p.id, p]))
+    expect(porId.get(terminada)?.jornadaTerminada).toBe(true)
+    expect(porId.get(enCurso)?.jornadaTerminada).toBe(false)
+    expect(porId.get(sinDatos)?.jornadaTerminada).toBe(false)
+  })
+
   it('temporada: los partidos de los equipos de la temporada activa, de cualquier fecha, y no los de otra temporada', async () => {
     const idAdmin = await idPerfilPorEmail('admin@test.local')
     const { data: temporadaActiva } = await admin.from('temporadas').select('id, nombre').eq('activa', true).single()

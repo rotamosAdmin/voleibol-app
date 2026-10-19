@@ -1,4 +1,5 @@
 import { crearTransportador, remitente } from './email/transportador'
+import { textoContraRival } from '@/lib/partidos/descanso'
 import { conTransaccionSistema } from './db/conTransaccion'
 import { obtenerClubActual } from './club'
 import { obtenerColoresEmail } from './email/coloresEmail'
@@ -43,7 +44,7 @@ function construirContexto(incidencia: ContextoIncidencia): string {
   }
   if (incidencia.partidos) {
     const p = incidencia.partidos
-    return `${p.equipos?.nombre ?? '—'} vs ${p.rival} · ${p.canchas?.pabellones?.nombre ?? ''} ${p.canchas?.nombre ?? ''} (partido)`
+    return `${textoContraRival(p.equipos?.nombre ?? '—', p.rival)} · ${p.canchas?.pabellones?.nombre ?? ''} ${p.canchas?.nombre ?? ''} (partido)`
   }
   return `${incidencia.pabellones?.nombre ?? '—'} ${incidencia.canchas?.nombre ?? ''} (general)`
 }

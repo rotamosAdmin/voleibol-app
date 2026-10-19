@@ -7,6 +7,7 @@ import { construirFechaHora, sumarDias } from '@/lib/zonaHoraria'
 import { etiquetaCompeticion } from '@/lib/competiciones/etiquetaCompeticion'
 import { obtenerPartidosCalendarioPorIds, type PartidoCalendarioDeportista } from '@/lib/deportista/obtenerCalendarioPartidosDeportista'
 import { sqlCompeticionVigente } from '@/lib/competiciones/reglasCompeticion'
+import { SQL_SIN_DESCANSO } from '@/lib/partidos/descanso'
 
 export type PartidoAdmin = PartidoCalendarioDeportista & {
   /**
@@ -25,6 +26,12 @@ export type PartidoAdmin = PartidoCalendarioDeportista & {
    */
   entrenadorId: string | null
   entrenadorNombre: string | null
+  /**
+   * Feature #870: todos los demás encuentros de su jornada están finalizados
+   * (sin contar el de «DESCANSA»). Habilita «Resultados jornada» en la fila de
+   * un equipo que descansa, que nunca pasa a finalizado.
+   */
+  jornadaTerminada?: boolean
   /**
    * Feature #755: lo que `ModalPartido` necesita y el detalle no trae —
    * solo en Administración (`obtenerPartidosAdmin`); ni Entrenador ni la web
@@ -73,6 +80,7 @@ type FilaPartido = {
   competicion_tipo: string | null
   tiene_competicion: boolean
   resultado_sincronizable: boolean
+  jornada_terminada: boolean
   derbi_clave: string | null
   entrenador_id: string | null
   entrenador_nombre: string | null
@@ -164,6 +172,10 @@ async function consultarPartidos(
        c.division as competicion_division, c.grupo as competicion_grupo, c.tipo_competicion as competicion_tipo,
        c.id is not null as tiene_competicion,
        coalesce(p.origen = 'sincronizado' and pc.activo and pc.adaptador <> 'manual' and ${sqlCompeticionVigente('c')}, false) as resultado_sincronizable,
+       (p.competicion_id is not null and p.jornada is not null
+         and exists (select 1 from partidos_competicion pcm where pcm.competicion_id = p.competicion_id and pcm.jornada = p.jornada and ${SQL_SIN_DESCANSO})
+         and not exists (select 1 from partidos_competicion pcm where pcm.competicion_id = p.competicion_id and pcm.jornada = p.jornada and ${SQL_SIN_DESCANSO} and pcm.estado <> 'finalizado')
+       ) as jornada_terminada,
        ${SQL_DERBI_CLAVE},
        coalesce(p.entrenador_real_id, p.entrenador_id) as entrenador_id,
        per.nombre as entrenador_nombre,
@@ -204,6 +216,7 @@ async function consultarPartidos(
           })
         : fila.competicion_libre || null,
       resultadoSincronizable: fila.resultado_sincronizable,
+      jornadaTerminada: fila.jornada_terminada,
       entrenadorId: fila.entrenador_id,
       entrenadorNombre: fila.entrenador_id ? fila.entrenador_nombre : null,
       ...(entrenadorId

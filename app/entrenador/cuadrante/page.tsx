@@ -1,4 +1,5 @@
 import { redirect } from 'next/navigation'
+import { textoContraRival } from '@/lib/partidos/descanso'
 import { Lock } from 'lucide-react'
 import { conTransaccion } from '@/lib/db/conTransaccion'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
@@ -438,7 +439,7 @@ export default async function PaginaCuadranteEntrenador({
             <TrainingCard
               horaInicio={e.hora.split('–')[0]}
               horaRango={e.hora}
-              equipoNombre={esPartido ? `${e.equipo?.nombre ?? '—'} vs ${e.rival}` : e.equipo?.nombre ?? '—'}
+              equipoNombre={esPartido ? textoContraRival(e.equipo?.nombre ?? '—', e.rival) : e.equipo?.nombre ?? '—'}
               pabellonNombre={
                 esPartido
                   ? textoLugarPartido({ esLocal: e.esLocal, pabellonNombre: e.cancha?.pabellones?.nombre, canchaNombre: e.cancha?.nombre, lugar: e.lugar })

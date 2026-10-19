@@ -7,6 +7,7 @@ import type { ProximoPartidoDeportista } from '@/lib/deportista/obtenerProximoPa
 import { enlaceMapsPartido, textoLugarPartido } from '@/lib/partidos/lugarPartido'
 import { TEXTO_FECHA_POR_CONFIRMAR } from '@/lib/partidos/fechaPorConfirmar'
 import { urlEscudo } from '@/lib/competiciones/urlEscudo'
+import { esEquipoDescanso, textoContraRival } from '@/lib/partidos/descanso'
 import EquipoDetallePartido from '@/components/partidos/EquipoDetallePartido'
 import GuardarEnCalendario from '@/components/partidos/GuardarEnCalendario'
 
@@ -66,6 +67,7 @@ type CabeceraDetallePartidoProps = {
  * escudos reales (issues #460/#505/#520) y la fila "Jornada" (issue #488).
  */
 export default function CabeceraDetallePartido({ partido, estadoBadge, sinComoLlegar, huecoCerrar, conCalendario, nombreClub }: CabeceraDetallePartidoProps) {
+  const descansa = esEquipoDescanso(partido.rival)
   // Todo en Europe/Madrid (nunca la zona horaria del navegador) — mismo
   // criterio que lib/resumen/obtenerProximosPartidos.ts: `fechaHora` es un
   // timestamptz real, a diferencia de la fecha-sin-hora que usa
@@ -112,7 +114,7 @@ export default function CabeceraDetallePartido({ partido, estadoBadge, sinComoLl
 
         <div className="min-w-0 flex-1">
           <h2 className="font-body text-base font-bold text-ink">
-            {partido.equipoNombre} vs {partido.rival}
+            {textoContraRival(partido.equipoNombre, partido.rival)}
           </h2>
           <p className="mt-0.5 truncate font-body text-sm text-text-secondary">
             {hora}
@@ -140,25 +142,29 @@ export default function CabeceraDetallePartido({ partido, estadoBadge, sinComoLl
        */}
       <div className="mt-4 flex items-start justify-center gap-4 rounded-lg border border-line bg-marfil py-4">
         <EquipoDetallePartido nombre={partido.equipoNombre} escudoSrc={escudoPropioSrc} propio posicion={partido.posicionPropia} />
-        <div className="flex h-12 shrink-0 items-center">
-          <span className="whitespace-nowrap font-body text-xs font-medium text-text-secondary">vs</span>
-        </div>
-        <EquipoDetallePartido
-          nombre={partido.rival}
-          escudoSrc={escudoRivalSrc}
-          propio={false}
-          posicion={partido.posicionRival}
-          analisis={{
-            partidoId: partido.id,
-            competicionId: partido.competicionId,
-            rivalClubIdExterno: partido.rivalClubIdExterno,
-            proveedorCode: partido.proveedorCode,
-            equipoNombre: partido.equipoNombre,
-          }}
-        />
+        {!descansa && (
+          <>
+          <div className="flex h-12 shrink-0 items-center">
+            <span className="whitespace-nowrap font-body text-xs font-medium text-text-secondary">vs</span>
+          </div>
+          <EquipoDetallePartido
+            nombre={partido.rival}
+            escudoSrc={escudoRivalSrc}
+            propio={false}
+            posicion={partido.posicionRival}
+            analisis={{
+              partidoId: partido.id,
+              competicionId: partido.competicionId,
+              rivalClubIdExterno: partido.rivalClubIdExterno,
+              proveedorCode: partido.proveedorCode,
+              equipoNombre: partido.equipoNombre,
+            }}
+          />
+          </>
+        )}
       </div>
 
-      {(enlaceMaps || conCalendario) && (
+      {(enlaceMaps || conCalendario) && !descansa && (
         // Feature #807: uno encima del otro (el detalle es un `Modal` estrecho: lado a lado, «Guardar en calendario» partía en dos líneas).
         <div className="mt-3 flex flex-col gap-2">
           {enlaceMaps && (
@@ -183,7 +189,7 @@ export default function CabeceraDetallePartido({ partido, estadoBadge, sinComoLl
       <dl className="mt-3 flex flex-col gap-3">
         <FilaInformacion icono={<Layers size={18} strokeWidth={1.75} />} etiqueta="Categoría" valor={categoria || '—'} />
         <FilaInformacion icono={<User size={18} strokeWidth={1.75} />} etiqueta="Equipo" valor={partido.equipoNombre} />
-        <FilaInformacion icono={<Shield size={18} strokeWidth={1.75} />} etiqueta="Rival" valor={partido.rival} />
+        {!descansa && <FilaInformacion icono={<Shield size={18} strokeWidth={1.75} />} etiqueta="Rival" valor={partido.rival} />}
         <FilaInformacion icono={<Tag size={18} strokeWidth={1.75} />} etiqueta="Tipo" valor={etiquetaTipo} />
         {partido.jornada && <FilaInformacion icono={<Hash size={18} strokeWidth={1.75} />} etiqueta="Jornada" valor={partido.jornada} />}
         {lugar && <FilaInformacion icono={<MapPin size={18} strokeWidth={1.75} />} etiqueta="Instalación" valor={lugar} />}

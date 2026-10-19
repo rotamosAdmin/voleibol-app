@@ -1,4 +1,5 @@
 import { SQL_DERBI_CLAVE, sinDerbisRepetidos } from '@/lib/competiciones/derbisDeLiga'
+import { esEquipoDescanso, TEXTO_DESCANSA_JORNADA } from '@/lib/partidos/descanso'
 import { conTransaccion } from '@/lib/db/conTransaccion'
 import { comprobarPermiso } from '@/lib/auth/permisos'
 import { fechaHoyEnZonaClub, construirFechaHora, sumarDias } from '@/lib/zonaHoraria'
@@ -304,7 +305,7 @@ export async function obtenerAgendaHoy(usuarioId?: string): Promise<{ entradas: 
       pabellonId: p.es_local ? (p.pabellon_id ?? null) : null,
       lugarLocal: p.es_local && !p.pabellon_id ? p.lugar?.trim() || null : null,
       tipo: (cancelado ? 'cancelado' : 'partido') as AgendaHoyTipo,
-      detalle: cancelado ? 'Partido cancelado' : `Partido vs ${nombreConPosicion(p.rival, detallePartido?.posicionRival)}`,
+      detalle: cancelado ? 'Partido cancelado' : esEquipoDescanso(p.rival) ? TEXTO_DESCANSA_JORNADA : `Partido vs ${nombreConPosicion(p.rival, detallePartido?.posicionRival)}`,
       partido: detallePartido,
       resultadoSincronizable: p.resultado_sincronizable,
     }

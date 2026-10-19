@@ -1,4 +1,5 @@
 import { CalendarDays } from 'lucide-react'
+import { esEquipoDescanso, TEXTO_DESCANSA_JORNADA } from '@/lib/partidos/descanso'
 import EmptyState from '@/components/ui/EmptyState'
 import Modal from '@/components/ui/Modal'
 import StatusBadge from '@/components/ui/StatusBadge'
@@ -61,7 +62,7 @@ function FilaEvento({ evento }: { evento: EventoMiSemanaEntrenador }) {
         <span className="font-semibold text-ink">{evento.equipoNombre}</span>
         <span className="text-text-secondary">
           {' · '}
-          {esPartido ? `Partido${evento.rival ? ` vs ${evento.rival}` : ''}` : 'Entrenamiento'}
+          {esPartido ? (esEquipoDescanso(evento.rival) ? TEXTO_DESCANSA_JORNADA : `Partido${evento.rival ? ` vs ${evento.rival}` : ''}`) : 'Entrenamiento'}
         </span>
       </span>
       {evento.cancelado && <StatusBadge label="Cancelado" tono="error" />}
