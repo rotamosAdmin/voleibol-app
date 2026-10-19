@@ -3471,6 +3471,20 @@ CREATE TABLE IF NOT EXISTS "public"."liga_partidos" (
     "set5_local" smallint,
     "set5_visitante" smallint,
     "ausente_id" "uuid",
+    "inicio_en" timestamp with time zone,
+    "fin_en" timestamp with time zone,
+    "arbitro_inicia_id" "uuid",
+    "arbitro_finaliza_id" "uuid",
+    "set1_inicio_en" timestamp with time zone,
+    "set1_fin_en" timestamp with time zone,
+    "set2_inicio_en" timestamp with time zone,
+    "set2_fin_en" timestamp with time zone,
+    "set3_inicio_en" timestamp with time zone,
+    "set3_fin_en" timestamp with time zone,
+    "set4_inicio_en" timestamp with time zone,
+    "set4_fin_en" timestamp with time zone,
+    "set5_inicio_en" timestamp with time zone,
+    "set5_fin_en" timestamp with time zone,
     CONSTRAINT "liga_partidos_cancha_check" CHECK (("cancha" = ANY (ARRAY[1, 2]))),
     CONSTRAINT "liga_partidos_distintos_check" CHECK (("local_id" <> "visitante_id")),
     CONSTRAINT "liga_partidos_estado_check" CHECK (("estado" = ANY (ARRAY['pendiente'::"text", 'en_curso'::"text", 'finalizado'::"text", 'no_jugado'::"text"]))),
@@ -3480,6 +3494,46 @@ CREATE TABLE IF NOT EXISTS "public"."liga_partidos" (
 
 
 ALTER TABLE "public"."liga_partidos" OWNER TO "postgres";
+
+
+CREATE TABLE IF NOT EXISTS "public"."liga_partidos_correcciones" (
+    "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
+    "club_id" "uuid" DEFAULT "public"."club_unico_id"() NOT NULL,
+    "partido_id" "uuid" NOT NULL,
+    "persona_id" "uuid",
+    "creada_en" timestamp with time zone DEFAULT "now"() NOT NULL
+);
+
+
+ALTER TABLE "public"."liga_partidos_correcciones" OWNER TO "postgres";
+
+
+CREATE TABLE IF NOT EXISTS "public"."liga_partidos_puntos" (
+    "id" bigint NOT NULL,
+    "club_id" "uuid" DEFAULT "public"."club_unico_id"() NOT NULL,
+    "partido_id" "uuid" NOT NULL,
+    "set_numero" smallint NOT NULL,
+    "tipo" "text" NOT NULL,
+    "puntos_local" smallint NOT NULL,
+    "puntos_visitante" smallint NOT NULL,
+    "creado_en" timestamp with time zone DEFAULT "now"() NOT NULL,
+    CONSTRAINT "liga_partidos_puntos_set_numero_check" CHECK ((("set_numero" >= 1) AND ("set_numero" <= 5))),
+    CONSTRAINT "liga_partidos_puntos_tipo_check" CHECK (("tipo" = ANY (ARRAY['punto'::"text", 'correccion'::"text", 'manual'::"text"])))
+);
+
+
+ALTER TABLE "public"."liga_partidos_puntos" OWNER TO "postgres";
+
+
+ALTER TABLE "public"."liga_partidos_puntos" ALTER COLUMN "id" ADD GENERATED ALWAYS AS IDENTITY (
+    SEQUENCE NAME "public"."liga_partidos_puntos_id_seq"
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1
+);
+
 
 
 CREATE TABLE IF NOT EXISTS "public"."liga_sorteos" (
@@ -4364,6 +4418,11 @@ ALTER TABLE ONLY "public"."liga_participantes"
 
 
 
+ALTER TABLE ONLY "public"."liga_partidos_correcciones"
+    ADD CONSTRAINT "liga_partidos_correcciones_pkey" PRIMARY KEY ("id");
+
+
+
 ALTER TABLE ONLY "public"."liga_partidos"
     ADD CONSTRAINT "liga_partidos_id_edicion_key" UNIQUE ("id", "edicion_id");
 
@@ -4371,6 +4430,11 @@ ALTER TABLE ONLY "public"."liga_partidos"
 
 ALTER TABLE ONLY "public"."liga_partidos"
     ADD CONSTRAINT "liga_partidos_pkey" PRIMARY KEY ("id");
+
+
+
+ALTER TABLE ONLY "public"."liga_partidos_puntos"
+    ADD CONSTRAINT "liga_partidos_puntos_pkey" PRIMARY KEY ("id");
 
 
 
@@ -4696,6 +4760,22 @@ CREATE INDEX "idx_liga_participantes_liga_club_id" ON "public"."liga_participant
 
 
 
+CREATE INDEX "idx_liga_partidos_arbitro_finaliza_id" ON "public"."liga_partidos" USING "btree" ("arbitro_finaliza_id") WHERE ("arbitro_finaliza_id" IS NOT NULL);
+
+
+
+CREATE INDEX "idx_liga_partidos_arbitro_inicia_id" ON "public"."liga_partidos" USING "btree" ("arbitro_inicia_id") WHERE ("arbitro_inicia_id" IS NOT NULL);
+
+
+
+CREATE INDEX "idx_liga_partidos_correcciones_partido_id" ON "public"."liga_partidos_correcciones" USING "btree" ("partido_id");
+
+
+
+CREATE INDEX "idx_liga_partidos_correcciones_persona_id" ON "public"."liga_partidos_correcciones" USING "btree" ("persona_id") WHERE ("persona_id" IS NOT NULL);
+
+
+
 CREATE INDEX "idx_liga_partidos_edicion_id" ON "public"."liga_partidos" USING "btree" ("edicion_id");
 
 
@@ -4705,6 +4785,10 @@ CREATE INDEX "idx_liga_partidos_jornada_id" ON "public"."liga_partidos" USING "b
 
 
 CREATE INDEX "idx_liga_partidos_local_id" ON "public"."liga_partidos" USING "btree" ("local_id");
+
+
+
+CREATE INDEX "idx_liga_partidos_puntos_partido_set" ON "public"."liga_partidos_puntos" USING "btree" ("partido_id", "set_numero", "id");
 
 
 
@@ -5449,12 +5533,37 @@ ALTER TABLE ONLY "public"."liga_participantes"
 
 
 ALTER TABLE ONLY "public"."liga_partidos"
+    ADD CONSTRAINT "liga_partidos_arbitro_finaliza_id_fkey" FOREIGN KEY ("arbitro_finaliza_id") REFERENCES "public"."personas"("id") ON DELETE SET NULL;
+
+
+
+ALTER TABLE ONLY "public"."liga_partidos"
+    ADD CONSTRAINT "liga_partidos_arbitro_inicia_id_fkey" FOREIGN KEY ("arbitro_inicia_id") REFERENCES "public"."personas"("id") ON DELETE SET NULL;
+
+
+
+ALTER TABLE ONLY "public"."liga_partidos"
     ADD CONSTRAINT "liga_partidos_ausente_id_fkey" FOREIGN KEY ("ausente_id") REFERENCES "public"."liga_participantes"("id");
 
 
 
 ALTER TABLE ONLY "public"."liga_partidos"
     ADD CONSTRAINT "liga_partidos_club_id_fkey" FOREIGN KEY ("club_id") REFERENCES "public"."clubes"("id") ON DELETE RESTRICT;
+
+
+
+ALTER TABLE ONLY "public"."liga_partidos_correcciones"
+    ADD CONSTRAINT "liga_partidos_correcciones_club_id_fkey" FOREIGN KEY ("club_id") REFERENCES "public"."clubes"("id") ON DELETE RESTRICT;
+
+
+
+ALTER TABLE ONLY "public"."liga_partidos_correcciones"
+    ADD CONSTRAINT "liga_partidos_correcciones_partido_id_fkey" FOREIGN KEY ("partido_id") REFERENCES "public"."liga_partidos"("id") ON DELETE CASCADE;
+
+
+
+ALTER TABLE ONLY "public"."liga_partidos_correcciones"
+    ADD CONSTRAINT "liga_partidos_correcciones_persona_id_fkey" FOREIGN KEY ("persona_id") REFERENCES "public"."personas"("id") ON DELETE SET NULL;
 
 
 
@@ -5465,6 +5574,16 @@ ALTER TABLE ONLY "public"."liga_partidos"
 
 ALTER TABLE ONLY "public"."liga_partidos"
     ADD CONSTRAINT "liga_partidos_local_id_fkey" FOREIGN KEY ("local_id") REFERENCES "public"."liga_participantes"("id");
+
+
+
+ALTER TABLE ONLY "public"."liga_partidos_puntos"
+    ADD CONSTRAINT "liga_partidos_puntos_club_id_fkey" FOREIGN KEY ("club_id") REFERENCES "public"."clubes"("id") ON DELETE RESTRICT;
+
+
+
+ALTER TABLE ONLY "public"."liga_partidos_puntos"
+    ADD CONSTRAINT "liga_partidos_puntos_partido_id_fkey" FOREIGN KEY ("partido_id") REFERENCES "public"."liga_partidos"("id") ON DELETE CASCADE;
 
 
 
@@ -5832,6 +5951,14 @@ CREATE POLICY "Acceso de la aplicación (RLS real pendiente)" ON "public"."liga_
 
 
 
+CREATE POLICY "Acceso de la aplicación (RLS real pendiente)" ON "public"."liga_partidos_correcciones" TO "app_voleibol" USING (true) WITH CHECK (true);
+
+
+
+CREATE POLICY "Acceso de la aplicación (RLS real pendiente)" ON "public"."liga_partidos_puntos" TO "app_voleibol" USING (true) WITH CHECK (true);
+
+
+
 CREATE POLICY "Acceso de la aplicación (RLS real pendiente)" ON "public"."liga_sorteos" TO "app_voleibol" USING (true) WITH CHECK (true);
 
 
@@ -6111,6 +6238,14 @@ CREATE POLICY "Sin acceso vía PostgREST" ON "public"."liga_participantes" TO "a
 
 
 CREATE POLICY "Sin acceso vía PostgREST" ON "public"."liga_partidos" TO "authenticated", "anon" USING (false);
+
+
+
+CREATE POLICY "Sin acceso vía PostgREST" ON "public"."liga_partidos_correcciones" TO "authenticated", "anon" USING (false);
+
+
+
+CREATE POLICY "Sin acceso vía PostgREST" ON "public"."liga_partidos_puntos" TO "authenticated", "anon" USING (false);
 
 
 
@@ -6413,6 +6548,12 @@ ALTER TABLE "public"."liga_participantes" ENABLE ROW LEVEL SECURITY;
 
 
 ALTER TABLE "public"."liga_partidos" ENABLE ROW LEVEL SECURITY;
+
+
+ALTER TABLE "public"."liga_partidos_correcciones" ENABLE ROW LEVEL SECURITY;
+
+
+ALTER TABLE "public"."liga_partidos_puntos" ENABLE ROW LEVEL SECURITY;
 
 
 ALTER TABLE "public"."liga_sorteos" ENABLE ROW LEVEL SECURITY;
@@ -7122,6 +7263,21 @@ GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."liga_participantes" TO "app
 
 GRANT ALL ON TABLE "public"."liga_partidos" TO "service_role";
 GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."liga_partidos" TO "app_voleibol";
+
+
+
+GRANT ALL ON TABLE "public"."liga_partidos_correcciones" TO "service_role";
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."liga_partidos_correcciones" TO "app_voleibol";
+
+
+
+GRANT ALL ON TABLE "public"."liga_partidos_puntos" TO "service_role";
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."liga_partidos_puntos" TO "app_voleibol";
+
+
+
+GRANT ALL ON SEQUENCE "public"."liga_partidos_puntos_id_seq" TO "service_role";
+GRANT SELECT,USAGE ON SEQUENCE "public"."liga_partidos_puntos_id_seq" TO "app_voleibol";
 
 
 

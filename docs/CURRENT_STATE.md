@@ -2719,6 +2719,40 @@ con permiso `gestionarDeportivo` (admin y director técnico; el entrenador no).
       ausente» lo finaliza con 25-0, 25-0 (`setsDeIncomparecencia`);
       `ausente_id` guarda quién faltó. Reabrir un anulado («Reabrir partido»)
       falla si otro partido ya ocupa su cruce.
+  * **Flujo del partido y acta** (feature #876, sub-issue 2/3 de la épica #871; migración
+    `1792600000000_876-acta-partido-liga`). `ModalResultadoPartidoLiga` pasa a un flujo guiado
+    (mockup `Referee_Match_Detail_Mobile.png`, solo como referencia funcional): **detalle** (equipos, puntos
+    del último set, sets ganados, tabla de sets, «Iniciar partido», «Ver detalles»), **set en curso** (banner
+    «En juego · Inicio: hh:mm», puntos de cada equipo con − y + y editables a mano, que se guardan en cada toque,
+    selector de set 1-5, «Finalizar set» y «Finalizar partido») y **resumen**
+    («¿Finalizar partido?» con hora de inicio y fin y sets de cada equipo, «Confirmar»/«Cancelar»).
+    * **Iniciar partido** abre el set 1 a 0-0 con su hora de inicio y guarda quién lo inicia.
+    **Finalizar set** (`finalizarSet`, `validarFinalizarSet`) valida los sets con las reglas de la edición
+    y abre el siguiente a 0-0; si ya hay ganador (2 sets en un partido a 3) no abre otro y se ofrece «Terminar
+    partido». Reabrir un 0-2 por incomparecencia abre el set 1 a 0-0, como empezar.
+    * **Acta** (`liga_partidos`: `inicio_en`, `fin_en`, `arbitro_inicia_id`, `arbitro_finaliza_id` y la hora de
+    inicio y fin de cada set; `liga_partidos_correcciones`). Las horas las pone el servidor (`now()`). El árbitro
+    que finaliza solo se guarda si es otra persona que quien inició (un admin o director técnico queda
+    registrado como tal). «Corregir resultado» (finalizado → en curso) conserva los sets y la hora de
+    inicio, quita la hora de fin hasta volver a finalizar y **anota la corrección** (quién y cuándo). Volver a
+    pendiente, anular o dar un 0-2 al ausente borran horas y árbitros. «Ver acta» (`ModalActaPartidoLiga`,
+    desde el detalle de un partido empezado, en `/arbitro` y en Jornadas) lee el acta con la Server Action
+    `obtenerActaLiga` (mismos permisos que llevar el partido: el nombre de los árbitros no viaja en la lista).
+    * **Evolución de los puntos** (`liga_partidos_puntos`, migración `1792700000000_876-puntos-partido-liga`):
+    cada toque del + o el − de un set guarda el marcador resultante y su hora (`punto`, o `correccion` si resta); lo
+    escrito a mano queda como `manual` (varios seguidos, en uno) y un salto de más de un punto aunque venga del +
+    cuenta como `manual` (lo decide el servidor, no el cliente). En el acta, cada set anotado punto a punto se
+    despliega y muestra cómo se fueron sumando (`SetDelActa`); un set sin anotaciones, o solo escrito a mano,
+    refleja únicamente su contaje final. Volver a pendiente, anular o reabrir sin marcador borran la evolución;
+    corregir un finalizado la conserva.
+    * **Puntos irregulares**: el marcador se controla con las reglas de la edición (sets del partido, puntos del
+    set, puntos del set decisivo y diferencia mínima, no números fijos: p. ej. a 5 sets los 4 primeros a 25 y el
+    quinto a 15, con diferencia de 2). Es irregular un marcador que no se puede dar jugando (27-20) y sumar con el +
+    a un set ya terminado; también terminar un set o el partido sin cumplir las reglas (22-20). El árbitro no puede
+    anotarlos sin aceptar el aviso `AvisoPuntosIrregulares` («Los puntos que vas a introducir si sigues adelante son
+    irregulares, y se reflejará así en el acta»), y el servidor lo exige (`aceptaIrregular`; los empates nunca se
+    admiten). No hay columna nueva: el acta deduce la irregularidad de la evolución de los puntos y del marcador
+    final con las reglas de la edición (etiqueta «Irregular» en el set y anotaciones en amarillo).
   * **Asignaciones de árbitros** (feature #875, sub-issue 1/3 de la épica
     #871; migración `1792500000000_875-arbitros-asignaciones`). Un árbitro
     (persona con rol `arbitro`) arbitra una **edición de liga completa**
@@ -2874,7 +2908,7 @@ con permiso `gestionarDeportivo` (admin y director técnico; el entrenador no).
 
 * `app/admin/ligas/` — `page.tsx`, `LigasExplorer`, `ModalLiga`, `ModalEdicionLiga`, `actions.ts`; y, desde la #829, `[ligaId]/[temporadaId]/page.tsx`, `EdicionLigaExplorer`, `ModalParticipanteLiga`, `ModalPabellonLiga`, `ModalQuitarLiga`; y, desde la #830, `ModalJornadaLiga` y `ListaJornadasLiga`.
 * `lib/ligas/generadorJornada.ts` y `jornadasLiga.ts` (generador y validación puros, #830) y `jornadasLigaDb.ts` (lecturas, propuesta, confirmación y borrado).
-* `app/arbitro/` (`layout.tsx`, `page.tsx`, `actions.ts`, `cuenta/`) y `components/ligas/` (`PartidosLigaExplorer`, `FilaPartidoLiga`, `ModalResultadoPartidoLiga`) — área del árbitro y resultados (#831); `lib/ligas/resultadoPartidoLiga.ts` (estados y marcador, puro) y `resultadosLigaDb.ts` (lecturas y escrituras).
+* `app/arbitro/` (`layout.tsx`, `page.tsx`, `actions.ts`, `cuenta/`) y `components/ligas/` (`PartidosLigaExplorer`, `FilaPartidoLiga`, `ModalResultadoPartidoLiga` con `MarcadorSetEnCurso`, `ResumenFinalizarPartidoLiga`, `TablaSetsLiga` y `ModalActaPartidoLiga`, #876) — área del árbitro y resultados (#831); `lib/ligas/resultadoPartidoLiga.ts` (estados y marcador, puro) y `resultadosLigaDb.ts` (lecturas y escrituras).
 * `lib/ligas/arbitrosLiga.ts` (niveles y cobertura de una asignación, puro), `arbitrosLigaDb.ts` (lecturas, escrituras y el filtro SQL del árbitro), `app/admin/ligas/arbitrosActions.ts` y `ModalArbitrosLiga.tsx`, `app/admin/personas/arbitros/[id]/` (`FichaArbitro`, `ModalAsignarArbitro`) y la pestaña Árbitros de `PersonasExplorer` — asignaciones de árbitros (#875).
 * `app/admin/ligas/ClasificacionLiga.tsx` y `ModalSorteoLiga.tsx`, `lib/ligas/clasificacion.ts` (cálculo puro) y `clasificacionDb.ts` (lecturas y sorteo) — clasificación de la edición (#832).
 * `lib/ligas/apiPublica.ts`, `apiPublicaDb.ts` y `respuestaApiLiga.ts`, y `app/api/ligas/[liga]/[edicion]/` — API pública de la edición (#834).

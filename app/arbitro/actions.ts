@@ -6,7 +6,15 @@ import { conTransaccion } from '@/lib/db/conTransaccion'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 import { comprobarPermiso } from '@/lib/auth/permisos'
 import { usuarioArbitraPartido } from '@/lib/ligas/arbitrosLigaDb'
-import { cambiarEstadoPartido, finalizarPartido, guardarMarcadorParcial, marcarNoPresentado } from '@/lib/ligas/resultadosLigaDb'
+import {
+  cambiarEstadoPartido,
+  finalizarPartido,
+  finalizarSet,
+  guardarMarcadorParcial,
+  marcarNoPresentado,
+  obtenerActaPartido,
+  type ActaPartidoLiga,
+} from '@/lib/ligas/resultadosLigaDb'
 import { ESTADOS_PARTIDO_LIGA, type Actor, type DecisionNoPresentado, type EstadoPartidoLiga } from '@/lib/ligas/resultadoPartidoLiga'
 
 /**
@@ -23,33 +31,34 @@ export type ResultadoPartidoLiga = { ok: true } | { ok: false; error: string }
 const ERROR_GENERICO = 'No se ha podido guardar el resultado. Inténtalo de nuevo.'
 const RE_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
-type Resultado = { ok: true } | { ok: false; error: string }
+type Resultado<T extends object = object> = ({ ok: true } & T) | { ok: false; error: string }
 
 /**
  * Ejecuta `accion` con el permiso de resultados comprobado. `actor` es el
- * papel con el que se hace el cambio.
+ * papel con el que se hace el cambio. Con `lectura` no cambia nada (no
+ * refresca las pantallas).
  */
-async function conPermiso(
+async function conPermiso<T extends object = object>(
   partidoId: string,
-  accion: (client: PoolClient, actor: Actor) => Promise<Resultado>,
-  { soloOrganizador = false }: { soloOrganizador?: boolean } = {}
-): Promise<ResultadoPartidoLiga> {
+  accion: (client: PoolClient, actor: Actor) => Promise<Resultado<T>>,
+  { soloOrganizador = false, lectura = false }: { soloOrganizador?: boolean; lectura?: boolean } = {}
+): Promise<Resultado<T>> {
   if (!RE_UUID.test(partidoId)) return { ok: false, error: 'El partido no es válido.' }
   const usuarioId = await obtenerUsuarioActual()
   if (!usuarioId) return { ok: false, error: 'Tu sesión ha caducado. Vuelve a iniciar sesión.' }
   try {
     const salida = await conTransaccion(async (client) => {
       const organizador = await comprobarPermiso(client, 'gestionarDeportivo')
-      if (soloOrganizador && !organizador) return { resultado: { ok: false, error: 'Solo el organizador de la liga puede anular un partido.' } as Resultado }
+      if (soloOrganizador && !organizador) return { resultado: { ok: false, error: 'Solo el organizador de la liga puede anular un partido.' } as Resultado<T> }
       if (!organizador && !(await comprobarPermiso(client, 'introducirResultadosLiga'))) {
-        return { resultado: { ok: false, error: 'No tienes permiso para introducir resultados.' } as Resultado }
+        return { resultado: { ok: false, error: 'No tienes permiso para introducir resultados.' } as Resultado<T> }
       }
       if (!organizador && !(await usuarioArbitraPartido(client, partidoId))) {
-        return { resultado: { ok: false, error: 'Ese partido no está entre los que tienes asignados.' } as Resultado }
+        return { resultado: { ok: false, error: 'Ese partido no está entre los que tienes asignados.' } as Resultado<T> }
       }
       return { resultado: await accion(client, organizador ? 'organizador' : 'arbitro') }
     }, usuarioId)
-    if (salida.resultado.ok) {
+    if (salida.resultado.ok && !lectura) {
       revalidatePath('/arbitro')
       revalidatePath('/admin/ligas', 'layout')
     }
@@ -67,14 +76,41 @@ export async function cambiarEstadoPartidoLiga(partidoId: string, hacia: string)
   return conPermiso(partidoId, (client, actor) => cambiarEstadoPartido(client, partidoId, estado, actor))
 }
 
-/** Anota los sets de un partido en curso. */
-export async function guardarMarcadorLiga(partidoId: string, sets: unknown): Promise<ResultadoPartidoLiga> {
-  return conPermiso(partidoId, (client) => guardarMarcadorParcial(client, partidoId, sets))
+/**
+ * Anota los sets de un partido en curso. `origen` (feature #876) dice si el
+ * cambio es un toque del + o el − (`'paso'`) o puntos escritos (cualquier
+ * otro valor); el servidor decide qué queda en la evolución del acta.
+ * Los puntos irregulares (que incumplen las reglas de la edición) solo se
+ * guardan con `aceptaIrregular`, el aviso aceptado por el árbitro.
+ */
+export async function guardarMarcadorLiga(partidoId: string, sets: unknown, origen?: string, aceptaIrregular?: boolean): Promise<ResultadoPartidoLiga> {
+  return conPermiso(partidoId, (client) => guardarMarcadorParcial(client, partidoId, sets, origen === 'paso' ? 'paso' : 'manual', aceptaIrregular === true))
+}
+
+/** «Finalizar set» (feature #876): valida los sets anotados, cierra el último y abre el siguiente si no hay ganador. */
+export async function finalizarSetLiga(
+  partidoId: string,
+  sets: unknown,
+  aceptaIrregular?: boolean
+): Promise<{ ok: true; decidido: boolean } | { ok: false; error: string }> {
+  return conPermiso(partidoId, (client) => finalizarSet(client, partidoId, sets, aceptaIrregular === true))
+}
+
+/** Acta del partido (feature #876): quién lo arbitró, horas, sets y correcciones. Mismos permisos que llevar el partido. */
+export async function obtenerActaLiga(partidoId: string): Promise<{ ok: true; acta: ActaPartidoLiga } | { ok: false; error: string }> {
+  return conPermiso<{ acta: ActaPartidoLiga }>(
+    partidoId,
+    async (client) => {
+      const acta = await obtenerActaPartido(client, partidoId)
+      return acta ? { ok: true, acta } : { ok: false, error: 'El partido ya no existe. Recarga la página.' }
+    },
+    { lectura: true }
+  )
 }
 
 /** Finaliza un partido en curso con el marcador completo. */
-export async function finalizarPartidoLiga(partidoId: string, sets: unknown): Promise<ResultadoPartidoLiga> {
-  return conPermiso(partidoId, (client) => finalizarPartido(client, partidoId, sets))
+export async function finalizarPartidoLiga(partidoId: string, sets: unknown, aceptaIrregular?: boolean): Promise<ResultadoPartidoLiga> {
+  return conPermiso(partidoId, (client) => finalizarPartido(client, partidoId, sets, aceptaIrregular === true))
 }
 
 /** No presentado: anular el partido o 0-2 al ausente. Solo el organizador. */

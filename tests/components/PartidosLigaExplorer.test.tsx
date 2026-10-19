@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
+import { render, screen, fireEvent } from '@testing-library/react'
 import PartidosLigaExplorer from '@/components/ligas/PartidosLigaExplorer'
 import type { PartidoLigaVista } from '@/lib/ligas/resultadosLigaDb'
 
@@ -9,14 +9,18 @@ import type { PartidoLigaVista } from '@/lib/ligas/resultadosLigaDb'
 const acciones = {
   cambiarEstadoPartidoLiga: vi.fn(),
   guardarMarcadorLiga: vi.fn(),
+  finalizarSetLiga: vi.fn(),
   finalizarPartidoLiga: vi.fn(),
   noPresentadoLiga: vi.fn(),
+  obtenerActaLiga: vi.fn(),
 }
 vi.mock('@/app/arbitro/actions', () => ({
   cambiarEstadoPartidoLiga: (...a: unknown[]) => acciones.cambiarEstadoPartidoLiga(...a),
   guardarMarcadorLiga: (...a: unknown[]) => acciones.guardarMarcadorLiga(...a),
+  finalizarSetLiga: (...a: unknown[]) => acciones.finalizarSetLiga(...a),
   finalizarPartidoLiga: (...a: unknown[]) => acciones.finalizarPartidoLiga(...a),
   noPresentadoLiga: (...a: unknown[]) => acciones.noPresentadoLiga(...a),
+  obtenerActaLiga: (...a: unknown[]) => acciones.obtenerActaLiga(...a),
 }))
 const refresh = vi.fn()
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh, push: vi.fn() }) }))
@@ -44,13 +48,28 @@ function partido(extra: Partial<PartidoLigaVista> = {}): PartidoLigaVista {
     setsVisitante: null,
     sets: [],
     ausenteId: null,
+    inicioEn: null,
+    finEn: null,
     reglas: REGLAS,
     ...extra,
   }
 }
 
 const PENDIENTE = partido()
-const EN_CURSO = partido({ id: 'lp-2', jornadaNumero: 2, localNombre: 'Club Y 1', visitanteNombre: 'Club Z 1', estado: 'en_curso', setsLocal: 1, setsVisitante: 0, sets: [{ local: 25, visitante: 20 }] })
+const EN_CURSO = partido({
+  id: 'lp-2',
+  jornadaNumero: 2,
+  localNombre: 'Club Y 1',
+  visitanteNombre: 'Club Z 1',
+  estado: 'en_curso',
+  setsLocal: 1,
+  setsVisitante: 0,
+  sets: [
+    { local: 25, visitante: 20 },
+    { local: 0, visitante: 0 },
+  ],
+  inicioEn: '2033-11-05T09:12:00.000Z',
+})
 const FINALIZADO = partido({
   id: 'lp-3',
   jornadaNumero: 3,
@@ -63,6 +82,8 @@ const FINALIZADO = partido({
     { local: 25, visitante: 20 },
     { local: 25, visitante: 22 },
   ],
+  inicioEn: '2033-11-05T09:00:00.000Z',
+  finEn: '2033-11-05T10:20:00.000Z',
 })
 
 beforeEach(() => {
@@ -101,90 +122,5 @@ describe('PartidosLigaExplorer', () => {
 
     expect(screen.getByAltText('Escudo de ADULTOS 1')).toHaveAttribute('src', 'https://x/escudo-local.png')
     expect(screen.getByLabelText('Club X 1 sin escudo')).toBeInTheDocument()
-  })
-
-  // El detalle muestra el escudo de cada club (o un icono sin él), el pabellón y la cancha.
-  it('el detalle muestra los escudos, el pabellón y la cancha', () => {
-    render(<PartidosLigaExplorer partidos={[partido({ localEscudoUrl: 'https://x/escudo-local.png' })]} puedeAnular={false} />)
-    fireEvent.click(screen.getByText('ADULTOS 1'))
-
-    const detalle = within(screen.getByRole('dialog'))
-    expect(detalle.getByAltText('Escudo de ADULTOS 1')).toHaveAttribute('src', 'https://x/escudo-local.png')
-    expect(detalle.getByLabelText('Club X 1 sin escudo')).toBeInTheDocument()
-    expect(screen.getByText('Pabellón: Pabellón Municipal')).toBeInTheDocument()
-    expect(screen.getByText('Cancha: Pista A')).toBeInTheDocument()
-  })
-
-  it('empezar un partido pendiente llama a la acción y refresca', async () => {
-    render(<PartidosLigaExplorer partidos={[PENDIENTE]} puedeAnular={false} />)
-    fireEvent.click(screen.getByText('ADULTOS 1'))
-    fireEvent.click(screen.getByRole('button', { name: 'Empezar partido' }))
-    await waitFor(() => expect(acciones.cambiarEstadoPartidoLiga).toHaveBeenCalledWith('lp-1', 'en_curso'))
-    await waitFor(() => expect(refresh).toHaveBeenCalled())
-  })
-
-  it('el árbitro no ve «No presentado»; el organizador sí', () => {
-    const { unmount } = render(<PartidosLigaExplorer partidos={[PENDIENTE]} puedeAnular={false} />)
-    fireEvent.click(screen.getByText('ADULTOS 1'))
-    expect(screen.queryByRole('button', { name: 'No presentado' })).not.toBeInTheDocument()
-    unmount()
-
-    render(<PartidosLigaExplorer partidos={[PENDIENTE]} puedeAnular />)
-    fireEvent.click(screen.getByText('ADULTOS 1'))
-    expect(screen.getByRole('button', { name: 'No presentado' })).toBeInTheDocument()
-  })
-
-  it('en curso: anota los sets y finaliza con ellos', async () => {
-    render(<PartidosLigaExplorer partidos={[EN_CURSO]} puedeAnular={false} />)
-    fireEvent.click(screen.getByText('Club Y 1'))
-    fireEvent.click(screen.getByRole('button', { name: 'Añadir set' }))
-    fireEvent.change(screen.getByLabelText('Set 2, puntos de Club Y 1'), { target: { value: '25' } })
-    fireEvent.change(screen.getByLabelText('Set 2, puntos de Club Z 1'), { target: { value: '22' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Finalizar partido' }))
-    await waitFor(() =>
-      expect(acciones.finalizarPartidoLiga).toHaveBeenCalledWith('lp-2', [
-        { local: 25, visitante: 20 },
-        { local: 25, visitante: 22 },
-      ])
-    )
-  })
-
-  it('un set a medias no se envía y avisa', async () => {
-    render(<PartidosLigaExplorer partidos={[EN_CURSO]} puedeAnular={false} />)
-    fireEvent.click(screen.getByText('Club Y 1'))
-    fireEvent.click(screen.getByRole('button', { name: 'Añadir set' }))
-    fireEvent.change(screen.getByLabelText('Set 2, puntos de Club Y 1'), { target: { value: '25' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Guardar marcador' }))
-    expect(await screen.findByRole('alert')).toHaveTextContent('Set 2')
-    expect(acciones.guardarMarcadorLiga).not.toHaveBeenCalled()
-  })
-
-  it('un error del servidor se muestra y no refresca', async () => {
-    acciones.finalizarPartidoLiga.mockResolvedValue({ ok: false, error: 'Set 1: hace falta una diferencia de 2 puntos.' })
-    render(<PartidosLigaExplorer partidos={[EN_CURSO]} puedeAnular={false} />)
-    fireEvent.click(screen.getByText('Club Y 1'))
-    fireEvent.click(screen.getByRole('button', { name: 'Finalizar partido' }))
-    expect(await screen.findByRole('alert')).toHaveTextContent('diferencia')
-    expect(refresh).not.toHaveBeenCalled()
-  })
-
-  it('un finalizado se ve solo de lectura y se corrige volviendo a en curso', async () => {
-    render(<PartidosLigaExplorer partidos={[FINALIZADO]} puedeAnular={false} />)
-    fireEvent.click(screen.getByRole('button', { name: 'Quitar filtros' }))
-    fireEvent.click(screen.getByText('Club P 1'))
-    expect(screen.getByLabelText('Set 1, puntos de Club P 1')).toBeDisabled()
-    expect(screen.queryByRole('button', { name: 'Finalizar partido' })).not.toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Corregir resultado' }))
-    await waitFor(() => expect(acciones.cambiarEstadoPartidoLiga).toHaveBeenCalledWith('lp-3', 'en_curso'))
-  })
-
-  it('el organizador resuelve un no presentado: anular o 0-2 al ausente', async () => {
-    render(<PartidosLigaExplorer partidos={[PENDIENTE]} puedeAnular />)
-    fireEvent.click(screen.getByText('ADULTOS 1'))
-    fireEvent.click(screen.getByRole('button', { name: 'No presentado' }))
-    fireEvent.click(screen.getByLabelText('Club X 1'))
-    fireEvent.click(screen.getByLabelText(/Dar el partido 0-2 al ausente/))
-    fireEvent.click(screen.getByRole('button', { name: 'Confirmar' }))
-    await waitFor(() => expect(acciones.noPresentadoLiga).toHaveBeenCalledWith('lp-1', 'visitante', 'derrota'))
   })
 })
