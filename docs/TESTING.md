@@ -22,9 +22,12 @@ Vercel: un formateo de fecha sin `timeZone` explícito (`Europe/Madrid`, o
 `formatoFecha` de `lib/formatoFecha.ts`) falla en los tests aunque el
 ordenador esté en hora de Madrid.
 
-Los tests de integración usan el **Supabase local real** (no un *mock* ni
-una copia de Producción): si el esquema local se desincroniza, hay que
-reaplicar las migraciones (`docs/CI.md`).
+Los tests de integración usan el **Postgres del Supabase local real** (no un
+*mock* ni una copia de Producción): si el esquema local se desincroniza, hay
+que reaplicar las migraciones (`docs/CI.md`). Solo necesitan Postgres: no
+pasan por PostgREST, GoTrue ni Storage (techdebt #912). En CI se levanta
+únicamente la imagen `supabase/postgres` (`docs/CI.md` §«Tests de
+integración: solo Postgres»).
 
 ## Durante el desarrollo
 
@@ -38,16 +41,36 @@ El código de la app conecta con el rol `app_voleibol`, sujeto a RLS
 (`DATABASE_URL_APP`, que `tests/setup/config.ts` deriva de la URL local).
 Sembrar, limpiar y comprobar datos directamente va con la conexión de dueño:
 `conTransaccionPropietario()` (`tests/setup/conTransaccionPropietario.ts`)
-o `admin` (service role). Nunca ejercitar el código que se prueba con esa
+o `admin` (`seedUsuarios.ts`). Nunca ejercitar el código que se prueba con esa
 conexión: se saltaría el RLS. Las funciones de lectura de `lib/` reciben un
 usuario real del club (`idDeUsuarioDePrueba()` de `seedUsuarios.ts`).
 Requisito local: el rol `app_voleibol` con contraseña `app_voleibol` (ver
 `docs/CI.md`).
 
-En los tests, una relación embebida de supabase-js muchos-a-uno
-(`select('..., eventos(...)')`) se lee con `relacionUna<T>()`
-(`tests/setup/relacionUna.ts`), no con `as any`: sin los tipos generados
-de la base, supabase-js la tipa como array aunque llegue como un objeto.
+`admin` tiene la forma del subconjunto de supabase-js que usan los tests
+(`from().select/insert/update/delete`, `eq`, `in`, `is`, `like`, `ilike`,
+`order`, `single`, `maybeSingle`, `{ count, head }` y `rpc`), pero va sobre
+`pg` con la conexión de dueño (`tests/setup/tablasPropietario.ts`), no por
+PostgREST. Reproduce lo que los tests dan por hecho de PostgREST —`{ data,
+error }` sin lanzar, valores en JSON, el error `PGRST116` de `single()`,
+relaciones embebidas resueltas por las claves foráneas, `!inner` y filtros
+`eq('relacion.columna', …)`—, fijado en `tests/setup/tablasPropietario.test.ts`.
+Un método o una forma de `select` que no soporte (alias, `upsert`, `or`…)
+falla con un error explícito: se añade al helper y a su test.
+`tablasComoRol('anon' | 'authenticated')` ejecuta lo mismo con `set local
+role`, para comprobar qué expondría la Data API
+(`tests/rpc/politicasLecturaAutenticados.test.ts`).
+
+Storage no se levanta en la integración: los tests que llegan a
+`crearClienteSupabaseAdmin()` lo simulan con `vi.mock('@/lib/supabaseAdmin', …)`
+(ver `tests/lib/escudosGuardados.test.ts`). La configuración de los buckets
+(privado, sin policies de lectura) se comprueba en SQL
+(`tests/rpc/bucketIncidenciasPrivado.test.ts`).
+
+Una relación embebida muchos-a-uno (`select('..., eventos(...)')`) llega
+como objeto pero se tipa como array (igual que en supabase-js sin los tipos
+generados): se lee con `relacionUna<T>()` (`tests/setup/relacionUna.ts`), no
+con `as any`.
 
 ### Fechas relativas al reloj real
 
@@ -115,7 +138,7 @@ está en `docs/WORKFLOW.md` §«Cierre de una rama».
   competían por conexiones y por agregados globales sin filtro. `lib/db/pool.ts`
   tiene `max: 5`.
 - **`retry: 1` documentado** en dos tests sensibles a la carga de la
-  máquina (Docker con todo el stack de Supabase local en un Windows ya
+  máquina (Docker con el stack de Supabase local en un Windows ya
   cargado): `tests/lib/generarSesiones.test.ts` y el caso «las dos sesiones
   de hoy de un par fusionado» de `tests/lib/paginaEntrenadorHome.test.ts`.
   Es un colchón ante la máquina, no la corrección de un fallo de lógica. Si
@@ -185,9 +208,7 @@ pasada de la suite.
   después de ejecutar ese fichero.
 
 `limpiar()` borra cada tipo **en lote** (un `delete ... where id = any($1)`
-por tabla, en una transacción por tipo) y solo llama a GoTrue
-(`admin.auth.admin.deleteUser`) para los usuarios que siguen en
-`auth.users`. Al añadir un tipo nuevo a `registroDeLimpieza()`, borrarlo
+por tabla, en una transacción por tipo). Al añadir un tipo nuevo a `registroDeLimpieza()`, borrarlo
 también en lote (si no, el `afterAll` puede pasar del `hookTimeout` de
 10 s). `borrarUsuariosDePrueba()` nunca borra a los usuarios base de
 `USUARIOS_PRUEBA`, aunque se le pasen.

@@ -1,0 +1,63 @@
+name: Caché de dependencias
+
+# Techdebt #912: `node_modules` de los jobs de tests.yml sale de esta caché
+# (si acierta, no hace falta `npm ci`). La crea este workflow en `main`, no
+# los propios jobs: las cachés de Actions se aíslan por rama, una creada en un
+# PR solo la lee ese PR, y la de `main` la leen todos; y en `main` los jobs de
+# tests casi nunca corren (`decidir` salta la suite si el PR ya probó el árbol).
+on:
+  push:
+    branches: [main]
+    paths:
+      # La clave sigue a package-lock.json; el propio workflow para que se
+      # cree sola al mergear cambios en él.
+      - 'package-lock.json'
+      - '.github/workflows/cache-dependencias.yml'
+  schedule:
+    # Una caché sin leer durante 7 días se expulsa. Los PR la renuevan al
+    # leerla; esto cubre las semanas sin PR (y la recrea si se expulsó).
+    - cron: '0 4 * * 1,4'
+  workflow_dispatch:
+
+concurrency:
+  group: cache-dependencias
+  cancel-in-progress: false
+
+jobs:
+  cache:
+    name: Guardar node_modules
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+
+    steps:
+      - name: Descargar el código
+        uses: actions/checkout@v7
+
+      - name: Instalar Node
+        # Misma versión que tests.yml: los binarios nativos de node_modules
+        # dependen de ella (y la clave también).
+        uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+
+      - name: Comprobar si la caché ya existe
+        # `lookup-only` no descarga nada: solo mira si la clave existe.
+        # Misma clave que en tests.yml: mantener ambas iguales.
+        id: cache-modulos
+        uses: actions/cache/restore@v4
+        with:
+          path: node_modules
+          key: node-modules-${{ runner.os }}-node24-${{ hashFiles('package-lock.json') }}
+          lookup-only: true
+
+      - name: Instalar dependencias
+        if: steps.cache-modulos.outputs.cache-hit != 'true'
+        run: npm ci
+
+      - name: Guardar la caché
+        if: steps.cache-modulos.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: node_modules
+          key: node-modules-${{ runner.os }}-node24-${{ hashFiles('package-lock.json') }}

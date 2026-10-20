@@ -1,14 +1,11 @@
-import { createClient } from '@supabase/supabase-js'
-import { SUPABASE_LOCAL_URL, SUPABASE_LOCAL_SERVICE_ROLE_KEY } from './config'
 import { hashContrasena, verificarContrasena } from '@/lib/auth/contrasena'
 import type { PoolClient } from 'pg'
 import { conTransaccionPropietario } from './conTransaccionPropietario'
+import { tablasPropietario } from './tablasPropietario'
 
-// Se conserva para Storage (subida de fotos de incidencias, issue #70) y
-// otros usos de tests que todavía hablan con Supabase Auth/Storage
-// directamente — la identidad de los usuarios de prueba ya no pasa por aquí
-// (sub-issue 120.2).
-export const admin = createClient(SUPABASE_LOCAL_URL, SUPABASE_LOCAL_SERVICE_ROLE_KEY)
+// Siembra y comprobación de datos con la forma de supabase-js, sobre `pg` con
+// la conexión de dueño (techdebt #912: sin PostgREST).
+export const admin = tablasPropietario
 
 export const USUARIOS_PRUEBA = {
   admin: { email: 'admin@test.local', password: 'Test1234!' },
@@ -42,16 +39,6 @@ export async function personaIdDe(usuarioId: string): Promise<string> {
 }
 
 /**
- * Borra un usuario de prueba (y su persona asociada) y el usuario de
- * Supabase Auth asociado, si lo tiene. Desde que la 120.2 quitó
- * `perfiles_id_fkey` (issue #178), borrar solo el usuario de Auth ya no
- * arrastra el perfil en cascada — hay que borrar ambos explícitamente para
- * no dejar filas huérfanas en la base local entre ejecuciones de test.
- * Desde la 120.5 (issue #181) casi ningún usuario de prueba pasa ya por
- * Supabase Auth: `admin.auth.admin.deleteUser()` se llama solo para los que
- * siguen en `auth.users` (techdebt #727, ver `borrarUsuariosDePrueba`).
- */
-/**
  * Feature #584: los triggers de auditoría dejan filas en
  * `auditoria_datos_personales` por cada alta y borrado de prueba. Se borran
  * aparte, en su propia transacción (el borrado de la persona puede abortar la
@@ -65,6 +52,7 @@ export async function borrarAuditoriaDePrueba(personaIds: string | string[]): Pr
   )
 }
 
+/** Borra un usuario de prueba y su persona asociada (ver `borrarUsuariosDePrueba`). */
 export async function borrarUsuarioDePrueba(id: string): Promise<void> {
   await borrarUsuariosDePrueba([id])
 }
@@ -99,13 +87,6 @@ export async function borrarUsuariosDePrueba(ids: string[]): Promise<void> {
     return
   }
   await borrarAuditoriaDePrueba(personaIds)
-  // `admin.auth.admin.deleteUser()` solo hace falta para quien tenga cuenta
-  // en Supabase Auth: desde la 120.5 (issue #181) casi ningún usuario de
-  // prueba la tiene (ver tests/rpc/politicasLecturaAutenticados.test.ts).
-  const { rows } = await conTransaccionPropietario((client) =>
-    client.query<{ id: string }>('select id from auth.users where id = any($1::uuid[])', [ids])
-  )
-  await Promise.all(rows.map((r) => admin.auth.admin.deleteUser(r.id)))
 }
 
 async function borrarFilasDeUsuarios(client: PoolClient, idsPedidos: string[]): Promise<string[]> {

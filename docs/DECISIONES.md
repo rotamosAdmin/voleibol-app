@@ -68,7 +68,8 @@ Plazos detallados en `compliance/09-politica-conservacion.md`. Decisiones de la 
 - **La suite no se repite al hacer push a `main`** si el árbol ya se probó en verde en la PR. *(techdebt #734)*
 - **Los tests de integración van en serie** (`maxWorkers: 1`) para evitar la contención contra el Postgres local. *(bugfix #264, ver `docs/TESTING.md`)*
 - **Todo test que escribe en la base deja la base como estaba.** *(feature #637, ver `docs/TESTING.md`)*
-- Pendiente de decisión: ejecutar en la PR solo la integración afectada y la completa en `main` (#912).
+- **La PR ejecuta siempre la integración completa**; se descartó ejecutar solo la «afectada» y dejar la completa para `main`. *(techdebt #912)*
+- **Los tests de integración solo necesitan Postgres**: siembran y comprueban por `pg` (`tests/setup/tablasPropietario.ts`), sin PostgREST ni GoTrue, y simulan Storage con *mocks*; no se mantiene ningún test contra el Storage real. *(techdebt #912, ver `docs/TESTING.md`)*
 
 ## Trabajo con Claude Code
 

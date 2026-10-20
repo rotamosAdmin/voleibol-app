@@ -44,8 +44,6 @@ Este documento ya no contiene tareas. Sirve solo para orientarse.
 | Sugerir dividir canchas fusionadas | #930 |
 | Condición de carrera en entrenamientos puntuales | #897 |
 | Revisar el alcance de la #207 | Obsoleta (#207 cerrada) |
-| Paridad local del bucket «incidencias» | #912 (texto en un comentario) |
 | Context Provider para datos del club | #720 (texto en un comentario) |
 | Extender el RLS real al resto de tablas | #892 |
-| Sembrar los datos de los tests sin PostgREST | #912 |
 | Caché en disco de Turbopack | #931 |

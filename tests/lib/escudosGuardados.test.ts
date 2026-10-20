@@ -2,7 +2,6 @@ import { randomUUID } from 'node:crypto'
 import sharp from 'sharp'
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { conTransaccionSistema } from '@/lib/db/conTransaccion'
-import { crearClienteSupabaseAdmin } from '@/lib/supabaseAdmin'
 import {
   BUCKET_ESCUDOS,
   guardarEscudosQueFaltan,
@@ -15,13 +14,31 @@ import { conTransaccionPropietario } from '../setup/conTransaccionPropietario'
 // Techdebt #738: los escudos de las federaciones se descargan una sola vez
 // por club y se guardan en el bucket `escudos` + `escudos_clubes`. Nunca se
 // llama a las APIs reales: se simula `obtenerEscudoDelProveedor` y se cuentan
-// sus llamadas. Ids de club únicos por test; filas y ficheros se borran al
-// final (docs/TESTING.md §"Limpieza de datos de prueba").
+// sus llamadas. Ids de club únicos por test; las filas se borran al final
+// (docs/TESTING.md §"Limpieza de datos de prueba").
 vi.mock('@/lib/competiciones/proveedores/construirAdaptador', async (original) => ({
   ...(await original<typeof import('@/lib/competiciones/proveedores/construirAdaptador')>()),
   obtenerEscudoDelProveedor: vi.fn(),
 }))
 const descargar = vi.mocked(obtenerEscudoDelProveedor)
+
+// Storage simulado (techdebt #912: la integración no levanta Storage): guarda
+// en memoria lo subido, por `<bucket>/<ruta>`, para comprobar qué se sube.
+const URL_STORAGE = 'http://127.0.0.1:54321/storage/v1/object/public/'
+const subidos = new Map<string, Buffer>()
+vi.mock('@/lib/supabaseAdmin', () => ({
+  crearClienteSupabaseAdmin: () => ({
+    storage: {
+      from: (bucket: string) => ({
+        upload: async (ruta: string, contenido: Buffer) => {
+          subidos.set(`${bucket}/${ruta}`, contenido)
+          return { error: null }
+        },
+        getPublicUrl: (ruta: string) => ({ data: { publicUrl: `${URL_STORAGE}${bucket}/${ruta}` } }),
+      }),
+    },
+  }),
+}))
 
 const creados: { proveedorCode: string; clubIdExterno: string }[] = []
 function idClub(proveedorCode = 'fmvb'): string {
@@ -30,15 +47,8 @@ function idClub(proveedorCode = 'fmvb'): string {
   return clubIdExterno
 }
 
-// Feature #851: el fichero de un escudo de liga lleva la huella del contenido en el nombre.
-const rutasConVersion: string[] = []
-const rutaDeUrl = (url: string) => url.slice(url.indexOf(`/${BUCKET_ESCUDOS}/`) + BUCKET_ESCUDOS.length + 2)
-
 afterAll(async () => {
   if (creados.length === 0) return
-  await crearClienteSupabaseAdmin()
-    .storage.from(BUCKET_ESCUDOS)
-    .remove([...creados.map((c) => rutaEscudoGuardado(c.proveedorCode, c.clubIdExterno)), ...rutasConVersion])
   await conTransaccionPropietario((client) =>
     client.query('delete from escudos_clubes where club_id_externo = any($1::text[])', [creados.map((c) => c.clubIdExterno)])
   )
@@ -78,9 +88,9 @@ describe('urlEscudoGuardado (techdebt #738)', () => {
     expect(descargar).toHaveBeenCalledTimes(1)
     expect((await fila('fmvb', id)).descargado_en).not.toBeNull()
 
-    const respuesta = await fetch(url!)
-    expect(respuesta.ok).toBe(true)
-    const meta = await sharp(Buffer.from(await respuesta.arrayBuffer())).metadata()
+    const subido = subidos.get(`${BUCKET_ESCUDOS}/${rutaEscudoGuardado('fmvb', id)}`)
+    expect(subido).toBeDefined()
+    const meta = await sharp(subido).metadata()
     expect(meta.format).toBe('png')
     expect(meta.width).toBe(128)
   })
@@ -198,7 +208,6 @@ describe('escudos de una liga (feature #851)', () => {
     descargar.mockResolvedValue(await pngDeColor(10))
     await guardarEscudosQueFaltan(conTransaccionSistema, proveedor, [participante])
     const primera = (await fila(proveedor, participante)).url!
-    rutasConVersion.push(rutaDeUrl(primera))
     expect(primera).toContain(`/${proveedor}/${participante}-`)
 
     // Sin cambios, la misma URL; con otro escudo, otra distinta (no se sirve la antigua desde caché).
@@ -208,7 +217,6 @@ describe('escudos de una liga (feature #851)', () => {
     descargar.mockResolvedValue(await pngDeColor(200))
     await guardarEscudosQueFaltan(conTransaccionSistema, proveedor, [participante])
     const nueva = (await fila(proveedor, participante)).url!
-    rutasConVersion.push(rutaDeUrl(nueva))
     expect(nueva).not.toBe(primera)
     expect(await urlEscudoGuardado(conTransaccionSistema, proveedor, participante)).toBe(nueva)
   })
