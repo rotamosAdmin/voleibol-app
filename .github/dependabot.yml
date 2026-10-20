@@ -1,0 +1,19 @@
+# Techdebt #902: actualizaciones semanales de dependencias. Los parches y
+# menores se agrupan en una sola PR por ecosistema; las mayores llegan una a
+# una para revisarlas por separado.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      parches:
+        update-types: [patch, minor]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      acciones:
+        update-types: [patch, minor]

@@ -452,7 +452,23 @@ aparecería después del merge.
   avisos (la mayoría, salidas de build de la web pública:
   `.next-web-publica/` y `dist-web-publica/` están en los `globalIgnores`
   de `eslint.config.mjs`).
+- **Tipos y compilación** (techdebt #902): `npx tsc --noEmit`,
+  `tsc -p tsconfig.web-publica.json`, `npm run build` y
+  `npm run build:web-publica`, cada uno aunque falle el anterior
+  (`!cancelled()`). Sin base de datos y con variables ficticias: el layout
+  raíz es `force-dynamic` (docs/ARCHITECTURE.md, «Variables de entorno»), así
+  que ni el build prerenderiza páginas con datos ni nada se conecta. Vitest
+  transpila con esbuild y ESLint no hace un `tsc` completo: antes un error de
+  tipos o de compilación llegaba a `main` en verde. En local, un `tsc` justo
+  después de alternar `next dev` y `next build` puede fallar por los tipos
+  viejos de `.next/types` frente a `.next/dev/types`; en CI no ocurre.
 - **Tests de integración**: en paralelo, ver la sección siguiente.
+
+### Dependabot (techdebt #902)
+
+`.github/dependabot.yml` abre cada semana una PR por ecosistema (npm y
+GitHub Actions) con los parches y menores agrupados; las versiones mayores
+llegan una a una. Las PR pasan por la misma `tests.yml` que cualquier otra.
 
 ### Tests de integración: solo Postgres (techdebt #912)
 

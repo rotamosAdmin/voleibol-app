@@ -7,6 +7,11 @@ import { NOMBRE_PRODUCTO } from '@/lib/producto'
 import ProveedorZonaClub from '@/components/ProveedorZonaClub'
 import './globals.css'
 
+// Techdebt #902: el layout lee el club de la base (paleta, zona horaria,
+// metadata) y toda la app depende de la sesión, así que ninguna ruta es
+// estática. Sin esto, `next build` intenta prerenderizar y necesita base.
+export const dynamic = 'force-dynamic'
+
 const oswald = Oswald({
   subsets: ['latin'],
   weight: ['500', '600', '700'],
