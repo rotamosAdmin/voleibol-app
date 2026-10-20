@@ -6,7 +6,6 @@ import { registrarPaginaHuerfana } from '@/lib/operaciones/registrarPaginaHuerfa
 import { obtenerConfiguracionAlertas, type CodigoAlerta } from '@/lib/operaciones/configuracionAlertas'
 import { conTransaccionSistema } from '@/lib/db/conTransaccion'
 import { accionComo } from '../setup/peticionComo'
-import { almacenCookiePeticion } from '../setup/mockNextHeaders'
 import { admin } from '../setup/seedUsuarios'
 import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
 import { conTransaccionPropietario } from '../setup/conTransaccionPropietario'
@@ -134,9 +133,9 @@ describe('configuración de alertas (feature #570)', () => {
     const ruta = `/ruta-inventada-${randomUUID()}`
     await fijarActiva('pagina_no_encontrada', false)
 
-    await almacenCookiePeticion.run('', () => registrarPaginaHuerfana(ruta))
+    await accionComo('entrenadorPrincipal', () => registrarPaginaHuerfana(ruta))
 
-    const { data } = await admin.from('operaciones').select('id').eq('descripcion', `Página no encontrada: ${ruta}`)
+    const { data } = await admin.from('operaciones').select('id').like('descripcion', `Página no encontrada: ${ruta}%`)
     for (const fila of data ?? []) limpieza.operacion(fila.id as string)
     expect(data).toHaveLength(0)
   })
