@@ -10,7 +10,14 @@ import {
   olvidarFallosLogin,
   registrarFalloLogin,
 } from '@/lib/auth/limiteIntentos'
-import { crearSesion, destruirSesion, obtenerUsuarioActual } from '@/lib/auth/sesion'
+import {
+  crearSesion,
+  destruirSesion,
+  obtenerUsuarioActual,
+  revocarSesionesUsuario,
+  tokenHashSesionActual,
+} from '@/lib/auth/sesion'
+import { validarContrasenaNueva } from '@/lib/auth/validarContrasena'
 import { consumirToken, type TipoTokenCredencial } from '@/lib/auth/tokens'
 import { enviarEnlaceRecuperacion, registrarSolicitudRestablecimiento } from '@/lib/auth/recuperacion'
 import { registrarAcuse } from '@/lib/acuseTextosLegales'
@@ -30,7 +37,11 @@ const ERROR_INVITACION_CADUCADA =
 
 export type ResultadoAuth = { ok: true } | { ok: false; error: string }
 
-/** Usada por BotonCerrarSesion.tsx y BotonCerrarSesionAdmin.tsx (código idéntico antes de la #118). */
+/**
+ * «Cerrar sesión»: menú del avatar (`usuarioCabecera` en lib/cuentaPropia.ts,
+ * que la pasa a MenuUsuario), pantalla «Más» de Administración
+ * (app/admin/mas/FilaCerrarSesionMas.tsx) y app/sin-acceso/EstadoSinAcceso.tsx.
+ */
 export async function cerrarSesion(): Promise<void> {
   await destruirSesion()
 }
@@ -63,7 +74,7 @@ export async function iniciarSesion(
   // mensaje genérico que cualquier otro fallo de verificación. Sin perfil o
   // sin hash se verifica igualmente contra uno ficticio (techdebt #654): sin
   // scrypt, responder antes delataría que la cuenta no existe.
-  const contrasenaValida = verificarContrasena(contrasena, perfil?.password_hash ?? hashFicticio())
+  const contrasenaValida = await verificarContrasena(contrasena, perfil?.password_hash ?? (await hashFicticio()))
   if (!perfil || !perfil.password_hash || !contrasenaValida) {
     await registrarFalloLogin(clave, ip, perfil?.id ?? null)
     return { ok: false, error: ERROR_CREDENCIALES }
@@ -92,8 +103,8 @@ export async function iniciarSesion(
 // Hash de una contraseña aleatoria que nadie conoce, calculado una vez por
 // proceso: solo sirve para que verificarContrasena() tarde lo mismo exista o
 // no la cuenta.
-let hashFicticioEnCache: string | null = null
-function hashFicticio(): string {
+let hashFicticioEnCache: Promise<string> | null = null
+function hashFicticio(): Promise<string> {
   hashFicticioEnCache ??= hashContrasena(randomBytes(16).toString('hex'))
   return hashFicticioEnCache
 }
@@ -127,13 +138,20 @@ export async function solicitarRecuperacion(identificador: string): Promise<void
 // Compartida por restablecerContrasena() (token 'recuperacion') y
 // aceptarInvitacion() (token 'invitacion', sub-issue 120.4) — ambas
 // consumen un token de un solo uso, comprueban que el perfil no esté
-// desactivado, fijan la contraseña y abren sesión directamente.
+// desactivado, fijan la contraseña, cierran cualquier otra sesión abierta y
+// abren una nueva directamente. La contraseña se valida antes de consumir el
+// token, para que un error de longitud no gaste el enlace.
 async function fijarContrasenaDesdeToken(
   token: string,
   tipo: TipoTokenCredencial,
   nuevaContrasena: string,
   errorGenerico: string
 ): Promise<ResultadoAuth> {
+  const errorContrasena = validarContrasenaNueva(nuevaContrasena)
+  if (errorContrasena) {
+    return { ok: false, error: errorContrasena }
+  }
+
   const perfilId = await consumirToken(token, tipo)
   if (!perfilId) {
     return { ok: false, error: errorGenerico }
@@ -144,11 +162,10 @@ async function fijarContrasenaDesdeToken(
     return { ok: false, error: errorGenerico }
   }
 
+  const passwordHash = await hashContrasena(nuevaContrasena)
   await conTransaccion(async (client) => {
-    await client.query('update usuarios set password_hash = $1 where id = $2', [
-      hashContrasena(nuevaContrasena),
-      perfilId,
-    ])
+    await client.query('update usuarios set password_hash = $1 where id = $2', [passwordHash, perfilId])
+    await revocarSesionesUsuario(client, perfilId)
   }, perfilId)
 
   // Quien fija la contraseña con un enlace enviado al email de la cuenta es
@@ -182,26 +199,31 @@ export async function cambiarContrasenaInicial(nuevaContrasena: string): Promise
     return { ok: false, error: 'No autenticado.' }
   }
 
-  if (nuevaContrasena.length < 6) {
-    return { ok: false, error: 'La contraseña debe tener al menos 6 caracteres.' }
+  const errorContrasena = validarContrasenaNueva(nuevaContrasena)
+  if (errorContrasena) {
+    return { ok: false, error: errorContrasena }
   }
 
   // Features #646/#647: la contraseña actual es una temporal generada por el
   // club (al darla de alta o al restablecerla) — no vale quedarse con ella.
+  // Se cierran las demás sesiones abiertas con la temporal; la actual sigue.
+  const passwordHash = await hashContrasena(nuevaContrasena)
+  const tokenHashActual = await tokenHashSesionActual()
   return conTransaccion(async (client) => {
     const { rows } = await client.query<{ password_hash: string | null }>(
       'select password_hash from usuarios where id = $1',
       [usuarioId]
     )
     const actual = rows[0]?.password_hash
-    if (actual && verificarContrasena(nuevaContrasena, actual)) {
+    if (actual && (await verificarContrasena(nuevaContrasena, actual))) {
       return { ok: false as const, error: 'La nueva contraseña debe ser distinta de la que te han dado.' }
     }
 
     await client.query('update usuarios set password_hash = $1, debe_cambiar_contrasena = false where id = $2', [
-      hashContrasena(nuevaContrasena),
+      passwordHash,
       usuarioId,
     ])
+    await revocarSesionesUsuario(client, usuarioId, tokenHashActual)
     return { ok: true as const }
   }, usuarioId)
 }

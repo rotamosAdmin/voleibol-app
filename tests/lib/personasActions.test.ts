@@ -10,6 +10,8 @@ import {
 } from '@/app/admin/personas/actions'
 import { verificarContrasena } from '@/lib/auth/contrasena'
 import { claveLogin } from '@/lib/auth/limiteIntentos'
+import { buscarSesionPorToken, crearSesion } from '@/lib/auth/sesion'
+import { hashToken } from '@/lib/auth/tokenHash'
 import { MARCADOR_SOLICITUD_RESTABLECIMIENTO } from '@/lib/operaciones/solicitudRestablecimiento'
 import { accionComo } from '../setup/peticionComo'
 import { almacenCookiePeticion } from '../setup/mockNextHeaders'
@@ -378,7 +380,7 @@ describe('generarContrasenaTemporalPersona', () => {
     if (!resultado.ok) return
     expect(resultado.contrasena).toMatch(/^[A-Za-z2-9]{12}$/)
     const cuenta = await cuentaDe(id)
-    expect(verificarContrasena(resultado.contrasena, cuenta.password_hash)).toBe(true)
+    expect(await verificarContrasena(resultado.contrasena, cuenta.password_hash)).toBe(true)
     expect(cuenta.debe_cambiar_contrasena).toBe(true)
 
     const { data: operacion } = await admin.from('operaciones').select('estado, resuelta_por').eq('id', operacionId).single()
@@ -390,6 +392,17 @@ describe('generarContrasenaTemporalPersona', () => {
       return rows.length
     })
     expect(bloqueos).toBe(0)
+  })
+
+  // Techdebt #890: con la contraseña anterior pudo abrirse sesión en otro sitio.
+  it('cierra las sesiones abiertas de la cuenta', async () => {
+    const { id, personaId } = await crearPersonaDePrueba()
+    const tokenAnterior = await crearSesion(id)
+
+    const resultado = await accionComo('admin', () => generarContrasenaTemporalPersona(personaId))
+
+    expect(resultado.ok).toBe(true)
+    expect(await buscarSesionPorToken(hashToken(tokenAnterior))).toBeNull()
   })
 
   it('dos generaciones dan contraseñas distintas', async () => {

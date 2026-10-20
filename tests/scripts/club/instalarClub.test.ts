@@ -224,7 +224,7 @@ describe('instalarClub — BD local', () => {
       segundo_apellido: null,
       roles: ['admin'],
     })
-    expect(verificarContrasena(resultado.contrasenaTemporal, admin.password_hash)).toBe(true)
+    expect(await verificarContrasena(resultado.contrasenaTemporal, admin.password_hash)).toBe(true)
 
     expect(problemasDespues).toEqual([
       expect.stringMatching(/ya tiene un administrador/),

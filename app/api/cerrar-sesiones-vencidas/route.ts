@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { autorizadoComoCron } from '@/lib/auth/secretoCron'
 import { cerrarSesionesVencidas } from '@/lib/cerrarSesionesVencidas'
 
 // Endpoint de mantenimiento (issue #32): cierra sesiones vencidas hace más
@@ -7,10 +8,7 @@ import { cerrarSesionesVencidas } from '@/lib/cerrarSesionesVencidas'
 // programado de GitHub Actions) sea sustituible por cualquier otro cron
 // HTTP sin tocar este fichero.
 export async function POST(peticion: Request) {
-  const secreto = process.env.CRON_SECRET
-  const cabecera = peticion.headers.get('authorization')
-
-  if (!secreto || cabecera !== `Bearer ${secreto}`) {
+  if (!autorizadoComoCron(peticion)) {
     return NextResponse.json({ error: 'No autorizado' }, { status: 401 })
   }
 

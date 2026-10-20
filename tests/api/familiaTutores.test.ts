@@ -128,7 +128,7 @@ describe('POST /api/familias/[id]/tutores', () => {
     const { contrasenaTemporal } = await response.json()
     expect(contrasenaTemporal).toMatch(/^[A-Za-z0-9]{12}$/)
     expect(perfil?.debe_cambiar_contrasena).toBe(true)
-    expect(verificarContrasena(contrasenaTemporal, perfil!.password_hash!)).toBe(true)
+    expect(await verificarContrasena(contrasenaTemporal, perfil!.password_hash!)).toBe(true)
     expect(sendMail).not.toHaveBeenCalled()
   })
 

@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { autorizadoComoCron } from '@/lib/auth/secretoCron'
 import { actualizarPartidosJugados } from '@/lib/competiciones/actualizarPartidosJugados'
 
 // Endpoint de mantenimiento (feature #601): busca el resultado de los
@@ -9,10 +10,7 @@ import { actualizarPartidosJugados } from '@/lib/competiciones/actualizarPartido
 // .github/workflows/actualizar-partidos-jugados.yml, cada ~10 minutos) sea
 // sustituible por cualquier otro cron HTTP sin tocar este fichero.
 export async function POST(peticion: Request) {
-  const secreto = process.env.CRON_SECRET
-  const cabecera = peticion.headers.get('authorization')
-
-  if (!secreto || cabecera !== `Bearer ${secreto}`) {
+  if (!autorizadoComoCron(peticion)) {
     return NextResponse.json({ error: 'No autorizado' }, { status: 401 })
   }
 

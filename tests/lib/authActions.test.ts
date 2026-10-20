@@ -13,7 +13,7 @@ import { enviarInvitacion } from '@/lib/auth/invitacion'
 import { verificarContrasena } from '@/lib/auth/contrasena'
 import { hashContrasena } from '@/lib/auth/contrasena'
 import { hashToken } from '@/lib/auth/tokenHash'
-import { crearSesion, NOMBRE_COOKIE_SESION } from '@/lib/auth/sesion'
+import { buscarSesionPorToken, crearSesion, NOMBRE_COOKIE_SESION } from '@/lib/auth/sesion'
 import { obtenerClubActual } from '@/lib/club'
 import { obtenerColoresEmail } from '@/lib/email/coloresEmail'
 import { obtenerTextoLegalVigente } from '@/lib/textosLegales'
@@ -107,7 +107,7 @@ async function crearPerfilConUsername(username: string, debeCambiarContrasena = 
     const { rows } = await client.query<{ id: string }>(
       `insert into usuarios (persona_id, username, password_hash, debe_cambiar_contrasena)
        values ($1, $2, $3, $4) returning id`,
-      [personaRows[0].id, username, hashContrasena(CONTRASENA_TEMPORAL), debeCambiarContrasena]
+      [personaRows[0].id, username, await hashContrasena(CONTRASENA_TEMPORAL), debeCambiarContrasena]
     )
     return rows[0].id
   })
@@ -136,7 +136,7 @@ async function ultimoLoginDe(perfilId: string): Promise<Date | null> {
 
 describe('iniciarSesion', () => {
   it('con contraseña incorrecta devuelve credenciales inválidas y no crea sesión', async () => {
-    const { id, email } = await crearPerfilDePrueba(hashContrasena(PASSWORD_CORRECTA))
+    const { id, email } = await crearPerfilDePrueba(await hashContrasena(PASSWORD_CORRECTA))
 
     const resultado = await almacenCookiePeticion.run('', () => iniciarSesion(email, 'Incorrecta1234!'))
 
@@ -156,7 +156,7 @@ describe('iniciarSesion', () => {
   })
 
   it('con credenciales correctas crea una sesión', async () => {
-    const { id, email } = await crearPerfilDePrueba(hashContrasena(PASSWORD_CORRECTA))
+    const { id, email } = await crearPerfilDePrueba(await hashContrasena(PASSWORD_CORRECTA))
 
     const resultado = await almacenCookiePeticion.run('', () => iniciarSesion(email, PASSWORD_CORRECTA))
 
@@ -165,7 +165,7 @@ describe('iniciarSesion', () => {
   })
 
   it('con credenciales correctas actualiza ultimo_login_en (issue #275)', async () => {
-    const { id, email } = await crearPerfilDePrueba(hashContrasena(PASSWORD_CORRECTA))
+    const { id, email } = await crearPerfilDePrueba(await hashContrasena(PASSWORD_CORRECTA))
     expect(await ultimoLoginDe(id)).toBeNull()
 
     const antes = new Date()
@@ -190,7 +190,7 @@ describe('iniciarSesion', () => {
     const username = `usuario-${randomUUID()}`
     const { id } = await crearPerfilConUsername(username, false)
     await conTransaccionPropietario(async (client) => {
-      await client.query('update usuarios set password_hash = $1 where id = $2', [hashContrasena(PASSWORD_CORRECTA), id])
+      await client.query('update usuarios set password_hash = $1 where id = $2', [await hashContrasena(PASSWORD_CORRECTA), id])
     })
 
     const resultado = await almacenCookiePeticion.run('', () => iniciarSesion(username, PASSWORD_CORRECTA))
@@ -220,7 +220,7 @@ describe('iniciarSesion', () => {
   // Bugfix #651: el identificador se compara sin mayúsculas pero literal —
   // `_`/`%` no son comodines (antes `ilike`).
   it('el email con otras mayúsculas sigue entrando', async () => {
-    const { id, email } = await crearPerfilDePrueba(hashContrasena(PASSWORD_CORRECTA))
+    const { id, email } = await crearPerfilDePrueba(await hashContrasena(PASSWORD_CORRECTA))
 
     const resultado = await almacenCookiePeticion.run('', () => iniciarSesion(email.toUpperCase(), PASSWORD_CORRECTA))
 
@@ -229,7 +229,7 @@ describe('iniciarSesion', () => {
   })
 
   it('un email con `_` o `%` como comodín no entra en la cuenta que coincidiría con el patrón', async () => {
-    const { id, email } = await crearPerfilDePrueba(hashContrasena(PASSWORD_CORRECTA))
+    const { id, email } = await crearPerfilDePrueba(await hashContrasena(PASSWORD_CORRECTA))
 
     for (const patron of [email.replace('-', '_'), `${email.slice(0, 20)}%`]) {
       const resultado = await almacenCookiePeticion.run('', () => iniciarSesion(patron, PASSWORD_CORRECTA))
@@ -320,7 +320,7 @@ describe('límite de intentos de login', () => {
   }
 
   it('4 fallos no bloquean, y un login correcto pone el contador a cero', async () => {
-    const { id, email } = await crearPerfilDePrueba(hashContrasena(PASSWORD_CORRECTA))
+    const { id, email } = await crearPerfilDePrueba(await hashContrasena(PASSWORD_CORRECTA))
 
     await fallar(email, 4)
     expect(await entrar(email)).toEqual({ ok: true })
@@ -330,7 +330,7 @@ describe('límite de intentos de login', () => {
   })
 
   it('5 fallos bloquean la cuenta 15 minutos: ni la contraseña correcta entra', async () => {
-    const { id, email } = await crearPerfilDePrueba(hashContrasena(PASSWORD_CORRECTA))
+    const { id, email } = await crearPerfilDePrueba(await hashContrasena(PASSWORD_CORRECTA))
 
     await fallar(email, 5)
     expect(await entrar(email)).toEqual({ ok: false, error: ERROR_CREDENCIALES })
@@ -344,7 +344,7 @@ describe('límite de intentos de login', () => {
   })
 
   it('los intentos durante el bloqueo no lo alargan', async () => {
-    const { email } = await crearPerfilDePrueba(hashContrasena(PASSWORD_CORRECTA))
+    const { email } = await crearPerfilDePrueba(await hashContrasena(PASSWORD_CORRECTA))
 
     await fallar(email, 5)
     await pasanMinutos(10)
@@ -356,7 +356,7 @@ describe('límite de intentos de login', () => {
   })
 
   it('el email y el nombre de usuario de una cuenta comparten contador', async () => {
-    const { id, email } = await crearPerfilDePrueba(hashContrasena(PASSWORD_CORRECTA))
+    const { id, email } = await crearPerfilDePrueba(await hashContrasena(PASSWORD_CORRECTA))
     const username = `usuario-${randomUUID()}`
     await conTransaccionPropietario((client) =>
       client.query('update usuarios set username = $1 where id = $2', [username, id])
@@ -375,7 +375,7 @@ describe('límite de intentos de login', () => {
   })
 
   it('bloqueo progresivo: 15 minutos, 1 hora y 24 horas, y el tercero genera una alerta', async () => {
-    const { id, email } = await crearPerfilDePrueba(hashContrasena(PASSWORD_CORRECTA))
+    const { id, email } = await crearPerfilDePrueba(await hashContrasena(PASSWORD_CORRECTA))
     personasConAlerta.push(await personaDe(id))
 
     await fallar(email, 5)
@@ -396,7 +396,7 @@ describe('límite de intentos de login', () => {
   })
 
   it('con la alerta desactivada, el tercer bloqueo no genera ninguna', async () => {
-    const { id, email } = await crearPerfilDePrueba(hashContrasena(PASSWORD_CORRECTA))
+    const { id, email } = await crearPerfilDePrueba(await hashContrasena(PASSWORD_CORRECTA))
     personasConAlerta.push(await personaDe(id))
     await conTransaccionPropietario((client) =>
       client.query(
@@ -422,7 +422,7 @@ describe('límite de intentos de login', () => {
   })
 
   it('20 fallos desde una IP la bloquean para cualquier cuenta; desde otra IP se sigue entrando', async () => {
-    const { email } = await crearPerfilDePrueba(hashContrasena(PASSWORD_CORRECTA))
+    const { email } = await crearPerfilDePrueba(await hashContrasena(PASSWORD_CORRECTA))
 
     for (let i = 0; i < 5; i++) await fallar(`no-existe-${randomUUID()}@test.local`, 4)
     expect(await entrar(email)).toEqual({ ok: false, error: ERROR_CREDENCIALES })
@@ -437,7 +437,7 @@ describe('límite de intentos de login', () => {
   })
 
   it('restablecer la contraseña con el enlace quita el bloqueo de la cuenta', async () => {
-    const { id, email } = await crearPerfilDePrueba(hashContrasena(PASSWORD_CORRECTA))
+    const { id, email } = await crearPerfilDePrueba(await hashContrasena(PASSWORD_CORRECTA))
     await fallar(email, 5)
 
     await solicitarRecuperacion(email)
@@ -454,7 +454,7 @@ describe('límite de intentos de login', () => {
 
 describe('límite de solicitudes de recuperación', () => {
   it('más de 3 solicitudes del mismo email en una hora no envían nada', async () => {
-    const { email } = await crearPerfilDePrueba(hashContrasena(PASSWORD_CORRECTA))
+    const { email } = await crearPerfilDePrueba(await hashContrasena(PASSWORD_CORRECTA))
 
     for (let i = 0; i < 4; i++) await solicitarRecuperacion(i % 2 ? email.toUpperCase() : email)
 
@@ -462,7 +462,7 @@ describe('límite de solicitudes de recuperación', () => {
   })
 
   it('más de 10 solicitudes desde una IP en una hora no envían nada; desde otra IP sí', async () => {
-    const { email } = await crearPerfilDePrueba(hashContrasena(PASSWORD_CORRECTA))
+    const { email } = await crearPerfilDePrueba(await hashContrasena(PASSWORD_CORRECTA))
 
     for (let i = 0; i < 10; i++) await solicitarRecuperacion(`no-existe-${randomUUID()}@test.local`)
     await solicitarRecuperacion(email)
@@ -514,7 +514,7 @@ describe('cambiarContrasenaInicial', () => {
 
     const resultado = await almacenCookiePeticion.run(cookie, () => cambiarContrasenaInicial('abc'))
 
-    expect(resultado).toEqual({ ok: false, error: 'La contraseña debe tener al menos 6 caracteres.' })
+    expect(resultado).toEqual({ ok: false, error: 'La contraseña debe tener al menos 8 caracteres.' })
     expect(await debeCambiarContrasenaDe(id)).toBe(true)
   })
 
@@ -522,8 +522,8 @@ describe('cambiarContrasenaInicial', () => {
   // vale quedarse con ella.
   it('igual a la contraseña actual: la rechaza', async () => {
     const { id } = await crearPerfilConUsername(`usuario-${randomUUID()}`)
-    await conTransaccionPropietario((client) =>
-      client.query('update usuarios set password_hash = $1 where id = $2', [hashContrasena('Temporal1234'), id])
+    await conTransaccionPropietario(async (client) =>
+      client.query('update usuarios set password_hash = $1 where id = $2', [await hashContrasena('Temporal1234'), id])
     )
     const cookie = await sesionComo(id)
 
@@ -546,13 +546,28 @@ describe('cambiarContrasenaInicial', () => {
       const { rows } = await client.query<{ password_hash: string }>('select password_hash from usuarios where id = $1', [id])
       return rows[0].password_hash
     })
-    expect(verificarContrasena('NuevaClave1234!', passwordHash)).toBe(true)
+    expect(await verificarContrasena('NuevaClave1234!', passwordHash)).toBe(true)
+  })
+
+  // Techdebt #890: las sesiones abiertas con la temporal se cierran; la de
+  // quien la cambia sigue valiendo.
+  it('cierra las demás sesiones de la cuenta, pero no la actual', async () => {
+    const { id } = await crearPerfilConUsername(`usuario-${randomUUID()}`)
+    const tokenOtroDispositivo = await crearSesion(id)
+    const cookie = await sesionComo(id)
+
+    const resultado = await almacenCookiePeticion.run(cookie, () => cambiarContrasenaInicial('NuevaClave1234!'))
+
+    expect(resultado).toEqual({ ok: true })
+    expect(await buscarSesionPorToken(hashToken(tokenOtroDispositivo))).toBeNull()
+    expect(await buscarSesionPorToken(hashToken(cookie.split('=')[1]))).toBe(id)
+    expect(await contarSesiones(id)).toBe(1)
   })
 })
 
 describe('solicitarRecuperacion', () => {
   it('perfil activo: envía un email con un enlace de recuperación', async () => {
-    const { email } = await crearPerfilDePrueba(hashContrasena(PASSWORD_CORRECTA))
+    const { email } = await crearPerfilDePrueba(await hashContrasena(PASSWORD_CORRECTA))
 
     await solicitarRecuperacion(email)
 
@@ -565,7 +580,7 @@ describe('solicitarRecuperacion', () => {
   })
 
   it('perfil inactivo: no envía ningún email (issue #8)', async () => {
-    const { email } = await crearPerfilDePrueba(hashContrasena(PASSWORD_CORRECTA), false)
+    const { email } = await crearPerfilDePrueba(await hashContrasena(PASSWORD_CORRECTA), false)
 
     await solicitarRecuperacion(email)
 
@@ -582,7 +597,7 @@ describe('solicitarRecuperacion', () => {
   // `iniciar-sesion-…` y le enviaba el token de esa cuenta a la dirección
   // escrita — toma de cuenta.
   it('un email con `_` o `%` como comodín no envía el enlace de otra cuenta', async () => {
-    const { email } = await crearPerfilDePrueba(hashContrasena(PASSWORD_CORRECTA))
+    const { email } = await crearPerfilDePrueba(await hashContrasena(PASSWORD_CORRECTA))
 
     await solicitarRecuperacion(email.replace('-', '_'))
     await solicitarRecuperacion(`${email.slice(0, 20)}%`)
@@ -591,7 +606,7 @@ describe('solicitarRecuperacion', () => {
   })
 
   it('el email con otras mayúsculas sigue recibiendo el enlace', async () => {
-    const { email } = await crearPerfilDePrueba(hashContrasena(PASSWORD_CORRECTA))
+    const { email } = await crearPerfilDePrueba(await hashContrasena(PASSWORD_CORRECTA))
 
     await solicitarRecuperacion(email.toUpperCase())
 
@@ -612,7 +627,7 @@ describe('solicitarRecuperacion sin email de login', () => {
       )
       const { rows } = await client.query<{ id: string }>(
         'insert into usuarios (persona_id, username, password_hash) values ($1, $2, $3) returning id',
-        [personaRows[0].id, username, hashContrasena(PASSWORD_CORRECTA)]
+        [personaRows[0].id, username, await hashContrasena(PASSWORD_CORRECTA)]
       )
       return { usuarioId: rows[0].id, personaId: personaRows[0].id }
     })
@@ -733,7 +748,7 @@ describe('solicitarRecuperacion sin email de login', () => {
 
 describe('restablecerContrasena', () => {
   it('token válido: actualiza el hash, crea sesión y consume el token', async () => {
-    const { id, email } = await crearPerfilDePrueba(hashContrasena(PASSWORD_CORRECTA))
+    const { id, email } = await crearPerfilDePrueba(await hashContrasena(PASSWORD_CORRECTA))
     await solicitarRecuperacion(email)
     const token = tokenDelUltimoEmail()
 
@@ -749,11 +764,41 @@ describe('restablecerContrasena', () => {
       )
       return rows[0].password_hash
     })
-    expect(verificarContrasena('NuevaClave1234!', passwordHash)).toBe(true)
+    expect(await verificarContrasena('NuevaClave1234!', passwordHash)).toBe(true)
+  })
+
+  // Techdebt #890: la política se comprueba en el servidor, aunque se llame a
+  // la acción sin pasar por el formulario, y sin gastar el enlace.
+  it('contraseña de menos de 8 caracteres o de más de 128: la rechaza sin consumir el token', async () => {
+    const { id, email } = await crearPerfilDePrueba(await hashContrasena(PASSWORD_CORRECTA))
+    await solicitarRecuperacion(email)
+    const token = tokenDelUltimoEmail()
+
+    for (const contrasena of ['', '1234567', 'a'.repeat(129)]) {
+      const resultado = await almacenCookiePeticion.run('', () => restablecerContrasena(token, contrasena))
+      expect(resultado.ok).toBe(false)
+    }
+    expect(await contarSesiones(id)).toBe(0)
+
+    const resultado = await almacenCookiePeticion.run('', () => restablecerContrasena(token, 'NuevaClave1234!'))
+    expect(resultado).toEqual({ ok: true })
+  })
+
+  it('cierra las sesiones abiertas antes con la contraseña anterior', async () => {
+    const { id, email } = await crearPerfilDePrueba(await hashContrasena(PASSWORD_CORRECTA))
+    const tokenAnterior = await crearSesion(id)
+    await solicitarRecuperacion(email)
+    const token = tokenDelUltimoEmail()
+
+    const resultado = await almacenCookiePeticion.run('', () => restablecerContrasena(token, 'NuevaClave1234!'))
+
+    expect(resultado).toEqual({ ok: true })
+    expect(await buscarSesionPorToken(hashToken(tokenAnterior))).toBeNull()
+    expect(await contarSesiones(id)).toBe(1)
   })
 
   it('token ya usado: el segundo intento devuelve enlace caducado', async () => {
-    const { email } = await crearPerfilDePrueba(hashContrasena(PASSWORD_CORRECTA))
+    const { email } = await crearPerfilDePrueba(await hashContrasena(PASSWORD_CORRECTA))
     await solicitarRecuperacion(email)
     const token = tokenDelUltimoEmail()
     await almacenCookiePeticion.run('', () => restablecerContrasena(token, 'NuevaClave1234!'))
@@ -772,7 +817,7 @@ describe('restablecerContrasena', () => {
   })
 
   it('perfil inactivo: un token válido no permite fijar contraseña nueva (issue #8)', async () => {
-    const { id, email } = await crearPerfilDePrueba(hashContrasena(PASSWORD_CORRECTA))
+    const { id, email } = await crearPerfilDePrueba(await hashContrasena(PASSWORD_CORRECTA))
     await solicitarRecuperacion(email)
     const token = tokenDelUltimoEmail()
     await conTransaccionPropietario(async (client) => {
@@ -810,7 +855,7 @@ describe('aceptarInvitacion', () => {
       )
       return rows[0].password_hash
     })
-    expect(verificarContrasena('NuevaClave1234!', passwordHash)).toBe(true)
+    expect(await verificarContrasena('NuevaClave1234!', passwordHash)).toBe(true)
   })
 
   it('token ya usado: el segundo intento devuelve enlace caducado', async () => {
@@ -824,6 +869,18 @@ describe('aceptarInvitacion', () => {
     expect(resultado).toEqual({ ok: false, error: ERROR_INVITACION_CADUCADA })
   })
 
+  it('contraseña de menos de 8 caracteres: la rechaza sin consumir el token', async () => {
+    const { id, email } = await crearPerfilDePrueba(null)
+    await enviarInvitacion(id, email, 'Entrenador de prueba')
+    const token = tokenDelUltimoEmail()
+
+    const corta = await almacenCookiePeticion.run('', () => aceptarInvitacion(token, '1234567'))
+
+    expect(corta).toEqual({ ok: false, error: 'La contraseña debe tener al menos 8 caracteres.' })
+    expect(await contarSesiones(id)).toBe(0)
+    expect(await almacenCookiePeticion.run('', () => aceptarInvitacion(token, 'NuevaClave1234!'))).toEqual({ ok: true })
+  })
+
   it('token inexistente: devuelve enlace caducado', async () => {
     const resultado = await almacenCookiePeticion.run('', () =>
       aceptarInvitacion(randomUUID(), 'NuevaClave1234!')
@@ -833,7 +890,7 @@ describe('aceptarInvitacion', () => {
   })
 
   it('un token de recuperación no sirve para aceptar una invitación', async () => {
-    const { email } = await crearPerfilDePrueba(hashContrasena(PASSWORD_CORRECTA))
+    const { email } = await crearPerfilDePrueba(await hashContrasena(PASSWORD_CORRECTA))
     await solicitarRecuperacion(email)
     const token = tokenDelUltimoEmail()
 

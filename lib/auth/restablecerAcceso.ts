@@ -1,13 +1,15 @@
 import type { PoolClient } from 'pg'
 import { hashContrasena } from './contrasena'
 import { generarContrasenaTemporal } from './contrasenaTemporal'
+import { revocarSesionesUsuario } from './sesion'
 import { condicionSolicitudRestablecimiento } from '@/lib/operaciones/solicitudRestablecimiento'
 
 /**
  * Fija una contraseña temporal aleatoria en la cuenta activa de `personaId`
  * (feature #646) y la devuelve en claro — quien la genera la ve una sola
  * vez y se la hace llegar por otro medio. `debe_cambiar_contrasena` obliga
- * a cambiarla en el primer acceso (proxy.ts), y las solicitudes de
+ * a cambiarla en el primer acceso (proxy.ts), se cierran todas sus
+ * sesiones abiertas, y las solicitudes de
  * restablecimiento abiertas de esa persona quedan resueltas por
  * `resueltaPor`. null = la persona no tiene cuenta activa.
  *
@@ -25,9 +27,12 @@ export async function fijarContrasenaTemporal(
     `update usuarios set password_hash = $1, debe_cambiar_contrasena = true
       where persona_id = $2 and activo
       returning id`,
-    [hashContrasena(contrasena), personaId]
+    [await hashContrasena(contrasena), personaId]
   )
   if (!rows[0]) return null
+
+  // Con la contraseña anterior pudo abrirse sesión en otro dispositivo.
+  await revocarSesionesUsuario(client, rows[0].id)
 
   await client.query(
     `update operaciones o set estado = 'resuelta', resuelta_en = now(), resuelta_por = $2

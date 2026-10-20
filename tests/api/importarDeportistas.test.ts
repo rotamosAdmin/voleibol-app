@@ -201,7 +201,7 @@ describe('POST /api/importar-deportistas', () => {
     expect(filaEmail.contrasena).toBeUndefined()
     expect(filaUsuario.contrasena).toMatch(/^[A-Za-z0-9]{12}$/)
     const { data: cuenta } = await admin.from('usuarios').select('password_hash').eq('username', username).single()
-    expect(verificarContrasena(filaUsuario.contrasena, cuenta!.password_hash!)).toBe(true)
+    expect(await verificarContrasena(filaUsuario.contrasena, cuenta!.password_hash!)).toBe(true)
     expect(sendMail).toHaveBeenCalledTimes(1)
     expect(sendMail.mock.calls[0][0].to).toBe(email)
   })

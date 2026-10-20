@@ -461,7 +461,9 @@ redirigía a `/login` antes de llegar al `route.ts`.
 **Endpoint de mantenimiento sin dependencia de un proveedor concreto (issue
 #32):** `/api/cerrar-sesiones-vencidas` no conoce ni le importa quién lo
 invoca, solo exige el secreto compartido — el contrato es "HTTP POST +
-`Authorization: Bearer <CRON_SECRET>`", no algo específico de GitHub. El
+`Authorization: Bearer <CRON_SECRET>`", no algo específico de GitHub. Las
+cuatro rutas de cron lo comprueban con `autorizadoComoCron()`
+(`lib/auth/secretoCron.ts`), en tiempo constante. El
 workflow `.github/workflows/cerrar-sesiones-vencidas.yml` (cron cada 15 min)
 es hoy el único disparador, pero es deliberadamente desechable: cambiar de
 herramienta de cron en el futuro (otro proveedor de CI, un servicio externo
@@ -638,14 +640,30 @@ no puede entrar por ningún camino — login, `proxy.ts` en cada petición,
 recuperación ni restablecimiento de contraseña —, y el bloqueo es
 indistinguible desde fuera de una cuenta inexistente (mismo mensaje que
 credenciales incorrectas en login; mismo mensaje de éxito genérico en
-recuperación, sin enviar el email). Cada intento bloqueado en login o
-recuperación queda auditado en `historial_intentos_acceso_bloqueado` — ver
-`docs/DATABASE.md`.
+recuperación, sin enviar el email). Cada intento bloqueado en login (con
+contraseña o con Google) o recuperación queda auditado en
+`historial_intentos_acceso_bloqueado` (`registrarIntentoBloqueado()`, en
+`lib/auth/accesoBloqueado.ts`; una cuenta sin email se audita por su
+nombre de usuario) — ver `docs/DATABASE.md`.
+
+**Política de contraseñas y revocación de sesiones (techdebt #890):**
+`validarContrasenaNueva()` (`lib/auth/validarContrasena.ts`, sin
+dependencias de servidor) exige entre 8 y 128 caracteres. La aplican en
+servidor `restablecerContrasena()`, `aceptarInvitacion()` (antes de
+consumir el token, para que un error no gaste el enlace) y
+`cambiarContrasenaInicial()`, y en cliente sus tres formularios. Fijar una
+contraseña por cualquier vía cierra las sesiones abiertas de la cuenta
+(`revocarSesionesUsuario()` en `lib/auth/sesion.ts`, dentro de la misma
+transacción): el enlace de recuperación o invitación las cierra todas y
+abre una nueva; el cambio de la contraseña inicial conserva solo la sesión
+actual; la contraseña temporal del club (`fijarContrasenaTemporal()`) las
+cierra todas.
 
 **Infraestructura de identidad propia (issue #177, sub-issue 120.1 de la
 épica 120 "sustituir Supabase Auth"):** `lib/auth/contrasena.ts`
-(`hashContrasena`/`verificarContrasena`, `node:crypto` `scryptSync` +
-`timingSafeEqual`, formato `salt:hash` en hex) y `lib/auth/sesion.ts`
+(`hashContrasena`/`verificarContrasena`, asíncronas: `node:crypto` `scrypt`
+con `promisify`, para no bloquear el hilo de Node, + `timingSafeEqual`,
+formato `salt:hash` en hex) y `lib/auth/sesion.ts`
 (`crearSesion`/`destruirSesion`/`obtenerUsuarioActual` sobre cookie httpOnly
 `sesion_token` + tabla `sesiones_autenticacion`, 30 días;
 `buscarSesionPorToken` sin dependencia de `next/headers`) están en uso desde

@@ -191,7 +191,7 @@ export async function crearUsuariosDePrueba() {
             : clave === 'responsableMaterial'
               ? 'responsable_material'
               : 'entrenador'
-      const passwordHash = hashContrasena(datos.password)
+      const passwordHash = await hashContrasena(datos.password)
 
       const { rows } = await client.query<{ id: string; persona_id: string; password_hash: string | null; activo: boolean }>(
         'select id, persona_id, password_hash, activo from usuarios where email = $1',
@@ -202,7 +202,7 @@ export async function crearUsuariosDePrueba() {
         // aleatoria, así que reescribirlo siempre era un UPDATE real en cada
         // fichero de test — y cada uno dejaba una fila por usuario base en
         // `auditoria_datos_personales` (trigger de la feature #584).
-        const hashVigente = rows[0].password_hash !== null && verificarContrasena(datos.password, rows[0].password_hash)
+        const hashVigente = rows[0].password_hash !== null && (await verificarContrasena(datos.password, rows[0].password_hash))
         if (!hashVigente || !rows[0].activo) {
           await client.query('update usuarios set password_hash = $1, activo = true where id = $2', [
             hashVigente ? rows[0].password_hash : passwordHash,

@@ -134,6 +134,12 @@ Los nombres técnicos (paquete, Supabase, formato de configuración portable y r
   lo mismo exista o no la cuenta. Restablecer la contraseña o aceptar una
   invitación quita el bloqueo; el tercer bloqueo en 24 horas de una cuenta
   existente genera la alerta "Intentos de acceso repetidos" en Operaciones
+- Política de contraseñas (techdebt #890): entre 8 y 128 caracteres,
+  comprobada en el servidor al restablecerla, al aceptar una invitación y al
+  cambiar la inicial. Fijar una contraseña nueva por cualquier vía
+  (restablecimiento, cambio de la inicial, contraseña temporal del club)
+  cierra la sesión en los demás dispositivos; las pantallas de restablecer y
+  de cambio inicial lo avisan
 - Patrocinadores en el login (feature #813): bajo el formulario, los
   logotipos de los patrocinadores activos de Ajustes › Patrocinadores, en
   su orden, cada uno enlazado a su web en una pestaña nueva (salvo «Al

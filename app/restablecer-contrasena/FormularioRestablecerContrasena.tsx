@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { restablecerContrasena } from '@/lib/actions/auth'
+import { validarContrasenaNueva } from '@/lib/auth/validarContrasena'
 import FormField from '@/components/ui/FormField'
 import PrimaryButton from '@/components/ui/PrimaryButton'
 
@@ -16,8 +17,9 @@ export default function FormularioRestablecerContrasena({ token }: { token: stri
   async function guardarContrasena(evento: React.FormEvent) {
     evento.preventDefault()
 
-    if (contrasena.length < 6) {
-      setError('La contraseña debe tener al menos 6 caracteres.')
+    const errorContrasena = validarContrasenaNueva(contrasena)
+    if (errorContrasena) {
+      setError(errorContrasena)
       return
     }
     if (contrasena !== confirmar) {

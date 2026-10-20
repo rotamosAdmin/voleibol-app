@@ -67,4 +67,24 @@ describe('GET /api/auth/google/callback', () => {
     }
     expect(await googleIdDe(usuarioId)).toBeNull()
   })
+
+  // Techdebt #890: como en el login con contraseña, el intento de una cuenta
+  // desactivada se rechaza igual que una inexistente y queda auditado.
+  it('una cuenta desactivada no entra y el intento queda auditado', async () => {
+    const email = `google-inactivo-${randomUUID()}@test.local`
+    const usuarioId = limpieza.usuario(await crearPerfilDePrueba(email, { activo: false }))
+    vi.mocked(intercambiarCodigoPorPerfilGoogle).mockResolvedValue({ sub: `sub-${randomUUID()}`, email, email_verified: true })
+
+    const respuesta = await GET(peticionCallback())
+
+    expect(new URL(respuesta.headers.get('location')!).search).toBe('?error=google_sin_cuenta')
+    const intentos = await conTransaccionPropietario(async (client) => {
+      const { rows } = await client.query<{ email: string; tipo: string }>(
+        'select email, tipo from historial_intentos_acceso_bloqueado where usuario_id = $1',
+        [usuarioId]
+      )
+      return rows
+    })
+    expect(intentos).toEqual([{ email, tipo: 'login' }])
+  })
 })

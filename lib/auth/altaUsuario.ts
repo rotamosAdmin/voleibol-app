@@ -33,7 +33,7 @@ export async function crearUsuario(
 ): Promise<{ id: string; username: string; requiereInvitacion: boolean; contrasenaTemporal: string | null }> {
   const requiereInvitacion = emailTrim !== null && !forzarContrasenaTemporal
   const contrasenaTemporal = requiereInvitacion ? null : generarContrasenaTemporal()
-  const passwordHash = contrasenaTemporal === null ? null : hashContrasena(contrasenaTemporal)
+  const passwordHash = contrasenaTemporal === null ? null : await hashContrasena(contrasenaTemporal)
 
   const { rows } = await client.query<{ id: string; username: string }>(
     `insert into usuarios (persona_id, email, password_hash, debe_cambiar_contrasena)
