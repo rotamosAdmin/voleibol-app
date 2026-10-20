@@ -51,6 +51,10 @@ type Props = {
   avisosBalones: boolean
   soloLectura: boolean
   soloBalones: boolean
+  /** Feature #267: quien ve Operaciones puede ir a resolver la incidencia desde el aviso. */
+  enlaceOperaciones?: boolean
+  /** Feature #267: abierto desde el triángulo de advertencia del listado, el aviso llega con los detalles desplegados. */
+  atencionInicial?: boolean
   onCerrar: () => void
 }
 
@@ -84,9 +88,10 @@ function EstadoCancha({ cancha, avisosBalones }: { cancha: CanchaPabellon; aviso
 }
 
 /**
- * Panel lateral «Editar pabellón» / «Nuevo pabellón» (feature #843, mockup
- * `public/Mocks/venues/gestionPabellones_Desktop.png`): el listado queda
- * visible a la izquierda (`Modal posicion="lateral"`). Contiene lo que tenía
+ * Modal «Editar pabellón» / «Nuevo pabellón» (feature #843, mockup
+ * `public/Mocks/venues/gestionPabellones_Desktop.png`). Feature #267: se abre
+ * centrado, como el resto de modales de la aplicación, y solo hace scroll
+ * vertical (antes era un panel lateral de 396 px). Contiene lo que tenía
  * `FilaPabellon` y `FormularioPabellon` — nombre, dirección (con «Importar de
  * federación»), sede de partidos, cierre/reapertura, borrado, canchas — más
  * imagen, tipo y descripción. La imagen elegida se aplica al guardar (como
@@ -94,7 +99,7 @@ function EstadoCancha({ cancha, avisosBalones }: { cancha: CanchaPabellon; aviso
  * bloqueados y sin guardar/eliminar; las canchas siguen abriendo su detalle,
  * donde `FilaCancha` decide qué se puede tocar.
  */
-export default function PanelPabellon({ pabellon, proveedores, avisosBalones, soloLectura, soloBalones, onCerrar }: Props) {
+export default function PanelPabellon({ pabellon, proveedores, avisosBalones, soloLectura, soloBalones, enlaceOperaciones = false, atencionInicial = false, onCerrar }: Props) {
   const idPrefix = useId()
   const router = useRouter()
   const creando = pabellon === null
@@ -116,7 +121,7 @@ export default function PanelPabellon({ pabellon, proveedores, avisosBalones, so
   const [error, setError] = useState<string | null>(null)
   const [errores, setErrores] = useState<ErroresCampo>({})
   const [guardando, setGuardando] = useState(false)
-  const [verDetalles, setVerDetalles] = useState(false)
+  const [verDetalles, setVerDetalles] = useState(atencionInicial)
   const [canchaAbiertaId, setCanchaAbiertaId] = useState<string | null>(null)
   const [anadiendoCancha, setAnadiendoCancha] = useState(false)
   // Alta: canchas iniciales (como en el antiguo FormularioPabellon).
@@ -134,6 +139,8 @@ export default function PanelPabellon({ pabellon, proveedores, avisosBalones, so
 
   const canchas = pabellon?.canchas ?? []
   const resumen = avisosBalones ? resumenFaltantesPabellon(canchas) : null
+  const incidenciasBalones = avisosBalones ? (pabellon?.incidenciasBalones ?? []) : []
+  const nombreCancha = (id: string) => canchas.find((c) => c.id === id)?.nombre ?? ''
   const canchaAbierta = canchas.find((c) => c.id === canchaAbiertaId) ?? null
   const imagenMostrada = imagen?.vistaPrevia ?? pabellon?.imagen_url ?? null
 
@@ -227,7 +234,7 @@ export default function PanelPabellon({ pabellon, proveedores, avisosBalones, so
   }
 
   const cabecera = (
-    <div className="flex items-center gap-3 px-4 py-3">
+    <div className="-mx-4 -mt-4 mb-4 flex items-center gap-3 border-b border-line px-4 py-3">
       {creando ? (
         <CirclePlus size={28} strokeWidth={1.75} className="shrink-0 text-club" aria-hidden="true" />
       ) : (
@@ -272,8 +279,8 @@ export default function PanelPabellon({ pabellon, proveedores, avisosBalones, so
 
   return (
     <>
-      <Modal titulo={creando ? 'Nuevo pabellón' : `Pabellón ${pabellon.nombre}`} posicion="lateral" onCerrar={onCerrar} cabecera={cabecera} pie={pie || undefined}>
-        <div className="flex flex-col gap-4">
+      <Modal titulo={creando ? 'Nuevo pabellón' : `Pabellón ${pabellon.nombre}`} ancho="xl" onCerrar={onCerrar} cabecera={cabecera} pie={pie || undefined}>
+        <div className="flex min-w-0 flex-col gap-4">
           {resumen && resumen.canchasAfectadas > 0 && (
             <div role="alert" className="rounded-lg border border-danger/40 bg-danger/10 p-3">
               <div className="flex items-start gap-3">
@@ -293,13 +300,34 @@ export default function PanelPabellon({ pabellon, proveedores, avisosBalones, so
                 </div>
               </div>
               {verDetalles && (
-                <ul className="mt-2 list-disc pl-12 font-body text-xs text-ink">
-                  {resumen.faltantes.map((f) => (
-                    <li key={`${f.canchaId}-${f.tipo}`}>
-                      {f.canchaNombre}: {f.tipo} {f.disponibles} de {f.asignados} (faltan {f.faltan})
-                    </li>
-                  ))}
-                </ul>
+                <div className="mt-2 flex flex-col gap-2 sm:pl-9">
+                  <ul className="list-disc pl-4 font-body text-xs text-ink">
+                    {resumen.faltantes.map((f) => (
+                      <li key={`${f.canchaId}-${f.tipo}`}>
+                        {f.canchaNombre}: {f.tipo} {f.disponibles} de {f.asignados} (faltan {f.faltan})
+                      </li>
+                    ))}
+                  </ul>
+                  {incidenciasBalones.length > 0 && (
+                    <div className="font-body text-xs text-ink">
+                      <p className="font-semibold">{incidenciasBalones.length === 1 ? 'Incidencia abierta' : 'Incidencias abiertas'}</p>
+                      <ul className="mt-1 flex flex-col gap-1">
+                        {incidenciasBalones.map((i) => (
+                          <li key={i.id}>
+                            {i.descripcion}
+                            {nombreCancha(i.canchaId) && <span className="text-text-secondary"> ({nombreCancha(i.canchaId)})</span>}
+                          </li>
+                        ))}
+                      </ul>
+                      {enlaceOperaciones && (
+                        <a href="/admin/operaciones?tipo=incidencia" className="mt-1 inline-block font-medium text-club underline">
+                          Resolver en Operaciones
+                        </a>
+                      )}
+                      <p className="mt-1 text-text-secondary">Al resolver la incidencia, los balones vuelven a contar como disponibles.</p>
+                    </div>
+                  )}
+                </div>
               )}
             </div>
           )}
@@ -381,7 +409,7 @@ export default function PanelPabellon({ pabellon, proveedores, avisosBalones, so
               </div>
             </FormField>
 
-            <FormField label={sedePartidos ? 'Dirección *' : 'Dirección'} htmlFor={`${idPrefix}-direccion`} tonoEtiqueta="club" error={errores.direccion} helper={sedePartidos ? undefined : 'Obligatoria solo si el pabellón es sede de partidos.'}>
+            <FormField label={sedePartidos ? 'Dirección *' : 'Dirección'} htmlFor={`${idPrefix}-direccion`} tonoEtiqueta="club" error={errores.direccion} helper={sedePartidos ? 'Un pabellón sede de partidos oficiales necesita dirección.' : 'Obligatoria solo si el pabellón es sede de partidos.'}>
               <div className="relative">
                 <MapPin size={18} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-club" aria-hidden="true" />
                 <input
@@ -397,11 +425,22 @@ export default function PanelPabellon({ pabellon, proveedores, avisosBalones, so
               {pabellon?.proveedor_direccion_nombre && proveedorDireccionId && (
                 <p className="text-xs font-body text-text-secondary">Dirección importada de {pabellon.proveedor_direccion_nombre}</p>
               )}
-              {proveedores.length > 0 && !bloqueado && !soloBalones && (
-                <SecondaryButton type="button" onClick={() => setMostrandoSelector(true)} className="h-9 self-start px-3 text-xs">
-                  Importar de federación
-                </SecondaryButton>
-              )}
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+                <Interruptor
+                  activo={sedePartidos}
+                  onCambiar={(v) => {
+                    setSedePartidos(v)
+                    if (!v) setErrores((e0) => ({ ...e0, direccion: undefined }))
+                  }}
+                  etiqueta="Sede de partidos"
+                  disabled={bloqueado || soloBalones}
+                />
+                {proveedores.length > 0 && !bloqueado && !soloBalones && (
+                  <SecondaryButton type="button" onClick={() => setMostrandoSelector(true)} className="h-9 px-3 text-xs">
+                    Importar de federación
+                  </SecondaryButton>
+                )}
+              </div>
             </FormField>
 
             <FormField label="Estado *" htmlFor={`${idPrefix}-estado`} tonoEtiqueta="club">
@@ -443,19 +482,6 @@ export default function PanelPabellon({ pabellon, proveedores, avisosBalones, so
               </p>
             </FormField>
 
-            <div className="flex flex-col gap-1">
-              <Interruptor
-                activo={sedePartidos}
-                onCambiar={(v) => {
-                  setSedePartidos(v)
-                  if (!v) setErrores((e0) => ({ ...e0, direccion: undefined }))
-                }}
-                etiqueta="Sede de partidos"
-                disabled={bloqueado || soloBalones}
-              />
-              <p className="text-xs font-body text-text-secondary">Este pabellón puede ser sede de partidos oficiales (necesita dirección).</p>
-            </div>
-
             {creando && (
               <fieldset className="flex flex-col gap-3 rounded-lg border border-line p-3">
                 <legend className="px-1 text-sm font-semibold font-body text-club">Canchas iniciales</legend>
@@ -495,7 +521,7 @@ export default function PanelPabellon({ pabellon, proveedores, avisosBalones, so
 
           {!creando && (
             <section aria-label="Canchas del pabellón" className="flex flex-col gap-3">
-              <div className="flex items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center justify-between gap-3">
                 <h3 className="font-body text-base font-bold text-ink">Canchas del pabellón ({canchas.length})</h3>
                 {!soloLectura && !soloBalones && (
                   <PrimaryButton type="button" onClick={() => setAnadiendoCancha(true)} className="flex h-9 items-center gap-1.5 px-3 text-sm">

@@ -18,6 +18,7 @@ import {
   type ReferenciaCierre,
 } from '@/lib/pabellones/cierrePabellon'
 import { horaSubidaDeRutaFotoCierre, itemsSinCompletar, type ItemChecklist, type MarcaChecklist } from '@/lib/pabellones/checklist'
+import { avisarIncidenciasBalones, sincronizarBalonesPartido, sincronizarBalonesSesion } from '@/lib/pabellones/incidenciasBalones'
 import { borrarFotosCierre, existeFotoCierre, subirFotoCierre } from '@/lib/pabellones/fotosCierre'
 
 // Feature #450: checklist de cierre del pabellón. Al cerrar la última
@@ -81,17 +82,25 @@ async function resolverObjetivo(client: PoolClient, objetivo: ObjetivoCierre, us
   return { ref: { pabellonId: fila.pabellon_id, fecha: fila.fecha }, sesionIds: [], partidoId: null }
 }
 
-/** Cierra de verdad la actividad que dispara la checklist. */
-async function cerrarActividad(client: PoolClient, objetivo: ObjetivoCierre): Promise<void> {
+/**
+ * Cierra de verdad la actividad que dispara la checklist. Feature #267: lo
+ * que falta de balones al cerrarla abre su incidencia de material; devuelve
+ * el id de la que se ha creado, para avisar por email tras confirmar.
+ */
+async function cerrarActividad(client: PoolClient, objetivo: ObjetivoCierre): Promise<string | null> {
   if (objetivo.tipo === 'sesion') {
     const ids = [objetivo.id, ...(objetivo.sesionParejaId ? [objetivo.sesionParejaId] : [])]
     await client.query("update sesiones set estado = 'finalizada', observaciones = $2 where id = any($1::uuid[])", [
       ids,
       objetivo.comentario ?? null,
     ])
-  } else if (objetivo.tipo === 'partido') {
-    await client.query('update partidos set cierre_material_en = coalesce(cierre_material_en, now()) where id = $1', [objetivo.id])
+    return sincronizarBalonesSesion(client, { sesionId: objetivo.id, parejaId: objetivo.sesionParejaId, origen: 'fin' })
   }
+  if (objetivo.tipo === 'partido') {
+    await client.query('update partidos set cierre_material_en = coalesce(cierre_material_en, now()) where id = $1', [objetivo.id])
+    return sincronizarBalonesPartido(client, objetivo.id)
+  }
+  return null
 }
 
 async function necesitaChecklist(client: PoolClient, resuelto: Resuelto, objetivo: ObjetivoCierre) {
@@ -188,6 +197,7 @@ export async function completarChecklistCierre(
       fotos.set(item.id, { itemId: item.id, ruta, subidaEn })
     }
 
+    let incidenciaId: string | null = null
     const resultado = await conTransaccion(async (client) => {
       const resuelto = await resolverObjetivo(client, objetivo, usuarioId)
       if (!resuelto) return 'permiso' as const
@@ -196,7 +206,7 @@ export async function completarChecklistCierre(
       // Si los elementos cambiaron entre la carga y ahora, no se da por buena una marca vieja.
       if (items.length !== previo.items.length || itemsSinCompletar(items, marcas).length > 0) return 'cambio' as const
       await guardarCierreCompletado(client, resuelto.ref, usuarioId, items, fotos)
-      await cerrarActividad(client, objetivo)
+      incidenciaId = await cerrarActividad(client, objetivo)
       return 'ok' as const
     }, usuarioId)
 
@@ -204,6 +214,7 @@ export async function completarChecklistCierre(
     if (resultado === 'permiso') return { ok: false, error: 'No tienes permiso sobre este cierre.' }
     if (resultado === 'sobra') return { ok: false, error: 'Ya no hace falta pasar la checklist.' }
     if (resultado === 'cambio') return { ok: false, error: 'La checklist ha cambiado. Ábrela de nuevo.' }
+    avisarIncidenciasBalones([incidenciaId])
     return { ok: true }
   } catch (error) {
     return { ok: false, error: 'No se ha podido completar la checklist: ' + (error as Error).message }
@@ -220,7 +231,8 @@ export async function reasignarChecklistCierre(objetivo: ObjetivoCierre, nuevoUs
   if (!usuarioId) return { ok: false, error: 'No autenticado' }
 
   try {
-    return await conTransaccion(async (client) => {
+    let incidenciaId: string | null = null
+    const resultado = await conTransaccion(async (client) => {
       const resuelto = await resolverObjetivo(client, objetivo, usuarioId)
       if (!resuelto) return { ok: false as const, error: 'No tienes permiso sobre este cierre.' }
       const { requiere } = await necesitaChecklist(client, resuelto, objetivo)
@@ -229,10 +241,12 @@ export async function reasignarChecklistCierre(objetivo: ObjetivoCierre, nuevoUs
       if (!companeros.some((c) => c.id === nuevoUsuarioId)) {
         return { ok: false as const, error: 'Solo puedes reasignarla a un entrenador del último turno.' }
       }
-      await cerrarActividad(client, objetivo)
+      incidenciaId = await cerrarActividad(client, objetivo)
       await asignarCierrePendiente(client, resuelto.ref, nuevoUsuarioId)
       return { ok: true as const }
     }, usuarioId)
+    avisarIncidenciasBalones([incidenciaId])
+    return resultado
   } catch (error) {
     return { ok: false, error: 'No se ha podido reasignar: ' + (error as Error).message }
   }
@@ -250,15 +264,18 @@ export async function cerrarPartidoMaterial(
   if (!usuarioId) return { ok: false, error: 'No autenticado' }
 
   try {
-    return await conTransaccion(async (client) => {
+    let incidenciaId: string | null = null
+    const resultado = await conTransaccion(async (client) => {
       const objetivo: ObjetivoCierre = { tipo: 'partido', id: partidoId }
       const resuelto = await resolverObjetivo(client, objetivo, usuarioId)
       if (!resuelto) return { ok: false as const, error: 'No tienes permiso sobre este partido' }
       const { requiere } = await necesitaChecklist(client, resuelto, objetivo)
       if (requiere) return { ok: false as const, error: 'Completa la checklist del pabellón para cerrar el partido.', requiereChecklist: true as const }
-      await cerrarActividad(client, objetivo)
+      incidenciaId = await cerrarActividad(client, objetivo)
       return { ok: true as const }
     }, usuarioId)
+    avisarIncidenciasBalones([incidenciaId])
+    return resultado
   } catch (error) {
     return { ok: false, error: 'No se ha podido finalizar: ' + (error as Error).message }
   }

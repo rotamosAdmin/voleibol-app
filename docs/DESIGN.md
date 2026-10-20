@@ -309,7 +309,10 @@ Prop `posicion="lateral"` y `pie` (feature #843, mockup
 alto completo, borde izquierdo de 1 px, sin sombra y SIN fondo oscurecido: el
 listado de detrás sigue visible y usable, así que no cierra al pulsar fuera (sí
 con Escape o la `X` de su `cabecera`). `cabecera` fija arriba, contenido con su
-propio scroll y `pie` (acciones) fijo abajo. Primer uso: «Editar pabellón».
+propio scroll y `pie` (acciones) fijo abajo. Primer uso: «Editar pabellón»; desde la
+feature #267 «Editar pabellón» se abre como modal centrado (`ancho="xl"`) y `pie` también
+funciona en `posicion="centro"` (acciones fijas abajo del panel, solo scroll vertical).
+`DataTable` admite `alPulsarFila` (la fila entera hace algo, sin ruta).
 Prop `ancho="xl"` (`max-w-3xl`, feature #742): la clasificación expandida
 de «Ver completa». Prop `ancho="2xl"` (`max-w-5xl`, feature #814): la
 modal de patrocinadores de la cabecera en tres columnas. Con un modal abierto sobre otro (la leyenda de la
@@ -1104,7 +1107,7 @@ dirección con `MapPin`, estado con `StatusBadge punto` y, si hay faltantes de
 balones, `TriangleAlert` + «N cancha(s)»; acciones con lápiz (`Pencil`) y menú
 `MoreVertical`.
 
-Panel «Editar pabellón» (`PanelPabellon`, `Modal posicion="lateral"`): cabecera
+Modal «Editar pabellón» (`PanelPabellon`, centrado, `ancho="xl"`, feature #267; antes panel lateral): cabecera
 con `SquarePen` y `X` en verde; alerta roja «Este pabellón requiere atención»
 con «Ver detalles» (cancha y tipo de balón afectados); imagen de 120 px de alto con
 «Cambiar imagen» superpuesto; rótulos de campo en verde seminegrita

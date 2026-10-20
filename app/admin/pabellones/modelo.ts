@@ -13,6 +13,16 @@ export type CanchaPabellon = {
   efectivamenteDisponible: boolean
 }
 
+/** Feature #267: incidencia de material abierta por balones que faltan en una cancha del pabellón. */
+export type IncidenciaBalonesPabellon = {
+  id: string
+  canchaId: string
+  tipoBalon: string
+  faltantes: number
+  descripcion: string
+  fecha: string
+}
+
 export type PabellonPantalla = {
   id: string
   nombre: string
@@ -29,4 +39,6 @@ export type PabellonPantalla = {
   canchas: CanchaPabellon[]
   /** Feature #450: elementos de la checklist de cierre del pabellón. */
   checklist: ItemChecklist[]
+  /** Feature #267: incidencias de balones abiertas del pabellón (se resuelven en Operaciones). */
+  incidenciasBalones: IncidenciaBalonesPabellon[]
 }

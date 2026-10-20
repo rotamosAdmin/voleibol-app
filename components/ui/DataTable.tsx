@@ -27,6 +27,11 @@ type DataTableProps<T> = {
    */
   filaHref?: (fila: T) => string | undefined
   /**
+   * Feature #267: pulsar la fila (fuera de sus acciones) hace esto, p. ej.
+   * abrir el detalle en un `Modal`; alternativa a `filaHref` cuando no hay ruta.
+   */
+  alPulsarFila?: (fila: T) => void
+  /**
    * Tarjeta de una fila para la vista móvil (`md:hidden`) — si no se pasa,
    * la tabla queda envuelta en `overflow-x-auto` como única adaptación
    * móvil (suficiente para tablas futuras sin mockup de tarjeta propio).
@@ -121,6 +126,7 @@ export default function DataTable<T>({
   claveFila,
   accionesPorFila,
   filaHref,
+  alPulsarFila,
   renderMobile,
   estadoVacio,
   pageSize = 10,
@@ -248,8 +254,8 @@ export default function DataTable<T>({
               return (
                 <tr
                   key={claveFila(fila)}
-                  onClick={href ? () => router.push(href) : undefined}
-                  className={`h-[52px] hover:bg-marfil/50 ${href ? 'cursor-pointer' : ''}`}
+                  onClick={href ? () => router.push(href) : alPulsarFila ? () => alPulsarFila(fila) : undefined}
+                  className={`h-[52px] hover:bg-marfil/50 ${href || alPulsarFila ? 'cursor-pointer' : ''}`}
                 >
                   {seleccion && (
                     <td className="w-10 py-2 pl-4 align-middle" onClick={(e) => e.stopPropagation()}>

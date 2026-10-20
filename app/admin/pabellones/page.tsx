@@ -9,6 +9,7 @@ import type { TipoPabellon } from '@/lib/pabellones/tipos'
 import type { ProveedorFederacionOpcion } from './actions'
 import type { BalonesAsignados } from '@/lib/pabellones/tiposBalon'
 import type { ItemChecklist } from '@/lib/pabellones/checklist'
+import type { IncidenciaBalonesPabellon } from './modelo'
 
 type CanchaConBalones = {
   id: string
@@ -36,6 +37,18 @@ type PabellonConCanchas = {
 type FilaChecklist = { id: string; pabellon_id: string; texto: string; requiere_foto: boolean; orden: number }
 type FilaSesionBalon = { cancha_id: string; tipo_balon: string; balones_perdidos: number | null }
 type FilaPartidoBalon = { cancha_id: string; tipo_balon: string; balones_no_devueltos: number | null }
+// Feature #267: incidencias de balones abiertas, y las ya repuestas de fin/partido (devuelven balones al resolverse).
+type FilaIncidenciaBalones = {
+  id: string
+  pabellon_id: string | null
+  cancha_id: string
+  tipo_balon: string
+  balones_faltantes: number
+  origen_balones: 'inicio' | 'fin' | 'partido'
+  estado: 'abierta' | 'resuelta'
+  descripcion: string | null
+  fecha_hora: string
+}
 
 export default async function PaginaPabellones() {
   // Feature #603: el director técnico (`verPabellones` sin `gestionarClub`)
@@ -47,7 +60,7 @@ export default async function PaginaPabellones() {
   const soloBalones = soloLectura && puede(identidad, 'gestionarBalones')
   const usuarioId = await obtenerUsuarioActual()
 
-  const { pabellones, asignados, perdidosEntrenos, noDevueltosPartidos, proveedores, itemsChecklist, error } = usuarioId
+  const { pabellones, asignados, perdidosEntrenos, noDevueltosPartidos, incidenciasBalones, proveedores, itemsChecklist, error } = usuarioId
     ? await conTransaccion(async (client) => {
         if (!(await comprobarPermiso(client, 'verPabellones'))) {
           return {
@@ -55,6 +68,7 @@ export default async function PaginaPabellones() {
             asignados: [] as FilaBalonAsignado[],
             perdidosEntrenos: [] as FilaSesionBalon[],
             noDevueltosPartidos: [] as FilaPartidoBalon[],
+            incidenciasBalones: [] as FilaIncidenciaBalones[],
             proveedores: [] as ProveedorFederacionOpcion[],
             itemsChecklist: [] as FilaChecklist[],
             error: { message: 'Solo un administrador puede ver esto' },
@@ -105,6 +119,10 @@ export default async function PaginaPabellones() {
            where e.cancha_id is not null`
         )
 
+        const { rows: incidenciasBalones } = await client.query<FilaIncidenciaBalones>(
+          'select id, pabellon_id, cancha_id, tipo_balon, balones_faltantes, origen_balones, estado, descripcion, fecha_hora from incidencias_balones_pabellones()'
+        )
+
         // Solo proveedores tipo "federacion" (FMVB/RFEVB) tienen catálogo de
         // pabellones del club (issue #509) — "manual"/"csv" no encajan aquí,
         // a diferencia del selector de Competiciones que sí los ofrece.
@@ -125,6 +143,7 @@ export default async function PaginaPabellones() {
           asignados,
           perdidosEntrenos,
           noDevueltosPartidos,
+          incidenciasBalones,
           proveedores,
           error: null as { message: string } | null,
         }
@@ -134,6 +153,7 @@ export default async function PaginaPabellones() {
         asignados: [] as FilaBalonAsignado[],
         perdidosEntrenos: [] as FilaSesionBalon[],
         noDevueltosPartidos: [] as FilaPartidoBalon[],
+        incidenciasBalones: [] as FilaIncidenciaBalones[],
         proveedores: [] as ProveedorFederacionOpcion[],
         itemsChecklist: [] as FilaChecklist[],
         error: null as { message: string } | null,
@@ -155,8 +175,26 @@ export default async function PaginaPabellones() {
     perdidos.set(clave(p.cancha_id, p.tipo_balon), (perdidos.get(clave(p.cancha_id, p.tipo_balon)) ?? 0) + (p.balones_no_devueltos ?? 0))
   }
 
+  // Feature #267: lo que faltaba al iniciar un entrenamiento resta mientras la
+  // incidencia siga abierta; lo perdido al terminar o en un partido ya está
+  // restado arriba y se devuelve al resolverla (igual que balones_disponibles_cancha()).
+  for (const i of incidenciasBalones ?? []) {
+    const delta = i.origen_balones === 'inicio' ? (i.estado === 'abierta' ? i.balones_faltantes : 0) : i.estado === 'resuelta' ? -i.balones_faltantes : 0
+    if (delta !== 0) perdidos.set(clave(i.cancha_id, i.tipo_balon), (perdidos.get(clave(i.cancha_id, i.tipo_balon)) ?? 0) + delta)
+  }
+
   const pabellonesConDisponibles = (pabellones ?? []).map((pabellon) => ({
     ...pabellon,
+    incidenciasBalones: (incidenciasBalones ?? [])
+      .filter((i) => i.estado === 'abierta' && i.pabellon_id === pabellon.id)
+      .map((i): IncidenciaBalonesPabellon => ({
+        id: i.id,
+        canchaId: i.cancha_id,
+        tipoBalon: i.tipo_balon,
+        faltantes: i.balones_faltantes,
+        descripcion: i.descripcion ?? '',
+        fecha: i.fecha_hora,
+      })),
     checklist: (itemsChecklist ?? [])
       .filter((i) => i.pabellon_id === pabellon.id)
       .map((i): ItemChecklist => ({ id: i.id, texto: i.texto, requiereFoto: i.requiere_foto, orden: i.orden })),
@@ -198,6 +236,7 @@ export default async function PaginaPabellones() {
       avisosBalones={avisosBalones}
       soloLectura={soloLectura}
       soloBalones={soloBalones}
+      enlaceOperaciones={puede(identidad, 'accederOperaciones')}
     />
   )
 }

@@ -51,17 +51,40 @@ function Miniatura({ fila, tamano }: { fila: FilaLista; tamano: string }) {
   )
 }
 
-function EstadoPabellon({ fila }: { fila: FilaLista }) {
+// Feature #267: con `onVerAtencion` (listado de escritorio) el triángulo es un
+// botón que abre el pabellón con el aviso y la incidencia a la vista; sin él
+// (tarjeta móvil, que ya es un botón entero) es solo el indicador.
+function EstadoPabellon({ fila, onVerAtencion }: { fila: FilaLista; onVerAtencion?: () => void }) {
+  const aviso = fila.resumen && fila.resumen.canchasAfectadas > 0 ? fila.resumen : null
+  const contenido = aviso && (
+    <>
+      <TriangleAlert size={14} className="shrink-0 text-danger" aria-hidden="true" />
+      <StatusBadge label={textoCanchas(aviso.canchasAfectadas)} tono="error" />
+      <span className="sr-only">con faltantes de balones: {textoFaltan(aviso)}</span>
+    </>
+  )
   return (
     <div className="flex flex-wrap items-center gap-2">
       <StatusBadge punto label={fila.disponible ? 'Activo' : 'Inactivo'} tono={fila.disponible ? 'exito' : 'error'} />
-      {fila.resumen && fila.resumen.canchasAfectadas > 0 && (
-        <span className="inline-flex items-center gap-1" title={textoFaltan(fila.resumen)}>
-          <TriangleAlert size={14} className="shrink-0 text-danger" aria-hidden="true" />
-          <StatusBadge label={textoCanchas(fila.resumen.canchasAfectadas)} tono="error" />
-          <span className="sr-only">con faltantes de balones: {textoFaltan(fila.resumen)}</span>
-        </span>
-      )}
+      {aviso &&
+        (onVerAtencion ? (
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation()
+              onVerAtencion()
+            }}
+            title={`${textoFaltan(aviso)}. Pulsa para ver la incidencia`}
+            aria-label={`Ver la incidencia de ${fila.nombre}: ${textoFaltan(aviso)}`}
+            className="inline-flex items-center gap-1 rounded-lg hover:bg-danger/10"
+          >
+            {contenido}
+          </button>
+        ) : (
+          <span className="inline-flex items-center gap-1" title={textoFaltan(aviso)}>
+            {contenido}
+          </span>
+        ))}
     </div>
   )
 }
@@ -76,17 +99,25 @@ export default function PabellonesExplorer({
   avisosBalones,
   soloLectura,
   soloBalones,
+  enlaceOperaciones = false,
 }: {
   pabellones: PabellonPantalla[]
   proveedores: ProveedorFederacionOpcion[]
   avisosBalones: boolean
   soloLectura: boolean
   soloBalones: boolean
+  enlaceOperaciones?: boolean
 }) {
   const [busqueda, setBusqueda] = useState('')
   const [filtros, setFiltros] = useState({ estado: 'todos', tipo: 'todos' })
   // `abierto`: id del pabellón en el panel; 'nuevo' = alta; null = cerrado.
   const [abierto, setAbierto] = useState<string | 'nuevo' | null>(null)
+  // Feature #267: el pabellón se abrió desde el triángulo de advertencia.
+  const [desdeAviso, setDesdeAviso] = useState(false)
+  const abrir = (id: string | 'nuevo' | null, conAviso = false) => {
+    setDesdeAviso(conAviso)
+    setAbierto(id)
+  }
 
   const filas: FilaLista[] = useMemo(
     () => pabellones.map((p) => ({ ...p, resumen: avisosBalones ? resumenFaltantesPabellon(p.canchas) : null })),
@@ -155,7 +186,7 @@ export default function PabellonesExplorer({
           <span className="text-text-secondary">Sin dirección</span>
         ),
     },
-    { id: 'estado', etiqueta: 'Estado', render: (f) => <EstadoPabellon fila={f} /> },
+    { id: 'estado', etiqueta: 'Estado', render: (f) => <EstadoPabellon fila={f} onVerAtencion={() => abrir(f.id, true)} /> },
   ]
 
   return (
@@ -189,7 +220,7 @@ export default function PabellonesExplorer({
         onCambiar={(id, valor) => setFiltros((anteriores) => ({ ...anteriores, [id]: valor }))}
         fin={
           !soloLectura && (
-            <PrimaryButton type="button" onClick={() => setAbierto('nuevo')} className="flex items-center justify-center gap-2">
+            <PrimaryButton type="button" onClick={() => abrir('nuevo')} className="flex items-center justify-center gap-2">
               <Plus size={18} aria-hidden="true" />
               Nuevo pabellón
             </PrimaryButton>
@@ -225,26 +256,27 @@ export default function PabellonesExplorer({
         columnas={columnas}
         filas={visibles}
         claveFila={(f) => f.id}
+        alPulsarFila={(f) => abrir(f.id)}
         cabecera="texto"
         unidades="pabellones"
         accionesPorFila={(f) => (
           <>
             <button
               type="button"
-              onClick={() => setAbierto(f.id)}
+              onClick={() => abrir(f.id)}
               aria-label={`${accion} ${f.nombre} y consultar sus canchas`}
               title={`${accion} y consultar canchas`}
               className="flex h-9 w-9 items-center justify-center rounded-lg border border-line text-club hover:bg-marfil"
             >
               <Pencil size={16} aria-hidden="true" />
             </button>
-            <MenuFilaPabellon pabellon={f} soloLectura={soloLectura} onAbrir={() => setAbierto(f.id)} />
+            <MenuFilaPabellon pabellon={f} soloLectura={soloLectura} onAbrir={() => abrir(f.id)} />
           </>
         )}
         renderMobile={(f) => (
           <button
             type="button"
-            onClick={() => setAbierto(f.id)}
+            onClick={() => abrir(f.id, requiereAtencion(f))}
             aria-label={`${accion} ${f.nombre} y consultar sus canchas`}
             className={`w-full rounded-lg border p-3 text-left ${requiereAtencion(f) ? 'border-danger/40 bg-danger/10' : 'border-line bg-surface'}`}
           >
@@ -292,18 +324,20 @@ export default function PabellonesExplorer({
           avisosBalones={avisosBalones}
           soloLectura={soloLectura}
           soloBalones={soloBalones}
-          onCerrar={() => setAbierto(null)}
+          onCerrar={() => abrir(null)}
         />
       )}
       {pabellonAbierto && (
         <PanelPabellon
-          key={pabellonAbierto.id}
+          key={`${pabellonAbierto.id}-${desdeAviso}`}
           pabellon={pabellonAbierto}
           proveedores={proveedores}
           avisosBalones={avisosBalones}
           soloLectura={soloLectura}
           soloBalones={soloBalones}
-          onCerrar={() => setAbierto(null)}
+          enlaceOperaciones={enlaceOperaciones}
+          atencionInicial={desdeAviso}
+          onCerrar={() => abrir(null)}
         />
       )}
     </div>

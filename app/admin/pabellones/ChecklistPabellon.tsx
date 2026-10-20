@@ -62,12 +62,12 @@ export default function ChecklistPabellon({ pabellonId, pabellonNombre, items, s
 
   return (
     <section aria-label="Checklist de cierre" className="flex flex-col gap-3">
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <h3 className="flex items-center gap-2 font-body text-base font-bold text-ink">
           <ClipboardCheck size={20} strokeWidth={1.75} className="text-club" aria-hidden="true" />
           Checklist de cierre ({items.length})
         </h3>
-        <div className="flex shrink-0 items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <SecondaryButton type="button" onClick={() => setVerCierres(true)} className="flex h-9 items-center gap-1.5 px-3 text-sm">
             <History size={16} aria-hidden="true" />
             Ver cierres
