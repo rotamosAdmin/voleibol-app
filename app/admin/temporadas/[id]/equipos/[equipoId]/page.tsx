@@ -35,6 +35,8 @@ type FilaEquipo = {
   entrenador_secundario_id: string | null
   entrenador_principal_nombre: string | null
   entrenador_secundario_nombre: string | null
+  // Feature #75: fecha de fin de la temporada (YYYY-MM-DD), tope y valor por defecto de la vigencia de un horario.
+  temporada_fin: string
 }
 
 type FilaHorario = {
@@ -48,6 +50,9 @@ type FilaHorario = {
   // Feature #827: horario de otro equipo con el que comparte entrenamiento, y su equipo.
   compartido_con_id: string | null
   compartido_con_equipo: string | null
+  // Feature #75: vigencia del horario (YYYY-MM-DD).
+  vigente_desde: string
+  vigente_hasta: string | null
   cancha_nombre: string | null
   pabellon_nombre: string | null
   entrenador_nombre: string | null
@@ -117,7 +122,8 @@ export default async function PaginaDetalleEquipo({ params }: { params: Promise<
       `select
          eq.id, eq.nombre, eq.tipo_liga, eq.categoria, eq.genero,
          eq.entrenador_principal_id, eq.entrenador_secundario_id,
-         ppp.nombre as entrenador_principal_nombre, psp.nombre as entrenador_secundario_nombre
+         ppp.nombre as entrenador_principal_nombre, psp.nombre as entrenador_secundario_nombre,
+         (select t.fecha_fin::text from temporadas t where t.id = eq.temporada_id) as temporada_fin
        from equipos eq
        left join usuarios pp on pp.id = eq.entrenador_principal_id
        left join personas ppp on ppp.id = pp.persona_id
@@ -138,12 +144,14 @@ export default async function PaginaDetalleEquipo({ params }: { params: Promise<
           entrenador_secundario_id: filaEquipo.entrenador_secundario_id,
           entrenador_principal: filaEquipo.entrenador_principal_nombre ? { nombre: filaEquipo.entrenador_principal_nombre } : null,
           entrenador_secundario: filaEquipo.entrenador_secundario_nombre ? { nombre: filaEquipo.entrenador_secundario_nombre } : null,
+          temporada_fin: filaEquipo.temporada_fin,
         }
       : null
 
     const { rows: horariosRows } = await client.query<FilaHorario>(
       `select
          h.id, h.dia_semana, h.hora_inicio, h.duracion_minutos, h.cancha_id, h.entrenador_habitual_id, h.fusionado_con_id,
+         h.vigente_desde::text as vigente_desde, h.vigente_hasta::text as vigente_hasta,
          h.compartido_con_id, eqc.nombre as compartido_con_equipo,
          ca.nombre as cancha_nombre, pa.nombre as pabellon_nombre, pep.nombre as entrenador_nombre
        from horarios_planificados h
@@ -167,6 +175,8 @@ export default async function PaginaDetalleEquipo({ params }: { params: Promise<
       fusionado_con_id: h.fusionado_con_id,
       compartido_con_id: h.compartido_con_id,
       compartido_con_equipo: h.compartido_con_equipo,
+      vigente_desde: h.vigente_desde,
+      vigente_hasta: h.vigente_hasta,
       canchas: { nombre: h.cancha_nombre, pabellones: { nombre: h.pabellon_nombre } },
       perfiles: h.entrenador_nombre ? { nombre: h.entrenador_nombre } : null,
     }))
@@ -330,6 +340,7 @@ export default async function PaginaDetalleEquipo({ params }: { params: Promise<
                 nombrePabellon={h.canchas?.pabellones?.nombre ?? ''}
                 nombreCancha={h.canchas?.nombre ?? ''}
                 nombreEntrenador={h.perfiles?.nombre ?? 'Sin entrenador'}
+                finTemporada={equipo.temporada_fin}
                 horarioPareja={pareja ? { nombreCancha: pareja.canchas?.nombre ?? '' } : null}
                 equipoCompartido={h.compartido_con_equipo}
               />
@@ -345,6 +356,7 @@ export default async function PaginaDetalleEquipo({ params }: { params: Promise<
           entrenadorPrincipalId={equipo.entrenador_principal_id}
           entrenadorSecundarioId={equipo.entrenador_secundario_id}
           duracionPorDefectoMinutos={duracionPorDefectoMinutos}
+          finTemporada={equipo.temporada_fin}
         />
         <Link href="/admin/cuadrante" className="block text-xs text-text-secondary mt-2 hover:underline">
           Ver el cuadrante completo del día →

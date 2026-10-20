@@ -5,6 +5,7 @@ import { DURACION_ENTRENAMIENTO_MAXIMA_MINUTOS } from '@/lib/duracionEntrenamien
 import { useRouter } from 'next/navigation'
 import { DIAS_SEMANA, nombreDia } from '@/lib/diasSemana'
 import { fechaHoyEnZonaClub } from '@/lib/zonaHoraria'
+import { errorVigenciaHorario } from '@/lib/vigenciaHorario'
 import { usePabellonCancha, type Pabellon } from '@/lib/pabellonCancha'
 import { useDecisionFusionHorarios } from '@/lib/decisionFusionHorarios'
 import ModalFusionCanchas from '@/app/admin/horarios/ModalFusionCanchas'
@@ -57,7 +58,7 @@ function seSolapanHorarios(
 }
 
 export default function FormularioHorarioEquipo({
-  equipoId, pabellones, entrenadores, entrenadorPrincipalId, entrenadorSecundarioId, duracionPorDefectoMinutos,
+  equipoId, pabellones, entrenadores, entrenadorPrincipalId, entrenadorSecundarioId, duracionPorDefectoMinutos, finTemporada,
 }: {
   equipoId: string
   pabellones: Pabellon[]
@@ -66,11 +67,15 @@ export default function FormularioHorarioEquipo({
   entrenadorSecundarioId: string | null
   /** Ajustes › General (feature #674): solo precarga la hora de fin. */
   duracionPorDefectoMinutos: number
+  /** Feature #75: fin de la temporada del equipo (YYYY-MM-DD): fecha de fin por defecto y tope. */
+  finTemporada: string
 }) {
   const [mostrar, setMostrar] = useState(false)
   const [diaSemana, setDiaSemana] = useState('')
   const [hora, setHora] = useState('')
   const [horaFin, setHoraFin] = useState('')
+  const [vigenteDesde, setVigenteDesde] = useState(() => fechaHoyEnZonaClub().fechaISO)
+  const [vigenteHasta, setVigenteHasta] = useState(finTemporada)
 
   function cambiarHoraInicio(nuevaHora: string) {
     const horaAnterior = hora
@@ -99,6 +104,12 @@ export default function FormularioHorarioEquipo({
 
     if (diaSemana === '' || !hora || !horaFin || !canchaId || !entrenadorId) {
       setError('Completa día, hora de inicio, hora de fin, pabellón/cancha y entrenador.')
+      return
+    }
+
+    const errorVigencia = errorVigenciaHorario(vigenteDesde, vigenteHasta, finTemporada)
+    if (errorVigencia) {
+      setError(errorVigencia)
       return
     }
 
@@ -214,6 +225,8 @@ export default function FormularioHorarioEquipo({
       horaInicio: hora,
       duracionMinutos: duracionNum,
       entrenadorId: entrenadorIdFinal,
+      vigenteDesde,
+      vigenteHasta,
       fusionarConId,
       compartirConId,
     })
@@ -226,6 +239,7 @@ export default function FormularioHorarioEquipo({
     }
 
     setDiaSemana(''); setHora(''); setHoraFin(''); cambiarPabellon('')
+    setVigenteDesde(fechaHoyEnZonaClub().fechaISO); setVigenteHasta(finTemporada)
     setMostrar(false)
     router.refresh()
   }
@@ -284,6 +298,16 @@ export default function FormularioHorarioEquipo({
             <option value="">Selecciona…</option>
             {entrenadores.map((en) => <option key={en.id} value={en.id}>{en.nombre}</option>)}
           </select>
+        </div>
+
+        <div>
+          <label className="block text-xs text-text-secondary mb-1">Desde</label>
+          <input type="date" value={vigenteDesde} onChange={(e) => setVigenteDesde(e.target.value)} className="border border-line rounded-md px-2 py-1.5 text-sm" />
+        </div>
+
+        <div>
+          <label className="block text-xs text-text-secondary mb-1">Hasta</label>
+          <input type="date" value={vigenteHasta} max={finTemporada} onChange={(e) => setVigenteHasta(e.target.value)} className="border border-line rounded-md px-2 py-1.5 text-sm" />
         </div>
 
         <button type="submit" disabled={guardando} className="text-sm bg-club text-white hover:bg-club/90 transition-colors rounded-md px-3 py-2 disabled:opacity-50">

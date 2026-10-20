@@ -1202,7 +1202,16 @@ confirmación. En una temporada cerrada no hay acciones y el servidor las
 rechaza. «← nombre de la temporada» vuelve a ella.
 
 - CRUD completo
-- Horarios planificados
+- Horarios planificados, con vigencia (feature #75): cada horario tiene
+  fecha de inicio («Desde», por defecto hoy) y de fin («Hasta», obligatoria,
+  por defecto el final de la temporada del equipo) en el alta y la edición de
+  la ficha del equipo, y la fila muestra «Del dd/mm/aaaa al dd/mm/aaaa». El
+  servidor rechaza un fin anterior al inicio o posterior al final de la
+  temporada (`lib/vigenciaHorario.ts`). Un horario antiguo sin fin se muestra
+  como «Sin fecha de fin» y se completa al editarlo; la importación CSV deja
+  como fin el de la temporada del equipo. Sin migración: usa
+  `horarios_planificados.vigente_desde`/`vigente_hasta`, que ya respetan la
+  generación de sesiones y los cuadrantes.
 - Entrenadores principales y secundarios
 - Alta/baja de deportistas por equipo, con dorsal de camiseta y posiciones de
   juego editables por deportista (issue #281, épica #24 F-005.5) — un

@@ -111,6 +111,14 @@ async function idTemporadaActivaDePrueba(): Promise<string> {
   return data as string
 }
 
+// Feature #75: la vigencia de un horario no puede pasar del final de la temporada del equipo.
+async function vigenciaDePrueba(): Promise<{ vigenteDesde: string; vigenteHasta: string }> {
+  const temporadaId = await idTemporadaActivaDePrueba()
+  const { data, error } = await admin.from('temporadas').select('fecha_inicio, fecha_fin').eq('id', temporadaId).single()
+  if (error || !data) throw new Error(`No se pudo leer la temporada activa: ${error?.message}`)
+  return { vigenteDesde: data.fecha_inicio as string, vigenteHasta: data.fecha_fin as string }
+}
+
 async function idPerfilPorEmail(email: string): Promise<string> {
   const { data, error } = await admin.from('usuarios').select('id').eq('email', email).single()
   if (error || !data) throw new Error(`No se encontró el perfil de "${email}": ${error?.message}`)
@@ -264,6 +272,7 @@ describe('actualizarEntrenadoresEquipo', () => {
 
 describe('crearHorarioEquipo / guardarHorarioEquipo / borrarHorarioEquipo', () => {
   it('un admin puede crear, editar y borrar un horario planificado', async () => {
+    const vigencia = await vigenciaDePrueba()
     const canchaId = await crearCanchaDePrueba()
     const equipoId = await crearEquipoDePrueba()
     const idPrincipal = await idPerfilPorEmail('principal@test.local')
@@ -277,6 +286,7 @@ describe('crearHorarioEquipo / guardarHorarioEquipo / borrarHorarioEquipo', () =
         horaInicio: '18:00',
         duracionMinutos: 90,
         entrenadorId: idPrincipal,
+        ...vigencia,
       })
     )
     expect(creado.ok).toBe(true)
@@ -295,6 +305,7 @@ describe('crearHorarioEquipo / guardarHorarioEquipo / borrarHorarioEquipo', () =
         duracionMinutos: 60,
         canchaId,
         entrenadorId: idSecundario,
+        ...vigencia,
       })
     )
     expect(editado.ok).toBe(true)
@@ -311,7 +322,47 @@ describe('crearHorarioEquipo / guardarHorarioEquipo / borrarHorarioEquipo', () =
     expect(borrado).toEqual({ ok: true })
   })
 
+  it('feature #75: guarda la vigencia y rechaza una fecha de fin anterior al inicio o posterior a la temporada', async () => {
+    const canchaId = await crearCanchaDePrueba()
+    const equipoId = await crearEquipoDePrueba()
+    const idPrincipal = await idPerfilPorEmail('principal@test.local')
+    const vigencia = await vigenciaDePrueba()
+    const base = { equipoId, canchaId, diaSemana: 2, horaInicio: '18:00', duracionMinutos: 90, entrenadorId: idPrincipal }
+
+    const invertida = await accionComo('admin', () =>
+      crearHorarioEquipo({ ...base, vigenteDesde: vigencia.vigenteHasta, vigenteHasta: vigencia.vigenteDesde })
+    )
+    expect(invertida.ok).toBe(false)
+    if (!invertida.ok && vigencia.vigenteDesde < vigencia.vigenteHasta) expect(invertida.error).toMatch(/anterior/i)
+
+    const pasada = await accionComo('admin', () =>
+      crearHorarioEquipo({ ...base, vigenteDesde: vigencia.vigenteDesde, vigenteHasta: '2999-12-31' })
+    )
+    expect(pasada.ok).toBe(false)
+    if (!pasada.ok) expect(pasada.error).toMatch(/final de la temporada/i)
+
+    const sinFin = await accionComo('admin', () =>
+      crearHorarioEquipo({ ...base, vigenteDesde: vigencia.vigenteDesde, vigenteHasta: '' })
+    )
+    expect(sinFin.ok).toBe(false)
+    if (!sinFin.ok) expect(sinFin.error).toMatch(/fecha de fin/i)
+
+    const { data: ninguno } = await admin.from('horarios_planificados').select('id').eq('equipo_id', equipoId)
+    expect(ninguno).toHaveLength(0)
+
+    const creado = await accionComo('admin', () => crearHorarioEquipo({ ...base, ...vigencia }))
+    expect(creado.ok).toBe(true)
+
+    const { data: horario } = await admin
+      .from('horarios_planificados')
+      .select('vigente_desde, vigente_hasta')
+      .eq('equipo_id', equipoId)
+      .single()
+    expect(horario).toEqual({ vigente_desde: vigencia.vigenteDesde, vigente_hasta: vigencia.vigenteHasta })
+  })
+
   it('un entrenador (no admin) NO puede crear, editar ni borrar un horario planificado', async () => {
+    const vigencia = await vigenciaDePrueba()
     const canchaId = await crearCanchaDePrueba()
     const equipoId = await crearEquipoDePrueba()
     const horarioId = await crearHorarioDePrueba(equipoId, canchaId)
@@ -325,6 +376,7 @@ describe('crearHorarioEquipo / guardarHorarioEquipo / borrarHorarioEquipo', () =
         horaInicio: '20:00',
         duracionMinutos: 90,
         entrenadorId: idPrincipal,
+        ...vigencia,
       })
     )
     expect(creado.ok).toBe(false)
@@ -337,6 +389,7 @@ describe('crearHorarioEquipo / guardarHorarioEquipo / borrarHorarioEquipo', () =
         duracionMinutos: 60,
         canchaId,
         entrenadorId: idPrincipal,
+        ...vigencia,
       })
     )
     expect(editado.ok).toBe(false)
@@ -373,12 +426,13 @@ describe('crearHorarioEquipo / guardarHorarioEquipo bloqueados por disponibilida
   }
 
   it('crearHorarioEquipo se bloquea si la cancha no está disponible', async () => {
+    const vigencia = await vigenciaDePrueba()
     const canchaId = await crearCanchaNoDisponibleDePrueba()
     const equipoId = await crearEquipoDePrueba()
     const idPrincipal = await idPerfilPorEmail('principal@test.local')
 
     const creado = await accionComo('admin', () =>
-      crearHorarioEquipo({ equipoId, canchaId, diaSemana: 2, horaInicio: '18:00', duracionMinutos: 90, entrenadorId: idPrincipal })
+      crearHorarioEquipo({ equipoId, canchaId, diaSemana: 2, horaInicio: '18:00', duracionMinutos: 90, entrenadorId: idPrincipal, ...vigencia })
     )
     expect(creado.ok).toBe(false)
     if (!creado.ok) expect(creado.error).toMatch(/no está disponible/i)
@@ -388,18 +442,20 @@ describe('crearHorarioEquipo / guardarHorarioEquipo bloqueados por disponibilida
   })
 
   it('crearHorarioEquipo se bloquea si el pabellón no está disponible aunque la cancha sí lo esté', async () => {
+    const vigencia = await vigenciaDePrueba()
     const canchaId = await crearCanchaEnPabellonNoDisponibleDePrueba()
     const equipoId = await crearEquipoDePrueba()
     const idPrincipal = await idPerfilPorEmail('principal@test.local')
 
     const creado = await accionComo('admin', () =>
-      crearHorarioEquipo({ equipoId, canchaId, diaSemana: 2, horaInicio: '18:00', duracionMinutos: 90, entrenadorId: idPrincipal })
+      crearHorarioEquipo({ equipoId, canchaId, diaSemana: 2, horaInicio: '18:00', duracionMinutos: 90, entrenadorId: idPrincipal, ...vigencia })
     )
     expect(creado.ok).toBe(false)
     if (!creado.ok) expect(creado.error).toMatch(/no está disponible/i)
   })
 
   it('guardarHorarioEquipo se bloquea si se mueve el horario a una cancha no disponible', async () => {
+    const vigencia = await vigenciaDePrueba()
     const canchaOrigen = await crearCanchaDePrueba()
     const canchaDestino = await crearCanchaNoDisponibleDePrueba()
     const equipoId = await crearEquipoDePrueba()
@@ -408,7 +464,7 @@ describe('crearHorarioEquipo / guardarHorarioEquipo bloqueados por disponibilida
 
     const editado = await accionComo('admin', () =>
       guardarHorarioEquipo(horarioId, {
-        diaSemana: 3, horaInicio: '19:00', duracionMinutos: 60, canchaId: canchaDestino, entrenadorId: idPrincipal,
+        diaSemana: 3, horaInicio: '19:00', duracionMinutos: 60, canchaId: canchaDestino, entrenadorId: idPrincipal, ...vigencia,
       })
     )
     expect(editado.ok).toBe(false)
@@ -421,6 +477,7 @@ describe('crearHorarioEquipo / guardarHorarioEquipo bloqueados por disponibilida
 
 describe('fusión de canchas (issue #259)', () => {
   it('crearHorarioEquipo con fusionarConId enlaza el nuevo horario y su pareja en ambos sentidos', async () => {
+    const vigencia = await vigenciaDePrueba()
     const canchaId = await crearCanchaDePrueba()
     const canchaPareja = await crearCanchaDePrueba()
     const equipoId = await crearEquipoDePrueba()
@@ -435,6 +492,7 @@ describe('fusión de canchas (issue #259)', () => {
         horaInicio: '18:00',
         duracionMinutos: 90,
         entrenadorId: idPrincipal,
+        ...vigencia,
         fusionarConId: parejaId,
       })
     )
@@ -457,6 +515,7 @@ describe('fusión de canchas (issue #259)', () => {
   })
 
   it('guardarHorarioEquipo con fusionarConId null limpia una fusión existente en ambos lados', async () => {
+    const vigencia = await vigenciaDePrueba()
     const canchaId = await crearCanchaDePrueba()
     const canchaPareja = await crearCanchaDePrueba()
     const equipoId = await crearEquipoDePrueba()
@@ -474,6 +533,7 @@ describe('fusión de canchas (issue #259)', () => {
         duracionMinutos: 90,
         canchaId,
         entrenadorId: idPrincipal,
+        ...vigencia,
         fusionarConId: null,
       })
     )
@@ -516,6 +576,7 @@ describe('fusión de canchas (issue #259)', () => {
   })
 
   it('issue #261: crearHorarioEquipo con fusionarConId escribe el entrenador resuelto también en la pareja', async () => {
+    const vigencia = await vigenciaDePrueba()
     const canchaId = await crearCanchaDePrueba()
     const canchaPareja = await crearCanchaDePrueba()
     const equipoId = await crearEquipoDePrueba()
@@ -532,6 +593,7 @@ describe('fusión de canchas (issue #259)', () => {
         horaInicio: '18:00',
         duracionMinutos: 90,
         entrenadorId: idPrincipal,
+        ...vigencia,
         fusionarConId: parejaId,
       })
     )
@@ -546,6 +608,7 @@ describe('fusión de canchas (issue #259)', () => {
   })
 
   it('issue #261: guardarHorarioEquipo de un horario ya fusionado propaga el cambio de entrenador a la pareja sin desfusionar', async () => {
+    const vigencia = await vigenciaDePrueba()
     const canchaId = await crearCanchaDePrueba()
     const canchaPareja = await crearCanchaDePrueba()
     const equipoId = await crearEquipoDePrueba()
@@ -563,6 +626,7 @@ describe('fusión de canchas (issue #259)', () => {
         duracionMinutos: 90,
         canchaId,
         entrenadorId: idSecundario,
+        ...vigencia,
         fusionarConId: parejaId,
       })
     )
@@ -627,6 +691,7 @@ describe('fusión de canchas (issue #259)', () => {
 
 describe('propagación de entrenador a sesiones futuras ya materializadas (issue #541)', () => {
   it('guardarHorarioEquipo sincroniza asignado_id y real_id de una sesión futura sin reasignar', async () => {
+    const vigencia = await vigenciaDePrueba()
     const canchaId = await crearCanchaDePrueba()
     const equipoId = await crearEquipoDePrueba()
     const idPrincipal = await idPerfilPorEmail('principal@test.local')
@@ -647,6 +712,7 @@ describe('propagación de entrenador a sesiones futuras ya materializadas (issue
       guardarHorarioEquipo(horarioId, {
         diaSemana: 1, horaInicio: '10:00', duracionMinutos: 90, canchaId,
         entrenadorId: idSecundario,
+        ...vigencia,
       })
     )
     expect(editado.ok).toBe(true)
@@ -657,6 +723,7 @@ describe('propagación de entrenador a sesiones futuras ya materializadas (issue
   })
 
   it('no toca una sesión futura que ya había sido reasignada manualmente a un tercero', async () => {
+    const vigencia = await vigenciaDePrueba()
     const canchaId = await crearCanchaDePrueba()
     const equipoId = await crearEquipoDePrueba()
     const idPrincipal = await idPerfilPorEmail('principal@test.local')
@@ -678,6 +745,7 @@ describe('propagación de entrenador a sesiones futuras ya materializadas (issue
       guardarHorarioEquipo(horarioId, {
         diaSemana: 1, horaInicio: '10:00', duracionMinutos: 90, canchaId,
         entrenadorId: idSecundario,
+        ...vigencia,
       })
     )
     expect(editado.ok).toBe(true)
@@ -688,6 +756,7 @@ describe('propagación de entrenador a sesiones futuras ya materializadas (issue
   })
 
   it('no toca la sesión de HOY, aunque siga pendiente (mecanismo propio, sin cambios)', async () => {
+    const vigencia = await vigenciaDePrueba()
     const canchaId = await crearCanchaDePrueba()
     const equipoId = await crearEquipoDePrueba()
     const idPrincipal = await idPerfilPorEmail('principal@test.local')
@@ -708,6 +777,7 @@ describe('propagación de entrenador a sesiones futuras ya materializadas (issue
       guardarHorarioEquipo(horarioId, {
         diaSemana: 1, horaInicio: '10:00', duracionMinutos: 90, canchaId,
         entrenadorId: idSecundario,
+        ...vigencia,
       })
     )
     expect(editado.ok).toBe(true)
@@ -718,6 +788,7 @@ describe('propagación de entrenador a sesiones futuras ya materializadas (issue
   })
 
   it('no toca una sesión futura que no está pendiente (p. ej. en_curso)', async () => {
+    const vigencia = await vigenciaDePrueba()
     const canchaId = await crearCanchaDePrueba()
     const equipoId = await crearEquipoDePrueba()
     const idPrincipal = await idPerfilPorEmail('principal@test.local')
@@ -739,6 +810,7 @@ describe('propagación de entrenador a sesiones futuras ya materializadas (issue
       guardarHorarioEquipo(horarioId, {
         diaSemana: 1, horaInicio: '10:00', duracionMinutos: 90, canchaId,
         entrenadorId: idSecundario,
+        ...vigencia,
       })
     )
     expect(editado.ok).toBe(true)
@@ -749,6 +821,7 @@ describe('propagación de entrenador a sesiones futuras ya materializadas (issue
   })
 
   it('propaga también a las sesiones futuras de la pareja fusionada', async () => {
+    const vigencia = await vigenciaDePrueba()
     const canchaId = await crearCanchaDePrueba()
     const canchaPareja = await crearCanchaDePrueba()
     const equipoId = await crearEquipoDePrueba()
@@ -772,6 +845,7 @@ describe('propagación de entrenador a sesiones futuras ya materializadas (issue
       guardarHorarioEquipo(horarioId, {
         diaSemana: 1, horaInicio: '10:00', duracionMinutos: 90, canchaId,
         entrenadorId: idSecundario,
+        ...vigencia,
         fusionarConId: parejaId,
       })
     )

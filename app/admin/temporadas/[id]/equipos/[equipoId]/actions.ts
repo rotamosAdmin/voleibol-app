@@ -13,6 +13,7 @@ import {
 import { actualizarComparticionHorario } from '@/lib/db/comparticionHorarios'
 import { errorCanchaNoDisponible } from '@/lib/db/comprobarDisponibilidadCancha'
 import { errorTemporadaCerrada } from '@/lib/db/comprobarTemporadaAbierta'
+import { errorVigenciaHorario } from '@/lib/vigenciaHorario'
 import { asignarCapitania, darDeAltaEnEquipo, reemplazarPosicionesDeportista } from '@/lib/db/equipoDeportistas'
 import { esCapitania, type Capitania } from '@/lib/capitaniaEquipo'
 import { conflictosPartidoDeEstaTransaccion, notificarConflictosPartido } from '@/lib/partidos/conflictosPartido'
@@ -32,6 +33,18 @@ async function equipoDeEquipoDeportista(client: PoolClient, equipoDeportistaId: 
 }
 
 export type ResultadoEquipoFicha = { ok: true } | { ok: false; error: string }
+
+/** Feature #75: valida la vigencia de un horario contra el final de la temporada de su equipo. */
+async function errorVigenciaDeEquipo(client: PoolClient, equipoId: string, desde: string, hasta: string): Promise<string | null> {
+  const { rows } = await client.query<{ fecha_fin: string }>(
+    `select t.fecha_fin::text as fecha_fin
+       from temporadas t
+       join equipos e on e.temporada_id = t.id
+      where e.id = $1`,
+    [equipoId]
+  )
+  return errorVigenciaHorario(desde, hasta, rows[0]?.fecha_fin)
+}
 
 const ERROR_NO_ADMIN = 'Solo un administrador puede hacer esto.'
 
@@ -211,6 +224,9 @@ export async function crearHorarioEquipo(datos: {
   horaInicio: string
   duracionMinutos: number
   entrenadorId: string
+  // Feature #75: vigencia del horario (YYYY-MM-DD); la fecha de fin es obligatoria.
+  vigenteDesde: string
+  vigenteHasta: string
   // Issue #259: id del horario planificado (mismo equipo, otra cancha del
   // mismo pabellón) con el que este se fusiona en un único entrenamiento.
   fusionarConId?: string | null
@@ -228,14 +244,17 @@ export async function crearHorarioEquipo(datos: {
       const errorTemporada = await errorTemporadaCerrada(client, datos.equipoId)
       if (errorTemporada) throw new Error(errorTemporada)
 
+      const errorVigencia = await errorVigenciaDeEquipo(client, datos.equipoId, datos.vigenteDesde, datos.vigenteHasta)
+      if (errorVigencia) throw new Error(errorVigencia)
+
       const errorDisponibilidad = await errorCanchaNoDisponible(client, datos.canchaId)
       if (errorDisponibilidad) return { esAdmin: true as const, errorDisponibilidad }
 
       const { rows: nuevo } = await client.query<{ id: string }>(
-        `insert into horarios_planificados (equipo_id, cancha_id, dia_semana, hora_inicio, duracion_minutos, entrenador_habitual_id)
-         values ($1, $2, $3, $4, $5, $6)
+        `insert into horarios_planificados (equipo_id, cancha_id, dia_semana, hora_inicio, duracion_minutos, entrenador_habitual_id, vigente_desde, vigente_hasta)
+         values ($1, $2, $3, $4, $5, $6, $7, $8)
          returning id`,
-        [datos.equipoId, datos.canchaId, datos.diaSemana, datos.horaInicio, datos.duracionMinutos, datos.entrenadorId]
+        [datos.equipoId, datos.canchaId, datos.diaSemana, datos.horaInicio, datos.duracionMinutos, datos.entrenadorId, datos.vigenteDesde, datos.vigenteHasta]
       )
 
       if (datos.fusionarConId) {
@@ -265,6 +284,9 @@ export async function guardarHorarioEquipo(
     duracionMinutos: number
     canchaId: string
     entrenadorId: string
+    // Feature #75: vigencia del horario (YYYY-MM-DD); la fecha de fin es obligatoria.
+    vigenteDesde: string
+    vigenteHasta: string
     fusionarConId?: string | null
     compartirConId?: string | null
   }
@@ -280,14 +302,18 @@ export async function guardarHorarioEquipo(
       const errorTemporada = equipoId ? await errorTemporadaCerrada(client, equipoId) : null
       if (errorTemporada) throw new Error(errorTemporada)
 
+      const errorVigencia = equipoId ? await errorVigenciaDeEquipo(client, equipoId, datos.vigenteDesde, datos.vigenteHasta) : null
+      if (errorVigencia) throw new Error(errorVigencia)
+
       const errorDisponibilidad = await errorCanchaNoDisponible(client, datos.canchaId)
       if (errorDisponibilidad) return { esAdmin: true as const, errorDisponibilidad }
 
       await client.query(
         `update horarios_planificados
-            set dia_semana = $1, hora_inicio = $2, duracion_minutos = $3, cancha_id = $4, entrenador_habitual_id = $5
+            set dia_semana = $1, hora_inicio = $2, duracion_minutos = $3, cancha_id = $4, entrenador_habitual_id = $5,
+                vigente_desde = $7, vigente_hasta = $8
           where id = $6`,
-        [datos.diaSemana, datos.horaInicio, datos.duracionMinutos, datos.canchaId, datos.entrenadorId, horarioId]
+        [datos.diaSemana, datos.horaInicio, datos.duracionMinutos, datos.canchaId, datos.entrenadorId, horarioId, datos.vigenteDesde, datos.vigenteHasta]
       )
 
       await actualizarFusionHorario(client, horarioId, datos.fusionarConId ?? null)

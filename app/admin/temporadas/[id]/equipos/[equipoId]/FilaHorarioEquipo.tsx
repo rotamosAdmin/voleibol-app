@@ -5,6 +5,7 @@ import { DURACION_ENTRENAMIENTO_MAXIMA_MINUTOS } from '@/lib/duracionEntrenamien
 import { useRouter } from 'next/navigation'
 import { DIAS_SEMANA, nombreDia } from '@/lib/diasSemana'
 import { fechaHoyEnZonaClub } from '@/lib/zonaHoraria'
+import { errorVigenciaHorario, textoVigenciaHorario } from '@/lib/vigenciaHorario'
 import { usePabellonCancha, type Pabellon } from '@/lib/pabellonCancha'
 import { useDecisionCambioEntrenador, sincronizarEntrenadorSesionDeHoy } from '@/lib/sincronizarEntrenadorHorario'
 import { useDecisionFusionHorarios } from '@/lib/decisionFusionHorarios'
@@ -67,11 +68,14 @@ type Horario = {
   entrenador_habitual_id: string | null
   fusionado_con_id: string | null
   compartido_con_id: string | null
+  // Feature #75: vigencia del horario (YYYY-MM-DD); los antiguos pueden no tener fecha de fin.
+  vigente_desde: string
+  vigente_hasta: string | null
 }
 
 export default function FilaHorarioEquipo({
   horario, equipoId, equipo, pabellones, entrenadores, nombreCancha, nombrePabellon, nombreEntrenador,
-  horarioPareja, equipoCompartido,
+  horarioPareja, equipoCompartido, finTemporada,
 }: {
   horario: Horario
   equipoId: string
@@ -88,8 +92,12 @@ export default function FilaHorarioEquipo({
   horarioPareja?: { nombreCancha: string } | null
   // Feature #827: nombre del otro equipo si este horario es un entrenamiento compartido.
   equipoCompartido?: string | null
+  /** Feature #75: fin de la temporada del equipo (YYYY-MM-DD): fecha de fin por defecto y tope. */
+  finTemporada: string
 }) {
   const [editando, setEditando] = useState(false)
+  const [vigenteDesde, setVigenteDesde] = useState(horario.vigente_desde)
+  const [vigenteHasta, setVigenteHasta] = useState(horario.vigente_hasta ?? finTemporada)
   const [diaSemana, setDiaSemana] = useState(String(horario.dia_semana))
   const [hora, setHora] = useState(horario.hora_inicio.slice(0, 5))
   const [horaFin, setHoraFin] = useState(
@@ -120,6 +128,12 @@ export default function FilaHorarioEquipo({
   async function guardar() {
     if (diaSemana === '' || !hora || !horaFin || !canchaId || !entrenadorId) {
       setError('Completa todos los campos.')
+      return
+    }
+
+    const errorVigencia = errorVigenciaHorario(vigenteDesde, vigenteHasta, finTemporada)
+    if (errorVigencia) {
+      setError(errorVigencia)
       return
     }
 
@@ -248,6 +262,8 @@ export default function FilaHorarioEquipo({
       duracionMinutos: duracionNum,
       canchaId,
       entrenadorId: entrenadorIdFinal,
+      vigenteDesde,
+      vigenteHasta,
       fusionarConId,
       compartirConId,
     })
@@ -342,6 +358,21 @@ export default function FilaHorarioEquipo({
             <option value="">Entrenador…</option>
             {entrenadores.map((en) => <option key={en.id} value={en.id}>{en.nombre}</option>)}
           </select>
+          <input
+            type="date"
+            value={vigenteDesde}
+            onChange={(e) => setVigenteDesde(e.target.value)}
+            className="border border-line rounded-md px-2 py-1.5 text-sm"
+            title="Desde"
+          />
+          <input
+            type="date"
+            value={vigenteHasta}
+            max={finTemporada}
+            onChange={(e) => setVigenteHasta(e.target.value)}
+            className="border border-line rounded-md px-2 py-1.5 text-sm"
+            title="Hasta"
+          />
           <button onClick={guardar} disabled={procesando} className="text-xs bg-club text-white hover:bg-club/90 transition-colors rounded-md px-3 py-2 disabled:opacity-50">
             Guardar
           </button>
@@ -383,6 +414,9 @@ export default function FilaHorarioEquipo({
         <span className="block">{nombreDia(horario.dia_semana)} {horaInicio}–{horaFinTexto}</span>
         <span className="text-[10px] text-text-secondary bg-line/40 rounded px-1.5 py-0.5 inline-block mt-1">
           {duracionMin} min
+        </span>
+        <span className="block text-[10px] text-text-secondary mt-1">
+          {textoVigenciaHorario(horario.vigente_desde, horario.vigente_hasta)}
         </span>
       </div>
       <span className="text-text-secondary flex-1">{nombrePabellon}{nombreCanchaTexto ? ` · ${nombreCanchaTexto}` : ''}</span>

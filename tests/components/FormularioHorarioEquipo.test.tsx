@@ -45,6 +45,7 @@ function renderFormulario(pabellones = [PABELLON_UNA_CANCHA, PABELLON_DOS_CANCHA
       entrenadorPrincipalId={null}
       entrenadorSecundarioId={null}
       duracionPorDefectoMinutos={duracionPorDefectoMinutos}
+      finTemporada="2027-06-30"
     />
   )
 }
@@ -112,6 +113,46 @@ describe('FormularioHorarioEquipo', () => {
     expect(crearHorarioEquipo).toHaveBeenCalledWith(
       expect.objectContaining({ canchaId: 'cancha-1' })
     )
+  })
+
+  it('feature #75: "Hasta" se precarga con el fin de la temporada y viaja a la acción con "Desde"', async () => {
+    const usuario = userEvent.setup()
+    renderFormulario()
+    await abrirFormulario(usuario)
+    await elegirPabellonYEntrenador(usuario, 'pab-1')
+    fireEvent.change(inputJuntoAEtiqueta('Hora'), { target: { value: '18:00' } })
+    fireEvent.change(inputJuntoAEtiqueta('Hora fin'), { target: { value: '19:00' } })
+    fireEvent.change(inputJuntoAEtiqueta('Desde'), { target: { value: '2026-10-05' } })
+    vi.mocked(comprobarSolapamientoHorarios).mockResolvedValue({ ok: true, existentes: [] })
+    vi.mocked(crearHorarioEquipo).mockResolvedValue({ ok: true })
+
+    expect(inputJuntoAEtiqueta('Hasta')).toHaveValue('2027-06-30')
+    await usuario.click(screen.getByRole('button', { name: 'Crear' }))
+
+    await waitFor(() => expect(routerRefresh).toHaveBeenCalled())
+    expect(crearHorarioEquipo).toHaveBeenCalledWith(
+      expect.objectContaining({ vigenteDesde: '2026-10-05', vigenteHasta: '2027-06-30' })
+    )
+  })
+
+  it('feature #75: sin fecha de fin, o con fin anterior al inicio, no crea nada', async () => {
+    const usuario = userEvent.setup()
+    renderFormulario()
+    await abrirFormulario(usuario)
+    await elegirPabellonYEntrenador(usuario, 'pab-1')
+    fireEvent.change(inputJuntoAEtiqueta('Hora'), { target: { value: '18:00' } })
+    fireEvent.change(inputJuntoAEtiqueta('Hora fin'), { target: { value: '19:00' } })
+
+    fireEvent.change(inputJuntoAEtiqueta('Hasta'), { target: { value: '' } })
+    await usuario.click(screen.getByRole('button', { name: 'Crear' }))
+    expect(await screen.findByText(/fecha de fin del horario/i)).toBeInTheDocument()
+
+    fireEvent.change(inputJuntoAEtiqueta('Desde'), { target: { value: '2026-10-05' } })
+    fireEvent.change(inputJuntoAEtiqueta('Hasta'), { target: { value: '2026-10-01' } })
+    await usuario.click(screen.getByRole('button', { name: 'Crear' }))
+    expect(await screen.findByText(/no puede ser anterior/i)).toBeInTheDocument()
+
+    expect(crearHorarioEquipo).not.toHaveBeenCalled()
   })
 
   it('al fijar la hora de inicio sin hora de fin todavía, sugiere +90 minutos', async () => {

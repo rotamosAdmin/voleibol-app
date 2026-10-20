@@ -297,7 +297,7 @@ describe('bloqueo de escritura en una temporada cerrada', () => {
     const { equipoId, canchaId } = await crearEquipoEnTemporadaCerrada()
 
     const resultado = await accionComo('admin', () =>
-      crearHorarioEquipo({ equipoId, canchaId, diaSemana: 1, horaInicio: '10:00', duracionMinutos: 90, entrenadorId: '' })
+      crearHorarioEquipo({ equipoId, canchaId, diaSemana: 1, horaInicio: '10:00', duracionMinutos: 90, entrenadorId: '', vigenteDesde: '2030-09-01', vigenteHasta: '2031-06-30' })
     )
     expect(resultado.ok).toBe(false)
     if (!resultado.ok) expect(resultado.error).toMatch(/cerrada/i)
