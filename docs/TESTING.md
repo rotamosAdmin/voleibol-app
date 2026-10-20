@@ -17,6 +17,11 @@ Reglas vigentes de la suite. La historia de cómo se llegó a cada una
 Los dos proyectos no corren a la vez (`sequence.groupOrder`): el de
 integración satura la máquina y dejaba sin CPU a los de componentes.
 
+`vitest.config.mts` fija `TZ=UTC` para ambos proyectos, como los procesos de
+Vercel: un formateo de fecha sin `timeZone` explícito (`Europe/Madrid`, o
+`formatoFecha` de `lib/formatoFecha.ts`) falla en los tests aunque el
+ordenador esté en hora de Madrid.
+
 Los tests de integración usan el **Supabase local real** (no un *mock* ni
 una copia de Producción): si el esquema local se desincroniza, hay que
 reaplicar las migraciones (`docs/CI.md`).

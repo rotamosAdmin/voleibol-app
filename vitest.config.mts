@@ -10,6 +10,11 @@ import { defineConfig } from 'vitest/config'
 // mismo, cada entrada de `projects` es autónoma (necesita su propio
 // `resolve`, techdebt #184 — resolución nativa de `paths` de tsconfig.json,
 // sin el plugin `vite-tsconfig-paths`).
+// Bugfix #889: toda la suite corre en UTC, como los procesos de Vercel. Así
+// un formateo de servidor sin `timeZone` falla aquí en vez de en Producción.
+// Se fija al cargar la config, antes de que arranquen los workers.
+process.env.TZ = 'UTC'
+
 export default defineConfig({
   test: {
     projects: [
