@@ -9,6 +9,7 @@ import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
 import { crearSesion } from '@/lib/auth/sesion'
 import { hashToken } from '@/lib/auth/tokenHash'
 import { conTransaccionPropietario } from '../setup/conTransaccionPropietario'
+import { NOMBRE_CABECERA_CSP } from '@/lib/cabecerasSeguridad'
 
 // Regresión de la techdebt #173: el chequeo de "entrenador desactivado a
 // mitad de sesión" (issue #8) leía perfiles.activo vía PostgREST — sin el
@@ -173,6 +174,24 @@ describe('proxy — acuse de la información de privacidad (feature #578)', () =
 
   it('con el acuse ya registrado (usuarios de prueba sembrados) no redirige', async () => {
     const response = await proxy(await construirPeticion('entrenadorAjeno'))
+    expect(response.headers.get('location')).toBeNull()
+  })
+})
+
+describe('proxy — CSP (techdebt #891)', () => {
+  it('pone la CSP con un nonce nuevo en la respuesta y en la petición que llega a Next', async () => {
+    const primera = await proxy(new NextRequest('http://localhost/login'))
+    const segunda = await proxy(new NextRequest('http://localhost/login'))
+    const csp = primera.headers.get(NOMBRE_CABECERA_CSP)!
+    const nonce = csp.match(/'nonce-([^']+)'/)?.[1]
+    expect(nonce).toBeTruthy()
+    expect(segunda.headers.get(NOMBRE_CABECERA_CSP)).not.toContain(nonce)
+    // NextResponse.next({ request }) reenvía las cabeceras de la petición así.
+    expect(primera.headers.get(`x-middleware-request-${NOMBRE_CABECERA_CSP.toLowerCase()}`)).toBe(csp)
+  })
+
+  it('deja pasar /robots.txt sin sesión', async () => {
+    const response = await proxy(new NextRequest('http://localhost/robots.txt'))
     expect(response.headers.get('location')).toBeNull()
   })
 })

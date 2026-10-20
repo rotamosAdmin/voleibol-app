@@ -1,5 +1,6 @@
 import type { NextConfig } from "next";
 import { version } from "./package.json";
+import { CABECERAS_FIJAS, RUTAS_CON_TOKEN } from "./lib/cabecerasSeguridad";
 
 const nextConfig: NextConfig = {
   // Bloque "Versión de la aplicación" de Ajustes › Identidad (feature #672):
@@ -27,6 +28,20 @@ const nextConfig: NextConfig = {
     // feature #579): con la caché recién creada funcionaba, tras reiniciar
     // volvía el 404. Solo afecta a desarrollo; `next build` no cambia.
     turbopackFileSystemCacheForDev: false,
+  },
+  // Sin `X-Powered-By: Next.js`: no se anuncia el framework.
+  poweredByHeader: false,
+  // Cabeceras de seguridad (techdebt #891, lib/cabecerasSeguridad.ts). La CSP
+  // no va aquí: lleva un nonce por petición y la pone proxy.ts. Si una ruta
+  // casa con varias reglas, gana la última: las de token van detrás.
+  async headers() {
+    return [
+      { source: "/:path*", headers: CABECERAS_FIJAS },
+      ...RUTAS_CON_TOKEN.map((ruta) => ({
+        source: ruta,
+        headers: [{ key: "Referrer-Policy", value: "no-referrer" }],
+      })),
+    ];
   },
 };
 
