@@ -51,6 +51,23 @@ describe('comprobarBloqueoTrasLogin', () => {
     expect(intento).not.toBeNull()
   })
 
+  it('perfil inactivo sin email: audita el intento con su nombre de usuario', async () => {
+    const { userId } = await crearUsuarioInactivo('inactivo-sin-email')
+    const username = `usuario-${randomUUID()}`
+    const { error } = await admin.from('usuarios').update({ email: null, username }).eq('id', userId)
+    expect(error).toBeNull()
+
+    expect(await comprobarBloqueoTrasLogin(userId)).toBe(true)
+
+    const { data: intento } = await admin
+      .from('historial_intentos_acceso_bloqueado')
+      .select('email')
+      .eq('usuario_id', userId)
+      .eq('tipo', 'login')
+      .maybeSingle()
+    expect(intento).toEqual({ email: username })
+  })
+
   it('perfil activo: devuelve false', async () => {
     const userId = await idDe('entrenadorPrincipal')
 

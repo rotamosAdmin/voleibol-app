@@ -53,7 +53,7 @@ async function crearCuenta(
       [
         usuarioId,
         email,
-        opciones.contrasena === false ? null : hashContrasena('Correcta1234!'),
+        opciones.contrasena === false ? null : await hashContrasena('Correcta1234!'),
         opciones.google ? `google-${randomUUID()}` : null,
       ]
     )

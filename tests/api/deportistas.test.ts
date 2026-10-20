@@ -267,7 +267,7 @@ describe('POST /api/deportistas', () => {
     const { contrasenaTemporal } = await response.json()
     expect(contrasenaTemporal).toMatch(/^[A-Za-z0-9]{12}$/)
     expect(perfil?.debe_cambiar_contrasena).toBe(true)
-    expect(verificarContrasena(contrasenaTemporal, perfil!.password_hash!)).toBe(true)
+    expect(await verificarContrasena(contrasenaTemporal, perfil!.password_hash!)).toBe(true)
     expect(sendMail).not.toHaveBeenCalled()
   })
 
@@ -287,7 +287,7 @@ describe('POST /api/deportistas', () => {
     expect(response.status).toBe(200)
     const { contrasenaTemporal, username } = await response.json()
     expect(username).toBe(cuenta!.username)
-    expect(verificarContrasena(contrasenaTemporal, cuenta!.password_hash!)).toBe(true)
+    expect(await verificarContrasena(contrasenaTemporal, cuenta!.password_hash!)).toBe(true)
   })
 
   it('no crea una segunda cuenta a un deportista que ya la tiene', async () => {

@@ -78,8 +78,8 @@ describe('POST /api/entrenadores', () => {
     expect(username).toMatch(/^entrenadordeprueba[a-z]*\.pergom\d*$/)
     expect(contrasenaTemporal).toMatch(/^[A-Za-z0-9]{12}$/)
     expect(perfil).toMatchObject({ email: null, debe_cambiar_contrasena: true })
-    expect(verificarContrasena(contrasenaTemporal, perfil!.password_hash!)).toBe(true)
-    expect(verificarContrasena('PASSWORD', perfil!.password_hash!)).toBe(false)
+    expect(await verificarContrasena(contrasenaTemporal, perfil!.password_hash!)).toBe(true)
+    expect(await verificarContrasena('PASSWORD', perfil!.password_hash!)).toBe(false)
     expect(sendMail).not.toHaveBeenCalled()
   })
 

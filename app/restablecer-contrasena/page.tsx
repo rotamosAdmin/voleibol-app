@@ -1,6 +1,7 @@
 import FormularioRestablecerContrasena from './FormularioRestablecerContrasena'
 import AuthLayout from '@/layout/AuthLayout'
 import { obtenerClubActual } from '@/lib/club'
+import { LONGITUD_MINIMA_CONTRASENA } from '@/lib/auth/validarContrasena'
 
 export default async function PaginaRestablecerContrasena({
   searchParams,
@@ -11,7 +12,11 @@ export default async function PaginaRestablecerContrasena({
   const club = await obtenerClubActual()
 
   return (
-    <AuthLayout club={club} titulo="Crea tu nueva contraseña" subtitulo="Elige una contraseña de al menos 6 caracteres.">
+    <AuthLayout
+      club={club}
+      titulo="Crea tu nueva contraseña"
+      subtitulo={`Elige una contraseña de al menos ${LONGITUD_MINIMA_CONTRASENA} caracteres. Se cerrará la sesión en tus otros dispositivos.`}
+    >
       <FormularioRestablecerContrasena token={token ?? ''} />
     </AuthLayout>
   )

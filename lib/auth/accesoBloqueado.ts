@@ -1,4 +1,24 @@
+import type { PoolClient } from 'pg'
 import { conTransaccion, conTransaccionSistema } from '@/lib/db/conTransaccion'
+
+export type TipoIntentoBloqueado = 'login' | 'recuperacion_contrasena'
+
+/**
+ * Audita en `historial_intentos_acceso_bloqueado` un intento de entrar con
+ * un perfil desactivado (issue #8). `identificador` es lo que identifica el
+ * intento: el email o usuario escrito, o el email de la cuenta de Google.
+ */
+export async function registrarIntentoBloqueado(
+  client: PoolClient,
+  identificador: string,
+  usuarioId: string,
+  tipo: TipoIntentoBloqueado
+): Promise<void> {
+  await client.query(
+    'insert into historial_intentos_acceso_bloqueado (email, usuario_id, tipo) values ($1, $2, $3)',
+    [identificador, usuarioId, tipo]
+  )
+}
 
 /**
  * Comprueba si el perfil de `userId` está desactivado y, si lo está, audita
@@ -10,17 +30,16 @@ import { conTransaccion, conTransaccionSistema } from '@/lib/db/conTransaccion'
  */
 export async function comprobarBloqueoTrasLogin(userId: string): Promise<boolean> {
   return conTransaccion(async (client) => {
-    const { rows } = await client.query<{ email: string; activo: boolean }>(
-      'select email, activo from usuarios where id = $1',
+    // Una cuenta sin email (solo nombre de usuario) se audita por su usuario:
+    // la columna del historial no admite NULL.
+    const { rows } = await client.query<{ identificador: string; activo: boolean }>(
+      'select coalesce(email, username) as identificador, activo from usuarios where id = $1',
       [userId]
     )
     const perfil = rows[0]
     if (!perfil || perfil.activo) return false
 
-    await client.query(
-      `insert into historial_intentos_acceso_bloqueado (email, usuario_id, tipo) values ($1, $2, 'login')`,
-      [perfil.email, userId]
-    )
+    await registrarIntentoBloqueado(client, perfil.identificador, userId, 'login')
     return true
   }, userId)
 }
@@ -64,10 +83,7 @@ export async function buscarCuentaParaRecuperacion(
     if (!perfil) return null
     if (perfil.activo) return { personaId: perfil.persona_id, bloqueado: false }
 
-    await client.query(
-      `insert into historial_intentos_acceso_bloqueado (email, usuario_id, tipo) values ($1, $2, 'recuperacion_contrasena')`,
-      [trimmed, perfil.id]
-    )
+    await registrarIntentoBloqueado(client, trimmed, perfil.id, 'recuperacion_contrasena')
     return { personaId: perfil.persona_id, bloqueado: true }
   })
 }

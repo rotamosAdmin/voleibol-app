@@ -49,13 +49,13 @@ describe('FormularioRestablecerContrasena', () => {
     vi.mocked(restablecerContrasena).mockReset()
   })
 
-  it('contraseña de menos de 6 caracteres: muestra el error sin llamar a la Server Action', async () => {
+  it('contraseña de menos de 8 caracteres: muestra el error sin llamar a la Server Action', async () => {
     const usuario = userEvent.setup()
     render(<FormularioRestablecerContrasena token={TOKEN_DE_PRUEBA} />)
 
-    await rellenar(usuario, '123', '123')
+    await rellenar(usuario, '1234567', '1234567')
 
-    expect(await screen.findByText('La contraseña debe tener al menos 6 caracteres.')).toBeInTheDocument()
+    expect(await screen.findByText('La contraseña debe tener al menos 8 caracteres.')).toBeInTheDocument()
     expect(restablecerContrasena).not.toHaveBeenCalled()
   })
 

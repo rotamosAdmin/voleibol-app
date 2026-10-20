@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from 'next/server'
 import { conTransaccion, conTransaccionSistema } from '@/lib/db/conTransaccion'
 import { intercambiarCodigoPorPerfilGoogle } from '@/lib/auth/google'
 import { crearSesion } from '@/lib/auth/sesion'
+import { registrarIntentoBloqueado } from '@/lib/auth/accesoBloqueado'
 import { origenActual } from '@/lib/origenPeticion'
 import { NOMBRE_COOKIE_ESTADO_GOOGLE } from '../route'
 
@@ -35,15 +36,24 @@ export async function GET(request: NextRequest) {
       'select id, activo from usuarios where google_id = $1',
       [perfil.sub]
     )
-    if (porGoogleId[0]) return porGoogleId[0]
+    let encontrado = porGoogleId[0] ?? null
 
-    // Igualdad exacta sin mayúsculas, nunca `ilike` (bugfix #651): con
-    // comodines, una cuenta de Google `ana_perez@…` se vincularía a `ana.perez@…`.
-    const { rows: vinculado } = await client.query<{ id: string; activo: boolean }>(
-      'update usuarios set google_id = $1 where google_id is null and lower(email) = lower($2) returning id, activo',
-      [perfil.sub, emailGoogle]
-    )
-    return vinculado[0] ?? null
+    if (!encontrado) {
+      // Igualdad exacta sin mayúsculas, nunca `ilike` (bugfix #651): con
+      // comodines, una cuenta de Google `ana_perez@…` se vincularía a `ana.perez@…`.
+      const { rows: vinculado } = await client.query<{ id: string; activo: boolean }>(
+        'update usuarios set google_id = $1 where google_id is null and lower(email) = lower($2) returning id, activo',
+        [perfil.sub, emailGoogle]
+      )
+      encontrado = vinculado[0] ?? null
+    }
+
+    // Un perfil desactivado se rechaza con el mismo error que una cuenta
+    // inexistente y queda auditado, como en el login con contraseña.
+    if (encontrado && !encontrado.activo) {
+      await registrarIntentoBloqueado(client, emailGoogle, encontrado.id, 'login')
+    }
+    return encontrado
   })
 
   if (!usuario || !usuario.activo) {

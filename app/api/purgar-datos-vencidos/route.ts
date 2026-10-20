@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { autorizadoComoCron } from '@/lib/auth/secretoCron'
 import { purgarDatosVencidos } from '@/lib/compliance/purgarDatosVencidos'
 
 // Endpoint de mantenimiento (feature #585): aplica los plazos de
@@ -7,10 +8,7 @@ import { purgarDatosVencidos } from '@/lib/compliance/purgarDatosVencidos'
 // compartido, para que el disparador (hoy un workflow de GitHub Actions)
 // sea sustituible por cualquier otro cron HTTP sin tocar este fichero.
 export async function POST(peticion: Request) {
-  const secreto = process.env.CRON_SECRET
-  const cabecera = peticion.headers.get('authorization')
-
-  if (!secreto || cabecera !== `Bearer ${secreto}`) {
+  if (!autorizadoComoCron(peticion)) {
     return NextResponse.json({ error: 'No autorizado' }, { status: 401 })
   }
 

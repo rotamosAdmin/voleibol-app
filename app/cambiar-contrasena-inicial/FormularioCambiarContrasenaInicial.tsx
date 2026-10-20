@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import { cambiarContrasenaInicial } from '@/lib/actions/auth'
+import { validarContrasenaNueva } from '@/lib/auth/validarContrasena'
 import FormField from '@/components/ui/FormField'
 import PrimaryButton from '@/components/ui/PrimaryButton'
 import { navegarConCargaCompleta } from '@/lib/navegacionCompleta'
@@ -15,6 +16,11 @@ export default function FormularioCambiarContrasenaInicial() {
   async function guardar(evento: React.FormEvent) {
     evento.preventDefault()
 
+    const errorContrasena = validarContrasenaNueva(contrasena)
+    if (errorContrasena) {
+      setError(errorContrasena)
+      return
+    }
     if (contrasena !== confirmar) {
       setError('Las dos contraseñas no coinciden.')
       return

@@ -1,4 +1,9 @@
-import { randomBytes, scryptSync, timingSafeEqual } from 'node:crypto'
+import { randomBytes, scrypt, timingSafeEqual } from 'node:crypto'
+import { promisify } from 'node:util'
+
+// scrypt asíncrono: el síncrono bloquearía el hilo de Node durante cada
+// hash, frenando todas las peticiones que atiende la instancia a la vez.
+const scryptAsync = promisify(scrypt) as (plano: string, salt: string, keylen: number) => Promise<Buffer>
 
 // Formato de almacenamiento: "salt:hash", ambos en hexadecimal. El keylen de
 // scrypt se deriva de la longitud del hash guardado (en vez de una
@@ -6,13 +11,13 @@ import { randomBytes, scryptSync, timingSafeEqual } from 'node:crypto'
 // futuro cambia KEYLEN_BYTES.
 const KEYLEN_BYTES = 64
 
-export function hashContrasena(plano: string): string {
+export async function hashContrasena(plano: string): Promise<string> {
   const salt = randomBytes(16).toString('hex')
-  const hash = scryptSync(plano, salt, KEYLEN_BYTES).toString('hex')
+  const hash = (await scryptAsync(plano, salt, KEYLEN_BYTES)).toString('hex')
   return `${salt}:${hash}`
 }
 
-export function verificarContrasena(plano: string, hashAlmacenado: string): boolean {
+export async function verificarContrasena(plano: string, hashAlmacenado: string): Promise<boolean> {
   const separador = hashAlmacenado.indexOf(':')
   if (separador === -1) return false
 
@@ -26,7 +31,7 @@ export function verificarContrasena(plano: string, hashAlmacenado: string): bool
 
   try {
     const hashGuardadoBuffer = Buffer.from(hashGuardado, 'hex')
-    const hashCalculado = scryptSync(plano, salt, hashGuardadoBuffer.length)
+    const hashCalculado = await scryptAsync(plano, salt, hashGuardadoBuffer.length)
     if (hashCalculado.length !== hashGuardadoBuffer.length) return false
     return timingSafeEqual(hashCalculado, hashGuardadoBuffer)
   } catch {

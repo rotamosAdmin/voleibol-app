@@ -38,12 +38,19 @@ describe('FormularioCambiarContrasenaInicial', () => {
   })
 
   it('con error se queda en la pantalla y lo muestra', async () => {
-    vi.mocked(cambiarContrasenaInicial).mockResolvedValue({ ok: false, error: 'Demasiado corta.' })
+    vi.mocked(cambiarContrasenaInicial).mockResolvedValue({ ok: false, error: 'Error del servidor.' })
 
-    await rellenarYGuardar('abc', 'abc')
+    await rellenarYGuardar('NuevaClave1!', 'NuevaClave1!')
 
-    expect(await screen.findByText('Demasiado corta.')).toBeInTheDocument()
+    expect(await screen.findByText('Error del servidor.')).toBeInTheDocument()
     expect(locationAssign).not.toHaveBeenCalled()
+  })
+
+  it('una contraseña de menos de 8 caracteres no llega al servidor', async () => {
+    await rellenarYGuardar('abc1234', 'abc1234')
+
+    expect(await screen.findByText('La contraseña debe tener al menos 8 caracteres.')).toBeInTheDocument()
+    expect(cambiarContrasenaInicial).not.toHaveBeenCalled()
   })
 
   it('si las contraseñas no coinciden no llama al servidor', async () => {
