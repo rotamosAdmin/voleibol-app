@@ -258,7 +258,6 @@ Solo lectura, JSON, sin autenticación (`/api/ligas/` en `RUTAS_PUBLICAS` de `pr
 |---|---|---|
 | `next` | 16.4.0 | Framework (App Router) |
 | `react` / `react-dom` | 19.2.8 | UI |
-| `@supabase/ssr` | ^0.12.5 | Sin uso: ningún fichero lo importa (se retira en #902) |
 | `@supabase/supabase-js` | ^2.112.4 | Solo Storage, con service role (`lib/supabaseAdmin.ts`) |
 | `sharp` | ^0.35.5 | Procesar en el servidor el escudo, los logotipos y el favicon del club |
 | `nodemailer` | ^10.0.16 | Envío de email vía SMTP propio (recuperación, invitación de entrenadores, incidencias) |
@@ -1049,6 +1048,20 @@ adaptadores los reciben al construirse (`ContextoOrganizador`, ver
 `lib/competiciones/contextoOrganizador.ts`). Las URL base de las APIs
 (`FMVB_API_BASE_URL`, `RFEVB_API_BASE_URL`) siguen siendo variables de
 entorno: no son datos del club.
+
+Validación al arrancar (techdebt #902): `instrumentation.ts` llama a
+`validarEntorno()` (`lib/entorno.ts`) una vez al arrancar el servidor, solo
+con `NODE_ENV=production` y fuera de `WEB_PUBLICA=1`. Si falta alguna
+obligatoria (`DATABASE_URL_APP`, `NEXT_PUBLIC_SUPABASE_URL`,
+`SUPABASE_SERVICE_ROLE_KEY`, `SMTP_HOST`/`PORT`/`USER`/`PASSWORD`/`FROM`,
+`CRON_SECRET`) el arranque falla nombrándolas todas; si faltan las de Google
+(opcionales) solo avisa. Una variable vacía o en blanco cuenta como ausente.
+`DATABASE_URL` no entra: solo la usan migraciones y tests.
+
+El layout raíz (`app/layout.tsx`) es `force-dynamic`: lee el club de la base y
+toda la app depende de la sesión, así que ninguna ruta es estática. Gracias a
+eso `next build` no necesita base de datos (CI lo compila con variables
+ficticias).
 
 `.env.club.example` (feature #785) es la plantilla versionada de un club, con el origen de cada variable; excepción explícita al `.env*` de `.gitignore`.
 

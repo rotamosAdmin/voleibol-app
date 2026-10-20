@@ -176,6 +176,75 @@ jobs:
 
 
   # ============================================================
+  # Tipos y compilación (techdebt #902)
+  #
+  # Vitest transpila con esbuild y ESLint no hace un `tsc` completo: un error
+  # de tipos o de compilación de Next llegaba a main en verde y se descubría
+  # al desplegar. Sin base de datos: el layout raíz es `force-dynamic`, así
+  # que `next build` no prerenderiza nada que consulte datos, y las variables
+  # son ficticias (nada se conecta).
+  # ============================================================
+  compilacion:
+    name: Tipos y compilación
+    needs: decidir
+    if: ${{ !cancelled() && (github.event_name == 'pull_request' || needs.decidir.outputs.ejecutar == 'true') }}
+    runs-on: ubuntu-latest
+
+    env:
+      # El type check de Next llegó al límite de heap por defecto (~2 GB).
+      NODE_OPTIONS: --max-old-space-size=4096
+      DATABASE_URL_APP: postgresql://ficticio:ficticio@127.0.0.1:1/ficticio
+      NEXT_PUBLIC_SUPABASE_URL: https://ficticio.supabase.co
+      SUPABASE_SERVICE_ROLE_KEY: ficticia
+      SMTP_HOST: ficticio
+      SMTP_PORT: '587'
+      SMTP_USER: ficticio
+      SMTP_PASSWORD: ficticia
+      SMTP_FROM: ficticio@example.com
+      CRON_SECRET: ficticio
+
+    steps:
+      - name: Descargar el código
+        uses: actions/checkout@v7
+
+      - name: Instalar Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+
+      - name: Restaurar node_modules
+        id: cache-modulos
+        uses: actions/cache/restore@v4
+        with:
+          path: node_modules
+          key: node-modules-${{ runner.os }}-node24-${{ hashFiles('package-lock.json') }}
+
+      - name: Instalar dependencias
+        if: steps.cache-modulos.outputs.cache-hit != 'true'
+        run: npm ci
+
+      - name: Compilar la app
+        # Primero: `next build` genera next-env.d.ts (ignorado por git), que
+        # trae los tipos de las imágenes (`import logo from '…png'`). Sin él,
+        # `tsc` falla con TS2307 en un checkout limpio.
+        run: npm run build
+
+      - name: Comprobar tipos de la app
+        if: ${{ !cancelled() }}
+        run: npx tsc --noEmit
+
+      - name: Comprobar tipos de la web pública
+        if: ${{ !cancelled() }}
+        run: npx tsc --noEmit -p tsconfig.web-publica.json
+
+      - name: Compilar la web pública
+        if: ${{ !cancelled() }}
+        env:
+          WEB_PUBLICA_SLUGS: ficticio
+        run: npm run build:web-publica
+
+
+  # ============================================================
   # Tests de integración
   #
   # Hablan con PostgreSQL real: la imagen `supabase/postgres`, sin el
