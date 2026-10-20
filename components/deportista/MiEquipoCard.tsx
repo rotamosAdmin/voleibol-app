@@ -74,7 +74,7 @@ export function iniciales(nombre: string): string {
 
 /**
  * Tarjeta "Mi equipo" del Dashboard del Jugador — componente contractual,
- * ver mockup `public/components/miEquipo.png` (issue #441, épica #430). El
+ * ver mockup `docs/mockups/components/miEquipo.png` (issue #441, épica #430). El
  * mockup rotula la tarjeta "Tu equipo"; se cambia a "Mi equipo" por
  * coherencia con el resto del dashboard (lo pide la propia issue).
  *

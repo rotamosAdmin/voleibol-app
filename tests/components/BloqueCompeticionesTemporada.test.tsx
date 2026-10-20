@@ -7,7 +7,7 @@ import type { EquipoOpcion } from '@/lib/partidos/gestionPartidos'
 import { sincronizarCompeticionAction, sincronizarTemporadaAction } from '@/app/admin/temporadas/competicionesActions'
 
 // Feature #754: columna «Competiciones de la temporada» (mockup
-// public/Mocks/seasons/Temporadas_Desktop.png).
+// docs/mockups/seasons/Temporadas_Desktop.png).
 
 const router = { refresh: vi.fn(), push: vi.fn() }
 vi.mock('next/navigation', () => ({ useRouter: () => router }))

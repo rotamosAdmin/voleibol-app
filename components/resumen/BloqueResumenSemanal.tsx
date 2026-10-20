@@ -36,8 +36,8 @@ function rangoSemana(inicioSemana: string, finSemana: string): string {
 
 /**
  * Bloque "Esta semana" del Resumen de Administración — componente
- * contractual, ver docs/DESIGN.md §"Resumen (épica #377)", mockup
- * `public/components/resumenSemanal.png` (issue #383). Cabecera propia (no
+ * contractual, ver docs/pantallas/resumen.md, mockup
+ * `docs/mockups/components/resumenSemanal.png` (issue #383). Cabecera propia (no
  * `InfoBlock`), icono `SignalHigh` suelto (4 barras ascendentes, sin eje —
  * el mockup no tiene equivalente exacto en lucide-react; los iconos
  * `Chart*`/`BarChart*` con ese trazo solo llegan a 3 barras) + título "Esta

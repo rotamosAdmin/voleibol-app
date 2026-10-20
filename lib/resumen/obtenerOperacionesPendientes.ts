@@ -10,7 +10,7 @@ const TIPOS: OperacionesPendientesTipo[] = ['incidencia', 'alerta', 'solicitud',
 /**
  * Conteo de operaciones abiertas por tipo para el bloque "Operaciones
  * pendientes" del Resumen de Administración (issue #381, épica #377).
- * El mockup `public/components/operacionesPendientes.png` mostraba
+ * El mockup `docs/mockups/components/operacionesPendientes.png` mostraba
  * "cancelaciones/reasignaciones/incidencias", categorías que no existen en
  * `operaciones` — el usuario decidió sustituirlas por los 4 tipos reales
  * (incidencia/alerta/solicitud/tarea, ver docs/DESIGN.md). Cuenta solo las

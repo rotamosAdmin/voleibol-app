@@ -64,8 +64,8 @@ const TEXTO: Record<Tono, string> = {
 
 /**
  * Bloque "Operaciones pendientes" del Resumen de Administración —
- * componente contractual, ver docs/DESIGN.md §"Resumen (épica #377)", mockup
- * `public/components/operacionesPendientes.png` (issue #381). El mockup
+ * componente contractual, ver docs/pantallas/resumen.md, mockup
+ * `docs/mockups/components/operacionesPendientes.png` (issue #381). El mockup
  * mostraba "cancelaciones/reasignaciones/incidencias", categorías que no
  * existen en `operaciones` — por decisión explícita del usuario, las 4 filas
  * son los tipos reales de `operaciones` (incidencia/alerta/solicitud/tarea,

@@ -77,8 +77,8 @@ const ALTURA_FILA_EXTRA_PX = 20
 
 /**
  * Tarjeta "Calendario de partidos" del Dashboard del Jugador — componente
- * contractual, ver mockups `public/components/misProximosPartidos.png` y
- * `public/components/calendarioPartidos.png` (issue #444, épica #430): la
+ * contractual, ver mockups `docs/mockups/components/misProximosPartidos.png` y
+ * `docs/mockups/components/calendarioPartidos.png` (issue #444, épica #430): la
  * propia issue pide un único componente con `título`/`icono` por props en
  * vez de una variante nueva (mismo criterio que "ampliar mediante props" de
  * `docs/WORKFLOW.md`), sobre `obtenerCalendarioPartidosDeportista` (issue
@@ -95,7 +95,7 @@ const ALTURA_FILA_EXTRA_PX = 20
  * (`claseTipoLiga`) en vez de esa distinción literal — no existe en
  * `partidos` (decisión explícita del usuario, mismo criterio ya fijado para
  * `ProximoPartidoCard`/`BloqueProximosPartidos`/`DetalleProximoPartidoModal`,
- * ver docs/DESIGN.md §"Deportista (épica #430)"). El texto del badge (issue
+ * ver docs/pantallas/deportista-familia.md). El texto del badge (issue
  * #538, `etiquetaTipoPartido`) prefiere el `tipoCompeticion` real de la
  * competición sincronizada enlazada, si la hay, sobre esa etiqueta genérica
  * — necesario para distinguir entre sí partidos de un mismo equipo que

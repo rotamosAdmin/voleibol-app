@@ -12,7 +12,7 @@ type ModalProps = {
   ancho?: 'sm' | 'md' | 'lg' | 'xl' | '2xl'
   /**
    * Feature #741 (filtros de Partidos en móvil, mockup
-   * `public/Mocks/matches/FiltroPartidos_Expanded_Mobile.png`): `"centro"`
+   * `docs/mockups/matches/FiltroPartidos_Expanded_Mobile.png`): `"centro"`
    * (por defecto, como siempre) o `"superior"` — panel anclado arriba, bajo
    * la cabecera verde de la app (`AppHeader`, 72 px), a todo el ancho, con
    * asa y sin oscurecer el fondo; ignora `ancho`.
@@ -29,7 +29,7 @@ type ModalProps = {
   conCerrar?: boolean
   /**
    * Feature #843 (Pabellones y canchas, mockup
-   * `public/Mocks/venues/gestionPabellones_Desktop.png`): con
+   * `docs/mockups/venues/gestionPabellones_Desktop.png`): con
    * `posicion="lateral"` — panel fijo a la derecha, bajo la cabecera verde,
    * de alto completo (a todo el ancho en móvil) y SIN fondo oscurecido: el
    * listado de detrás sigue visible y usable, así que no cierra al pulsar

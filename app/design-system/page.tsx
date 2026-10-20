@@ -231,7 +231,7 @@ const RESULTADOS_DEMO: ResultadosDeEquipo[] = [
 // Calendario de partidos (issue #444): dos próximos con tipoLiga distinto
 // (Federado/ADS) para reproducir el contraste de badges de
 // `misProximosPartidos.png` — sin usar "Liga"/"Amistoso" literal, ver
-// docs/DESIGN.md §"Deportista (épica #430)".
+// docs/pantallas/deportista-familia.md.
 const CALENDARIO_PARTIDOS_DEMO: PartidoCalendarioDeportista[] = [
   {
     ...PARTIDO_DEMO_BASE,
@@ -325,7 +325,7 @@ const CALENDARIO_PARTIDOS_HISTORICO_DEMO: PartidoCalendarioDeportista[] = [
 const CLUB_DEMO = {
   nombre: 'Club Voleibol Collado Villalba',
   nombreCorto: 'Collado Villalba',
-  escudoUrl: '/escudo.png',
+  escudoUrl: null,
 }
 
 const EQUIPOS_DEMO_MENSAJE = [
@@ -374,9 +374,9 @@ function DemoMensajeEntrenadorEditable() {
 }
 
 const EQUIPOS_DEMO_MIS_EQUIPOS: EquipoConDetalleEntrenador[] = [
-  { id: 'cadete-negro', nombre: 'Cadete Negro', categoria: 'cadete', genero: 'femenino', tipoLiga: 'federado', grupo: 'Grupo A', escudoUrl: '/escudo.png', deportistasActivos: 14 },
-  { id: 'juvenil-verde', nombre: 'Juvenil Verde', categoria: 'juvenil', genero: 'femenino', tipoLiga: 'federado', grupo: 'Grupo B', escudoUrl: '/escudo.png', deportistasActivos: 12 },
-  { id: 'infantil-a', nombre: 'Infantil A', categoria: 'infantil', genero: 'femenino', tipoLiga: 'ads', grupo: 'Grupo C', escudoUrl: '/escudo.png', deportistasActivos: 11 },
+  { id: 'cadete-negro', nombre: 'Cadete Negro', categoria: 'cadete', genero: 'femenino', tipoLiga: 'federado', grupo: 'Grupo A', escudoUrl: null, deportistasActivos: 14 },
+  { id: 'juvenil-verde', nombre: 'Juvenil Verde', categoria: 'juvenil', genero: 'femenino', tipoLiga: 'federado', grupo: 'Grupo B', escudoUrl: null, deportistasActivos: 12 },
+  { id: 'infantil-a', nombre: 'Infantil A', categoria: 'infantil', genero: 'femenino', tipoLiga: 'ads', grupo: 'Grupo C', escudoUrl: null, deportistasActivos: 11 },
   { id: 'senior-b', nombre: 'Senior B', categoria: 'senior', genero: 'femenino', tipoLiga: 'adultos', grupo: null, escudoUrl: null, deportistasActivos: 9 },
 ]
 

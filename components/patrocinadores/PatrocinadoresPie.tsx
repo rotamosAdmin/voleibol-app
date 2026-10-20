@@ -6,7 +6,7 @@ import FranjaPatrocinadores from './FranjaPatrocinadores'
 /**
  * Franja de patrocinadores al final de las pantallas de Admin, Entrenador,
  * Deportista y Familia (feature #815, opción «Footer» del mockup
- * `public/Mocks/ads/Visualizacion_Patrocinadores.png`): los layouts lo
+ * `docs/mockups/ads/Visualizacion_Patrocinadores.png`): los layouts lo
  * pasan en `patrocinadores` de `AppLayout`, en su propio
  * `<Suspense fallback={null}>`, para que el contenido no espere a esta
  * consulta. Va en el flujo de la página, no flota.

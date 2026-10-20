@@ -19,7 +19,7 @@ const AVISO_SALIR = 'Tienes cambios sin guardar en Administración. ¿Salir y de
 
 /**
  * Ajustes › Administración (feature #675, antes «Administrador»; renombrada en la #879, épica #669 · mockup
- * `public/Mocks/adjustments/Administrador_Desktop.png`). La cuenta propia:
+ * `docs/mockups/adjustments/Administrador_Desktop.png`). La cuenta propia:
  * nombre y apellidos editables (la base de datos recalcula el usuario de
  * acceso), correo que solo cambia tras confirmarlo desde el enlace enviado a
  * la dirección nueva, métodos de acceso reales (solo informativos) y

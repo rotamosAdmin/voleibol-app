@@ -8,7 +8,7 @@ name: Actualizar competiciones
 #
 # El trigger "schedule" (cada 48h) está retirado a propósito hasta el
 # despliegue a Producción (ver "Desplegar la aplicación en producción" en
-# docs/TODO.md), mismo motivo y mismo criterio que
+# issue #571), mismo motivo y mismo criterio que
 # .github/workflows/cerrar-sesiones-vencidas.yml (issue #32): sin
 # vars.APP_URL configurado, el cron dispararía contra una URL inexistente.
 # Mientras tanto, "workflow_dispatch" permite lanzarlo a mano para probar el

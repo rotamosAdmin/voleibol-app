@@ -94,7 +94,7 @@ export default async function PaginaDetalleTemporada({ params }: { params: Promi
 
   if (!temporada) notFound()
 
-  // Feature #749 (mockup `public/Mocks/seasons/Temporadas_Desktop.png`):
+  // Feature #749 (mockup `docs/mockups/seasons/Temporadas_Desktop.png`):
   // cabecera con selector, franja de la temporada y tres columnas
   // independientes (lección de `ResumenGridPrincipal`, bugfix #427) —
   // Configuración | Equipos (#753) | Competiciones (#754). Por debajo de

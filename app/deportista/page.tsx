@@ -39,7 +39,7 @@ function fechaHoyLarga(): string {
  * Nuevo layout del Dashboard del Jugador (issue #433, épica #430) — integra
  * en una sola pantalla los componentes construidos de forma aislada en
  * `app/design-system` por las issues #435-#445, sobre el mockup
- * `VistaJugador_Desktop.png` (`public/Mocks/Player`). La versión responsive
+ * `VistaJugador_Desktop.png` (`docs/mockups/Player`). La versión responsive
  * de detalle (orden/breakpoints móvil) queda para la siguiente sub-issue
  * (#446) — la navegación (TopTabs/AppHeader) no cambia en esta issue,
  * decisión explícita del usuario.

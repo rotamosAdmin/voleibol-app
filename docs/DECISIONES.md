@@ -1,0 +1,77 @@
+# Registro de decisiones
+
+Decisiones de arquitectura y de producto **vigentes**. Cada entrada dice qué
+se decidió, por qué y dónde se tomó. Una decisión de esta lista no se
+reabre salvo que la usuaria lo pida; si cambia, se edita su entrada (fecha
+nueva y motivo) en vez de añadir otra contradictoria.
+
+Formato: **Decisión** — motivo. *(origen, fecha si se conoce)*
+
+---
+
+## Plataforma e infraestructura
+
+- **Solo recursos gratuitos.** Supabase (plan Free), Vercel (Hobby, despliegue pendiente en #571), GitHub Actions, Brevo (SMTP) y GitHub Pages. *(CLAUDE.md, desde el inicio)*
+- **Un proyecto de Supabase por club**, cada uno en su plan gratuito. No hay multi-tenant en una sola base: el aislamiento entre clubes lo da el proyecto. El plan gratuito permite 2 proyectos activos **por organización**, así que cada club va en su propia organización (o en una cuenta del club). La columna `club_id` de las tablas se mantiene (la usan las políticas de RLS), pero no hace falta añadirla a las tablas nuevas salvo que una política la necesite. *(feature #785; confirmado en la auditoría #885, 2026-10-20)*
+- **Funciones de Vercel en `dub1` (Dublín)**, junto a Supabase `eu-west-1`: los datos no salen de la UE. *(techdebt #586)*
+- **Email por SMTP de Brevo** (UE), con `nodemailer`. *(techdebt #586)*
+- **Tareas programadas con GitHub Actions** que llaman a rutas `/api/*` protegidas con `CRON_SECRET`. Se descartaron `pg_cron` (dependencia específica de Supabase) y Vercel Cron (el plan Hobby solo permite granularidad diaria). El workflow es desechable: cambiar de cron no toca la app. *(issue #32)*
+- **Web pública de partidos estática** en GitHub Pages (`rotamos.github.io/<slug>/`), generada desde las páginas `*.publica.tsx`, sin Server Actions ni API. *(feature #728)*
+- **Nombre del producto: Rotamos.** El Club Voleibol Collado Villalba es el primer club, no el producto. *(feature #733, 2026-10-10)*
+
+## Datos y base de datos
+
+- **Postgres directo con `pg`, sin PostgREST ni el SDK de Supabase** en la app. Supabase solo aporta la base y el Storage. *(épica #33 «Independencia de Supabase», techdebt #149)*
+- **La app conecta con el rol `app_voleibol`** (no propietario, sujeto a RLS) por `DATABASE_URL_APP`, sin *fallback* al propietario. Cada transacción declara si es de un usuario (`conTransaccion`) o del sistema (`conTransaccionSistema`). La Data API de Supabase se desactiva en Producción. *(feature #583)*
+- **Claude Code nunca ejecuta SQL ni migraciones**, en ningún entorno: las aplica la usuaria. *(CLAUDE.md; incidente del 2026-09-08)*
+- **Migraciones con `node-pg-migrate`**; `docs/schema.sql` se regenera tras cada una. *(docs/CI.md)*
+- **Estados como `text` + `CHECK`**, no `ENUM`: se migran mejor. *(auditoría #885, #913)*
+- **Los rangos de fecha contra `timestamptz` se construyen con `construirFechaHora`**, nunca con literales sin desfase. *(bugfix #394)*
+- **Eventos materializados bajo demanda**: un horario recurrente crea su `evento` + `sesión` el día que hace falta (o antes, al responder a la asistencia), no por adelantado. *(análisis #458, issues #540 y #541)*
+- **Un deportista tiene un solo equipo por temporada**, comprobado en código en todas las vías de alta. La convocatoria puntual a otro equipo no es un alta. *(features #638 y #630)*
+- **Sin vistas materializadas, sin particionado**: con los volúmenes de un club no compensan. *(auditoría #885, #913, 2026-10-20)*
+
+## Identidad, roles y permisos
+
+- **Identidad propia**, sin Supabase Auth: sesiones y tokens en tablas propias, hasheados; login con email o usuario, y Google opcional (solo vincula cuentas existentes por email verificado). *(épica #120, issue #502)*
+- **Los permisos se deciden en un único sitio**, `lib/auth/permisos.ts` (matriz rol → permiso), con su réplica en funciones SQL (`es_admin()`, `puede_gestionar_personas()`, `puede_gestionar_deportivo()`, `puede_ver_estadisticas()`). Las pantallas y acciones preguntan por un permiso, nunca por un rol. *(feature #581)*
+- **Alcance de los roles de gestión** (decisiones de la usuaria al refinar):
+  - Director técnico: todo lo deportivo de Administración; Pabellones en solo lectura; Operaciones solo de su área; nunca Personas. *(feature #603)*
+  - Responsable de material: inventario de balones, Estadísticas en solo lectura y las operaciones de material. *(feature #604)*
+  - Secretaría: solo Personas; no puede editar ni desactivar a nadie con un rol de Administración (admin, secretaría, director técnico, responsable de material). *(feature #581)*
+  - Entrenador: ve la edad y el teléfono del tutor de los deportistas de sus equipos, nunca el DNI, la fecha completa, la dirección ni el email. *(feature #605)*
+  - Árbitro: área propia (`/arbitro`), sin datos personales de deportistas. *(feature #831)*
+- **Decisiones de seguridad de la auditoría #650**: incidencias generales solo para el personal del club; el entrenamiento puntual lo puede crear cualquier entrenador en cualquier equipo; límite de intentos con una tabla en Postgres. *(análisis #650, 2026-10-07)*
+
+## Conservación de datos
+
+Plazos detallados en `compliance/09-politica-conservacion.md`. Decisiones de la auditoría #885 (2026-10-20), a implementar en #914:
+
+- **Las fotos de la checklist de cierre se borran al mes**: sirven para controlar el cierre del pabellón.
+- **Operaciones**: resumen **por temporada** y borrado del detalle de las resueltas a las 2 temporadas.
+- **Las actas de liga se conservan punto a punto.**
+- **Los calendarios y clasificaciones completos de las competiciones** de temporadas cerradas **se conservan** para consulta.
+- **El histórico deportivo** (entrenamientos, partidos, asistencias) **se conserva** como historia del club.
+- **«Cerrar temporada» no borra nada**: solo bloquea la edición. El borrado lo hace la purga diaria. Su otro objetivo, generar una memoria de la temporada, está pendiente de definir (#915).
+
+## Front y diseño
+
+- **Aplicación deportiva editorial, no dashboard SaaS**: marfil, cabecera verde, Oswald en mayúsculas para títulos, Inter para texto, radio máximo 8 px, bordes de 1 px, sin sombras salvo modales y menús. *(épica #72, CLAUDE.md)*
+- **Oswald para los títulos** mientras no se resuelva la evaluación de Anton. *(techdebt #201)*
+- **El mockup manda**: no se reinterpreta ni se «embellece». *(docs/WORKFLOW.md)*
+- **Los mockups viven en `docs/mockups/`, no en `public/`**: todo lo que hay en `public/` se publica al desplegar, y los mockups no deben ser accesibles desde la web. En `public/` solo va lo que la app sirve. *(techdebt #916, 2026-10-20)*
+- **Sin Context Provider para los datos del club** mientras pocos componentes cliente los necesiten: cada página cliente se divide en `page.tsx` de servidor + componente cliente. Se revisa en #720, que lleva la zona horaria a 18 componentes cliente. *(issue #241)*
+
+## Calidad y CI
+
+- **En local, solo los tests afectados** (`npm run test:cambios`) y la suite completa en los casos de `CLAUDE.md`; **la suite completa corre en la PR** y es la comprobación definitiva. *(techdebt #746)*
+- **La suite no se repite al hacer push a `main`** si el árbol ya se probó en verde en la PR. *(techdebt #734)*
+- **Los tests de integración van en serie** (`maxWorkers: 1`) para evitar la contención contra el Postgres local. *(bugfix #264, ver `docs/TESTING.md`)*
+- **Todo test que escribe en la base deja la base como estaba.** *(feature #637, ver `docs/TESTING.md`)*
+- Pendiente de decisión: ejecutar en la PR solo la integración afectada y la completa en `main` (#912).
+
+## Trabajo con Claude Code
+
+- **Commit solo cuando la usuaria lo pide** en ese turno; aprobar la implementación no lo autoriza. *(2026-09-04)*
+- **Una issue cada vez**: la usuaria abre cada rama. *(2026-10-16)*
+- **Se sigue `docs/WORKFLOW.md` sin preguntar si hay que seguirlo**, pero respetando sus paradas (diagnóstico, plan, aprobación de issues). *(2026-09-25)*

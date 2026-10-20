@@ -41,7 +41,7 @@ export async function iniciarSesion(
   recordarme = true
 ): Promise<ResultadoAuth> {
   // Un único campo acepta email o nombre de usuario (issue #502, mockup
-  // public/Mocks/Login/Login.png) — se prueban ambas columnas a la vez.
+  // docs/mockups/Login/Login.png) — se prueban ambas columnas a la vez.
   const perfil = await conTransaccionSistema(async (client) => {
     const { rows } = await client.query<{ id: string; password_hash: string | null }>(
       'select id, password_hash from usuarios where lower(email) = lower($1) or lower(username) = lower($1) limit 1',

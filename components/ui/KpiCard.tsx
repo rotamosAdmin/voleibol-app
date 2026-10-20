@@ -16,7 +16,7 @@ type KpiCardProps = {
   onClick?: () => void
   /**
    * Feature #753 (bloque «Equipos de la temporada», mockup
-   * `public/Mocks/seasons/Temporadas_Desktop.png`): sin icono, subtítulo,
+   * `docs/mockups/seasons/Temporadas_Desktop.png`): sin icono, subtítulo,
    * `ChevronRight` ni caja propia — rótulo pequeño + cifra — para ir como
    * celda de una franja única con divisores (la franja la pone quien la
    * monta) dentro de una tarjeta estrecha.
@@ -39,7 +39,7 @@ const TONOS: Record<KpiCardEstado, { badge: string; valor: string }> = {
 
 /**
  * Tarjeta de indicador (KPI) reutilizable — componente contractual, ver
- * docs/DESIGN.md §10 "KpiCard", mockup `public/components/kpis.png`
+ * docs/DESIGN.md §10 "KpiCard", mockup `docs/mockups/components/kpis.png`
  * (issue #379, épica #377). No conoce el dominio: quien llama traduce su
  * métrica de negocio a `icono`/`titulo`/`valor`/`subtitulo`/`estado`.
  */

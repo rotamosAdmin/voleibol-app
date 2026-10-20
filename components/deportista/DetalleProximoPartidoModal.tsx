@@ -30,7 +30,7 @@ type DetalleProximoPartidoModalProps = {
 
 /**
  * Modal de detalle de "Próximo partido" — componente contractual, ver
- * mockup `public/components/detalleProximoPartido.png` (issue #436, épica
+ * mockup `docs/mockups/components/detalleProximoPartido.png` (issue #436, épica
  * #430). Reutiliza `Modal` (issue #203) sin su `titulo` estándar, mismo
  * criterio que `DetalleProximoEntrenamientoModal` (issue #435).
  *
@@ -38,7 +38,7 @@ type DetalleProximoPartidoModalProps = {
  * "Información del partido" reutilizan `tipoLiga`/`claseTipoLiga` de
  * `lib/clasificacionEquipos.ts` en vez del texto literal del mockup — mismo
  * criterio ya fijado por el usuario para `BloqueProximosPartidos` (issue
- * #382, docs/DESIGN.md §"Resumen"): "Liga" no es una distinción que exista
+ * #382, docs/pantallas/resumen.md): "Liga" no es una distinción que exista
  * en `partidos`, y el tipo de liga real del equipo sí. Issue #538: el texto
  * (`etiquetaTipoPartido`) prefiere el `tipoCompeticion` real de la
  * competición sincronizada enlazada al partido, si la hay, sobre ese tipo de

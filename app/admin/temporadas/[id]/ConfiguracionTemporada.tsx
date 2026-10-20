@@ -67,7 +67,7 @@ function CampoFecha({
 
 /**
  * Columna "Configuración de la temporada" (feature #749, mockup
- * `public/Mocks/seasons/Temporadas_Desktop.png`): cabecera con `Settings`,
+ * `docs/mockups/seasons/Temporadas_Desktop.png`): cabecera con `Settings`,
  * título, subtítulo y «Editar»; debajo, "Datos generales" en solo lectura
  * hasta pulsar «Editar», que habilita Guardar/Cancelar. Debajo,
  * «Organizadores» (feature #750, `SelectorOrganizadores`), con el mismo

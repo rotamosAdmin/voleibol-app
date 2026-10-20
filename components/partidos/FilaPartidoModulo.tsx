@@ -40,7 +40,7 @@ type Lado = { nombre: string; clubIdExterno: string | null; propio: boolean; pos
 
 /**
  * Fila de un partido del módulo Partidos (feature #704, épica #703 ·
- * mockup `public/Mocks/matches/Partidos_Entrenador_Desktop.png`), la misma
+ * mockup `docs/mockups/matches/Partidos_Entrenador_Desktop.png`), la misma
  * para próximos y disputados:
  *
  * - casilla de fecha rellena (`bg-club/10`, como `CalendarioPartidosCard`);

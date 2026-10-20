@@ -2,7 +2,7 @@ import type { SetLiga } from '@/lib/ligas/resultadoPartidoLiga'
 
 /**
  * Tabla de sets de un partido de liga (feature #876, mockup
- * `public/Mocks/league/Referee_Match_Detail_Mobile.png`): una columna por set
+ * `docs/mockups/league/Referee_Match_Detail_Mobile.png`): una columna por set
  * posible y una fila por equipo; `-` en los sets que aún no existen.
  */
 export default function TablaSetsLiga({

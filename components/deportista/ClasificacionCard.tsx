@@ -30,7 +30,7 @@ type ClasificacionCardProps = {
 
 /**
  * Tarjeta "Clasificación" del Dashboard del Jugador — componente
- * contractual, ver mockup `public/components/clasificacion.png` (issue
+ * contractual, ver mockup `docs/mockups/components/clasificacion.png` (issue
  * #442, épica #430). A diferencia de `MiEquipoCard`/`ProximoPartidoCard`,
  * solo "Ver completa" abre `DetalleClasificacionModal` (así lo pide la
  * propia issue): el resto de la tarjeta no es interactivo.

@@ -1,4 +1,7 @@
 import { randomUUID } from 'node:crypto'
+import { rm, writeFile } from 'node:fs/promises'
+import path from 'node:path'
+import sharp from 'sharp'
 import { describe, it, expect, vi, afterAll } from 'vitest'
 import {
   anadirEquipoDeClubLiga,
@@ -222,10 +225,21 @@ describe('escudo de un participante de liga (feature #851)', () => {
     const sinEscudo = await crearClub(edicionId, 'Sin escudo')
     await accionComo('admin', () => anadirEquipoDeClubLiga(edicionId, conEscudo, 'Equipo 1'))
     await accionComo('admin', () => anadirEquipoDeClubLiga(edicionId, sinEscudo, 'Equipo 2'))
-    await conTransaccionPropietario((client) => client.query("update liga_clubes set escudo_url = '/escudo.png' where id = $1", [conEscudo]))
+    // Escudo como ruta de public/: public/ ya no tiene imágenes de club, así
+    // que se crea una temporal y se borra siempre.
+    const nombre = `prueba-escudo-liga-${randomUUID()}.png`
+    const ruta = path.join(process.cwd(), 'public', nombre)
+    await writeFile(ruta, await sharp({ create: { width: 8, height: 8, channels: 3, background: '#0F5A2A' } }).png().toBuffer())
+    let escudo: Awaited<ReturnType<typeof obtenerEscudoParticipanteLiga>>
+    try {
+      await conTransaccionPropietario((client) => client.query('update liga_clubes set escudo_url = $1 where id = $2', [`/${nombre}`, conEscudo]))
+      const lista = await participantes(edicionId)
+      escudo = await obtenerEscudoParticipanteLiga(lista.find((p) => p.nombre === 'Equipo 1')!.id)
+    } finally {
+      await rm(ruta, { force: true })
+    }
     const lista = await participantes(edicionId)
 
-    const escudo = await obtenerEscudoParticipanteLiga(lista.find((p) => p.nombre === 'Equipo 1')!.id)
     expect(escudo?.cuerpo.byteLength).toBeGreaterThan(0)
     expect(await obtenerEscudoParticipanteLiga(lista.find((p) => p.nombre === 'Equipo 2')!.id)).toBeNull()
     expect(await obtenerEscudoParticipanteLiga('no-es-un-uuid')).toBeNull()

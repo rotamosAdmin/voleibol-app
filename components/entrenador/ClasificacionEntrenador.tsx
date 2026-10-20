@@ -27,7 +27,7 @@ const FILAS_VISIBLES = 5
 
 /**
  * Bloque "Clasificación" del nuevo dashboard de Entrenador (issue #531,
- * mockup public/components/clasificacionEntrenador.png; detalle
+ * mockup docs/mockups/components/clasificacionEntrenador.png; detalle
  * detalleClasificacion.png). Entrega aislada, igual que
  * `AsistenciaEquipoEntrenador`: la monta la issue #525, que guarda el
  * filtro de equipo compartido.

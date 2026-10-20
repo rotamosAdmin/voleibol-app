@@ -12,8 +12,8 @@ type BloqueProximosPartidosProps = {
 
 /**
  * Bloque "Próximos partidos" del Resumen de Administración — componente
- * contractual, ver docs/DESIGN.md §"Resumen (épica #377)", mockup
- * `public/components/proximos_partidos.png` (issue #382). Cabecera propia
+ * contractual, ver docs/pantallas/resumen.md, mockup
+ * `docs/mockups/components/proximos_partidos.png` (issue #382). Cabecera propia
  * (no `InfoBlock`), mismo criterio ligero que `BloqueHoyEnElClub`/
  * `BloqueOperacionesPendientes` (Inter sin mayúsculas). El mockup rotula el
  * badge de cada fila "Liga"/"Amistoso", una distinción que no existe en

@@ -6,7 +6,7 @@ name: Cerrar sesiones vencidas
 # otra herramienta de cron no requiere tocar ningún fichero de la app.
 #
 # El trigger "schedule" está retirado a propósito hasta el despliegue a
-# Producción (ver "Desplegar la aplicación en producción" en docs/TODO.md):
+# Producción (ver el despliegue, issue #571):
 # sin una app desplegada, vars.APP_URL no existe y cada corrida cada 15 min
 # fallaría contra una URL vacía. Mientras tanto, "workflow_dispatch" permite
 # lanzarlo a mano para probar el endpoint una vez esté configurado.

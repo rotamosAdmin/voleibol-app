@@ -21,7 +21,7 @@ type SearchParams = { intervalo?: string; inicio?: string; equipo?: string; jorn
 
 /**
  * Partidos del entrenador (issue #347; rehecha en la feature #704, épica
- * #703 · mockup `public/Mocks/matches/Partidos_Entrenador_Desktop.png`):
+ * #703 · mockup `docs/mockups/matches/Partidos_Entrenador_Desktop.png`):
  * la misma vista general que Admin › Partidos (Semana/Mes/Temporada,
  * filtros Equipo/Jornada/Sede), con los partidos en los que puede entrar
  * (`obtenerPartidosEntrenador`) y la clasificación de sus equipos, de una en

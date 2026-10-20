@@ -4,7 +4,7 @@ type VolleyballIconProps = SVGProps<SVGSVGElement> & { size?: number }
 
 /**
  * Icono de balón de voleibol — copia literal de la geometría de
- * `public/Mocks/BalonVoley.svg` (fuente de verdad, issue #224), envuelta en
+ * `docs/mockups/BalonVoley.svg` (fuente de verdad, issue #224), envuelta en
  * un componente React. lucide-react no tiene este icono y el original es un
  * icono sólido (no de trazo): se conserva tal cual (mismo `viewBox`, mismo
  * `transform`, mismo `path`), cambiando únicamente `fill="#000000"` por

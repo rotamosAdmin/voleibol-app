@@ -52,7 +52,7 @@ function fechaISOEnZonaClub(instante: Date): string {
 /**
  * Tarjeta "Mensaje del entrenador" del nuevo dashboard de Entrenador —
  * componente contractual, ver docs/DESIGN.md "MensajeEntrenadorEditable",
- * mockup `public/components/mensajeCreacionEntrenador.png` (issue #527).
+ * mockup `docs/mockups/components/mensajeCreacionEntrenador.png` (issue #527).
  *
  * La tarjeta solo muestra el comunicado en vigor: con "Todos los equipos"
  * el más reciente de cualquiera de sus equipos, y con un equipo concreto

@@ -6,7 +6,7 @@ clubes al día. Cada club es un proyecto Supabase propio: la app es monoclub.
 
 Fuera de alcance: el despliegue (Vercel, crons, `APP_URL` y credenciales de
 Google por club) queda para la tarea "Desplegar la aplicación en
-producción" de `docs/TODO.md`.
+producción" (issue #571).
 
 Los detalles técnicos de cada comando están en `docs/CI.md`
 §"Sincronización con cada club"; esta guía dice qué hacer y en qué orden.
@@ -345,4 +345,4 @@ Para deshacer la última en un club: `npm run migrate:club -- <club> down`.
 | `web-publica:clubes -- --subir`: no se encuentra `gh` o falla | GitHub CLI sin instalar o sin `gh auth login` | Instalarlo e iniciar sesión, o subir el secreto a mano (`docs/CI.md`) |
 | El workflow falla al leer la base del club | Contraseña de `web_publica` cambiada después de subir el secreto | Repetir `web-publica:clubes -- --subir` (paso 9.6) |
 | No llegan los emails | SMTP sin configurar en `.env.local.<club>` | Rellenar el bloque de email (paso 3) |
-| El botón de Google no funciona | Sin credenciales, o redirección no autorizada | Opcional en local; ver la tarea de despliegue en `docs/TODO.md` |
+| El botón de Google no funciona | Sin credenciales, o redirección no autorizada | Opcional en local; ver el despliegue (#571) y #917 |

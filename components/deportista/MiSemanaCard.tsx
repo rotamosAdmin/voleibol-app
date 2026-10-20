@@ -25,7 +25,7 @@ type MiSemanaCardProps = {
 
 /**
  * Tarjeta "Mi semana" del Dashboard del Jugador — componente contractual,
- * ver mockup `public/components/miSemana.png` (issue #439, épica #430). No
+ * ver mockup `docs/mockups/components/miSemana.png` (issue #439, épica #430). No
  * sustituye a `/deportista/calendario` (criterio de aceptación de la
  * issue): es un resumen compacto de 7 días, sin el detalle completo de cada
  * entrenamiento/partido que sí muestra `TrainingCard` en el calendario.

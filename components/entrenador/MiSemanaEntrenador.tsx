@@ -48,7 +48,7 @@ function clasePuntoDe(eventosActivos: EventoMiSemanaEntrenador[]): string {
 
 /**
  * Bloque "Mi semana" del nuevo dashboard de Entrenador (issue #533, mockup
- * public/components/miSemanaEntrenador.png). Entrega aislada, igual que el
+ * docs/mockups/components/miSemanaEntrenador.png). Entrega aislada, igual que el
  * resto de bloques de la épica #506: la monta la issue #525, a todo el ancho
  * de la parte inferior del dashboard. Sustituye a los antiguos "Accesos
  * rápidos".

@@ -14,7 +14,7 @@ import { usuarioCabecera } from '@/lib/cuentaPropia'
 import { obtenerAnalisisRivalAction, obtenerResultadosJornadaAction } from '@/lib/actions/analisisRival'
 
 // Menú lateral de desktop/tablet (issue #565, mockup
-// public/Mocks/Staff/VentanaEntrenador_Desktop.png): sustituye a TopTabs y
+// docs/mockups/Staff/VentanaEntrenador_Desktop.png): sustituye a TopTabs y
 // reutiliza AdminSidebar tal cual (mismo tamaño de fila que Admin, decisión
 // explícita). Las opciones son las que ya tenía TopTabs, no las del mockup
 // (Mi semana, Sesiones, Comunicados… no tienen pantalla propia). Iconos: los

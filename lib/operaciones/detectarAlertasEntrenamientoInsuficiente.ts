@@ -17,7 +17,7 @@ const AREA_RESPONSABLE = 'Dirección Técnica'
  * equipo, si ha entrenado menos veces de las planificadas en lo que va de
  * semana. Se ejecuta bajo demanda al cargar `/admin/operaciones`
  * (`app/admin/operaciones/page.tsx`) dentro de la misma transacción admin —
- * no hay `schedule` (cron) hasta desplegar a Vercel (docs/TODO.md), así que
+ * no hay `schedule` (cron) hasta desplegar a Vercel (#571), así que
  * "bajo demanda" es la única opción viable hoy, tal y como preveía la propia
  * issue.
  *

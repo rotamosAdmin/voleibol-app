@@ -36,8 +36,8 @@ const GAP_PX = 16 // gap-4 de Tailwind, mismo valor que el resto de gaps de este
  * "Clasificación") y la derecha ("Tus próximos partidos" + "Últimos
  * resultados") del Dashboard del Deportista (issue #510). Revierte, a
  * petición explícita del usuario, la decisión original de la #433 de no
- * sincronizar alturas entre columnas (docs/DESIGN.md §"Deportista (épica
- * #430)"): al retirar `AccesosRapidosCard` la columna izquierda quedó
+ * sincronizar alturas entre columnas (docs/pantallas/deportista-familia.md):
+ * al retirar `AccesosRapidosCard` la columna izquierda quedó
  * visiblemente más corta, dejando el final de ambas columnas desalineado.
  *
  * Mismo patrón ya usado en `ResumenGridPrincipal` (issue #427): cada

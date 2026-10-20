@@ -28,7 +28,7 @@ type BloqueImagenClubProps = {
 
 /**
  * Escudo o imagen del login en Ajustes › Identidad (feature #672, mockup
- * `public/Mocks/adjustments/Identidad_Desktop.png`): vista previa a la
+ * `docs/mockups/adjustments/Identidad_Desktop.png`): vista previa a la
  * izquierda y "Cambiar imagen" / "Eliminar" a la derecha. Elegir o eliminar
  * solo cambia la pestaña; se aplica con "Guardar cambios". También el
  * logotipo de un patrocinador (feature #812, `ModalPatrocinador`).

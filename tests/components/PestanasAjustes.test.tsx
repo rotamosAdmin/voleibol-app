@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import PestanasAjustes from '@/app/admin/ajustes/PestanasAjustes'
 
-// Feature #670 (mockup public/Mocks/adjustments/Identidad_Desktop.png): las
+// Feature #670 (mockup docs/mockups/adjustments/Identidad_Desktop.png): las
 // cinco pestañas de Ajustes, cada una en su ruta, con la activa según la URL.
 
 let pathname = '/admin/ajustes/identidad'
@@ -22,7 +22,7 @@ describe('PestanasAjustes', () => {
       '/admin/ajustes/apariencia',
       '/admin/ajustes/general',
       '/admin/ajustes/administrador',
-      // Feature #812 (public/Mocks/ads/Ajustes_Patrocinadores_Desktop.png): la última.
+      // Feature #812 (docs/mockups/ads/Ajustes_Patrocinadores_Desktop.png): la última.
       '/admin/ajustes/patrocinadores',
     ])
     // Sin Temporadas ni Pabellones/Canchas: ya tienen su propio módulo. Sin

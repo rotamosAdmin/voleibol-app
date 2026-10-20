@@ -24,7 +24,7 @@ type PestanaGeneralProps = {
 
 /**
  * Ajustes › General (feature #674, épica #669 · mockup
- * `public/Mocks/adjustments/General_Desktop.png`). Solo lo que tiene efecto
+ * `docs/mockups/adjustments/General_Desktop.png`). Solo lo que tiene efecto
  * real: la zona horaria (fija, de solo lectura hasta que sea configurable) y
  * el idioma (solo español) se muestran sin poder cambiarse; la duración por
  * defecto de un entrenamiento se edita y se guarda con "Guardar cambios".

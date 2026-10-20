@@ -1,41 +1,58 @@
-# Gestión Club · Club de Voleibol Collado Villalba
+# Rotamos
 
-Aplicación web para el **Club de Voleibol Collado Villalba**: gestiona el
-material (balones) compartido entre los equipos del club, que entrenan
-repartidos en varios pabellones municipales, y da visibilidad a los
-entrenadores y al gestor de material sobre cuántos balones hay en cada
-cancha, cuáles se pierden, y qué incidencias (redes rotas, postes, material)
-se reportan en las instalaciones.
+Aplicación web para gestionar clubes de voleibol. El primer club que la usa
+es el **Club Voleibol Collado Villalba**; cada club tiene su propia
+instalación (su proyecto de Supabase y su despliegue).
 
-- **Entrenadores**: registran balones recibidos/perdidos en cada
-  entrenamiento (planificado o puntual) y reportan incidencias, desde el
-  móvil.
-- **Administrador / gestor de material**: configura equipos, pabellones,
-  canchas, horarios y entrenadores; revisa estadísticas, incidencias y el
-  cuadrante completo de entrenamientos.
+## Qué hace
 
-Construida con Next.js y Supabase (Postgres + Auth + RLS), usando
-exclusivamente recursos gratuitos.
+- **Administración** (administrador, secretaría, director técnico,
+  responsable de material): temporadas, equipos y plantillas; horarios y
+  cuadrante de entrenamientos; partidos y competiciones sincronizadas con
+  las federaciones (FMVB, RFEVB); ligas organizadas por el club; personas
+  y familias; pabellones, canchas e inventario de balones; operaciones
+  (incidencias, tareas, alertas, solicitudes); estadísticas y ajustes del
+  club (identidad, colores, patrocinadores).
+- **Entrenadores**: su día y su semana, entrenamientos (balones, cancelación,
+  reasignación, checklist de cierre del pabellón), partidos y convocatorias,
+  mensajes al equipo, asistencia y clasificación.
+- **Deportistas y familias**: próximos entrenamientos y partidos, confirmar
+  asistencia, su equipo y la clasificación.
+- **Árbitros**: llevar los partidos de las ligas del club y su acta.
+- **Web pública** estática con los partidos y la clasificación del club.
 
-## Documentación
+## Tecnología
 
-- [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — estructura del código,
-  rutas, componentes y decisiones técnicas.
-- [`docs/DATABASE.md`](docs/DATABASE.md) — esquema de base de datos, RLS,
-  triggers y funciones.
-- [`docs/PROJECT_HISTORY.md`](docs/PROJECT_HISTORY.md) — historia del
-  proyecto: visión, usuarios objetivo y alcance del MVP.
-- [`docs/CURRENT_STATE.md`](docs/CURRENT_STATE.md) — estado actual del
-  desarrollo.
-- [`docs/TODO.md`](docs/TODO.md) — backlog pendiente.
+Next.js (App Router) + React + TypeScript; PostgreSQL en Supabase (acceso
+directo con `pg`, RLS con un rol propio, Storage para imágenes); identidad
+propia (sin Supabase Auth); email por SMTP. Solo recursos gratuitos. Más
+detalle en [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) y las decisiones
+en [`docs/DECISIONES.md`](docs/DECISIONES.md).
 
 ## Desarrollo local
 
+Cada club tiene su fichero de entorno, `.env.local.<club>`, creado a partir
+de [`.env.club.example`](.env.club.example). Para el desarrollo se usa un
+club local (por ejemplo `.env.local.desa`, apuntando al Supabase local).
+
 ```bash
 npm install
-npm run dev
+npm run dev:club -- desa
 ```
 
-Abre [http://localhost:3000](http://localhost:3000). Requiere un archivo
-`.env.local` con las credenciales del proyecto de Supabase (ver
-`docs/ARCHITECTURE.md` para las variables necesarias).
+Abre [http://localhost:3000](http://localhost:3000).
+
+**No uses `npm run dev` a secas:** lee `.env.local`, que puede apuntar a
+Producción. `dev:club` comprueba que las URLs del fichero son del mismo
+proyecto antes de arrancar. Las migraciones, la instalación de un club nuevo
+y la CI están en [`docs/CI.md`](docs/CI.md) y
+[`docs/INSTALACION_CLUB.md`](docs/INSTALACION_CLUB.md).
+
+Tests: `npm run test:cambios` (los afectados por tus cambios) o `npm run test`
+(la suite completa; necesita el Supabase local). Ver
+[`docs/TESTING.md`](docs/TESTING.md).
+
+## Documentación
+
+Mapa completo en [`docs/README.md`](docs/README.md). Para trabajar en el
+proyecto (ramas, issues, PR): [`docs/WORKFLOW.md`](docs/WORKFLOW.md).

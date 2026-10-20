@@ -21,7 +21,7 @@ const FILAS_VISIBLES = 2
 
 /**
  * Bloque "Próximos partidos" del nuevo dashboard de Entrenador (issue #532,
- * mockup public/components/proximosPartidosEntrenador.png). Entrega aislada,
+ * mockup docs/mockups/components/proximosPartidosEntrenador.png). Entrega aislada,
  * igual que `ClasificacionEntrenador`: la monta la issue #525.
  *
  * Reutiliza tal cual la tarjeta de Deportista (`CalendarioPartidosCard`) —

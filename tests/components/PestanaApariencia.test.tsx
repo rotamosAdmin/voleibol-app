@@ -3,7 +3,7 @@ import { render, screen, fireEvent, within } from '@testing-library/react'
 import PestanaApariencia from '@/app/admin/ajustes/apariencia/PestanaApariencia'
 import { PALETA_POR_DEFECTO } from '@/lib/paletaClub'
 
-// Feature #673 (mockup public/Mocks/adjustments/Apariencia_Desktop.png):
+// Feature #673 (mockup docs/mockups/adjustments/Apariencia_Desktop.png):
 // colores editables con vista previa de componentes reales, paleta guardada
 // aparte, contraste y "Restaurar" / "Descartar" / "Guardar".
 

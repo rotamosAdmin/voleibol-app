@@ -16,7 +16,7 @@ import ModalDatosOrganizador from './ModalDatosOrganizador'
 
 /**
  * Bloque «Organizadores» (feature #750, mockup
- * `public/Mocks/seasons/Temporadas_Desktop.png`): todos los proveedores
+ * `docs/mockups/seasons/Temporadas_Desktop.png`): todos los proveedores
  * activos con nombre, descripción, logo (feature #762; icono genérico sin
  * él) y casilla, y la nota al
  * pie. Controlado: sin `onCambiar`, solo lectura (fuera de «Editar» o con la

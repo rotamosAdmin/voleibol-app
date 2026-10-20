@@ -4,7 +4,7 @@ import ModalResultadoPartidoLiga from '@/components/ligas/ModalResultadoPartidoL
 import type { PartidoLigaVista } from '@/lib/ligas/resultadosLigaDb'
 
 // Feature #876: flujo guiado del partido del árbitro (detalle → set en curso →
-// resumen) del mockup public/Mocks/league/Referee_Match_Detail_Mobile.png. Las
+// resumen) del mockup docs/mockups/league/Referee_Match_Detail_Mobile.png. Las
 // Server Actions y el router se simulan.
 
 const acciones = {

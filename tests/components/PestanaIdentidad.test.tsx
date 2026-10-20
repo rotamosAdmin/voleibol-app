@@ -3,7 +3,7 @@ import { render, screen, fireEvent, waitFor, within } from '@testing-library/rea
 import PestanaIdentidad from '@/app/admin/ajustes/identidad/PestanaIdentidad'
 import type { IdentidadClub } from '@/lib/club'
 
-// Feature #672 (mockup public/Mocks/adjustments/Identidad_Desktop.png):
+// Feature #672 (mockup docs/mockups/adjustments/Identidad_Desktop.png):
 // pestaña Identidad — datos en solo lectura, "Editar" en un Modal, imágenes
 // y "Guardar cambios" / "Descartar cambios" con aviso de cambios pendientes.
 

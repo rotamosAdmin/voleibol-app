@@ -30,7 +30,7 @@ const SINCRONIZAR_TODO = 'todo'
 
 /**
  * Columna «Competiciones de la temporada» (feature #754, mockup
- * `public/Mocks/seasons/Temporadas_Desktop.png`): cabecera de tarjeta como
+ * `docs/mockups/seasons/Temporadas_Desktop.png`): cabecera de tarjeta como
  * `BloqueEquiposTemporada` con «Gestionar competiciones», franja de cuatro
  * `KpiCard` compactas con los estados reales de `estado_sync` («Con
  * errores» en `danger` y enlazada al listado filtrado si hay alguna) y

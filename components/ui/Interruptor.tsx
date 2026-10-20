@@ -10,7 +10,7 @@ type InterruptorProps = {
 
 /**
  * Interruptor on/off (feature #812, mockup
- * `public/Mocks/ads/Ajustes_Patrocinadores_Desktop.png`: «Activo» de cada
+ * `docs/mockups/ads/Ajustes_Patrocinadores_Desktop.png`: «Activo» de cada
  * patrocinador). Pista verde institucional encendido, `line` apagado;
  * actúa al momento, sin "Guardar". `role="switch"` con `aria-checked`.
  */

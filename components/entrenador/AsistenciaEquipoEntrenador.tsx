@@ -42,7 +42,7 @@ function tipoDe(tipo: string): string {
 
 /**
  * Bloque "Asistencia del equipo" del nuevo dashboard de Entrenador (issue
- * #530, mockups public/components/asistencia.png y detalleAsistencia.png).
+ * #530, mockups docs/mockups/components/asistencia.png y detalleAsistencia.png).
  * Entrega aislada, igual que `MisEquiposEntrenador`: la monta la issue #525,
  * que guarda el filtro de equipo compartido.
  *

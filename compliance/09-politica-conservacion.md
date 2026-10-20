@@ -5,7 +5,7 @@
 > correspondiente. Es la referencia para la auditoría (#584) y para la
 > baja, supresión y purga (#585), que la app aplica con
 > `purgar_datos_vencidos()` (ver docs/DATABASE.md). La purga se dispara
-> desde un cron externo; hasta el despliegue, solo a mano (docs/TODO.md).
+> desde un cron externo; hasta el despliegue, solo a mano (despliegue: #571).
 > Los registros técnicos de Vercel y el futuro módulo de cuotas (A7) quedan
 > fuera: los fija el proveedor y el módulo, respectivamente.
 

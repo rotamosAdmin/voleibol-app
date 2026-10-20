@@ -12,6 +12,6 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 El bloque de arriba es contenido autogenerado por Next.js (reglas del
 framework, no del proyecto). Para el dominio real de esta aplicación
-(gestión de material del Club de Voleibol Collado Villalba), ver
-[CLAUDE.md](CLAUDE.md), [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) y
-[docs/DATABASE.md](docs/DATABASE.md).
+(Rotamos, gestión de clubes de voleibol: entrenamientos, partidos,
+material, personas y ligas), ver [CLAUDE.md](CLAUDE.md) y el mapa de la
+documentación en [docs/README.md](docs/README.md).

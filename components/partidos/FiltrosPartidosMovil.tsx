@@ -29,7 +29,7 @@ type FiltrosPartidosMovilProps = {
 
 /**
  * Filtros del módulo Partidos en móvil (feature #741, mockups
- * `public/Mocks/matches/FiltroPartidos_Collapsed_Mobile.png` y
+ * `docs/mockups/matches/FiltroPartidos_Collapsed_Mobile.png` y
  * `FiltroPartidos_Expanded_Mobile.png`): barra plegada "Filtros (n)" que
  * abre los mismos filtros que la `FilterBar` de escritorio en un `Modal`
  * anclado arriba. Lo que se cambia en el panel es provisional hasta

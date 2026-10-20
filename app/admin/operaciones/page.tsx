@@ -49,7 +49,7 @@ type FilaOperacion = {
  * inserta ya directamente aquí desde `crearTarea()`; tipo 'solicitud' (issue
  * #335) desde `crearSolicitud()`; tipo 'alerta' (issue #336) se genera aquí
  * mismo, bajo demanda, justo antes de leer — sin `schedule` (cron) hasta
- * desplegar a Vercel (docs/TODO.md), cargar la bandeja es el único momento
+ * desplegar a Vercel (#571), cargar la bandeja es el único momento
  * viable hoy para recalcularla.
  */
 export default async function PaginaOperaciones({ searchParams }: { searchParams: Promise<{ tipo?: string }> }) {

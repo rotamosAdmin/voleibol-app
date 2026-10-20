@@ -30,7 +30,7 @@ const CLASE_COLUMNAS: Record<Disposicion['columnas'], string> = {
 
 /**
  * «Patrocinadores» de la cabecera (feature #814, mockups
- * `public/Mocks/ads/Ajustes_Patrocinadores_Desktop.png` — botón, a la
+ * `docs/mockups/ads/Ajustes_Patrocinadores_Desktop.png` — botón, a la
  * izquierda del usuario — y `Patrocinadores_Vista_Mobile.png` — botón en
  * móvil y modal): `Handshake` con el rótulo debajo (en móvil, solo el
  * icono); abre una modal con los

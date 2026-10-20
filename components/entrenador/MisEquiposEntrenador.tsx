@@ -33,7 +33,7 @@ function etiquetaJugadoras(n: number): string {
 
 /**
  * Bloque "Mis equipos" del nuevo dashboard de Entrenador (issue #529,
- * mockup public/components/misEquiposEntrenador.png). Entrega aislada, igual
+ * mockup docs/mockups/components/misEquiposEntrenador.png). Entrega aislada, igual
  * que `BloqueHoyEntrenador`/`MensajeEntrenadorEditable`/
  * `BloqueOperacionesAvisos`: la monta la issue #525, que es quien guarda el
  * filtro de equipo compartido con Asistencia (#530) y Clasificación (#531) —

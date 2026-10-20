@@ -25,7 +25,7 @@ async function enviarImportacion(modo: 'previsualizar' | 'aplicar', configuracio
 
 /**
  * Configuración portable de Ajustes › Identidad (mockup
- * `public/Mocks/adjustments/Identidad_Desktop.png`, franja sobre "Guardar
+ * `docs/mockups/adjustments/Identidad_Desktop.png`, franja sobre "Guardar
  * cambios"). "Exportar configuración" (feature #677) descarga el JSON de
  * lib/configuracionPortable.ts con los valores guardados de Identidad,
  * Apariencia y General: si hay cambios pendientes, se avisa de que no van

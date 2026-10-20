@@ -47,7 +47,7 @@ type SearchParams = { intervalo?: string; inicio?: string; equipo?: string; jorn
  * director técnico (`gestionarDeportivo`).
  *
  * Feature #704: misma vista que la del entrenador (mockup
- * `public/Mocks/matches/Partidos_Entrenador_Desktop.png`) con todos los
+ * `docs/mockups/matches/Partidos_Entrenador_Desktop.png`) con todos los
  * equipos, más las pestañas Partidos / Clasificación (`./clasificacion`).
  *
  * Feature #755: aquí se crean («+ Nuevo partido»), editan y cambian de

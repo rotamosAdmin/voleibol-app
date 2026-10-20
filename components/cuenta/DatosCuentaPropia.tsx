@@ -19,7 +19,7 @@ type DatosCuentaPropiaProps = {
 /**
  * Datos editables de la cuenta propia (nombre y apellidos, correo con
  * cambio verificado) y, al lado, sus métodos de acceso reales, solo
- * informativos — mockup `public/Mocks/adjustments/Administrador_Desktop.png`.
+ * informativos — mockup `docs/mockups/adjustments/Administrador_Desktop.png`.
  * Compartido por Ajustes › Administrador (feature #675) y "Mi cuenta"
  * (feature #723).
  */

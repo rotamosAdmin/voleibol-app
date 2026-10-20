@@ -51,7 +51,7 @@ const TARJETAS: { tipo: TipoOperacion; titulo: string; subtitulo: string; icono:
 
 /**
  * Bloque "Operaciones / Avisos" del nuevo dashboard de Entrenador (issue
- * #528, mockup public/components/operacionesAvisos.png) — accesos rápidos a
+ * #528, mockup docs/mockups/components/operacionesAvisos.png) — accesos rápidos a
  * cada tipo de operación, sin conteos ni listado propio. "Ver todas" lleva a
  * la pantalla de Operaciones y cada tarjeta a su pestaña (`?tipo=`, ya
  * soportado por `OperacionesExplorer`). Entrega aislada, igual que

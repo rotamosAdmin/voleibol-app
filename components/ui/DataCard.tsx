@@ -52,7 +52,7 @@ type DataCardProps = {
 /**
  * Tarjeta de resumen de persona — componente contractual, ver
  * docs/DESIGN.md §20.15, mockup
- * `public/Mocks/users/components/F055_DataCard.png` (issue #283, épica #24
+ * `docs/mockups/users/components/F055_DataCard.png` (issue #283, épica #24
  * F-005.5). Tres variantes: completa, compacta, pequena — mismos datos,
  * nunca reinterpretadas entre sí. El avatar muestra solo las iniciales: la
  * foto de persona se retiró por minimización de datos (techdebt #574).

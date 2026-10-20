@@ -12,7 +12,7 @@ export type AsistenciaJugadora = {
 /**
  * Lista de jugadoras de un evento con su respuesta de asistencia — detalle
  * del bloque "Asistencia del equipo" (issue #530, mockup
- * public/components/detalleAsistencia.png), cargado bajo demanda al
+ * docs/mockups/components/detalleAsistencia.png), cargado bajo demanda al
  * desplegar cada sesión.
  *
  * `asistencias_evento` tiene RLS deny-all (issue #431): la única barrera real

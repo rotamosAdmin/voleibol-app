@@ -17,8 +17,7 @@ import {
 // habitual de un horario planificado, si la sesión de HOY ya está
 // reasignada manualmente a un tercero, el admin debe decidir ANTES de que
 // se guarde nada (una versión anterior guardaba primero y preguntaba
-// después, dejando "Cancelar" sin poder deshacer ese guardado — ver
-// docs/TODO.md). Estos tests fijan ese contrato con el hook real
+// después, dejando "Cancelar" sin poder deshacer ese guardado). Estos tests fijan ese contrato con el hook real
 // (`useDecisionCambioEntrenador`) y el modal real.
 //
 // Migrado a Server Action en la techdebt #118: ya no queda ninguna llamada

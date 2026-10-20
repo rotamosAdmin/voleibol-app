@@ -31,7 +31,7 @@ const PESTANAS = [
 
 /**
  * Modal de detalle de "Clasificación" — componente contractual, ver mockup
- * `public/components/detalleClasificacion.png` (issue #442, épica #430).
+ * `docs/mockups/components/detalleClasificacion.png` (issue #442, épica #430).
  * Reutiliza `Modal` (issue #203) sin su `titulo` estándar, mismo criterio
  * que `DetalleMiEquipoModal`.
  *

@@ -24,7 +24,7 @@ type InfoBlockProps = {
 /**
  * Bloque de información reutilizable dentro de una ficha — componente
  * contractual, ver docs/DESIGN.md §10 "InfoBlock", mockup
- * `public/Mocks/users/components/F055_InfoBlock.png` (issue #284, épica #24
+ * `docs/mockups/users/components/F055_InfoBlock.png` (issue #284, épica #24
  * F-005.5). Contenedor genérico: no conoce el dominio (persona, equipo,
  * entrenamiento...), el contenido lo compone quien llama vía `children`.
  */

@@ -48,7 +48,7 @@ function desfaseZonaClub(referencia: Date = new Date()): string {
  * Zona del club como se muestra en Ajustes › General (feature #674):
  * "Europe/Madrid (GMT+02:00)", con el desfase del momento (cambia con el
  * horario de verano). Solo lectura: la zona es fija hasta que sea
- * configurable (ver docs/TODO.md).
+ * configurable (issue #720).
  */
 export function etiquetaZonaClub(referencia: Date = new Date()): string {
   return `${ZONA_CLUB} (GMT${desfaseZonaClub(referencia)})`
