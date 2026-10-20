@@ -1,14 +1,34 @@
 import { headers } from 'next/headers'
 
 /**
- * Origen (protocolo + host) de la petición actual, para construir URLs
- * absolutas (p. ej. `redirectTo` de `resetPasswordForEmail`) desde un Server
- * Action — no hay `window.location.origin` en el servidor. Solo utilizable
- * dentro de una Server Action o Route Handler (usa `headers()` de
- * `next/headers`).
+ * Origen (protocolo + host) de la app, para construir URLs absolutas desde
+ * un Server Action o Route Handler: los enlaces de los emails (recuperación,
+ * invitación, cambio de email, privacidad) y el `redirect_uri` de Google.
+ *
+ * Sale de `APP_URL` (techdebt #891), nunca de la petición: con la cabecera
+ * `Host`, una petición por otro dominio (una *preview*, un alias o un `Host`
+ * manipulado) mandaría el enlace de restablecimiento a ese dominio. Sin
+ * `APP_URL`, solo en desarrollo y en los tests se usa `Host`; en Producción
+ * falla — mejor un error visible que un enlace a otro dominio.
  */
 export async function origenActual(): Promise<string> {
-  const cabeceras = await headers()
+  return resolverOrigen(await headers(), process.env)
+}
+
+export function resolverOrigen(cabeceras: Headers, env: Record<string, string | undefined>): string {
+  const appUrl = env.APP_URL?.trim()
+  if (appUrl) {
+    let url: URL
+    try {
+      url = new URL(appUrl)
+    } catch {
+      throw new Error(`APP_URL no es una URL válida: «${appUrl}».`)
+    }
+    return url.origin
+  }
+  if (env.NODE_ENV === 'production') {
+    throw new Error('Falta APP_URL: sin ella no se construyen enlaces absolutos (docs/ARCHITECTURE.md, «Variables de entorno»).')
+  }
   const host = cabeceras.get('host') ?? 'localhost:3000'
   const proto = cabeceras.get('x-forwarded-proto') ?? (host.startsWith('localhost') ? 'http' : 'https')
   return `${proto}://${host}`

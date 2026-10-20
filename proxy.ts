@@ -4,6 +4,7 @@ import { NOMBRE_COOKIE_SESION, buscarSesionPorToken } from '@/lib/auth/sesion'
 import { hashToken } from '@/lib/auth/tokenHash'
 import { rutaExiste } from '@/lib/rutaExiste'
 import { consultarAcusePendiente } from '@/lib/acuseTextosLegales'
+import { NOMBRE_CABECERA_CSP, generarNonce, politicaSeguridadContenido } from '@/lib/cabecerasSeguridad'
 
 // Nota: no hace falta declarar runtime Node.js aquí — un fichero llamado
 // proxy.ts (a diferencia del middleware.ts anterior) siempre corre en
@@ -39,6 +40,8 @@ const RUTAS_PUBLICAS = [
   // de una edición, solo lectura y sin datos personales, para webs de otros
   // clubes sin cuenta en la app.
   '/api/ligas/',
+  // Lo piden los buscadores, sin sesión (app/robots.ts, techdebt #891).
+  '/robots.txt',
 ]
 
 const RUTA_CAMBIO_CONTRASENA_INICIAL = '/cambiar-contrasena-inicial'
@@ -46,6 +49,21 @@ const RUTA_ACUSE_PRIVACIDAD = '/acuse-privacidad'
 
 function borrarCookieSesion(response: NextResponse) {
   response.cookies.set(NOMBRE_COOKIE_SESION, '', { path: '/', maxAge: 0 })
+}
+
+// Deja pasar la petición con la CSP de un nonce nuevo (techdebt #891): en la
+// respuesta, para el navegador, y en la petición, de donde Next lo lee para
+// ponérselo a sus scripts al renderizar. Las redirecciones no la necesitan.
+function continuarConCsp(request: NextRequest) {
+  const csp = politicaSeguridadContenido(generarNonce(), {
+    desarrollo: process.env.NODE_ENV === 'development',
+    supabaseUrl: process.env.NEXT_PUBLIC_SUPABASE_URL,
+  })
+  const cabecerasPeticion = new Headers(request.headers)
+  cabecerasPeticion.set(NOMBRE_CABECERA_CSP, csp)
+  const response = NextResponse.next({ request: { headers: cabecerasPeticion } })
+  response.headers.set(NOMBRE_CABECERA_CSP, csp)
+  return response
 }
 
 export async function proxy(request: NextRequest) {
@@ -108,7 +126,7 @@ export async function proxy(request: NextRequest) {
   // engañoso que oculta el enlace roto.
   if (!usuarioId && !esRutaPublica) {
     if (!rutaExiste(request.nextUrl.pathname)) {
-      return NextResponse.next({ request })
+      return continuarConCsp(request)
     }
     return NextResponse.redirect(new URL('/login', request.url))
   }
@@ -121,7 +139,7 @@ export async function proxy(request: NextRequest) {
     return NextResponse.redirect(new URL('/', request.url))
   }
 
-  return NextResponse.next({ request })
+  return continuarConCsp(request)
 }
 
 export const config = {

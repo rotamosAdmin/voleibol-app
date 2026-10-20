@@ -4,9 +4,13 @@ Procedimiento completo y repetible para dar de alta un club nuevo **en
 local** (feature #787, análisis #777), y rutina para mantener todos los
 clubes al día. Cada club es un proyecto Supabase propio: la app es monoclub.
 
-Fuera de alcance: el despliegue (Vercel, crons, `APP_URL` y credenciales de
-Google por club) queda para la tarea "Desplegar la aplicación en
-producción" (issue #571).
+Fuera de alcance: el despliegue (Vercel, crons y credenciales de Google por
+club) queda para la tarea "Desplegar la aplicación en producción" (issue
+#571). Al desplegar, `APP_URL` es obligatoria (el origen público del club,
+p. ej. `https://app.mi-club.es`): sin ella la app no arranca, porque con
+ella se construyen los enlaces de los emails y el acceso con Google (ver
+`.env.club.example` y `docs/ARCHITECTURE.md` §«Cabeceras de seguridad»).
+Es la misma URL que los workflows de cron leen como `vars.APP_URL`.
 
 Los detalles técnicos de cada comando están en `docs/CI.md`
 §"Sincronización con cada club"; esta guía dice qué hacer y en qué orden.

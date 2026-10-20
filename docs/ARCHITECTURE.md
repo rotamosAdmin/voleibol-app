@@ -30,7 +30,7 @@ de cabecera; los componentes, en `docs/COMPONENTES.md`.
 
 | Carpeta | Contenido |
 |---|---|
-| `proxy.ts` | Guarda de cada petición: sesión, rutas públicas, cuenta desactivada, cambio de contraseña inicial y acuse de privacidad (ver «Proxy»). |
+| `proxy.ts` | Guarda de cada petición: sesión, rutas públicas, cuenta desactivada, cambio de contraseña inicial y acuse de privacidad (ver «Proxy»); pone la CSP con nonce (ver «Cabeceras de seguridad»). |
 | `app/` | Rutas del App Router por área: `admin/`, `entrenador/`, `deportista/`, `familia/`, `arbitro/`, más las de acceso (`login`, `recuperar-contrasena`, `restablecer-contrasena`, `aceptar-invitacion`, `cambiar-contrasena-inicial`, `confirmar-email`, `acuse-privacidad`, `privacidad`, `sin-acceso`). Cada módulo agrupa su `page.tsx` (componente de servidor), sus componentes de pantalla y su `actions.ts` (Server Actions). `app/api/` tiene los Route Handlers (ver «APIs»); `app/[club]/` y los `*.publica.tsx`, la web pública estática; `app/design-system/` es una página de muestra solo para desarrollo (`notFound()` en producción). |
 | `components/ui/` | Componentes genéricos del sistema de diseño. |
 | `components/<dominio>/` | Componentes de un dominio usados desde varias áreas: `resumen`, `entrenador`, `deportista`, `partidos`, `ligas`, `pabellones`, `patrocinadores`, `cuenta`, `competiciones`, `cuadrante`, `webPublica`. |
@@ -509,7 +509,7 @@ la Server Action (`lib/notificarIncidencia.ts`, sin bloquear —
 | Sesión | `app/entrenador/sesion/[id]/actions.ts` | `actualizarBalonesRecibidos`, `actualizarBalonesPerdidos`, `reasignarSesion`, `guardarNotaHorario`, `cancelarEntrenamientoSesion`, `deshacerCancelacionSesion`, `finalizarSesion` | `PantallaSesion` |
 | Partido (entrenador) | `app/entrenador/partido/[id]/actions.ts` | `actualizarBalonesEntregados`, `actualizarDevolucionBalones` (issue #347, vía `lib/db/`, mismo criterio de comprobación explícita en código que `sesion/[id]/actions.ts`, techdebt #171 — replican la policy "Entrenador actualiza su partido o admin todos"; solo si `es_local = true`) | `PantallaPartido` (`app/entrenador/partido/[id]`) |
 | Puntual | `app/entrenador/puntual/actions.ts` | `cargarDatosEntrenamientoPuntual`, `comprobarConflictoHorarioPuntual`, `crearEntrenamientoPuntual` | `app/entrenador/puntual/page.tsx` |
-| Utilidad | `lib/origenPeticion.ts` | `origenActual()` | construye el enlace de recuperación (`lib/auth/recuperacion.ts`) a partir de `headers()`, usado por `solicitarRecuperacion()` y `enviarEnlaceRestablecerContrasenaPersona()` |
+| Utilidad | `lib/origenPeticion.ts` | `origenActual()` | origen de los enlaces absolutos: recuperación (`lib/auth/recuperacion.ts`), invitación y privacidad (`lib/auth/invitacion.ts`), cambio de email (`lib/auth/cambioEmail.ts`) y `redirect_uri` de Google (`app/api/auth/google/*`). Sale de `APP_URL`; sin ella, en Producción falla y fuera de ella usa `Host` (ver «Cabeceras de seguridad») |
 
 Con esto, los 26 Client Components identificados en el alcance de la #118
 usan ya Server Actions. Quedaban dos excepciones documentadas, acotadas a una
@@ -611,6 +611,53 @@ pública se salta además el bloqueo de `debe_cambiar_contrasena`, que es
 lo que necesita la pantalla de acuse de la #578 para enlazarla). El
 acuse (#578) no es pública: bloquea como `debe_cambiar_contrasena`, con su
 propia excepción `RUTA_ACUSE_PRIVACIDAD`.
+
+## Cabeceras de seguridad (techdebt #891)
+
+`lib/cabecerasSeguridad.ts` define todas; se aplican en dos sitios:
+
+- **Fijas**, en `headers()` de `next.config.ts` (todas las rutas, también
+  `_next/static`): `Strict-Transport-Security` (2 años,
+  `includeSubDomains`), `X-Content-Type-Options: nosniff`,
+  `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin`
+  y `Permissions-Policy` sin cámara, micrófono, geolocalización, pago ni USB
+  (la foto de incidencias y del cierre de pabellón es un
+  `<input type="file" capture>`, que no depende de esa política). Las rutas
+  con token en la URL (`RUTAS_CON_TOKEN`: `/restablecer-contrasena`,
+  `/aceptar-invitacion`, `/confirmar-email`) llevan `Referrer-Policy:
+  no-referrer`, en una regla posterior que pisa a la general.
+  `poweredByHeader: false` quita `X-Powered-By`.
+- **CSP**, en `proxy.ts` (`continuarConCsp()`): un nonce nuevo por petición
+  (`generarNonce()`) en la cabecera de la respuesta y en la de la petición,
+  de donde Next lo lee al renderizar para ponérselo a sus scripts. Solo
+  funciona porque todas las páginas son dinámicas (`force-dynamic` en
+  `app/layout.tsx`). `politicaSeguridadContenido()`: scripts solo con nonce
+  y `'strict-dynamic'` (más `'unsafe-eval'` en `next dev`); estilos con
+  `'unsafe-inline'` (la paleta del club y los `style={{…}}` no pueden llevar
+  nonce); imágenes de la propia app, `blob:`, `data:` y el origen de
+  `NEXT_PUBLIC_SUPABASE_URL` (Storage; `/api/escudos/*` redirige ahí);
+  `connect-src`, `font-src`, `form-action` y `base-uri` solo `'self'`;
+  `object-src 'none'`; `frame-ancestors 'none'`. Las redirecciones del proxy
+  no la llevan.
+
+**Modo informe:** con `CSP_SOLO_INFORME = true` la CSP va como
+`Content-Security-Policy-Report-Only` (el navegador avisa en la consola,
+sin bloquear) y sin `upgrade-insecure-requests`, que en ese modo se ignora.
+Se pasa a `false` cuando una *preview* del despliegue (#571) se recorre sin
+avisos en la consola. Mientras tanto, `X-Frame-Options: DENY` es lo que
+impide incrustar la app.
+
+**`APP_URL`:** `origenActual()` (`lib/origenPeticion.ts`) construye los
+enlaces de los emails y el `redirect_uri` de Google con el origen de
+`APP_URL`, nunca con la cabecera `Host` de la petición (una *preview*, un
+alias o un `Host` manipulado mandarían el enlace de restablecimiento a otro
+dominio). Es obligatoria en Producción (`validarEntorno()`); si aun así
+falta, `origenActual()` lanza un error en vez de construir el enlace. En
+desarrollo y en los tests, sin ella, usa `Host` y `x-forwarded-proto`.
+
+**Indexación:** `app/robots.ts` sirve `/robots.txt` con `Disallow: /`
+(pública en `RUTAS_PUBLICAS` del proxy). La web pública de partidos es otro
+despliegue y lleva su propio `noindex` (`app/layout.publica.tsx`).
 
 ## Autenticación
 
@@ -1052,6 +1099,7 @@ Desde la feature #785 cada club tiene las suyas en `.env.local.<club>`
 - `RFEVB_API_BASE_URL` (issue #505 — URL base de la API de rfevb.fontventa.com que consume `RFEVBAdapter`, `lib/competiciones/proveedores/RFEVBAdapter.ts`; API sin autenticación, mismo criterio que `FMVB_API_BASE_URL`). También la usa `obtenerEscudoRFEVB()` del mismo fichero.
 - `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` (issue #502 — acceso con Google; opcionales: sin ellas el botón no funciona. Las de desarrollo solo cubren `localhost`)
 - `CRON_SECRET` (secreto compartido de las rutas `/api/*` que lanzan los crons de GitHub Actions; en Producción, variable del hosting y secret del repositorio)
+- `APP_URL` (techdebt #891 — origen público de la app, p. ej. `https://app.club.es`: lo usa `origenActual()` para los enlaces de los emails y el `redirect_uri` de Google. Obligatoria en Producción; en una *preview*, la URL de esa preview. Es la misma que los workflows de cron esperan como `vars.APP_URL`. En local no hace falta)
 - `WEB_PUBLICA_SLUG` / `WEB_PUBLICA_DATABASE_URL` (feature #793 — por club en `.env.local.<club>`, solo si publica su web; las lee `npm run web-publica:clubes`)
 - `VERCEL_ENV` (la fija Vercel; el bloque «Versión de la aplicación» de Ajustes muestra el entorno). `APP_VERSION` y `APP_FECHA_COMPILACION` no se configuran: las fija `next.config.ts` al compilar
 - `WEB_PUBLICA` / `NEXT_PUBLIC_WEB_PUBLICA` (internas de la compilación de la web pública, `npm run build:web-publica`; no van en `.env`)
@@ -1072,7 +1120,7 @@ Validación al arrancar (techdebt #902): `instrumentation.ts` llama a
 con `NODE_ENV=production` y fuera de `WEB_PUBLICA=1`. Si falta alguna
 obligatoria (`DATABASE_URL_APP`, `NEXT_PUBLIC_SUPABASE_URL`,
 `SUPABASE_SERVICE_ROLE_KEY`, `SMTP_HOST`/`PORT`/`USER`/`PASSWORD`/`FROM`,
-`CRON_SECRET`) el arranque falla nombrándolas todas; si faltan las de Google
+`CRON_SECRET`, `APP_URL`) el arranque falla nombrándolas todas; si faltan las de Google
 (opcionales) solo avisa. Una variable vacía o en blanco cuenta como ausente.
 `DATABASE_URL` no entra: solo la usan migraciones y tests.
 

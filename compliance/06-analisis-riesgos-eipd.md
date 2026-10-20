@@ -87,6 +87,11 @@ residual es el que queda **cuando se cierre** la medida prevista.
 - Base de datos en la UE (Supabase `eu-west-1`) y funciones de la app
   también en la UE (Vercel `dub1`, `vercel.json`).
 - HTTPS en todas las conexiones.
+- Cabeceras de seguridad en todas las respuestas (#891): HSTS, la app no se
+  puede incrustar en otra web, sin Referer en los enlaces con token y
+  política de contenido (CSP) con nonce, en modo informe hasta validarla en
+  el despliegue. Los enlaces de los emails salen siempre de la URL
+  configurada del club (`APP_URL`), nunca del dominio de la petición.
 - Contraseñas con hash irreversible.
 - Sesiones propias con token aleatorio, del que solo se guarda el hash
   (`sesiones_autenticacion`):

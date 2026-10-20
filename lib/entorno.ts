@@ -15,6 +15,9 @@ export const VARIABLES_OBLIGATORIAS = [
   'SMTP_PASSWORD',
   'SMTP_FROM',
   'CRON_SECRET',
+  // Origen de los enlaces de los emails y del login con Google
+  // (`origenActual()`, lib/origenPeticion.ts).
+  'APP_URL',
 ] as const
 
 /** Funcionalidad opcional: si faltan, el arranque sigue y se avisa. */
