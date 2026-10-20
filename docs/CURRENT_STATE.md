@@ -1222,14 +1222,17 @@ duración usada para posicionar la tarjeta es una estimación fija
   #371, cualquier ruta no pública redirigía siempre a `/login` sin
   comprobar nada, así que un visitante anónimo con un enlace roto nunca
   veía esta pantalla.
-- Cada visita registra una alerta en Operaciones (`operaciones`,
+- Cada visita con sesión registra una alerta en Operaciones (`operaciones`,
   `tipo = 'alerta'`, `area_responsable = 'Administración'`,
-  `registrarPaginaHuerfana()` en `lib/operaciones/`) con la ruta visitada y,
-  si había sesión, quién la visitó — mismo tipo de fila que
-  `detectarAlertasEntrenamientoInsuficiente()` (ver "Operaciones" más abajo),
-  pero disparada al vuelo desde un componente cliente
-  (`app/PaginaNoEncontrada.tsx`, necesita `usePathname()`) en vez de por
-  barrido bajo demanda, y sin deduplicar: cada visita crea su propia fila.
+  `registrarPaginaHuerfana()` en `lib/operaciones/`) con la ruta visitada
+  (solo el pathname, como mucho 300 caracteres) y quién la visitó — mismo
+  tipo de fila que `detectarAlertasEntrenamientoInsuficiente()` (ver
+  "Operaciones" más abajo), pero disparada al vuelo desde un componente
+  cliente (`app/PaginaNoEncontrada.tsx`, necesita `usePathname()`) en vez de
+  por barrido bajo demanda. Como es una Server Action (un endpoint público),
+  está acotada (bugfix #888): sin sesión no registra nada, hay una sola
+  alerta abierta por ruta (resuelta, puede volver a saltar) y como mucho 5
+  alertas «Página no encontrada» abiertas a la vez.
 
 ## Equipos
 
@@ -2530,10 +2533,9 @@ alertas"`, migración 1789983936135) exige `creador_id IS NULL` en vez de
 comprobar un rol (`docs/DATABASE.md`).
 
 Desde la issue #310, `registrarPaginaHuerfana()` (`lib/operaciones/`) es una
-segunda fuente de `tipo = 'alerta'`: se dispara al vuelo al visitar una ruta
-inexistente (ver "Página 404" más arriba), no por barrido bajo demanda, y sin
-deduplicar — cada visita crea su propia fila, a diferencia de
-`detectarAlertasEntrenamientoInsuficiente()`.
+segunda fuente de `tipo = 'alerta'`: se dispara al vuelo al visitar con
+sesión una ruta inexistente (ver "Página 404" más arriba), no por barrido
+bajo demanda — una alerta abierta por ruta y como mucho 5 abiertas a la vez.
 
 Dentro de la pestaña Alerta, un enlace "Criterios de alerta" (icono `Info`,
 `app/admin/operaciones/OperacionesExplorer.tsx`) abre un `Modal` con el
