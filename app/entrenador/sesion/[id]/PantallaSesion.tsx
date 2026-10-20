@@ -114,7 +114,7 @@ export default function PantallaSesion({
     setBalonesRecibidos(nuevo)
     const marcarEnCurso = estado === 'pendiente'
 
-    actualizarBalonesRecibidos(sesion.id, nuevo, marcarEnCurso).then((resultado) => {
+    actualizarBalonesRecibidos(sesion.id, nuevo, marcarEnCurso, sesion.sesion_pareja_id).then((resultado) => {
       if (!resultado.ok) {
         setError(resultado.error)
         return

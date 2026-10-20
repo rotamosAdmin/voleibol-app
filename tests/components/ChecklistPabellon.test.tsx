@@ -141,7 +141,10 @@ describe('Ver cierres (feature #450)', () => {
     await usuario.click(screen.getByRole('button', { name: /ver cierres/i }))
 
     expect(await screen.findByText(/Completada por Ana Principal · 18\/10\/2026, 22:41/)).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: /Foto · 18\/10\/2026, 22:40/ })).toHaveAttribute('href', 'https://f/1')
+    // La foto se abre en una modal pequeña, no en otra pestaña.
+    await userEvent.click(screen.getByRole('button', { name: /Foto · 18\/10\/2026, 22:40/ }))
+    expect(screen.queryByRole('link', { name: /Foto/ })).not.toBeInTheDocument()
+    expect(screen.getByRole('img', { name: /Foto de «Puerta cerrada»/ })).toHaveAttribute('src', 'https://f/1')
     expect(screen.getByText('Sin checklist')).toBeInTheDocument()
     expect(screen.getByText(/Cerrados por el sistema/)).toBeInTheDocument()
     expect(screen.getByText(/Alevín A · 20:00 · Luis Segundo/)).toBeInTheDocument()

@@ -4,6 +4,7 @@ import type { PoolClient } from 'pg'
 import { conTransaccion } from '@/lib/db/conTransaccion'
 import { errorTemporadaCerrada } from '@/lib/db/comprobarTemporadaAbierta'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
+import { avisarIncidenciasBalones, sincronizarBalonesPartido } from '@/lib/pabellones/incidenciasBalones'
 import { conflictosPartidoDeEstaTransaccion, notificarConflictosPartido } from '@/lib/partidos/conflictosPartido'
 
 export type ResultadoPartido = { ok: true } | { ok: false; error: string }
@@ -80,6 +81,7 @@ export async function actualizarDevolucionBalones(
   if (!usuarioId) return { ok: false, error: 'No autenticado' }
 
   try {
+    let incidenciaId: string | null = null
     const resultado = await conTransaccion(async (client) => {
       const { autorizado, errorTemporada } = await puedeEditarBalonesPartido(client, partidoId, usuarioId)
       if (!autorizado) return { autorizado: false as const, errorTemporada }
@@ -101,10 +103,18 @@ export async function actualizarDevolucionBalones(
           where p.id = $3`,
         [todosDevueltos, todosDevueltos ? 0 : balonesNoDevueltos, partidoId]
       )
+      // Feature #267: la incidencia de balones se abre al cerrar el material
+      // (cerrarPartidoMaterial); si ya está cerrado, una corrección la actualiza.
+      const { rows: cierre } = await client.query<{ cerrado: boolean }>(
+        'select cierre_material_en is not null as cerrado from partidos where id = $1',
+        [partidoId]
+      )
+      if (cierre[0]?.cerrado) incidenciaId = await sincronizarBalonesPartido(client, partidoId)
       return { autorizado: true as const, errorTemporada: null }
     }, usuarioId)
 
     if (!resultado.autorizado) return { ok: false, error: resultado.errorTemporada ?? 'No tienes permiso sobre este partido' }
+    avisarIncidenciasBalones([incidenciaId])
     return { ok: true }
   } catch (error) {
     return { ok: false, error: 'No se ha podido guardar: ' + (error as Error).message }

@@ -63,6 +63,7 @@ function pabellon(o: Record<string, unknown> = {}) {
     descripcion: null,
     imagen_url: null,
     checklist: [],
+    incidenciasBalones: [],
     canchas: [cancha('c1', 'Cancha 1 - Principal', 8), cancha('c2', 'Cancha 2 - Auxiliar')],
     ...o,
   }
@@ -92,7 +93,7 @@ describe('PanelPabellon (edición)', () => {
     }
   })
 
-  it('es un panel lateral, con título, cierre y datos del pabellón', async () => {
+  it('es un modal centrado, con título, cierre y datos del pabellón', async () => {
     const { onCerrar } = montar({ pabellon: pabellon({ descripcion: 'Con 3 canchas' }) })
     const panel = screen.getByRole('dialog')
     expect(within(panel).getByRole('heading', { name: 'Editar pabellón' })).toBeInTheDocument()
@@ -420,5 +421,23 @@ describe('PanelPabellon (alta)', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Crear pabellón' }))
     expect(await screen.findByText('No se ha podido crear el pabellón: x')).toBeInTheDocument()
     expect(onCerrar).not.toHaveBeenCalled()
+  })
+})
+
+describe('PanelPabellon (feature #267)', () => {
+  it('el interruptor «Sede de partidos» va junto a «Importar de federación», en la misma fila', () => {
+    montar({ proveedores: [{ id: 'prov', code: 'fmvb', nombre: 'FMVB' }] })
+    const importar = screen.getByRole('button', { name: 'Importar de federación' })
+    const sede = screen.getByRole('switch', { name: 'Sede de partidos' })
+    expect(importar.parentElement).toBe(sede.parentElement)
+    // El interruptor va justo a la izquierda del botón.
+    expect(sede.compareDocumentPosition(importar) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
+  it('no es un panel lateral: sin scroll horizontal y con las acciones fijas abajo', () => {
+    montar()
+    const panel = screen.getByRole('dialog')
+    expect(panel).toHaveAttribute('aria-modal', 'true')
+    expect(within(panel).getByRole('button', { name: /Guardar cambios/ })).toBeInTheDocument()
   })
 })

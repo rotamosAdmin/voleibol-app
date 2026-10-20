@@ -49,6 +49,7 @@ function pabellon(id: string, nombre: string, o: Record<string, unknown> = {}) {
     descripcion: null,
     imagen_url: null,
     checklist: [],
+    incidenciasBalones: [],
     canchas: [cancha(`${id}-1`)],
     ...o,
   }
@@ -201,5 +202,32 @@ describe('PabellonesExplorer', () => {
     montar()
     await userEvent.type(screen.getByPlaceholderText(/Buscar por nombre/), 'zzzz')
     expect(screen.getByText('Sin resultados')).toBeInTheDocument()
+  })
+})
+
+describe('PabellonesExplorer (feature #267)', () => {
+  it('el triángulo de advertencia abre el pabellón con el aviso y las incidencias a la vista', async () => {
+    montar({
+      pabellones: [
+        pabellon('p1', 'Municipal', {
+          canchas: [cancha('p1-1', 8)],
+          incidenciasBalones: [{ id: 'i1', canchaId: 'p1-1', tipoBalon: 'v4000', faltantes: 2, descripcion: 'Faltan 2 balones V4000 al finalizar el entrenamiento.', fecha: '2026-10-20T10:00:00Z' }],
+        }),
+      ],
+      enlaceOperaciones: true,
+    })
+    await userEvent.click(screen.getByRole('button', { name: /Ver la incidencia de Municipal/ }))
+    const panel = screen.getByRole('dialog')
+    expect(within(panel).getByText('Este pabellón requiere atención')).toBeInTheDocument()
+    expect(within(panel).getByText('Incidencia abierta')).toBeInTheDocument()
+    expect(within(panel).getByText(/Faltan 2 balones V4000 al finalizar el entrenamiento/)).toBeInTheDocument()
+    expect(within(panel).getByRole('link', { name: 'Resolver en Operaciones' })).toHaveAttribute('href', '/admin/operaciones?tipo=incidencia')
+  })
+
+  it('pulsar la fila del pabellón abre su detalle, con los detalles del aviso plegados', async () => {
+    montar()
+    await userEvent.click(within(screen.getByRole('table')).getByText('Matarrubia'))
+    const panel = screen.getByRole('dialog')
+    expect(within(panel).getByRole('heading', { name: 'Editar pabellón' })).toBeInTheDocument()
   })
 })

@@ -123,7 +123,7 @@ describe('PantallaSesion', () => {
 
     expect(screen.getByText('6')).toBeInTheDocument()
     await waitFor(() => expect(screen.getByText('En curso')).toBeInTheDocument())
-    expect(actualizarBalonesRecibidos).toHaveBeenCalledWith('s1', 6, true)
+    expect(actualizarBalonesRecibidos).toHaveBeenCalledWith('s1', 6, true, null)
   })
 
   it('restar un balón perdido no baja de cero, pero igualmente guarda el valor', async () => {

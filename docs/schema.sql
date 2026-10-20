@@ -381,6 +381,27 @@ $$;
 ALTER FUNCTION "public"."auditoria_ocultar_valores"("p_valores" "jsonb") OWNER TO "postgres";
 
 
+CREATE OR REPLACE FUNCTION "public"."balones_debidos_sesion"("p_sesion_id" "uuid") RETURNS integer
+    LANGUAGE "sql" STABLE SECURITY DEFINER
+    SET "search_path" TO 'public'
+    AS $$
+  select greatest(0,
+      balones_disponibles_cancha(e.cancha_id, s.tipo_balon)
+      + coalesce(s.balones_perdidos, 0)
+      + coalesce((
+          select sum(i.balones_faltantes)
+          from incidencias i
+          where i.sesion_id = s.id and i.origen_balones = 'inicio' and i.estado = 'abierta'
+        ), 0))
+  from sesiones s
+  join eventos e on e.id = s.evento_id
+  where s.id = p_sesion_id and e.cancha_id is not null;
+$$;
+
+
+ALTER FUNCTION "public"."balones_debidos_sesion"("p_sesion_id" "uuid") OWNER TO "postgres";
+
+
 CREATE OR REPLACE FUNCTION "public"."balones_disponibles_cancha"("p_cancha_id" "uuid", "p_tipo_balon" "text" DEFAULT 'v4000'::"text") RETURNS integer
     LANGUAGE "sql" STABLE SECURITY DEFINER
     SET "search_path" TO 'public'
@@ -402,6 +423,18 @@ CREATE OR REPLACE FUNCTION "public"."balones_disponibles_cancha"("p_cancha_id" "
         from partidos p
         join eventos e on e.id = p.evento_id
         where e.cancha_id = p_cancha_id and p.tipo_balon = p_tipo_balon
+      ), 0)
+    - coalesce((
+        select sum(i.balones_faltantes)
+        from incidencias i
+        where i.cancha_id = p_cancha_id and i.tipo_balon = p_tipo_balon
+          and i.origen_balones = 'inicio' and i.estado = 'abierta'
+      ), 0)
+    + coalesce((
+        select sum(i.balones_faltantes)
+        from incidencias i
+        where i.cancha_id = p_cancha_id and i.tipo_balon = p_tipo_balon
+          and i.origen_balones in ('fin', 'partido') and i.estado = 'resuelta'
       ), 0)
   from canchas c
   where c.id = p_cancha_id;
@@ -1679,6 +1712,22 @@ $_$;
 ALTER FUNCTION "public"."generar_username_nominal"("p_nombre_pila" "text", "p_primer_apellido" "text", "p_segundo_apellido" "text", "p_usuario_id" "uuid") OWNER TO "postgres";
 
 
+CREATE OR REPLACE FUNCTION "public"."incidencias_balones_pabellones"() RETURNS TABLE("id" "uuid", "pabellon_id" "uuid", "cancha_id" "uuid", "tipo_balon" "text", "balones_faltantes" integer, "origen_balones" "text", "estado" "text", "descripcion" "text", "fecha_hora" timestamp with time zone)
+    LANGUAGE "sql" STABLE SECURITY DEFINER
+    SET "search_path" TO 'public'
+    AS $$
+  select i.id, i.pabellon_id, i.cancha_id, i.tipo_balon, i.balones_faltantes, i.origen_balones, i.estado,
+         i.descripcion, i.fecha_hora
+    from incidencias i
+   where i.origen_balones is not null
+     and app_current_user_id() is not null
+     and (i.estado = 'abierta' or i.origen_balones in ('fin', 'partido'));
+$$;
+
+
+ALTER FUNCTION "public"."incidencias_balones_pabellones"() OWNER TO "postgres";
+
+
 CREATE OR REPLACE FUNCTION "public"."lugar_partido_normalizado"("p_partido_id" "uuid") RETURNS "text"
     LANGUAGE "sql" STABLE SECURITY DEFINER
     SET "search_path" TO 'public'
@@ -2503,6 +2552,68 @@ $$;
 ALTER FUNCTION "public"."sincronizar_entrenador_sesion_planificada_hoy"("p_horario_id" "uuid", "p_deshacer_reasignacion" boolean) OWNER TO "postgres";
 
 
+CREATE OR REPLACE FUNCTION "public"."sincronizar_incidencia_balones"("p_sesion_id" "uuid", "p_partido_id" "uuid", "p_origen" "text", "p_cancha_id" "uuid", "p_pabellon_id" "uuid", "p_tipo_balon" "text", "p_faltantes" integer, "p_descripcion" "text") RETURNS "uuid"
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO 'public'
+    AS $$
+declare
+  v_actual record;
+  v_id uuid;
+begin
+  if app_current_user_id() is null or not puede_reportar_incidencia(p_sesion_id, p_partido_id) then
+    raise exception 'No tienes permiso para reportar esta incidencia';
+  end if;
+  if (p_sesion_id is null) = (p_partido_id is null) then
+    raise exception 'La incidencia de balones es de una sesión o de un partido';
+  end if;
+  if p_origen not in ('inicio', 'fin', 'partido') then
+    raise exception 'Origen de balones no válido';
+  end if;
+
+  select i.id, i.estado, i.balones_faltantes
+    into v_actual
+    from incidencias i
+   where i.origen_balones = p_origen
+     and ((p_sesion_id is not null and i.sesion_id = p_sesion_id)
+       or (p_partido_id is not null and i.partido_id = p_partido_id));
+
+  if coalesce(p_faltantes, 0) <= 0 then
+    if found and v_actual.estado = 'abierta' then
+      delete from incidencias where id = v_actual.id;
+    end if;
+    return null;
+  end if;
+
+  if not found then
+    insert into incidencias (sesion_id, partido_id, pabellon_id, cancha_id, tipo, descripcion, reportado_por,
+                             tipo_balon, balones_faltantes, origen_balones)
+    values (p_sesion_id, p_partido_id, p_pabellon_id, p_cancha_id, 'material', p_descripcion, app_current_user_id(),
+            p_tipo_balon, p_faltantes, p_origen)
+    returning id into v_id;
+    return v_id;
+  end if;
+
+  if v_actual.balones_faltantes is distinct from p_faltantes then
+    update incidencias
+       set balones_faltantes = p_faltantes,
+           tipo_balon = p_tipo_balon,
+           cancha_id = p_cancha_id,
+           pabellon_id = p_pabellon_id,
+           descripcion = p_descripcion,
+           estado = 'abierta'
+     where id = v_actual.id;
+    -- `registrar_resolucion_incidencia()` solo copia la descripción a la
+    -- operación cuando cambia el estado.
+    update operaciones set descripcion = p_descripcion where id = v_actual.id;
+  end if;
+  return null;
+end;
+$$;
+
+
+ALTER FUNCTION "public"."sincronizar_incidencia_balones"("p_sesion_id" "uuid", "p_partido_id" "uuid", "p_origen" "text", "p_cancha_id" "uuid", "p_pabellon_id" "uuid", "p_tipo_balon" "text", "p_faltantes" integer, "p_descripcion" "text") OWNER TO "postgres";
+
+
 CREATE OR REPLACE FUNCTION "public"."suprimir_persona"("p_persona_id" "uuid", "p_con_copia" boolean DEFAULT true) RETURNS "void"
     LANGUAGE "plpgsql" SECURITY DEFINER
     SET "search_path" TO 'public'
@@ -3292,8 +3403,12 @@ CREATE TABLE IF NOT EXISTS "public"."incidencias" (
     "resuelta_en" timestamp with time zone,
     "resuelta_por" "uuid",
     "operacion_id" "uuid" NOT NULL,
+    "tipo_balon" "text",
+    "balones_faltantes" integer,
+    "origen_balones" "text",
     CONSTRAINT "incidencia_max_un_origen" CHECK ((NOT (("sesion_id" IS NOT NULL) AND ("partido_id" IS NOT NULL)))),
     CONSTRAINT "incidencia_tiene_ubicacion" CHECK ((("sesion_id" IS NOT NULL) OR ("partido_id" IS NOT NULL) OR ("pabellon_id" IS NOT NULL))),
+    CONSTRAINT "incidencias_balones_coherentes" CHECK (((("origen_balones" IS NULL) AND ("tipo_balon" IS NULL) AND ("balones_faltantes" IS NULL)) OR (("origen_balones" = ANY (ARRAY['inicio'::"text", 'fin'::"text", 'partido'::"text"])) AND ("tipo_balon" IS NOT NULL) AND ("balones_faltantes" > 0) AND ("cancha_id" IS NOT NULL) AND ("tipo" = 'material'::"text")))),
     CONSTRAINT "incidencias_estado_check" CHECK (("estado" = ANY (ARRAY['abierta'::"text", 'resuelta'::"text"])))
 );
 
@@ -4850,6 +4965,14 @@ CREATE INDEX "idx_temporadas_club_id" ON "public"."temporadas" USING "btree" ("c
 
 
 CREATE INDEX "idx_usuarios_persona_id" ON "public"."usuarios" USING "btree" ("persona_id");
+
+
+
+CREATE UNIQUE INDEX "incidencias_balones_partido_idx" ON "public"."incidencias" USING "btree" ("partido_id") WHERE (("origen_balones" IS NOT NULL) AND ("partido_id" IS NOT NULL));
+
+
+
+CREATE UNIQUE INDEX "incidencias_balones_sesion_origen_idx" ON "public"."incidencias" USING "btree" ("sesion_id", "origen_balones") WHERE (("origen_balones" IS NOT NULL) AND ("sesion_id" IS NOT NULL));
 
 
 
@@ -6722,6 +6845,12 @@ GRANT ALL ON FUNCTION "public"."auditoria_ocultar_valores"("p_valores" "jsonb") 
 
 
 
+REVOKE ALL ON FUNCTION "public"."balones_debidos_sesion"("p_sesion_id" "uuid") FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."balones_debidos_sesion"("p_sesion_id" "uuid") TO "service_role";
+GRANT ALL ON FUNCTION "public"."balones_debidos_sesion"("p_sesion_id" "uuid") TO "app_voleibol";
+
+
+
 REVOKE ALL ON FUNCTION "public"."balones_disponibles_cancha"("p_cancha_id" "uuid", "p_tipo_balon" "text") FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."balones_disponibles_cancha"("p_cancha_id" "uuid", "p_tipo_balon" "text") TO "service_role";
 GRANT ALL ON FUNCTION "public"."balones_disponibles_cancha"("p_cancha_id" "uuid", "p_tipo_balon" "text") TO "app_voleibol";
@@ -6884,6 +7013,12 @@ GRANT ALL ON FUNCTION "public"."generar_username_nominal"("p_nombre_pila" "text"
 
 
 
+REVOKE ALL ON FUNCTION "public"."incidencias_balones_pabellones"() FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."incidencias_balones_pabellones"() TO "service_role";
+GRANT ALL ON FUNCTION "public"."incidencias_balones_pabellones"() TO "app_voleibol";
+
+
+
 REVOKE ALL ON FUNCTION "public"."lugar_partido_normalizado"("p_partido_id" "uuid") FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."lugar_partido_normalizado"("p_partido_id" "uuid") TO "service_role";
 GRANT ALL ON FUNCTION "public"."lugar_partido_normalizado"("p_partido_id" "uuid") TO "app_voleibol";
@@ -7007,6 +7142,12 @@ GRANT ALL ON FUNCTION "public"."sesion_sigue_en_conflicto"("p_sesion_id" "uuid")
 REVOKE ALL ON FUNCTION "public"."sincronizar_entrenador_sesion_planificada_hoy"("p_horario_id" "uuid", "p_deshacer_reasignacion" boolean) FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."sincronizar_entrenador_sesion_planificada_hoy"("p_horario_id" "uuid", "p_deshacer_reasignacion" boolean) TO "service_role";
 GRANT ALL ON FUNCTION "public"."sincronizar_entrenador_sesion_planificada_hoy"("p_horario_id" "uuid", "p_deshacer_reasignacion" boolean) TO "app_voleibol";
+
+
+
+REVOKE ALL ON FUNCTION "public"."sincronizar_incidencia_balones"("p_sesion_id" "uuid", "p_partido_id" "uuid", "p_origen" "text", "p_cancha_id" "uuid", "p_pabellon_id" "uuid", "p_tipo_balon" "text", "p_faltantes" integer, "p_descripcion" "text") FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."sincronizar_incidencia_balones"("p_sesion_id" "uuid", "p_partido_id" "uuid", "p_origen" "text", "p_cancha_id" "uuid", "p_pabellon_id" "uuid", "p_tipo_balon" "text", "p_faltantes" integer, "p_descripcion" "text") TO "service_role";
+GRANT ALL ON FUNCTION "public"."sincronizar_incidencia_balones"("p_sesion_id" "uuid", "p_partido_id" "uuid", "p_origen" "text", "p_cancha_id" "uuid", "p_pabellon_id" "uuid", "p_tipo_balon" "text", "p_faltantes" integer, "p_descripcion" "text") TO "app_voleibol";
 
 
 

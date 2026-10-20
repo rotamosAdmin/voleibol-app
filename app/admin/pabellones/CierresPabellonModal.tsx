@@ -40,6 +40,8 @@ function EstadoDia({ dia }: { dia: DiaCierresConFotos }) {
 export default function CierresPabellonModal({ pabellonId, pabellonNombre, onCerrar }: Props) {
   const [dias, setDias] = useState<DiaCierresConFotos[] | null>(null)
   const [error, setError] = useState<string | null>(null)
+  // Foto abierta en una modal pequeña (no en otra pestaña).
+  const [foto, setFoto] = useState<{ url: string; texto: string } | null>(null)
 
   useEffect(() => {
     let vigente = true
@@ -95,15 +97,14 @@ export default function CierresPabellonModal({ pabellonId, pabellonNombre, onCer
                     <span className="min-w-0 flex-1">{item.texto}</span>
                     {item.fotoRuta &&
                       (item.fotoUrl ? (
-                        <a
-                          href={item.fotoUrl}
-                          target="_blank"
-                          rel="noreferrer"
+                        <button
+                          type="button"
+                          onClick={() => setFoto({ url: item.fotoUrl!, texto: item.texto })}
                           className="flex shrink-0 items-center gap-1 font-body text-xs font-medium text-club underline"
                         >
                           <Camera size={14} aria-hidden="true" />
                           Foto{item.fotoEn && ` · ${formatearHoraFoto(new Date(item.fotoEn))}`}
-                        </a>
+                        </button>
                       ) : (
                         <span className="flex shrink-0 items-center gap-1 font-body text-xs text-text-secondary">
                           <Camera size={14} aria-hidden="true" />
@@ -134,6 +135,13 @@ export default function CierresPabellonModal({ pabellonId, pabellonNombre, onCer
           </section>
         ))}
       </div>
+      {foto && (
+        <Modal titulo={`Foto · ${foto.texto}`} onCerrar={() => setFoto(null)} ancho="sm" conCerrar>
+          <p className="mb-2 pr-8 font-body text-sm font-semibold text-ink">{foto.texto}</p>
+          {/* eslint-disable-next-line @next/next/no-img-element -- URL firmada del bucket privado */}
+          <img src={foto.url} alt={`Foto de «${foto.texto}»`} className="max-h-[70vh] w-full rounded-lg border border-line object-contain" />
+        </Modal>
+      )}
     </Modal>
   )
 }

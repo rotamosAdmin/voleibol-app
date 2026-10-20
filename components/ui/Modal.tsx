@@ -36,6 +36,9 @@ type ModalProps = {
    * fuera (sí con Escape o la `X` que ponga quien lo use en su `cabecera`).
    * `cabecera` queda fija arriba, `children` hace scroll y `pie` (acciones)
    * queda fijo abajo. Ignora `ancho` y `conCerrar`.
+   *
+   * Feature #267: en `"centro"`, `pie` queda fijo abajo del panel mientras el
+   * contenido hace scroll vertical (Editar pabellón ya no es un panel lateral).
    */
   pie?: ReactNode
 }
@@ -160,6 +163,7 @@ export default function Modal({ titulo, onCerrar, children, ancho = 'sm', posici
           <h2 className={`mb-3 font-display text-sm font-bold uppercase tracking-wide text-ink ${conCerrar ? 'pr-8' : ''}`}>{titulo}</h2>
         ))}
         {children}
+        {pie && <div className="sticky -bottom-4 -mx-4 -mb-4 mt-4 border-t border-line bg-surface p-4">{pie}</div>}
       </div>
     </div>,
     document.body,
