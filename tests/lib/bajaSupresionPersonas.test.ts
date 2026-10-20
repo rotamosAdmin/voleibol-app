@@ -281,6 +281,50 @@ describe('suprimirPersona', () => {
     const resultado = await accionComo('admin', () => suprimirPersona(personaId))
     expect(resultado).toEqual({ ok: false, error: 'Los datos de esta persona ya están suprimidos' })
   })
+
+  // Bugfix #886: las FK a `usuarios` del historial no impiden borrar la cuenta.
+  it('suprime a un entrenador con cierres de pabellón y cambios de balones, y conserva el historial', async () => {
+    const { personaId, usuarioId } = await crearPersonaConCuenta('entrenador')
+    const pabellonId = limpieza.pabellon(randomUUID())
+    const equipoId = limpieza.equipo(randomUUID())
+    const sesionId = await conTransaccionPropietario(async (client) => {
+      await client.query('insert into pabellones (id, nombre) values ($1, $2)', [pabellonId, `Pabellón supresión ${pabellonId}`])
+      await client.query(
+        `insert into cierres_pabellon (pabellon_id, fecha, asignado_a, estado, completado_en, completado_por)
+         values ($1, '2020-01-01', $2, 'completado', now(), $2), ($1, '2020-01-02', $2, 'pendiente', null, null)`,
+        [pabellonId, usuarioId]
+      )
+      await client.query('insert into equipos (id, nombre) values ($1, $2)', [equipoId, `Equipo supresión ${equipoId}`])
+      const { rows: [evento] } = await client.query<{ id: string }>(
+        "insert into eventos (equipo_id, fecha_hora, tipo) values ($1, now() - interval '10 days', 'entrenamiento') returning id",
+        [equipoId]
+      )
+      const { rows: [sesion] } = await client.query<{ id: string }>(
+        'insert into sesiones (evento_id, entrenador_asignado_id) values ($1, $2) returning id',
+        [evento.id, usuarioId]
+      )
+      await client.query(
+        "insert into historial_balones (sesion_id, campo, valor_anterior, valor_nuevo, cambiado_por) values ($1, 'balones_perdidos', 0, 1, $2)",
+        [sesion.id, usuarioId]
+      )
+      return sesion.id
+    })
+
+    expect(await accionComo('admin', () => suprimirPersona(personaId))).toEqual({ ok: true })
+
+    const cierres = await consultar<{ fecha: string; estado: string; asignado_a: string | null; completado_por: string | null }>(
+      'select fecha::text, estado, asignado_a, completado_por from cierres_pabellon where pabellon_id = $1 order by fecha',
+      [pabellonId]
+    )
+    expect(cierres).toEqual([
+      { fecha: '2020-01-01', estado: 'completado', asignado_a: null, completado_por: null },
+      { fecha: '2020-01-02', estado: 'pendiente', asignado_a: null, completado_por: null },
+    ])
+    const historial = await consultar<{ cambiado_por: string | null }>('select cambiado_por from historial_balones where sesion_id = $1', [
+      sesionId,
+    ])
+    expect(historial).toEqual([{ cambiado_por: null }])
+  })
 })
 
 describe('exportarDatosPersona', () => {

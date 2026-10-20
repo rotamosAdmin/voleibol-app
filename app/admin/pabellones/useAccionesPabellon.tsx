@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useCallback, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { borrarPabellon, cerrarPabellon, reabrirPabellon } from './actions'
 import FormularioCierre from './FormularioCierre'
@@ -17,6 +17,7 @@ export function useAccionesPabellon(pabellon: Pick<PabellonPantalla, 'id' | 'nom
   const [procesando, setProcesando] = useState(false)
   const [mostrandoCierre, setMostrandoCierre] = useState(false)
   const router = useRouter()
+  const limpiarError = useCallback(() => setError(null), [])
 
   async function reabrir() {
     setProcesando(true)
@@ -56,5 +57,13 @@ export function useAccionesPabellon(pabellon: Pick<PabellonPantalla, 'id' | 'nom
     />
   ) : null
 
-  return { error, procesando, reabrir, borrar, pedirCierre: () => setMostrandoCierre(true), modalCierre }
+  return {
+    error,
+    limpiarError,
+    procesando,
+    reabrir,
+    borrar,
+    pedirCierre: () => setMostrandoCierre(true),
+    modalCierre,
+  }
 }

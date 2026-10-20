@@ -76,12 +76,12 @@ export default function CierresPabellonModal({ pabellonId, pabellonNombre, onCer
 
             {dia.cierre?.estado === 'completado' && (
               <p className="mt-1 font-body text-xs text-text-secondary">
-                Completada por {dia.cierre.completadoPorNombre ?? '—'}
+                Completada por {dia.cierre.completadoPorNombre ?? 'persona suprimida'}
                 {dia.cierre.completadoEn && ` · ${formatoFecha(dia.cierre.completadoEn, zona)}`}
               </p>
             )}
             {dia.cierre?.estado === 'pendiente' && (
-              <p className="mt-1 font-body text-xs text-text-secondary">Pendiente de {dia.cierre.asignadoNombre ?? '—'}.</p>
+              <p className="mt-1 font-body text-xs text-text-secondary">Pendiente de {dia.cierre.asignadoNombre ?? 'persona suprimida'}.</p>
             )}
             {!dia.cierre && <p className="mt-1 font-body text-xs text-text-secondary">Nadie ha completado la checklist de este día.</p>}
 
