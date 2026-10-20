@@ -16,6 +16,8 @@ import {
   type DatosIdentidadClub,
 } from '@/lib/identidadClub'
 import { avisoNombreCortoNoEncaja } from '@/lib/partirNombreClub'
+import { useZonaClub } from '@/components/ProveedorZonaClub'
+import { fechaHoyEnZonaClub } from '@/lib/zonaHoraria'
 
 const CLASE_CAMPO =
   'h-11 w-full rounded-lg border bg-surface px-3 text-sm font-body text-ink focus:border-club focus:outline-none'
@@ -97,12 +99,13 @@ type ModalDatosClubProps = {
  * se persiste con "Guardar cambios".
  */
 export default function ModalDatosClub({ datos, erroresIniciales, onAplicar, onCerrar }: ModalDatosClubProps) {
+  const zona = useZonaClub()
   const [borrador, setBorrador] = useState<Borrador>(() => aBorrador(datos))
   const [errores, setErrores] = useState<Partial<Record<CampoIdentidadClub, string>>>(erroresIniciales ?? {})
 
   function aplicar(evento: React.FormEvent) {
     evento.preventDefault()
-    const resultado = validarIdentidadClub(borrador)
+    const resultado = validarIdentidadClub(borrador, fechaHoyEnZonaClub(zona).fechaISO)
     if (!resultado.ok) {
       setErrores(resultado.errores)
       return

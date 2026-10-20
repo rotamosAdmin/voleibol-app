@@ -16,7 +16,10 @@ import {
 import { accionComo } from '../setup/peticionComo'
 import { admin } from '../setup/seedUsuarios'
 import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
-import { construirFechaHora, fechaHoyEnZonaClub, sumarDias } from '@/lib/zonaHoraria'
+import { construirFechaHora, fechaHoyEnZonaClub, sumarDias, ZONA_HORARIA_POR_DEFECTO } from '@/lib/zonaHoraria'
+
+// Zona del club de prueba (la que tiene `clubes.zona_horaria` por defecto).
+const zona = ZONA_HORARIA_POR_DEFECTO
 
 const limpieza = registroDeLimpieza()
 afterAll(() => limpieza.limpiar())
@@ -699,8 +702,8 @@ describe('propagación de entrenador a sesiones futuras ya materializadas (issue
     const horarioId = await crearHorarioDePrueba(equipoId, canchaId)
     await admin.from('horarios_planificados').update({ entrenador_habitual_id: idPrincipal }).eq('id', horarioId)
 
-    const { fechaISO } = fechaHoyEnZonaClub()
-    const dentroDeUnaSemana = construirFechaHora(sumarDias(fechaISO, 7), '18:00')
+    const { fechaISO } = fechaHoyEnZonaClub(zona)
+    const dentroDeUnaSemana = construirFechaHora(zona, sumarDias(fechaISO, 7), '18:00')
     const sesionId = await crearSesionMaterializadaDePrueba({
       horarioId, equipoId, canchaId,
       fechaHora: dentroDeUnaSemana,
@@ -732,8 +735,8 @@ describe('propagación de entrenador a sesiones futuras ya materializadas (issue
     const horarioId = await crearHorarioDePrueba(equipoId, canchaId)
     await admin.from('horarios_planificados').update({ entrenador_habitual_id: idPrincipal }).eq('id', horarioId)
 
-    const { fechaISO } = fechaHoyEnZonaClub()
-    const dentroDeUnaSemana = construirFechaHora(sumarDias(fechaISO, 7), '18:00')
+    const { fechaISO } = fechaHoyEnZonaClub(zona)
+    const dentroDeUnaSemana = construirFechaHora(zona, sumarDias(fechaISO, 7), '18:00')
     const sesionId = await crearSesionMaterializadaDePrueba({
       horarioId, equipoId, canchaId,
       fechaHora: dentroDeUnaSemana,
@@ -764,8 +767,8 @@ describe('propagación de entrenador a sesiones futuras ya materializadas (issue
     const horarioId = await crearHorarioDePrueba(equipoId, canchaId)
     await admin.from('horarios_planificados').update({ entrenador_habitual_id: idPrincipal }).eq('id', horarioId)
 
-    const { fechaISO } = fechaHoyEnZonaClub()
-    const masTardeHoy = construirFechaHora(fechaISO, '23:59')
+    const { fechaISO } = fechaHoyEnZonaClub(zona)
+    const masTardeHoy = construirFechaHora(zona, fechaISO, '23:59')
     const sesionId = await crearSesionMaterializadaDePrueba({
       horarioId, equipoId, canchaId,
       fechaHora: masTardeHoy,
@@ -796,8 +799,8 @@ describe('propagación de entrenador a sesiones futuras ya materializadas (issue
     const horarioId = await crearHorarioDePrueba(equipoId, canchaId)
     await admin.from('horarios_planificados').update({ entrenador_habitual_id: idPrincipal }).eq('id', horarioId)
 
-    const { fechaISO } = fechaHoyEnZonaClub()
-    const dentroDeUnaSemana = construirFechaHora(sumarDias(fechaISO, 7), '18:00')
+    const { fechaISO } = fechaHoyEnZonaClub(zona)
+    const dentroDeUnaSemana = construirFechaHora(zona, sumarDias(fechaISO, 7), '18:00')
     const sesionId = await crearSesionMaterializadaDePrueba({
       horarioId, equipoId, canchaId,
       fechaHora: dentroDeUnaSemana,
@@ -832,8 +835,8 @@ describe('propagación de entrenador a sesiones futuras ya materializadas (issue
     await admin.from('horarios_planificados').update({ entrenador_habitual_id: idPrincipal, fusionado_con_id: parejaId }).eq('id', horarioId)
     await admin.from('horarios_planificados').update({ entrenador_habitual_id: idPrincipal, fusionado_con_id: horarioId }).eq('id', parejaId)
 
-    const { fechaISO } = fechaHoyEnZonaClub()
-    const dentroDeUnaSemana = construirFechaHora(sumarDias(fechaISO, 7), '18:00')
+    const { fechaISO } = fechaHoyEnZonaClub(zona)
+    const dentroDeUnaSemana = construirFechaHora(zona, sumarDias(fechaISO, 7), '18:00')
     const sesionParejaId = await crearSesionMaterializadaDePrueba({
       horarioId: parejaId, equipoId, canchaId: canchaPareja,
       fechaHora: dentroDeUnaSemana,

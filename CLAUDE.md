@@ -228,15 +228,22 @@ Durante cualquier tarea:
 Regla dura: cualquier límite de rango de fecha que se compare contra una
 columna `timestamptz` (`fecha_hora >= $1 and fecha_hora < $2`, típicamente
 "hoy", "esta semana" o un rango `desde`/`hasta`) debe construirse con
-`construirFechaHora`/`construirFechaHoraDeHoy` (`lib/zonaHoraria.ts`), nunca
-con un template literal sin offset como `` `${fecha}T00:00:00` ``.
+`construirFechaHora`/`construirFechaHoraDeHoy` (`lib/zonaHoraria.ts`, con la
+zona del club), nunca con un template literal sin offset como
+`` `${fecha}T00:00:00` ``. En SQL, un filtro por día es un rango con
+`zona_horaria_club()`, no `(fecha_hora at time zone …)::date = …`.
 
 La sesión de Postgres corre en UTC por defecto, así que ese literal sin
-offset se interpreta como medianoche UTC, no medianoche en Europe/Madrid —
-con CEST/CET, cualquier evento entre la medianoche real de Madrid y la 1-2
-de la madrugada desaparece del rango. Para el límite superior, usar
-exclusivo con el día siguiente (`construirFechaHora(sumarDias(fecha, 1),
-'00:00')`), no `<=` con `'23:59:59'`.
+offset se interpreta como medianoche UTC, no medianoche en la zona del club
+— cualquier evento entre la medianoche real del club y esa hora desaparece
+del rango. Para el límite superior, usar exclusivo con el día siguiente
+(`construirFechaHora(zona, sumarDias(fecha, 1), '00:00')`), no `<=` con
+`'23:59:59'`.
+
+Zona horaria: nunca `'Europe/Madrid'` escrito a mano ni la zona del proceso.
+Fechas y horas se formatean solo con `lib/formatoFecha.ts`, con la zona de
+`obtenerZonaClub()`/`zonaClubDe(client)` (servidor) o `useZonaClub()`
+(cliente) — ver `docs/ARCHITECTURE.md` §«Zona horaria del club».
 
 (Incidente: bugfix #394 — el mismo patrón roto apareció, sin relación entre
 sí, en 8 archivos. Al escribir o revisar cualquier consulta con un rango de

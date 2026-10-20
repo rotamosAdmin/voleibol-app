@@ -5,6 +5,7 @@ import { CalendarDays, SignalHigh } from 'lucide-react'
 import VolleyballIcon from '@/components/ui/VolleyballIcon'
 import DetalleDiaSemanaModal, { tituloDiaSemana } from '@/components/ui/DetalleDiaSemanaModal'
 import type { ResumenSemanalDia } from '@/lib/resumen/obtenerResumenSemanal'
+import { formatearDiaCalendario } from '@/lib/formatoFecha'
 
 type BloqueResumenSemanalProps = {
   inicioSemana: string
@@ -15,8 +16,7 @@ type BloqueResumenSemanalProps = {
 }
 
 function fechaCorta(fechaISO: string, conMes: boolean): string {
-  const opciones: Intl.DateTimeFormatOptions = conMes ? { day: 'numeric', month: 'long' } : { day: 'numeric' }
-  return new Date(`${fechaISO}T12:00:00`).toLocaleDateString('es-ES', opciones)
+  return formatearDiaCalendario(fechaISO, conMes ? { day: 'numeric', month: 'long' } : { day: 'numeric' })
 }
 
 function textoEntrenamientos(n: number): string {

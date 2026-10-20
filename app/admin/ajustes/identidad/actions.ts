@@ -4,7 +4,7 @@ import { revalidatePath } from 'next/cache'
 import { conTransaccion } from '@/lib/db/conTransaccion'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 import { comprobarPermiso } from '@/lib/auth/permisos'
-import { obtenerConfiguracionGuardadaClub, obtenerIdentidadClub, type IdentidadClub } from '@/lib/club'
+import { obtenerConfiguracionGuardadaClub, obtenerIdentidadClub, obtenerZonaClub, type IdentidadClub } from '@/lib/club'
 import { construirConfiguracionPortable, nombreArchivoConfiguracion } from '@/lib/configuracionPortable'
 import { validarIdentidadClub, type CampoIdentidadClub } from '@/lib/identidadClub'
 import type { TipoImagenClub } from '@/lib/formatoImagenClub'
@@ -56,7 +56,7 @@ export async function guardarIdentidadClub(formData: FormData): Promise<Resultad
   } catch {
     return { ok: false, error: ERROR_GENERICO }
   }
-  const validacion = validarIdentidadClub(entrada)
+  const validacion = validarIdentidadClub(entrada, fechaHoyEnZonaClub(await obtenerZonaClub()).fechaISO)
   if (!validacion.ok) {
     return { ok: false, error: 'Revisa los campos marcados.', errores: validacion.errores }
   }
@@ -162,7 +162,7 @@ export async function exportarConfiguracionClub(): Promise<ResultadoExportarConf
   if (!autorizado) return { ok: false, error: 'No tienes permiso para exportar la configuración del club.' }
 
   try {
-    const [guardada, version] = await Promise.all([obtenerConfiguracionGuardadaClub(), obtenerVersionAplicacion()])
+    const [guardada, version, zona] = await Promise.all([obtenerConfiguracionGuardadaClub(), obtenerVersionAplicacion(), obtenerZonaClub()])
     const [escudo, login] = await Promise.all([
       imagenClubParaExportar(guardada.escudoUrl, 'escudo'),
       imagenClubParaExportar(guardada.loginImagenUrl, 'login'),
@@ -173,7 +173,7 @@ export async function exportarConfiguracionClub(): Promise<ResultadoExportarConf
     })
     return {
       ok: true,
-      nombreArchivo: nombreArchivoConfiguracion(guardada.identidad.nombreCorto, fechaHoyEnZonaClub().fechaISO),
+      nombreArchivo: nombreArchivoConfiguracion(guardada.identidad.nombreCorto, fechaHoyEnZonaClub(zona).fechaISO),
       contenido: JSON.stringify(configuracion, null, 2),
     }
   } catch (error) {

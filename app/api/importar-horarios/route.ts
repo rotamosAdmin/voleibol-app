@@ -7,6 +7,7 @@ import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 import { leerCSV } from '@/lib/csv'
 import { parejaCompartible, type HorarioCandidatoComparticion } from '@/lib/comparticionHorarios'
 import { actualizarComparticionHorario } from '@/lib/db/comparticionHorarios'
+import { obtenerZonaClub } from '@/lib/club'
 
 const DIAS_TEXTO: Record<string, number> = {
   domingo: 0, lunes: 1, martes: 2, miercoles: 3, miércoles: 3,
@@ -133,7 +134,8 @@ export async function POST(peticion: Request) {
   const buscarEntrenador = (nombre: string) =>
     entrenadores.find((e) => e.nombre.trim().toLowerCase() === nombre.trim().toLowerCase())
 
-  const { fechaISO: hoyISO } = fechaHoyEnZonaClub()
+  const zona = await obtenerZonaClub()
+  const { fechaISO: hoyISO } = fechaHoyEnZonaClub(zona)
 
   const resultados: { fila: number; estado: 'ok' | 'aviso' | 'error'; mensaje: string }[] = []
   const nuevosParaConflicto: {

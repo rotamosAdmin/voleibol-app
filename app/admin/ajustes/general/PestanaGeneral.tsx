@@ -2,7 +2,9 @@
 
 import { useState, type ReactNode } from 'react'
 import { CalendarDays, Clock, Globe, Info, Save, type LucideIcon } from 'lucide-react'
+import Modal from '@/components/ui/Modal'
 import PrimaryButton from '@/components/ui/PrimaryButton'
+import SecondaryButton from '@/components/ui/SecondaryButton'
 import StatusBadge from '@/components/ui/StatusBadge'
 import {
   DURACION_ENTRENAMIENTO_MAXIMA_MINUTOS,
@@ -18,54 +20,88 @@ const CLASE_CAMPO = 'h-11 w-full rounded-lg border border-line bg-surface px-3 t
 
 type PestanaGeneralProps = {
   duracionEntrenamientoMinutos: number
-  /** "Europe/Madrid (GMT+02:00)", calculada en el servidor. */
+  /** IANA, p. ej. «Europe/Madrid». */
   zonaHoraria: string
+  /** Zonas del selector con su desfase («Europe/Madrid (GMT+02:00)»), calculadas en el servidor. */
+  opcionesZona: { valor: string; etiqueta: string }[]
+  /** Entrenamientos y partidos ya creados desde ahora: conservan su instante si cambia la zona. */
+  eventosFuturos: number
 }
 
 /**
- * Ajustes › General (feature #674, épica #669 · mockup
+ * Ajustes › General (features #674 y #720, épica #669 · mockup
  * `docs/mockups/adjustments/General_Desktop.png`). Solo lo que tiene efecto
- * real: la zona horaria (fija, de solo lectura hasta que sea configurable) y
- * el idioma (solo español) se muestran sin poder cambiarse; la duración por
- * defecto de un entrenamiento se edita y se guarda con "Guardar cambios".
- * Sin "Antelación máxima de cancelación" (esa regla no existe) ni
+ * real: la zona horaria y la duración por defecto de un entrenamiento se
+ * editan y se guardan con "Guardar cambios" (un cambio de zona se confirma
+ * antes); el idioma (solo español) se muestra sin poder cambiarse. Sin
+ * "Antelación máxima de cancelación" (esa regla no existe) ni
  * "Organizaciones de competición" (son de Temporadas).
  */
-export default function PestanaGeneral({ duracionEntrenamientoMinutos, zonaHoraria }: PestanaGeneralProps) {
+export default function PestanaGeneral({ duracionEntrenamientoMinutos, zonaHoraria, opcionesZona, eventosFuturos }: PestanaGeneralProps) {
   const [guardada, setGuardada] = useState(duracionEntrenamientoMinutos)
   const [duracion, setDuracion] = useState(String(duracionEntrenamientoMinutos))
+  const [zonaGuardada, setZonaGuardada] = useState(zonaHoraria)
+  const [zona, setZona] = useState(zonaHoraria)
   const [errorServidor, setErrorServidor] = useState<string | null>(null)
+  const [errorZona, setErrorZona] = useState<string | null>(null)
+  const [confirmandoZona, setConfirmandoZona] = useState(false)
   const [guardando, setGuardando] = useState(false)
   const [resultado, setResultado] = useState<{ ok: boolean; texto: string } | null>(null)
 
   const validacion = validarDuracionEntrenamiento(duracion)
-  const hayCambios = !validacion.ok || validacion.minutos !== guardada
+  const cambiaZona = zona !== zonaGuardada
+  const hayCambios = !validacion.ok || validacion.minutos !== guardada || cambiaZona
   useAvisoCambiosSinGuardar(hayCambios, AVISO_SALIR)
 
   // Misma validación que la acción, en vivo; la del servidor prevalece si llega.
   const errorDuracion = errorServidor ?? (validacion.ok ? undefined : validacion.error)
+
+  // Un cambio de zona se confirma antes de guardar (ver el aviso del Modal).
+  function pedirGuardar() {
+    if (guardando || !validacion.ok) return
+    if (cambiaZona) setConfirmandoZona(true)
+    else void guardar()
+  }
 
   async function guardar() {
     if (guardando || !validacion.ok) return
     setGuardando(true)
     setResultado(null)
     try {
-      const respuesta = await guardarAjustesGenerales({ duracionEntrenamientoMinutos: validacion.minutos })
+      const respuesta = await guardarAjustesGenerales({ duracionEntrenamientoMinutos: validacion.minutos, zonaHoraria: zona })
       if (respuesta.ok) {
         setGuardada(respuesta.duracionEntrenamientoMinutos)
         setDuracion(String(respuesta.duracionEntrenamientoMinutos))
+        setZonaGuardada(respuesta.zonaHoraria)
+        setZona(respuesta.zonaHoraria)
         setErrorServidor(null)
-        setResultado({ ok: true, texto: 'Cambios guardados. La nueva duración se aplicará a los entrenamientos que se creen a partir de ahora.' })
+        setErrorZona(null)
+        setResultado({
+          ok: true,
+          texto: cambiaZona
+            ? 'Cambios guardados. Las fechas y horas se muestran ya en la nueva zona horaria.'
+            : 'Cambios guardados. La nueva duración se aplicará a los entrenamientos que se creen a partir de ahora.',
+        })
       } else {
         setErrorServidor(respuesta.errorDuracion ?? null)
+        setErrorZona(respuesta.errorZona ?? null)
         setResultado({ ok: false, texto: respuesta.error })
       }
     } catch {
       setResultado({ ok: false, texto: 'No se han podido guardar los cambios. Comprueba la conexión e inténtalo de nuevo.' })
     } finally {
       setGuardando(false)
+      setConfirmandoZona(false)
     }
   }
+
+  const etiquetaZona = (valor: string) => opcionesZona.find((o) => o.valor === valor)?.etiqueta ?? valor
+  const textoEventosFuturos =
+    eventosFuturos === 0
+      ? 'No hay entrenamientos ni partidos creados a partir de hoy.'
+      : eventosFuturos === 1
+        ? 'El entrenamiento o partido ya creado a partir de hoy conserva su momento real, así que su hora se verá con la diferencia entre las dos zonas.'
+        : `Los ${eventosFuturos} entrenamientos y partidos ya creados a partir de hoy conservan su momento real, así que su hora se verá con la diferencia entre las dos zonas.`
 
   return (
     <section className="rounded-lg border border-line bg-surface p-4 md:p-6">
@@ -80,11 +116,26 @@ export default function PestanaGeneral({ duracionEntrenamientoMinutos, zonaHorar
           id="ajuste-zona-horaria"
           titulo="Zona horaria"
           descripcion="Se utiliza para los calendarios, entrenamientos y notificaciones."
-          ayuda="Es la misma para todo el club y por ahora no se puede cambiar."
+          ayuda="Es la misma para todo el club."
+          error={errorZona ?? undefined}
           className="border-b border-line md:pr-6"
         >
-          <select id="ajuste-zona-horaria" disabled value={zonaHoraria} className={`${CLASE_CAMPO} disabled:bg-marfil`}>
-            <option value={zonaHoraria}>{zonaHoraria}</option>
+          <select
+            id="ajuste-zona-horaria"
+            value={zona}
+            aria-invalid={!!errorZona}
+            onChange={(e) => {
+              setZona(e.target.value)
+              setErrorZona(null)
+              setResultado(null)
+            }}
+            className={`${CLASE_CAMPO} focus:border-club focus:outline-none ${errorZona ? 'border-danger' : ''}`}
+          >
+            {opcionesZona.map((o) => (
+              <option key={o.valor} value={o.valor}>
+                {o.etiqueta}
+              </option>
+            ))}
           </select>
         </Bloque>
 
@@ -160,7 +211,7 @@ export default function PestanaGeneral({ duracionEntrenamientoMinutos, zonaHorar
         )}
         <PrimaryButton
           type="button"
-          onClick={guardar}
+          onClick={pedirGuardar}
           disabled={!hayCambios || guardando || !validacion.ok}
           className="inline-flex items-center justify-center gap-2 text-sm"
         >
@@ -168,6 +219,29 @@ export default function PestanaGeneral({ duracionEntrenamientoMinutos, zonaHorar
           {guardando ? 'Guardando…' : 'Guardar cambios'}
         </PrimaryButton>
       </div>
+
+      {confirmandoZona && (
+        <Modal titulo="Cambiar la zona horaria" onCerrar={() => !guardando && setConfirmandoZona(false)} ancho="md" conCerrar>
+          <div className="flex flex-col gap-4">
+            <p className="text-sm font-body text-text-secondary">
+              La zona pasará de <strong className="text-ink">{etiquetaZona(zonaGuardada)}</strong> a{' '}
+              <strong className="text-ink">{etiquetaZona(zona)}</strong>. Todas las fechas y horas de la aplicación, los
+              avisos y la web pública se mostrarán en la nueva zona.
+            </p>
+            <p className="text-sm font-body text-text-secondary">
+              {textoEventosFuturos} Los horarios planificados mantienen su hora (p. ej. las 18:00) en la nueva zona.
+            </p>
+            <div className="flex justify-end gap-2">
+              <SecondaryButton type="button" onClick={() => setConfirmandoZona(false)} disabled={guardando}>
+                Cancelar
+              </SecondaryButton>
+              <PrimaryButton type="button" onClick={guardar} disabled={guardando}>
+                {guardando ? 'Guardando…' : 'Cambiar zona horaria'}
+              </PrimaryButton>
+            </div>
+          </div>
+        </Modal>
+      )}
     </section>
   )
 }

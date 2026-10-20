@@ -794,7 +794,7 @@ begin
   if exists (
     select 1 from horarios_planificados
      where id = p_horario_id
-       and ((p_fecha + hora_inicio) at time zone 'Europe/Madrid')
+       and ((p_fecha + hora_inicio) at time zone zona_horaria_club())
            + make_interval(mins => coalesce(duracion_minutos, 90)) <= now()
   ) then
     raise exception 'No se puede cancelar un entrenamiento que ya ha terminado';
@@ -804,7 +804,7 @@ begin
     select 1 from sesiones s
     join eventos e on e.id = s.evento_id
     where e.horario_planificado_id = p_horario_id
-      and (e.fecha_hora at time zone 'Europe/Madrid')::date = p_fecha
+      and e.fecha_hora >= (p_fecha::timestamp at time zone zona_horaria_club()) and e.fecha_hora < ((p_fecha + 1)::timestamp at time zone zona_horaria_club())
   ) into v_ya_existe;
 
   if v_ya_existe then
@@ -934,7 +934,7 @@ CREATE OR REPLACE FUNCTION "public"."comprobar_conflicto_horario"("p_cancha_id" 
   with sol as (
     select * from existe_solape(p_cancha_id, p_equipo_id, p_fecha_hora, p_duracion_minutos)
   )
-  select sol.sesion_id, eq.nombre, to_char(e.fecha_hora at time zone 'Europe/Madrid', 'HH24:MI'), sol.motivo
+  select sol.sesion_id, eq.nombre, to_char(e.fecha_hora at time zone zona_horaria_club(), 'HH24:MI'), sol.motivo
   from sol
   join eventos e on e.id = sol.evento_id
   join equipos eq on eq.id = e.equipo_id
@@ -955,7 +955,7 @@ CREATE OR REPLACE FUNCTION "public"."comprobar_conflicto_horario"("p_cancha_id" 
   -- "partidos". Feature #841: ocupa la cancha según evento_ocupa_cancha()
   -- (una cancha, varias o el pabellón completo); un partido de visitante no
   -- tiene cancha ni pabellón propios, así que no la ocupa.
-  select pa.id, eq.nombre, to_char(e.fecha_hora at time zone 'Europe/Madrid', 'HH24:MI'), 'cancha'::text
+  select pa.id, eq.nombre, to_char(e.fecha_hora at time zone zona_horaria_club(), 'HH24:MI'), 'cancha'::text
   from partidos pa
   join eventos e on e.id = pa.evento_id
   join equipos eq on eq.id = e.equipo_id
@@ -971,7 +971,7 @@ CREATE OR REPLACE FUNCTION "public"."comprobar_conflicto_horario"("p_cancha_id" 
   -- puede no ocupar ninguna cancha (partido de visitante) y sigue siendo un
   -- conflicto real para el equipo; feature #841: lo es cuando no ocupa la
   -- cancha comprobada (si la ocupa, es la misma ocupación, no «otro sitio»).
-  select pa.id, eq.nombre, to_char(e.fecha_hora at time zone 'Europe/Madrid', 'HH24:MI'), 'equipo'::text
+  select pa.id, eq.nombre, to_char(e.fecha_hora at time zone zona_horaria_club(), 'HH24:MI'), 'equipo'::text
   from partidos pa
   join eventos e on e.id = pa.evento_id
   join equipos eq on eq.id = e.equipo_id
@@ -1009,7 +1009,7 @@ begin
   where e.horario_planificado_id = p_horario_id
     and s.estado in ('pendiente', 'en_curso')
     and now() < e.fecha_hora
-    and (e.fecha_hora at time zone 'Europe/Madrid')::date = (now() at time zone 'Europe/Madrid')::date
+    and e.fecha_hora >= (fecha_hoy_club()::timestamp at time zone zona_horaria_club()) and e.fecha_hora < ((fecha_hoy_club() + 1)::timestamp at time zone zona_horaria_club())
     and s.entrenador_real_id is distinct from s.entrenador_asignado_id
     and s.entrenador_real_id is distinct from p_nuevo_entrenador_habitual_id;
 end;
@@ -1078,12 +1078,12 @@ begin
       if v_conflicto.motivo = 'cancha' then
         update eventos
            set conflicto_aviso = 'Otro equipo también va a entrenar en esta cancha a la vez '
-             || '(entrenamiento puntual creado a las ' || to_char(p_fecha_hora at time zone 'Europe/Madrid', 'HH24:MI') || ').'
+             || '(entrenamiento puntual creado a las ' || to_char(p_fecha_hora at time zone zona_horaria_club(), 'HH24:MI') || ').'
          where id = v_conflicto.evento_id;
       else
         update eventos
            set conflicto_aviso = coalesce(conflicto_aviso, 'Este mismo equipo también va a entrenar a la vez en otra cancha '
-             || '(entrenamiento puntual creado a las ' || to_char(p_fecha_hora at time zone 'Europe/Madrid', 'HH24:MI') || ').')
+             || '(entrenamiento puntual creado a las ' || to_char(p_fecha_hora at time zone zona_horaria_club(), 'HH24:MI') || ').')
          where id = v_conflicto.evento_id;
       end if;
     end if;
@@ -1170,8 +1170,8 @@ CREATE OR REPLACE FUNCTION "public"."cuadrante_entrenamientos_puntuales"("p_desd
   left join usuarios epu on epu.id = eq.entrenador_principal_id
   left join personas ep on ep.id = epu.persona_id
   where e.horario_planificado_id is null
-    and e.fecha_hora >= (p_desde::timestamp at time zone 'Europe/Madrid')
-    and e.fecha_hora < ((p_hasta + 1)::timestamp at time zone 'Europe/Madrid');
+    and e.fecha_hora >= (p_desde::timestamp at time zone zona_horaria_club())
+    and e.fecha_hora < ((p_hasta + 1)::timestamp at time zone zona_horaria_club());
 $$;
 
 
@@ -1293,7 +1293,7 @@ begin
   -- ocurrencia todavía existe en este punto, comprobar_conflicto_horario()
   -- ya lo excluye de sus propios resultados — no puede aparecer como
   -- conflicto contra sí misma.
-  v_fecha_hora := (p_fecha + v_hora_inicio) at time zone 'Europe/Madrid';
+  v_fecha_hora := (p_fecha + v_hora_inicio) at time zone zona_horaria_club();
 
   -- Bugfix #146: un entrenamiento terminado (inicio + duración ya pasados)
   -- se queda en el estado en que estuviera — no se puede deshacer su cancelación. Mientras
@@ -1414,6 +1414,17 @@ $$;
 ALTER FUNCTION "public"."es_admin"() OWNER TO "postgres";
 
 
+CREATE OR REPLACE FUNCTION "public"."es_zona_horaria_valida"("p_zona" "text") RETURNS boolean
+    LANGUAGE "sql" STABLE
+    SET "search_path" TO 'pg_catalog'
+    AS $$
+  select exists (select 1 from pg_timezone_names where name = p_zona)
+$$;
+
+
+ALTER FUNCTION "public"."es_zona_horaria_valida"("p_zona" "text") OWNER TO "postgres";
+
+
 CREATE OR REPLACE FUNCTION "public"."estadisticas_entrenadores"("p_desde" "date", "p_hasta" "date", "p_tipo_liga" "text" DEFAULT NULL::"text") RETURNS TABLE("entrenador_id" "uuid", "nombre" "text", "sesiones_esperadas" bigint, "sesiones_registradas" bigint, "balones_perdidos" bigint, "reasignaciones" bigint)
     LANGUAGE "plpgsql" SECURITY DEFINER
     SET "search_path" TO 'public'
@@ -1523,7 +1534,7 @@ CREATE OR REPLACE FUNCTION "public"."existe_solape"("p_cancha_id" "uuid", "p_equ
     SET "search_path" TO 'public'
     AS $$
   with parametros as (
-    select (p_fecha_hora at time zone 'Europe/Madrid')::date as fecha_local
+    select (p_fecha_hora at time zone zona_horaria_club())::date as fecha_local
   ),
   -- Ocurrencias candidatas de ayer, hoy y mañana (relativas a fecha_local):
   -- un horario planificado que cruza la medianoche puede solaparse con la
@@ -1567,17 +1578,17 @@ CREATE OR REPLACE FUNCTION "public"."existe_solape"("p_cancha_id" "uuid", "p_equ
   where h.cancha_id = p_cancha_id
     and h.vigente_desde <= dc.fecha_ocurrencia
     and (h.vigente_hasta is null or h.vigente_hasta >= dc.fecha_ocurrencia)
-    and ((dc.fecha_ocurrencia + h.hora_inicio) at time zone 'Europe/Madrid')
+    and ((dc.fecha_ocurrencia + h.hora_inicio) at time zone zona_horaria_club())
           < p_fecha_hora + make_interval(mins => p_duracion_minutos)
     and p_fecha_hora
-          < ((dc.fecha_ocurrencia + h.hora_inicio) at time zone 'Europe/Madrid')
+          < ((dc.fecha_ocurrencia + h.hora_inicio) at time zone zona_horaria_club())
             + make_interval(mins => coalesce(h.duracion_minutos, 90))
     and not exists (
       select 1 from sesiones s2
       join eventos e2 on e2.id = s2.evento_id
       where e2.horario_planificado_id = h.id
         and s2.estado <> 'cancelada'
-        and (e2.fecha_hora at time zone 'Europe/Madrid')::date = dc.fecha_ocurrencia
+        and e2.fecha_hora >= (dc.fecha_ocurrencia::timestamp at time zone zona_horaria_club()) and e2.fecha_hora < ((dc.fecha_ocurrencia + 1)::timestamp at time zone zona_horaria_club())
     )
     and not exists (
       select 1 from horarios_ocurrencias_canceladas hoc
@@ -1628,17 +1639,17 @@ CREATE OR REPLACE FUNCTION "public"."existe_solape"("p_cancha_id" "uuid", "p_equ
     and h.cancha_id <> p_cancha_id
     and h.vigente_desde <= dc.fecha_ocurrencia
     and (h.vigente_hasta is null or h.vigente_hasta >= dc.fecha_ocurrencia)
-    and ((dc.fecha_ocurrencia + h.hora_inicio) at time zone 'Europe/Madrid')
+    and ((dc.fecha_ocurrencia + h.hora_inicio) at time zone zona_horaria_club())
           < p_fecha_hora + make_interval(mins => p_duracion_minutos)
     and p_fecha_hora
-          < ((dc.fecha_ocurrencia + h.hora_inicio) at time zone 'Europe/Madrid')
+          < ((dc.fecha_ocurrencia + h.hora_inicio) at time zone zona_horaria_club())
             + make_interval(mins => coalesce(h.duracion_minutos, 90))
     and not exists (
       select 1 from sesiones s2
       join eventos e2 on e2.id = s2.evento_id
       where e2.horario_planificado_id = h.id
         and s2.estado <> 'cancelada'
-        and (e2.fecha_hora at time zone 'Europe/Madrid')::date = dc.fecha_ocurrencia
+        and e2.fecha_hora >= (dc.fecha_ocurrencia::timestamp at time zone zona_horaria_club()) and e2.fecha_hora < ((dc.fecha_ocurrencia + 1)::timestamp at time zone zona_horaria_club())
     )
     and not exists (
       select 1 from horarios_ocurrencias_canceladas hoc
@@ -1673,7 +1684,7 @@ CREATE OR REPLACE FUNCTION "public"."fecha_hoy_club"() RETURNS "date"
     LANGUAGE "sql" STABLE
     SET "search_path" TO 'public'
     AS $$
-  select (now() at time zone 'Europe/Madrid')::date
+  select (now() at time zone zona_horaria_club())::date
 $$;
 
 
@@ -2028,7 +2039,7 @@ BEGIN
   GET DIAGNOSTICS v_n = ROW_COUNT;
   v_resultado := v_resultado || jsonb_build_object('auditoria', v_n);
 
-  SELECT max(t.fecha_inicio)::timestamp AT TIME ZONE 'Europe/Madrid'
+  SELECT max(t.fecha_inicio)::timestamp AT TIME ZONE zona_horaria_club()
     INTO v_limite_temporadas
     FROM temporadas t
    WHERE t.cerrada AND t.club_id = club_unico_id();
@@ -2224,8 +2235,8 @@ begin
 
   if v_otro is not null and not v_tiene_abierta and v_fecha_hora >= now() then
     select eq.nombre || ' vs ' || o.rival
-           || ' el ' || to_char(eo.fecha_hora at time zone 'Europe/Madrid', 'DD/MM/YYYY')
-           || ' a las ' || to_char(eo.fecha_hora at time zone 'Europe/Madrid', 'HH24:MI')
+           || ' el ' || to_char(eo.fecha_hora at time zone zona_horaria_club(), 'DD/MM/YYYY')
+           || ' a las ' || to_char(eo.fecha_hora at time zone zona_horaria_club(), 'HH24:MI')
       into v_texto_otro
       from partidos o
       join eventos eo on eo.id = o.evento_id
@@ -2237,8 +2248,8 @@ begin
       p_partido_id,
       'conflicto_horario',
       'El entrenador ' || coalesce(v_nombre_entrenador, '(sin nombre)')
-        || ' lleva este partido el ' || to_char(v_fecha_hora at time zone 'Europe/Madrid', 'DD/MM/YYYY')
-        || ' a las ' || to_char(v_fecha_hora at time zone 'Europe/Madrid', 'HH24:MI')
+        || ' lleva este partido el ' || to_char(v_fecha_hora at time zone zona_horaria_club(), 'DD/MM/YYYY')
+        || ' a las ' || to_char(v_fecha_hora at time zone zona_horaria_club(), 'HH24:MI')
         || ' y tiene otro que se solapa con él (franja de 2 horas): ' || v_texto_otro || '.',
       app_current_user_id(),
       'abierta'
@@ -2434,7 +2445,7 @@ begin
     return false;
   end if;
 
-  v_fecha_local := (v_sesion.fecha_hora at time zone 'Europe/Madrid')::date;
+  v_fecha_local := (v_sesion.fecha_hora at time zone zona_horaria_club())::date;
 
   return exists (
     select 1
@@ -2461,17 +2472,17 @@ begin
       and (v_sesion.horario_planificado_id is null or h.id <> v_sesion.horario_planificado_id)
       and h.vigente_desde <= dc.fecha_ocurrencia
       and (h.vigente_hasta is null or h.vigente_hasta >= dc.fecha_ocurrencia)
-      and ((dc.fecha_ocurrencia + h.hora_inicio) at time zone 'Europe/Madrid')
+      and ((dc.fecha_ocurrencia + h.hora_inicio) at time zone zona_horaria_club())
             < v_sesion.fecha_hora + make_interval(mins => coalesce(v_sesion.duracion_minutos, 90))
       and v_sesion.fecha_hora
-            < ((dc.fecha_ocurrencia + h.hora_inicio) at time zone 'Europe/Madrid')
+            < ((dc.fecha_ocurrencia + h.hora_inicio) at time zone zona_horaria_club())
               + make_interval(mins => coalesce(h.duracion_minutos, 90))
       and not exists (
         select 1 from sesiones s3
         join eventos e3 on e3.id = s3.evento_id
         where e3.horario_planificado_id = h.id
           and s3.estado <> 'cancelada'
-          and (e3.fecha_hora at time zone 'Europe/Madrid')::date = dc.fecha_ocurrencia
+          and e3.fecha_hora >= (dc.fecha_ocurrencia::timestamp at time zone zona_horaria_club()) and e3.fecha_hora < ((dc.fecha_ocurrencia + 1)::timestamp at time zone zona_horaria_club())
       )
   );
 end;
@@ -2509,7 +2520,7 @@ begin
    where e.horario_planificado_id = p_horario_id
      and s.estado in ('pendiente', 'en_curso')
      and now() < e.fecha_hora
-     and (e.fecha_hora at time zone 'Europe/Madrid')::date = (now() at time zone 'Europe/Madrid')::date;
+     and e.fecha_hora >= (fecha_hoy_club()::timestamp at time zone zona_horaria_club()) and e.fecha_hora < ((fecha_hoy_club() + 1)::timestamp at time zone zona_horaria_club());
 
   if not found then
     return;
@@ -2842,6 +2853,17 @@ $$;
 
 ALTER FUNCTION "public"."username_nominal_normalizar"("p_texto" "text") OWNER TO "postgres";
 
+
+CREATE OR REPLACE FUNCTION "public"."zona_horaria_club"() RETURNS "text"
+    LANGUAGE "sql" STABLE SECURITY DEFINER
+    SET "search_path" TO 'public'
+    AS $$
+  select coalesce((select zona_horaria from clubes limit 1), 'Europe/Madrid')
+$$;
+
+
+ALTER FUNCTION "public"."zona_horaria_club"() OWNER TO "postgres";
+
 SET default_tablespace = '';
 
 SET default_table_access_method = "heap";
@@ -3031,8 +3053,10 @@ CREATE TABLE IF NOT EXISTS "public"."clubes" (
     "paleta" "jsonb",
     "duracion_entrenamiento_minutos" integer DEFAULT 90 NOT NULL,
     "patrocinadores_orden_aleatorio" boolean DEFAULT false NOT NULL,
+    "zona_horaria" "text" DEFAULT 'Europe/Madrid'::"text" NOT NULL,
     CONSTRAINT "clubes_duracion_entrenamiento_rango" CHECK ((("duracion_entrenamiento_minutos" >= 15) AND ("duracion_entrenamiento_minutos" <= 180))),
-    CONSTRAINT "clubes_paleta_objeto" CHECK ((("paleta" IS NULL) OR ("jsonb_typeof"("paleta") = 'object'::"text")))
+    CONSTRAINT "clubes_paleta_objeto" CHECK ((("paleta" IS NULL) OR ("jsonb_typeof"("paleta") = 'object'::"text"))),
+    CONSTRAINT "clubes_zona_horaria_valida" CHECK ("public"."es_zona_horaria_valida"("zona_horaria"))
 );
 
 
@@ -4121,7 +4145,8 @@ CREATE OR REPLACE VIEW "public"."web_publica_club" AS
     "cl"."paleta",
     "t"."id" AS "temporada_id",
     "t"."nombre" AS "temporada_nombre",
-    "cl"."patrocinadores_orden_aleatorio"
+    "cl"."patrocinadores_orden_aleatorio",
+    "cl"."zona_horaria"
    FROM ("public"."clubes" "cl"
      LEFT JOIN "public"."temporadas" "t" ON ((("t"."club_id" = "cl"."id") AND "t"."activa")));
 
@@ -6977,6 +7002,12 @@ GRANT ALL ON FUNCTION "public"."es_admin"() TO "app_voleibol";
 
 
 
+REVOKE ALL ON FUNCTION "public"."es_zona_horaria_valida"("p_zona" "text") FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."es_zona_horaria_valida"("p_zona" "text") TO "service_role";
+GRANT ALL ON FUNCTION "public"."es_zona_horaria_valida"("p_zona" "text") TO "app_voleibol";
+
+
+
 REVOKE ALL ON FUNCTION "public"."estadisticas_entrenadores"("p_desde" "date", "p_hasta" "date", "p_tipo_liga" "text") FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."estadisticas_entrenadores"("p_desde" "date", "p_hasta" "date", "p_tipo_liga" "text") TO "service_role";
 GRANT ALL ON FUNCTION "public"."estadisticas_entrenadores"("p_desde" "date", "p_hasta" "date", "p_tipo_liga" "text") TO "app_voleibol";
@@ -7190,6 +7221,12 @@ GRANT ALL ON FUNCTION "public"."username_nominal_base"("p_nombre_pila" "text", "
 REVOKE ALL ON FUNCTION "public"."username_nominal_normalizar"("p_texto" "text") FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."username_nominal_normalizar"("p_texto" "text") TO "service_role";
 GRANT ALL ON FUNCTION "public"."username_nominal_normalizar"("p_texto" "text") TO "app_voleibol";
+
+
+
+REVOKE ALL ON FUNCTION "public"."zona_horaria_club"() FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."zona_horaria_club"() TO "service_role";
+GRANT ALL ON FUNCTION "public"."zona_horaria_club"() TO "app_voleibol";
 
 
 

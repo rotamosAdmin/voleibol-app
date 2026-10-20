@@ -4,6 +4,8 @@ import { useEffect, useState } from 'react'
 import { Megaphone } from 'lucide-react'
 import type { MensajeEntrenadorDeportista } from '@/lib/deportista/obtenerMensajeEntrenadorDeportista'
 import StatusBadge from '@/components/ui/StatusBadge'
+import { fechaMediana, horaEnZona } from '@/lib/formatoFecha'
+import { useZonaClub } from '@/components/ProveedorZonaClub'
 
 type MensajeEntrenadorCardProps = {
   mensaje: MensajeEntrenadorDeportista
@@ -20,11 +22,9 @@ type MensajeEntrenadorCardProps = {
  * confirmado/no asiste de esas tarjetas.
  *
  * Icono `Megaphone` (bugfix #480, sobre mockup `mensajeEntrenador.png`) —
- * antes `MessageSquare`, no correspondía al rediseño. Fecha y hora siempre
- * en Europe/Madrid: no existe una zona horaria por usuario en el modelo de
- * datos, así que "la zona horaria del usuario" de la issue se resuelve con
- * el valor por defecto que la propia issue indica (Madrid, España), igual
- * que el resto de fechas de la app. Contenido y fecha van dentro de una
+ * antes `MessageSquare`, no correspondía al rediseño. Fecha y hora en la
+ * zona del club (Ajustes › General): no existe una zona horaria por
+ * usuario. Contenido y fecha van dentro de una
  * caja `bg-club/5` (mismo tinte que el fondo "hoy" de `WeekGridDesktop`/
  * `DiaColumnaCuadrante`, aquí para destacar el mensaje en sí, tal y como
  * lo muestra el mock) en vez de sueltos sobre el fondo blanco de la
@@ -37,6 +37,7 @@ type MensajeEntrenadorCardProps = {
  * mientras todavía está leyendo el mensaje.
  */
 export default function MensajeEntrenadorCard({ mensaje }: MensajeEntrenadorCardProps) {
+  const zona = useZonaClub()
   const [leidoInicial] = useState(mensaje.leido)
 
   useEffect(() => {
@@ -54,17 +55,8 @@ export default function MensajeEntrenadorCard({ mensaje }: MensajeEntrenadorCard
   }, [mensaje.id])
 
   const fechaPublicacion = new Date(mensaje.publicadoEn)
-  const fecha = fechaPublicacion.toLocaleDateString('es-ES', {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-    timeZone: 'Europe/Madrid',
-  })
-  const hora = fechaPublicacion.toLocaleTimeString('es-ES', {
-    hour: '2-digit',
-    minute: '2-digit',
-    timeZone: 'Europe/Madrid',
-  })
+  const fecha = fechaMediana(fechaPublicacion, zona)
+  const hora = horaEnZona(fechaPublicacion, zona)
 
   return (
     <div className="rounded-lg border border-line bg-surface p-4">

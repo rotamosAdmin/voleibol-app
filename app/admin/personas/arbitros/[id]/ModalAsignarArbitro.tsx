@@ -8,10 +8,10 @@ import FormField from '@/components/ui/FormField'
 import { ETIQUETA_NIVEL, type NivelAsignacion } from '@/lib/ligas/arbitrosLiga'
 import type { EdicionAsignable } from '@/lib/ligas/arbitrosLigaDb'
 import { asignarArbitroLiga } from '@/app/admin/ligas/arbitrosActions'
+import { diaMesHora } from '@/lib/formatoFecha'
+import { useZonaClub } from '@/components/ProveedorZonaClub'
 
 const CLASE_CAMPO = 'h-11 w-full rounded-lg border border-line bg-surface px-3 text-sm font-body text-ink focus:border-club focus:outline-none'
-
-const FORMATO_HORA = new Intl.DateTimeFormat('es-ES', { timeZone: 'Europe/Madrid', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
 
 /**
  * Asignar competiciones a un árbitro desde su ficha (feature #875, épica
@@ -30,6 +30,7 @@ export default function ModalAsignarArbitro({
   onGuardado: (mensaje: string) => void
   onCerrar: () => void
 }) {
+  const zona = useZonaClub()
   const [edicionId, setEdicionId] = useState(ediciones[0]?.id ?? '')
   const [nivel, setNivel] = useState<NivelAsignacion>('edicion')
   const edicion = ediciones.find((e) => e.id === edicionId)
@@ -127,7 +128,7 @@ export default function ModalAsignarArbitro({
                       <span>
                         {p.local} - {p.visitante}
                       </span>
-                      <span className="text-text-secondary">· {FORMATO_HORA.format(new Date(p.fechaHora))}</span>
+                      <span className="text-text-secondary">· {diaMesHora(p.fechaHora, zona)}</span>
                     </label>
                   ))
                 )}

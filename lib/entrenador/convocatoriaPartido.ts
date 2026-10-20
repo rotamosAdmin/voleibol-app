@@ -4,6 +4,7 @@ import { obtenerEventosSemanaEquipos } from '@/lib/calendario/obtenerEventosSema
 import { lunesDeLaSemana } from '@/lib/calendario/construirSemanaCuadrante'
 import { DURACION_PARTIDO_MINUTOS_POR_DEFECTO } from '@/lib/duracionPartido'
 import { fechaHoyEnZonaClub, horaAhoraEnZonaClub } from '@/lib/zonaHoraria'
+import { obtenerZonaClub } from '@/lib/club'
 import { UUID } from './obtenerMisEquiposEntrenador'
 import { esConvocableEnPartido } from './convocablesOtrosEquipos'
 
@@ -350,8 +351,9 @@ async function equiposConEntrenamientoSolapado(
 ): Promise<Set<string>> {
   if (equipoIds.length === 0) return new Set()
   const inicio = new Date(partido.fechaHora)
-  const fecha = fechaHoyEnZonaClub(inicio).fechaISO
-  const inicioMin = aMinutos(horaAhoraEnZonaClub(inicio))
+  const zona = await obtenerZonaClub()
+  const fecha = fechaHoyEnZonaClub(zona, inicio).fechaISO
+  const inicioMin = aMinutos(horaAhoraEnZonaClub(zona, inicio))
   const finMin = inicioMin + partido.duracionMinutos
 
   const { entrenamientosPorFecha } = await obtenerEventosSemanaEquipos(equipoIds, lunesDeLaSemana(fecha), usuarioId)

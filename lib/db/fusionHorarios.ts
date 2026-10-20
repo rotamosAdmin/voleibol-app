@@ -1,5 +1,6 @@
 import type { PoolClient } from 'pg'
 import { construirFechaHora, fechaHoyEnZonaClub, sumarDias } from '@/lib/zonaHoraria'
+import { zonaClubDe } from '@/lib/club'
 
 /**
  * Issue #259: enlaza dos horarios_planificados recién relacionados como un
@@ -117,8 +118,9 @@ export async function propagarEntrenadorASesionesFuturas(
   horarioId: string,
   entrenadorId: string
 ): Promise<void> {
-  const { fechaISO } = fechaHoyEnZonaClub()
-  const desde = construirFechaHora(sumarDias(fechaISO, 1), '00:00')
+  const zona = await zonaClubDe(client)
+  const { fechaISO } = fechaHoyEnZonaClub(zona)
+  const desde = construirFechaHora(zona, sumarDias(fechaISO, 1), '00:00')
 
   const propagar = (id: string) =>
     client.query(

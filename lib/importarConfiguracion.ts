@@ -18,6 +18,7 @@ import {
   type RolPaleta,
 } from './paletaClub'
 import { validarDuracionEntrenamiento } from './duracionEntrenamiento'
+import { esZonaHorariaValida } from './zonaHoraria'
 import { avisoNombreCortoNoEncaja } from './partirNombreClub'
 import { CONFIGURACION_IMAGEN, type TipoImagenClub } from './formatoImagenClub'
 
@@ -44,6 +45,8 @@ export type ConfiguracionImportada = {
   /** `null` = la paleta por defecto (se guarda así, como "Restaurar"). */
   paleta: PaletaClub | null
   duracionEntrenamientoMinutos: number
+  /** `null`: el fichero no la trae (exportado antes de la #720) y se conserva la actual. */
+  zonaHoraria: string | null
   imagenes: Record<TipoImagenClub, ImagenImportada>
 }
 
@@ -95,9 +98,10 @@ function interpretarImagen(
  * ignora) y valida cada valor con la misma función que su pestaña:
  * validarIdentidadClub(), validarPaleta() y validarDuracionEntrenamiento().
  * Las imágenes solo se decodifican: su contenido real lo comprueba
- * procesarImagenClub() en el servidor.
+ * procesarImagenClub() en el servidor. `hoyISO`: hoy en la zona del club
+ * (fecha de constitución no futura).
  */
-export function interpretarConfiguracionPortable(entrada: unknown): ResultadoInterpretarConfiguracion {
+export function interpretarConfiguracionPortable(entrada: unknown, hoyISO: string): ResultadoInterpretarConfiguracion {
   if (!esObjeto(entrada) || entrada.formato !== FORMATO_CONFIGURACION) {
     return { ok: false, errores: [ERROR_FORMATO_CONFIGURACION] }
   }
@@ -121,7 +125,7 @@ export function interpretarConfiguracionPortable(entrada: unknown): ResultadoInt
   if (!esObjeto(entrada.identidad)) {
     errores.push('Falta la identidad del club.')
   } else {
-    const validacion = validarIdentidadClub(entrada.identidad)
+    const validacion = validarIdentidadClub(entrada.identidad, hoyISO)
     if (validacion.ok) {
       identidad = validacion.datos
       const aviso = avisoNombreCortoNoEncaja(identidad.nombre, identidad.nombreCorto)
@@ -149,12 +153,16 @@ export function interpretarConfiguracionPortable(entrada: unknown): ResultadoInt
   }
 
   let duracionEntrenamientoMinutos = 0
+  let zonaHoraria: string | null = null
   if (!esObjeto(entrada.general)) {
     errores.push('Faltan los ajustes generales.')
   } else {
     const validacion = validarDuracionEntrenamiento(entrada.general.duracionEntrenamientoMinutos)
     if (validacion.ok) duracionEntrenamientoMinutos = validacion.minutos
     else errores.push(`General › Duración por defecto de entrenamiento: ${validacion.error}`)
+    const zona = entrada.general.zonaHoraria
+    if (typeof zona === 'string' && esZonaHorariaValida(zona)) zonaHoraria = zona
+    else if (zona !== undefined) errores.push('General › Zona horaria: no es una zona horaria válida.')
   }
 
   let imagenes: Record<TipoImagenClub, ImagenImportada> = { escudo: { accion: 'conservar' }, login: { accion: 'conservar' } }
@@ -168,7 +176,7 @@ export function interpretarConfiguracionPortable(entrada: unknown): ResultadoInt
   }
 
   if (errores.length > 0) return { ok: false, errores }
-  return { ok: true, configuracion: { identidad, paleta, duracionEntrenamientoMinutos, imagenes }, avisos }
+  return { ok: true, configuracion: { identidad, paleta, duracionEntrenamientoMinutos, zonaHoraria, imagenes }, avisos }
 }
 
 export type CambioConfiguracion = {
@@ -213,6 +221,10 @@ export function resumirCambiosConfiguracion(
       antes: `${actual.duracionEntrenamientoMinutos} min`,
       despues: `${importada.duracionEntrenamientoMinutos} min`,
     })
+  }
+
+  if (importada.zonaHoraria !== null && actual.zonaHoraria !== importada.zonaHoraria) {
+    cambios.push({ seccion: 'General', campo: 'Zona horaria', antes: actual.zonaHoraria, despues: importada.zonaHoraria })
   }
 
   for (const tipo of ['escudo', 'login'] as const) {

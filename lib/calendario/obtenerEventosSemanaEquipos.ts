@@ -1,5 +1,7 @@
 import { conTransaccion } from '@/lib/db/conTransaccion'
 import { construirFechaHora, fechaHoyEnZonaClub, sumarDias } from '@/lib/zonaHoraria'
+import { horaEnZona } from '@/lib/formatoFecha'
+import { obtenerZonaClub } from '@/lib/club'
 import { obtenerHorariosYEstadoReal, entradasRecurrentesDelDia, mapaSesionesPorOcurrencia } from './construirSemanaCuadrante'
 import type { FilaSesionPuntual, ProximoEntrenamientoDeportista } from '@/lib/deportista/obtenerProximoEntrenamientoDeportista'
 import type { ProximoPartidoDeportista } from '@/lib/deportista/obtenerProximoPartidoDeportista'
@@ -16,6 +18,8 @@ export type EventosSemanaEquipos = {
   entrenamientosPorFecha: Map<string, EntrenamientoSemana[]>
   /** Mismo criterio que `entrenamientosPorFecha`, para los partidos. */
   partidosPorFecha: Map<string, PartidoSemana[]>
+  /** Zona del club con la que se han calculado los días y las horas. */
+  zona: string
 }
 
 /** Fila de la consulta de partidos de la semana (techdebt #697). */
@@ -75,22 +79,24 @@ export async function obtenerEventosSemanaEquipos(
   usuarioId: string,
   convocatoriasPuntuales?: { personaDeportistaId?: string }
 ): Promise<EventosSemanaEquipos> {
-  const { fechaISO: hoy } = fechaHoyEnZonaClub()
+  const zona = await obtenerZonaClub()
+  const { fechaISO: hoy } = fechaHoyEnZonaClub(zona)
   const diasDeLaSemana = Array.from({ length: 7 }, (_, i) => sumarDias(inicioSemana, i))
   const entrenamientosPorFecha = new Map<string, EntrenamientoSemana[]>()
   const partidosPorFecha = new Map<string, PartidoSemana[]>()
 
-  if (equipoIds.length === 0) return { diasDeLaSemana, hoy, entrenamientosPorFecha, partidosPorFecha }
+  if (equipoIds.length === 0) return { diasDeLaSemana, hoy, entrenamientosPorFecha, partidosPorFecha, zona }
 
   const finSemana = sumarDias(inicioSemana, 6)
-  const inicioVentanaHora = construirFechaHora(inicioSemana, '00:00')
-  const finVentanaHora = construirFechaHora(sumarDias(finSemana, 1), '00:00')
+  const inicioVentanaHora = construirFechaHora(zona, inicioSemana, '00:00')
+  const finVentanaHora = construirFechaHora(zona, sumarDias(finSemana, 1), '00:00')
 
   const { horarios, ocurrenciasCanceladas, sesionesMaterializadas, puntuales, partidosFilas } = await conTransaccion(async (client) => {
     const { horarios, ocurrenciasCanceladas, sesionesMaterializadas } = await obtenerHorariosYEstadoReal(client, {
       equipoIds,
       inicioSemana,
       finSemana,
+      zona,
     })
 
     const { rows: puntuales } = await client.query<FilaSesionPuntual>(
@@ -145,7 +151,7 @@ export async function obtenerEventosSemanaEquipos(
   const motivoOcurrenciaPorClave = new Map(
     ocurrenciasCanceladas.map((o) => [`${o.horario_planificado_id}_${o.fecha}`, o.motivo] as const)
   )
-  const sesionesPorOcurrencia = mapaSesionesPorOcurrencia(sesionesMaterializadas)
+  const sesionesPorOcurrencia = mapaSesionesPorOcurrencia(sesionesMaterializadas, zona)
 
   const agregar = (fecha: string, c: EntrenamientoSemana) => {
     entrenamientosPorFecha.set(fecha, [...(entrenamientosPorFecha.get(fecha) ?? []), c])
@@ -181,9 +187,9 @@ export async function obtenerEventosSemanaEquipos(
     // fecha_hora llega en UTC (lib/db/pool.ts no parsea TIMESTAMPTZ) — hay
     // que convertir a la zona del club para el día de calendario correcto,
     // no hacer slice(0, 10) a pelo (mismo hallazgo que la issue #454).
-    const fecha = fechaHoyEnZonaClub(new Date(s.fecha_hora)).fechaISO
+    const fecha = fechaHoyEnZonaClub(zona, new Date(s.fecha_hora)).fechaISO
     if (!diasDeLaSemana.includes(fecha)) continue
-    const horaInicio = horaEnZonaClub(s.fecha_hora)
+    const horaInicio = horaEnZona(s.fecha_hora, zona)
     const duracionMin = s.duracion_minutos ?? 90
     const finMinutosTotal = duracionMin + Number(horaInicio.slice(0, 2)) * 60 + Number(horaInicio.slice(3, 5))
     const horaFin = `${String(Math.floor((finMinutosTotal % 1440) / 60)).padStart(2, '0')}:${String(finMinutosTotal % 1440 % 60).padStart(2, '0')}`
@@ -206,7 +212,7 @@ export async function obtenerEventosSemanaEquipos(
   }
 
   for (const p of partidosFilas) {
-    const fecha = fechaHoyEnZonaClub(new Date(p.fecha_hora)).fechaISO
+    const fecha = fechaHoyEnZonaClub(zona, new Date(p.fecha_hora)).fechaISO
     if (!diasDeLaSemana.includes(fecha)) continue
     const lista = partidosPorFecha.get(fecha) ?? []
     lista.push({
@@ -239,10 +245,5 @@ export async function obtenerEventosSemanaEquipos(
     partidosPorFecha.set(fecha, lista)
   }
 
-  return { diasDeLaSemana, hoy, entrenamientosPorFecha, partidosPorFecha }
-}
-
-/** "HH:MM" de un `timestamptz` en la zona del club. */
-export function horaEnZonaClub(fechaHora: string): string {
-  return new Date(fechaHora).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Madrid' })
+  return { diasDeLaSemana, hoy, entrenamientosPorFecha, partidosPorFecha, zona }
 }

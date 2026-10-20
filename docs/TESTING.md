@@ -18,9 +18,12 @@ Los dos proyectos no corren a la vez (`sequence.groupOrder`): el de
 integración satura la máquina y dejaba sin CPU a los de componentes.
 
 `vitest.config.mts` fija `TZ=UTC` para ambos proyectos, como los procesos de
-Vercel: un formateo de fecha sin `timeZone` explícito (`Europe/Madrid`, o
-`formatoFecha` de `lib/formatoFecha.ts`) falla en los tests aunque el
-ordenador esté en hora de Madrid.
+Vercel: un formateo de fecha que no pase por `lib/formatoFecha.ts` con la
+zona del club falla en los tests aunque el ordenador esté en hora de Madrid.
+Los tests de `lib/zonaHoraria.ts` y `lib/formatoFecha.ts` usan además otras
+zonas (`Atlantic/Canary`, Buenos Aires, Calcuta) para comprobar que nada
+sigue fijado a Madrid. En los tests de integración, la zona es la de la base
+local (`ZONA_HORARIA_POR_DEFECTO`); un test que la cambie la restaura.
 
 Los tests de integración usan el **Postgres del Supabase local real** (no un
 *mock* ni una copia de Producción): si el esquema local se desincroniza, hay
@@ -76,7 +79,7 @@ con `as any`.
 
 Un test que guarde en la base o compare contra `now()`/`new Date()` una
 fecha que deba ser futura (o pasada) no puede llevarla escrita a mano: se
-calcula a partir de hoy, con `sumarDias(fechaHoyEnZonaClub().fechaISO, n)`
+calcula a partir de hoy, con `sumarDias(fechaHoyEnZonaClub(zona).fechaISO, n)`
 (`lib/zonaHoraria.ts`), o se usa un año muy lejano (`2099-12-31`) si el
 valor exacto no importa. Las fechas fijas cercanas solo valen en funciones
 puras que reciben el «ahora» como parámetro (p. ej. `AHORA` en

@@ -6,10 +6,8 @@ import Modal from '@/components/ui/Modal'
 import EmptyState from '@/components/ui/EmptyState'
 import ContenidoTextoLegal from '@/app/privacidad/ContenidoTextoLegal'
 import type { PoliticaPrivacidad } from '@/app/api/privacidad/route'
-
-function formatearFechaVersion(fecha: string): string {
-  return new Date(fecha).toLocaleDateString('es-ES', { timeZone: 'Europe/Madrid', day: 'numeric', month: 'long', year: 'numeric' })
-}
+import { fechaVersion } from '@/lib/formatoFecha'
+import { useZonaClub } from '@/components/ProveedorZonaClub'
 
 /**
  * Política de privacidad en una modal grande con `X` (feature #863): quien la
@@ -18,6 +16,7 @@ function formatearFechaVersion(fecha: string): string {
  * existiendo para el enlace del email de invitación y el acceso directo.
  */
 export default function ModalPrivacidad({ onCerrar }: { onCerrar: () => void }) {
+  const zona = useZonaClub()
   // `undefined` = cargando; `null` = el club no ha publicado política; `false` = error.
   const [politica, setPolitica] = useState<PoliticaPrivacidad | null | false | undefined>(undefined)
 
@@ -39,7 +38,7 @@ export default function ModalPrivacidad({ onCerrar }: { onCerrar: () => void }) 
     <Modal titulo="Política de privacidad" onCerrar={onCerrar} ancho="xl" conCerrar>
       {politica && (
         <p className="-mt-2 mb-4 font-body text-xs text-text-secondary">
-          Última actualización: {formatearFechaVersion(politica.vigenteDesde)} · Versión {politica.version}
+          Última actualización: {fechaVersion(politica.vigenteDesde, zona)} · Versión {politica.version}
         </p>
       )}
       {politica === undefined && <p className="font-body text-sm text-text-secondary">Cargando…</p>}

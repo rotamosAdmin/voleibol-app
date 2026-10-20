@@ -36,7 +36,8 @@ export type ConfiguracionPortable = {
   identidad: DatosIdentidadClub
   /** `paleta: null` = la paleta por defecto de la aplicación. */
   apariencia: { paleta: PaletaClub | null }
-  general: { duracionEntrenamientoMinutos: number }
+  /** `zonaHoraria`: IANA (feature #720); un fichero de antes no la trae. */
+  general: { duracionEntrenamientoMinutos: number; zonaHoraria: string }
   imagenes: { escudo: ImagenConfiguracion; login: ImagenConfiguracion }
 }
 
@@ -44,6 +45,7 @@ export type DatosConfiguracionGuardada = {
   identidad: DatosIdentidadClub
   paleta: PaletaClub | null
   duracionEntrenamientoMinutos: number
+  zonaHoraria: string
 }
 
 /**
@@ -81,7 +83,7 @@ export function construirConfiguracionPortable(
       redYoutube: i.redYoutube,
     },
     apariencia: { paleta: datos.paleta },
-    general: { duracionEntrenamientoMinutos: datos.duracionEntrenamientoMinutos },
+    general: { duracionEntrenamientoMinutos: datos.duracionEntrenamientoMinutos, zonaHoraria: datos.zonaHoraria },
     imagenes,
   }
 }

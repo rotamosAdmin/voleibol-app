@@ -13,9 +13,12 @@ import PaginaEstadisticas from '@/app/admin/estadisticas/page'
 import { accionComo } from '../setup/peticionComo'
 import { admin } from '../setup/seedUsuarios'
 import { contieneTexto } from '../setup/contieneTexto'
-import { fechaHoyEnZonaClub, construirFechaHora } from '@/lib/zonaHoraria'
+import { fechaHoyEnZonaClub, construirFechaHora, ZONA_HORARIA_POR_DEFECTO } from '@/lib/zonaHoraria'
 import { lunesDeLaSemana } from '@/lib/calendario/construirSemanaCuadrante'
 import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
+
+// Zona del club de prueba (la que tiene `clubes.zona_horaria` por defecto).
+const zona = ZONA_HORARIA_POR_DEFECTO
 
 const limpieza = registroDeLimpieza()
 afterAll(() => limpieza.limpiar())
@@ -187,19 +190,19 @@ describe('PaginaCuadranteAdmin', () => {
     await admin.from('equipos').insert({ id: equipoId, nombre: nombreEquipo, entrenador_principal_id: idPrincipal })
     limpieza.equipo(equipoId)
 
-    // fechaHoyEnZonaClub() (Europe/Madrid), no new Date() a secas — la
+    // fechaHoyEnZonaClub(zona) (Europe/Madrid), no new Date() a secas — la
     // página calcula "esta semana" en esa zona, y ambos días no siempre
     // coinciden (p. ej. entre las 22:00 y las 00:00 UTC en verano).
     // Issue #325 (Fase 3, contract): equipo_id/cancha_id/fecha_hora/
     // duracion_minutos viven ahora en eventos, no en sesiones.
-    const { fechaISO: hoy } = fechaHoyEnZonaClub()
+    const { fechaISO: hoy } = fechaHoyEnZonaClub(zona)
     const { data: eventoSemana } = await admin
       .from('eventos')
       .insert({
         tipo: 'entrenamiento',
         equipo_id: equipoId,
         cancha_id: canchaId,
-        fecha_hora: construirFechaHora(hoy, '10:00'),
+        fecha_hora: construirFechaHora(zona, hoy, '10:00'),
         duracion_minutos: 90,
       })
       .select('id')
@@ -230,7 +233,7 @@ describe('PaginaCuadranteAdmin', () => {
     // lunesDeLaSemana()/sumarDias() en la página (lunes + 5 días) — no
     // depende de qué día sea hoy realmente, para no ser un test frágil
     // que solo falle si se ejecuta en fin de semana.
-    const { fechaISO: hoy, diaSemana } = fechaHoyEnZonaClub()
+    const { fechaISO: hoy, diaSemana } = fechaHoyEnZonaClub(zona)
     const diasDesdeElLunes = (diaSemana + 6) % 7
     const lunes = new Date(`${hoy}T12:00:00`)
     lunes.setDate(lunes.getDate() - diasDesdeElLunes)
@@ -246,7 +249,7 @@ describe('PaginaCuadranteAdmin', () => {
         tipo: 'entrenamiento',
         equipo_id: equipoId,
         cancha_id: canchaId,
-        fecha_hora: construirFechaHora(fechaSabado, '10:00'),
+        fecha_hora: construirFechaHora(zona, fechaSabado, '10:00'),
         duracion_minutos: 90,
       })
       .select('id')
@@ -273,14 +276,14 @@ describe('PaginaCuadranteAdmin', () => {
     await admin.from('equipos').insert({ id: equipoId, nombre: nombreEquipo })
     limpieza.equipo(equipoId)
 
-    const lunes = lunesDeLaSemana(fechaHoyEnZonaClub().fechaISO)
+    const lunes = lunesDeLaSemana(fechaHoyEnZonaClub(zona).fechaISO)
     const { data: evento } = await admin
       .from('eventos')
       .insert({
         tipo: 'entrenamiento',
         equipo_id: equipoId,
         cancha_id: canchaId,
-        fecha_hora: construirFechaHora(lunes, '00:30'),
+        fecha_hora: construirFechaHora(zona, lunes, '00:30'),
         duracion_minutos: 60,
       })
       .select('id')
@@ -317,7 +320,7 @@ describe('PaginaCuadranteAdmin', () => {
     await admin.from('equipos').insert({ id: equipoId, nombre: nombreEquipo, entrenador_principal_id: idPrincipal })
     limpieza.equipo(equipoId)
 
-    const { fechaISO: hoy, diaSemana } = fechaHoyEnZonaClub()
+    const { fechaISO: hoy, diaSemana } = fechaHoyEnZonaClub(zona)
     const { data: horarioA } = await admin
       .from('horarios_planificados')
       .insert({
@@ -389,11 +392,11 @@ describe('PaginaCuadranteAdmin — partidos (issue #348)', () => {
     await admin.from('equipos').insert({ id: equipoId, nombre: nombreEquipo })
     limpieza.equipo(equipoId)
 
-    const { fechaISO: hoy } = fechaHoyEnZonaClub()
+    const { fechaISO: hoy } = fechaHoyEnZonaClub(zona)
     const { rival } = await crearPartidoDePrueba({
       equipoId,
       canchaId,
-      fechaHora: construirFechaHora(hoy, '18:00'),
+      fechaHora: construirFechaHora(zona, hoy, '18:00'),
       esLocal: true,
     })
 
@@ -412,11 +415,11 @@ describe('PaginaCuadranteAdmin — partidos (issue #348)', () => {
     await admin.from('equipos').insert({ id: equipoId, nombre: nombreEquipo })
     limpieza.equipo(equipoId)
 
-    const { fechaISO: hoy } = fechaHoyEnZonaClub()
+    const { fechaISO: hoy } = fechaHoyEnZonaClub(zona)
     const { rival } = await crearPartidoDePrueba({
       equipoId,
       canchaId,
-      fechaHora: construirFechaHora(hoy, '18:00'),
+      fechaHora: construirFechaHora(zona, hoy, '18:00'),
       esLocal: true,
     })
 
@@ -433,11 +436,11 @@ describe('PaginaCuadranteAdmin — partidos (issue #348)', () => {
     await admin.from('equipos').insert({ id: equipoId, nombre: nombreEquipo })
     limpieza.equipo(equipoId)
 
-    const lunes = lunesDeLaSemana(fechaHoyEnZonaClub().fechaISO)
+    const lunes = lunesDeLaSemana(fechaHoyEnZonaClub(zona).fechaISO)
     const { rival } = await crearPartidoDePrueba({
       equipoId,
       canchaId,
-      fechaHora: construirFechaHora(lunes, '00:30'),
+      fechaHora: construirFechaHora(zona, lunes, '00:30'),
       esLocal: true,
     })
 
@@ -453,12 +456,12 @@ describe('PaginaCuadranteAdmin — partidos (issue #348)', () => {
     await admin.from('equipos').insert({ id: equipoId, nombre: nombreEquipo })
     limpieza.equipo(equipoId)
 
-    const { fechaISO: hoy } = fechaHoyEnZonaClub()
+    const { fechaISO: hoy } = fechaHoyEnZonaClub(zona)
     const lugar = `Pabellón visitante de prueba ${randomUUID()}`
     await crearPartidoDePrueba({
       equipoId,
       canchaId: null,
-      fechaHora: construirFechaHora(hoy, '18:00'),
+      fechaHora: construirFechaHora(zona, hoy, '18:00'),
       esLocal: false,
       lugar,
     })

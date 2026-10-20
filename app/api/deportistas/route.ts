@@ -14,6 +14,8 @@ import {
   validarAltaDeportista,
   type AltaDeportistaValidada,
 } from '@/lib/deportista/altaDeportista'
+import { obtenerZonaClub, zonaClubDe } from '@/lib/club'
+import { fechaHoyEnZonaClub } from '@/lib/zonaHoraria'
 
 const ERROR_PERSONA_INVALIDA = 'El deportista ya no existe.'
 const ERROR_YA_TIENE_CUENTA = 'Este deportista ya tiene cuenta.'
@@ -78,13 +80,14 @@ export async function POST(peticion: Request) {
     confirmarHomonimo,
   } = await peticion.json()
   if (personaExistenteId) return añadirRolDeportista(usuarioId, personaExistenteId)
+  const hoy = fechaHoyEnZonaClub(await obtenerZonaClub()).fechaISO
   const creaPersona = !personaId
   const conCuenta = !creaPersona || crearCuenta === true
 
   let alta: AltaDeportistaValidada | null = null
   let emailTrim: string | null
   if (creaPersona) {
-    const validacion = validarAltaDeportista({ nombre, primerApellido, segundoApellido, fechaNacimiento, mayorDe14SinFecha, crearCuenta, email })
+    const validacion = validarAltaDeportista({ nombre, primerApellido, segundoApellido, fechaNacimiento, mayorDe14SinFecha, crearCuenta, email }, hoy)
     if (validacion.error !== null) {
       return NextResponse.json({ error: validacion.error }, { status: 400 })
     }
@@ -142,7 +145,7 @@ export async function POST(peticion: Request) {
       const persona = rows[0]
       if (!persona) return { esAdmin, error: ERROR_PERSONA_INVALIDA, ...sinCambios }
       if (persona.tiene_cuenta) return { esAdmin, error: ERROR_YA_TIENE_CUENTA, ...sinCambios }
-      if (!puedeTenerCuentaPropia(persona.fecha_nacimiento, persona.mayor_de_14_sin_fecha)) return { esAdmin, error: ERROR_MENOR_DE_14, ...sinCambios }
+      if (!puedeTenerCuentaPropia(persona.fecha_nacimiento, persona.mayor_de_14_sin_fecha, fechaHoyEnZonaClub(await zonaClubDe(client)).fechaISO)) return { esAdmin, error: ERROR_MENOR_DE_14, ...sinCambios }
       if (await existeCuentaConEmail(client, emailTrim)) {
         return { esAdmin, error: ERROR_DUPLICADO, ...sinCambios }
       }

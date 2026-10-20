@@ -60,7 +60,10 @@ Plazos detallados en `compliance/09-politica-conservacion.md`. Decisiones de la 
 - **Oswald para los títulos** mientras no se resuelva la evaluación de Anton. *(techdebt #201)*
 - **El mockup manda**: no se reinterpreta ni se «embellece». *(docs/WORKFLOW.md)*
 - **Los mockups viven en `docs/mockups/`, no en `public/`**: todo lo que hay en `public/` se publica al desplegar, y los mockups no deben ser accesibles desde la web. En `public/` solo va lo que la app sirve. *(techdebt #916, 2026-10-20)*
-- **Sin Context Provider para los datos del club** mientras pocos componentes cliente los necesiten: cada página cliente se divide en `page.tsx` de servidor + componente cliente. Se revisa en #720, que lleva la zona horaria a 18 componentes cliente. *(issue #241)*
+- **Sin Context Provider para los datos del club** mientras pocos componentes cliente los necesiten: cada página cliente se divide en `page.tsx` de servidor + componente cliente. *(issue #241)*
+- **La zona horaria del club sí llega por Context Provider** (`ProveedorZonaClub`, sembrado en `app/layout.tsx`): la usan decenas de componentes cliente, varios dentro de modales anidados. *(feature #720)*
+- **Al cambiar la zona, los eventos ya creados conservan su instante**: no se reanclan a la hora de pared; Ajustes avisa antes de cuántos hay. Los horarios planificados (hora de pared) siguen a la misma hora en la zona nueva. *(feature #720)*
+- **Las horas de las federaciones no usan la zona del club**: FMVB publica la hora de Madrid; RFEVB, la local del pabellón del club local, que se deduce del código postal de sus pabellones (35 y 38: Canarias; el resto, la península). *(feature #720)*
 
 ## Calidad y CI
 

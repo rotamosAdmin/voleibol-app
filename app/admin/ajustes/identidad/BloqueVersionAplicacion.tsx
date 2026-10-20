@@ -1,18 +1,7 @@
 import { Info } from 'lucide-react'
 import type { VersionAplicacion } from '@/lib/versionAplicacion'
-
-function formatearFechaHora(iso: string): string {
-  return new Intl.DateTimeFormat('es-ES', {
-    timeZone: 'Europe/Madrid',
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-  })
-    .format(new Date(iso))
-    .replace(',', '')
-}
+import { formatoFecha } from '@/lib/formatoFecha'
+import { useZonaClub } from '@/components/ProveedorZonaClub'
 
 /**
  * "Versión de la aplicación" de Ajustes › Identidad (feature #672). Del
@@ -22,8 +11,9 @@ function formatearFechaHora(iso: string): string {
  * el pie de la pestaña (BloqueConfiguracionPortable).
  */
 export default function BloqueVersionAplicacion({ version }: { version: VersionAplicacion }) {
+  const zona = useZonaClub()
   const filas: [string, string][] = [
-    ['Fecha de compilación', version.fechaCompilacion ? formatearFechaHora(version.fechaCompilacion) : '—'],
+    ['Fecha de compilación', version.fechaCompilacion ? formatoFecha(version.fechaCompilacion, zona).replace(',', '') : '—'],
     ['Entorno', version.entorno],
     ['Base de datos', version.baseDatos ?? '—'],
   ]

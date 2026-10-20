@@ -3,10 +3,13 @@ import { describe, it, expect, afterAll } from 'vitest'
 import { detectarAlertasEntrenamientoInsuficiente } from '@/lib/operaciones/detectarAlertasEntrenamientoInsuficiente'
 import { actualizarEstadoOperacion } from '@/app/admin/operaciones/actions'
 import { conTransaccionSistema } from '@/lib/db/conTransaccion'
-import { construirFechaHora } from '@/lib/zonaHoraria'
+import { construirFechaHora, ZONA_HORARIA_POR_DEFECTO } from '@/lib/zonaHoraria'
 import { accionComo } from '../setup/peticionComo'
 import { admin } from '../setup/seedUsuarios'
 import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
+
+// Zona del club de prueba (la que tiene `clubes.zona_horaria` por defecto).
+const zona = ZONA_HORARIA_POR_DEFECTO
 
 const limpieza = registroDeLimpieza()
 afterAll(() => limpieza.limpiar())
@@ -83,7 +86,7 @@ describe('detectarAlertasEntrenamientoInsuficiente', () => {
       tipo: 'entrenamiento',
       equipo_id: equipoId,
       cancha_id: canchaId,
-      fecha_hora: construirFechaHora(LUNES, '10:00'),
+      fecha_hora: construirFechaHora(zona, LUNES, '10:00'),
       duracion_minutos: 90,
     })
 

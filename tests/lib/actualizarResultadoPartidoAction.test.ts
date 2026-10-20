@@ -4,7 +4,10 @@ import { actualizarResultadoPartidoAction } from '@/app/admin/temporadas/competi
 import { accionComo } from '../setup/peticionComo'
 import { admin } from '../setup/seedUsuarios'
 import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
-import { construirFechaHora, fechaHoyEnZonaClub, sumarDias } from '@/lib/zonaHoraria'
+import { construirFechaHora, fechaHoyEnZonaClub, sumarDias, ZONA_HORARIA_POR_DEFECTO } from '@/lib/zonaHoraria'
+
+// Zona del club de prueba (la que tiene `clubes.zona_horaria` por defecto).
+const zona = ZONA_HORARIA_POR_DEFECTO
 
 
 // Techdebt #738: la sincronización guarda los escudos de los clubes que
@@ -59,7 +62,7 @@ type OpcionesPartido = {
 
 /** Por defecto, un partido actualizable: sincronizado de FMVB, ya empezado (hoy a medianoche) y confirmado. */
 async function crearPartido(opciones: OpcionesPartido = {}): Promise<{ partidoId: string; competicionId: string }> {
-  const { fechaISO: hoy } = fechaHoyEnZonaClub()
+  const { fechaISO: hoy } = fechaHoyEnZonaClub(zona)
   const equipoId = limpieza.equipo(randomUUID())
   await admin.from('equipos').insert({ id: equipoId, nombre: `Equipo de prueba ${equipoId}` })
 
@@ -78,7 +81,7 @@ async function crearPartido(opciones: OpcionesPartido = {}): Promise<{ partidoId
 
   const { data: evento } = await admin
     .from('eventos')
-    .insert({ tipo: 'partido', equipo_id: equipoId, fecha_hora: opciones.fechaHora ?? construirFechaHora(hoy, '00:00') })
+    .insert({ tipo: 'partido', equipo_id: equipoId, fecha_hora: opciones.fechaHora ?? construirFechaHora(zona, hoy, '00:00') })
     .select('id')
     .single()
   const { data: partido, error } = await admin
@@ -135,7 +138,7 @@ describe('actualizarResultadoPartidoAction', () => {
 
   it('un partido de un día anterior sin resultado también se puede actualizar (feature #632)', async () => {
     const { partidoId, competicionId } = await crearPartido({
-      fechaHora: construirFechaHora(sumarDias(fechaHoyEnZonaClub().fechaISO, -1), '20:00'),
+      fechaHora: construirFechaHora(zona, sumarDias(fechaHoyEnZonaClub(zona).fechaISO, -1), '20:00'),
     })
 
     const resultado = await accionComo('admin', () => actualizarResultadoPartidoAction(partidoId))

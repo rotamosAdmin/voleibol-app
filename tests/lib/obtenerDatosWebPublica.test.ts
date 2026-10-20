@@ -4,12 +4,15 @@ import { obtenerPartidosAdmin } from '@/lib/partidos/obtenerPartidosAdmin'
 import { obtenerClasificaciones } from '@/lib/competiciones/obtenerClasificaciones'
 import { escudosGuardadosWebPublica, escudosNecesarios, obtenerDatosWebPublica } from '@/lib/webPublica/obtenerDatosWebPublica'
 import { esDatosWebPublicaValidos } from '@/lib/webPublica/formato'
-import { construirFechaHora } from '@/lib/zonaHoraria'
+import { construirFechaHora, ZONA_HORARIA_POR_DEFECTO } from '@/lib/zonaHoraria'
 import { admin } from '../setup/seedUsuarios'
 import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
 import { conTransaccionPropietario } from '../setup/conTransaccionPropietario'
 import { DATABASE_URL_WEB_PUBLICA_LOCAL } from '../setup/config'
 import { Client } from 'pg'
+
+// Zona del club de prueba (la que tiene `clubes.zona_horaria` por defecto).
+const zona = ZONA_HORARIA_POR_DEFECTO
 
 // Feature #728: datos de la web pública, leídos de las vistas `web_publica_*`
 // (migración 1791665925971_728-web-publica). Lo que importa: que pinten lo
@@ -75,7 +78,7 @@ describe('obtenerDatosWebPublica (feature #728)', () => {
     const { id: equipoId, clubId } = await crearEquipo()
     const competicionId = await crearCompeticion(equipoId)
 
-    const finalizado = await crearPartido(equipoId, construirFechaHora('2031-11-08', '10:00'), {
+    const finalizado = await crearPartido(equipoId, construirFechaHora(zona, '2031-11-08', '10:00'), {
       origen: 'sincronizado',
       competicion_id: competicionId,
       external_id: randomUUID(),
@@ -89,7 +92,7 @@ describe('obtenerDatosWebPublica (feature #728)', () => {
       rival_club_id_externo: '222',
       entrenador_id: idPrincipal,
     })
-    const manual = await crearPartido(equipoId, construirFechaHora('2031-11-15', '12:30'), {
+    const manual = await crearPartido(equipoId, construirFechaHora(zona, '2031-11-15', '12:30'), {
       competicion: 'Amistoso',
       fecha_por_confirmar: true,
     })
@@ -121,13 +124,13 @@ describe('obtenerDatosWebPublica (feature #728)', () => {
     const competicionId = await crearCompeticion(equipoId)
     const externalIdPropio = randomUUID()
     const externalIdAjeno = randomUUID()
-    const partidoId = await crearPartido(equipoId, construirFechaHora('2031-11-08', '10:00'), {
+    const partidoId = await crearPartido(equipoId, construirFechaHora(zona, '2031-11-08', '10:00'), {
       origen: 'sincronizado',
       competicion_id: competicionId,
       external_id: externalIdPropio,
       jornada: '5',
     })
-    const comun = { competicion_id: competicionId, jornada: '5', fecha_hora: construirFechaHora('2031-11-08', '12:00'), estado: 'finalizado' }
+    const comun = { competicion_id: competicionId, jornada: '5', fecha_hora: construirFechaHora(zona, '2031-11-08', '12:00'), estado: 'finalizado' }
     await admin.from('partidos_competicion').insert([
       { ...comun, external_id: externalIdPropio, local_nombre: 'Nuestro', local_club_id_externo: '111', visitante_nombre: 'Rival', visitante_club_id_externo: '222' },
       {
@@ -172,7 +175,7 @@ describe('obtenerDatosWebPublica (feature #728)', () => {
     const { data: nombres } = await admin.rpc('nombres_usuarios', { p_ids: [idPrincipal] })
     const nombrePrincipal = (nombres as { nombre: string }[])[0].nombre
     const { id: equipoId, clubId } = await crearEquipo()
-    await crearPartido(equipoId, construirFechaHora('2031-11-09', '10:00'), { entrenador_id: idPrincipal, entrenador_real_id: idPrincipal })
+    await crearPartido(equipoId, construirFechaHora(zona, '2031-11-09', '10:00'), { entrenador_id: idPrincipal, entrenador_real_id: idPrincipal })
 
     const { datos } = await datosWebPublica(clubId)
 
@@ -207,8 +210,8 @@ describe('obtenerDatosWebPublica (feature #728)', () => {
       visitanteNombre: 'Visitante acta',
     }
     const { id: equipoId, clubId } = await crearEquipo()
-    const finalizado = await crearPartido(equipoId, construirFechaHora('2031-11-08', '10:00'), { estado: 'finalizado', sets_favor: 2, sets_contra: 0, acta_liga: acta })
-    const pendiente = await crearPartido(equipoId, construirFechaHora('2031-11-15', '10:00'), { estado: 'confirmado', acta_liga: acta })
+    const finalizado = await crearPartido(equipoId, construirFechaHora(zona, '2031-11-08', '10:00'), { estado: 'finalizado', sets_favor: 2, sets_contra: 0, acta_liga: acta })
+    const pendiente = await crearPartido(equipoId, construirFechaHora(zona, '2031-11-15', '10:00'), { estado: 'confirmado', acta_liga: acta })
 
     const { datos } = await datosWebPublica(clubId)
     const { partidos: deAdmin } = await obtenerPartidosAdmin(idAdmin, 'temporada')
@@ -241,8 +244,8 @@ describe('obtenerDatosWebPublica (feature #728)', () => {
     })
     limpieza.temporada(idTemporadaInactiva)
     const { id: equipoInactivo } = await crearEquipo(idTemporadaInactiva)
-    const partidoActivo = await crearPartido(equipoActivo, construirFechaHora('2031-11-10', '10:00'))
-    const partidoInactivo = await crearPartido(equipoInactivo, construirFechaHora('2031-11-10', '10:00'))
+    const partidoActivo = await crearPartido(equipoActivo, construirFechaHora(zona, '2031-11-10', '10:00'))
+    const partidoInactivo = await crearPartido(equipoInactivo, construirFechaHora(zona, '2031-11-10', '10:00'))
 
     const { datos } = await datosWebPublica(clubId)
 

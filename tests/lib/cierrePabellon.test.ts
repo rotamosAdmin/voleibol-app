@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { describe, it, expect, afterAll, beforeAll } from 'vitest'
 import { conTransaccionSistema } from '@/lib/db/conTransaccion'
-import { fechaHoyEnZonaClub } from '@/lib/zonaHoraria'
+import { fechaHoyEnZonaClub, ZONA_HORARIA_POR_DEFECTO } from '@/lib/zonaHoraria'
 import {
   actividadesAbiertas,
   asignarCierrePendiente,
@@ -16,6 +16,9 @@ import {
 } from '@/lib/pabellones/cierrePabellon'
 import { admin, idDeUsuarioDePrueba } from '../setup/seedUsuarios'
 import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
+
+// Zona del club de prueba (la que tiene `clubes.zona_horaria` por defecto).
+const zona = ZONA_HORARIA_POR_DEFECTO
 
 // Feature #450: cuándo toca la checklist de cierre del pabellón. Requiere la
 // migración 1792400000000_450-checklist-cierre-pabellon aplicada en local.
@@ -171,7 +174,7 @@ describe('requiereChecklist', () => {
     const { error } = await admin.from('horarios_planificados').insert({
       equipo_id: e.equipoId,
       cancha_id: otraCanchaId,
-      dia_semana: fechaHoyEnZonaClub().diaSemana,
+      dia_semana: fechaHoyEnZonaClub(zona).diaSemana,
       hora_inicio: '22:30',
       duracion_minutos: 90,
       vigente_desde: '2020-01-01',
@@ -188,7 +191,7 @@ describe('requiereChecklist', () => {
     // Una vez cancelada esa ocurrencia, ya no es actividad pendiente.
     await admin.from('horarios_ocurrencias_canceladas').insert({
       horario_planificado_id: (await admin.from('horarios_planificados').select('id').eq('cancha_id', otraCanchaId).single()).data!.id,
-      fecha: fechaHoyEnZonaClub().fechaISO,
+      fecha: fechaHoyEnZonaClub(zona).fechaISO,
       motivo: 'otros',
     })
     expect((await comprobar()).requiere).toBe(true)

@@ -4,7 +4,10 @@ import { obtenerMiSemanaEntrenador } from '@/lib/entrenador/obtenerMiSemanaEntre
 import { lunesDeLaSemana } from '@/lib/calendario/construirSemanaCuadrante'
 import { admin, idDeUsuarioDePrueba } from '../setup/seedUsuarios'
 import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
-import { fechaHoyEnZonaClub, construirFechaHora, sumarDias } from '@/lib/zonaHoraria'
+import { fechaHoyEnZonaClub, construirFechaHora, sumarDias, ZONA_HORARIA_POR_DEFECTO } from '@/lib/zonaHoraria'
+
+// Zona del club de prueba (la que tiene `clubes.zona_horaria` por defecto).
+const zona = ZONA_HORARIA_POR_DEFECTO
 
 // Feature #583 (RLS real): las lecturas corren en nombre de un usuario del club.
 let usuarioPruebaId: string
@@ -46,7 +49,7 @@ async function crearPartidoDePrueba(equipoId: string, fechaHoraISO: string, opci
 }
 
 function inicioDeEstaSemana(): string {
-  return lunesDeLaSemana(fechaHoyEnZonaClub().fechaISO)
+  return lunesDeLaSemana(fechaHoyEnZonaClub(zona).fechaISO)
 }
 
 describe('obtenerMiSemanaEntrenador', () => {
@@ -76,9 +79,9 @@ describe('obtenerMiSemanaEntrenador', () => {
       duracion_minutos: 90,
       vigente_desde: '2020-01-01',
     })
-    await crearPartidoDePrueba(equipoB, construirFechaHora(martes, '19:00'), { rival: 'Torrejón' })
-    await crearPartidoDePrueba(equipoB, construirFechaHora(martes, '10:00'), { rival: 'Getafe', estado: 'cancelado' })
-    await crearPartidoDePrueba(equipoAjeno, construirFechaHora(martes, '12:00'))
+    await crearPartidoDePrueba(equipoB, construirFechaHora(zona, martes, '19:00'), { rival: 'Torrejón' })
+    await crearPartidoDePrueba(equipoB, construirFechaHora(zona, martes, '10:00'), { rival: 'Getafe', estado: 'cancelado' })
+    await crearPartidoDePrueba(equipoAjeno, construirFechaHora(zona, martes, '12:00'))
 
     const { dias } = await obtenerMiSemanaEntrenador([equipoA, equipoB], inicioSemana, usuarioPruebaId)
 

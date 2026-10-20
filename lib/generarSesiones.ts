@@ -1,6 +1,7 @@
 import type { PoolClient } from 'pg'
 import { conTransaccion } from './db/conTransaccion'
 import { fechaHoyEnZonaClub, construirFechaHora, sumarDias } from './zonaHoraria'
+import { obtenerZonaClub, zonaClubDe } from './club'
 
 import { tipoBalonDeEquipo } from './clasificacionEquipos'
 import { notificarIncidencia } from './notificarIncidencia'
@@ -127,7 +128,7 @@ export async function materializarOcurrencia(
   const motivoCancelacion = cancelacionRows[0]?.motivo ?? null
 
   const tipoBalon = tipoBalonDeEquipo(horario.tipo_liga)
-  const fechaHoraSesion = construirFechaHora(fecha, horario.hora_inicio.slice(0, 5))
+  const fechaHoraSesion = construirFechaHora(await zonaClubDe(client), fecha, horario.hora_inicio.slice(0, 5))
 
   let balonesRecibidos = 0
   const estado: 'pendiente' | 'cancelada' = motivoCancelacion ? 'cancelada' : 'pendiente'
@@ -203,7 +204,8 @@ export async function materializarOcurrencia(
  * misma cancha y horario.
  */
 export async function asegurarSesionesDeHoy(usuarioId: string) {
-  const { fechaISO, diaSemana } = fechaHoyEnZonaClub()
+  const zona = await obtenerZonaClub()
+  const { fechaISO, diaSemana } = fechaHoyEnZonaClub(zona)
 
   const { sesiones, incidenciasParaNotificar } = await conTransaccion(async (client) => {
     // Issue #361 ("histórico inmutable"): un horario de un equipo cuya
@@ -272,7 +274,7 @@ export async function asegurarSesionesDeHoy(usuarioId: string) {
        where (s.entrenador_asignado_id = $1 or s.entrenador_real_id = $1)
          and e.fecha_hora >= $2 and e.fecha_hora < $3
        order by e.fecha_hora`,
-      [usuarioId, construirFechaHora(fechaISO, '00:00'), construirFechaHora(sumarDias(fechaISO, 1), '00:00')]
+      [usuarioId, construirFechaHora(zona, fechaISO, '00:00'), construirFechaHora(zona, sumarDias(fechaISO, 1), '00:00')]
     )
 
     // Las canceladas de hoy se mantienen visibles (con opción de deshacer)

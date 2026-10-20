@@ -110,6 +110,7 @@ Convenciones de ubicación:
 | `BloqueResultadoManual` | Bloque «Resultado» de `ModalPartido`. | #799 |
 | `SelectorOcupacionPartido` | Pabellón + «Pabellón completo» / «Solo algunas canchas» de un partido local. | #841 |
 | `EquipoDetallePartido` | Escudo + nombre + «3º en la tabla» de cada equipo en los detalles; el rival abre `AnalisisRivalModal`. | #799 |
+| `ProveedorZonaClub` (`components/`) | Zona horaria del club para los componentes cliente: `useZonaClub()`. La siembra `app/layout.tsx` (y `WebPublicaClub` con la de `datos.json`); todo formateo de fechas en el cliente la usa con `lib/formatoFecha.ts`. | #720 |
 | `ProveedorAnalisisRival` | Origen del análisis del rival: Server Action en la app (`cargar` y `cargarJornada`), `datos.json` en la web pública (`ProveedorAnalisisRivalWebPublica`). | #799, #868 |
 | `AnalisisRivalModal`, `ResultadosRival` | Análisis del rival; desplegable «Resultados del rival (N)». | #799, #868 |
 | `EnlaceResultadosJornada`, `ResultadosJornadaModal` | «Resultados de la jornada» bajo «Ver acta». | #868 |
@@ -160,4 +161,7 @@ mano), `lib/iconoClub.ts` (escudo → icono cuadrado), `lib/obtenerPatrocinadore
 y `lib/patrocinadores.ts` (`enlaceContactoPatrocinador`,
 `agruparPatrocinadores`, `PatrocinadorVisible`), `lib/partidos/descanso.ts`
 (`esEquipoDescanso`), `lib/partidos/actaLiga.ts` (`ActaLigaClub`),
-`lib/compliance/emailProteccionDatos.ts`.
+`lib/compliance/emailProteccionDatos.ts`, `lib/formatoFecha.ts` (único punto
+de formateo de fechas: instantes con la zona del club, fechas de calendario
+sin zona; ningún componente formatea fechas por su cuenta) y
+`lib/zonaHoraria.ts` (día de hoy, límites de rango y zonas disponibles).

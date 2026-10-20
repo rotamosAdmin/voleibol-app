@@ -3,7 +3,7 @@ import { revalidatePath } from 'next/cache'
 import { conTransaccion } from '@/lib/db/conTransaccion'
 import { comprobarPermiso } from '@/lib/auth/permisos'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
-import { obtenerConfiguracionGuardadaClub } from '@/lib/club'
+import { obtenerConfiguracionGuardadaClub, obtenerZonaClub } from '@/lib/club'
 import type { TipoImagenClub } from '@/lib/formatoImagenClub'
 import { borrarImagenesClub, procesarImagenClub, subirImagenClub, type ImagenProcesada } from '@/lib/imagenesClub'
 import {
@@ -14,6 +14,7 @@ import {
   resumirCambiosConfiguracion,
   type RespuestaImportarConfiguracion,
 } from '@/lib/importarConfiguracion'
+import { fechaHoyEnZonaClub } from '@/lib/zonaHoraria'
 
 const ERROR_GENERICO = 'No se ha podido importar la configuración. Inténtalo de nuevo.'
 
@@ -53,7 +54,7 @@ export async function POST(peticion: Request) {
   const modo = cuerpo?.modo
   if (modo !== 'previsualizar' && modo !== 'aplicar') return responder({ ok: false, error: ERROR_GENERICO }, 400)
 
-  const interpretacion = interpretarConfiguracionPortable(cuerpo.configuracion)
+  const interpretacion = interpretarConfiguracionPortable(cuerpo.configuracion, fechaHoyEnZonaClub(await obtenerZonaClub()).fechaISO)
   if (!interpretacion.ok) {
     return responder({ ok: false, error: 'El archivo no se puede importar.', errores: interpretacion.errores }, 422)
   }
@@ -96,7 +97,7 @@ export async function POST(peticion: Request) {
     subidas[tipo] = url
   }
 
-  const { identidad: datos, paleta, duracionEntrenamientoMinutos } = configuracion
+  const { identidad: datos, paleta, duracionEntrenamientoMinutos, zonaHoraria } = configuracion
   let anteriores: { escudoUrl: string | null; loginImagenUrl: string | null }
   try {
     anteriores = await conTransaccion(async (client) => {
@@ -112,7 +113,7 @@ export async function POST(peticion: Request) {
            telefono = $6, web = $7, descripcion = $8, cif = $9, numero_registro = $10,
            fecha_constitucion = $11, red_instagram = $12, red_x = $13, red_facebook = $14,
            red_youtube = $15, escudo_url = $16, login_imagen_url = $17, paleta = $18,
-           duracion_entrenamiento_minutos = $19`,
+           duracion_entrenamiento_minutos = $19, zona_horaria = coalesce($20, zona_horaria)`,
         [
           datos.nombre,
           datos.nombreCorto,
@@ -133,6 +134,7 @@ export async function POST(peticion: Request) {
           subidas.login ?? actual.loginImagenUrl,
           paleta === null ? null : JSON.stringify(paleta),
           duracionEntrenamientoMinutos,
+          zonaHoraria,
         ]
       )
       if (rowCount !== 1) throw new Error('clubes: fila no actualizada')

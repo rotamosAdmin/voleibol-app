@@ -1,6 +1,7 @@
 import type { PoolClient } from 'pg'
 import { conTransaccion } from '@/lib/db/conTransaccion'
 import { construirFechaHora, sumarDias } from '@/lib/zonaHoraria'
+import { zonaClubDe } from '@/lib/club'
 import { LIMITE_CONTENIDO_MENSAJE } from '@/lib/entrenador/limiteMensaje'
 
 export type EquipoEntrenador = { id: string; nombre: string }
@@ -166,7 +167,7 @@ export async function guardarMensajeEquipos(
       return { ok: false, error: 'No eres entrenador de este equipo' }
     }
 
-    const expiraEn = datos.expiraFecha ? construirFechaHora(sumarDias(datos.expiraFecha, 1), '00:00') : null
+    const expiraEn = datos.expiraFecha ? construirFechaHora(await zonaClubDe(client), sumarDias(datos.expiraFecha, 1), '00:00') : null
 
     const { rows: vigentes } = await client.query(
       `select d.equipo_id, m.id,

@@ -1,5 +1,6 @@
 import { sumarDias, primerDiaDelMes } from '@/lib/zonaHoraria'
 import { lunesDeLaSemana } from '@/lib/calendario/construirSemanaCuadrante'
+import { formatearDiaCalendario, rangoSemana } from '@/lib/formatoFecha'
 
 /** En el orden del desplegable Periodo (feature #807: Jornada, la primera). */
 export const INTERVALOS_PARTIDOS = ['jornada', 'semana', 'mes', 'temporada'] as const
@@ -66,9 +67,8 @@ export function resolverIntervaloPartidos(intervalo: string | undefined, inicio:
  * columna): el mes como "oct 2026".
  */
 export function textoIntervaloPartidos(intervalo: Extract<IntervaloResuelto, { inicio: string }>, corto = false): string {
-  const fecha = (iso: string, opciones: Intl.DateTimeFormatOptions) => new Date(`${iso}T12:00:00`).toLocaleDateString('es-ES', opciones)
-  if (intervalo.intervalo === 'mes') return fecha(intervalo.inicio, { month: corto ? 'short' : 'long', year: 'numeric' })
-  return `${fecha(intervalo.inicio, { day: 'numeric', month: 'short' })} – ${fecha(intervalo.fin, { day: 'numeric', month: 'short' })}`
+  if (intervalo.intervalo === 'mes') return formatearDiaCalendario(intervalo.inicio, { month: corto ? 'short' : 'long', year: 'numeric' })
+  return rangoSemana(intervalo.inicio, intervalo.fin)
 }
 
 /** Datos que carga cada intervalo: toda la temporada activa (Temporada y Jornada) o los días de la semana/el mes, incluidos. */

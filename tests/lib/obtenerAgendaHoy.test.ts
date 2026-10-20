@@ -3,7 +3,10 @@ import { describe, it, expect, afterAll } from 'vitest'
 import { obtenerAgendaHoy } from '@/lib/resumen/obtenerAgendaHoy'
 import { admin } from '../setup/seedUsuarios'
 import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
-import { fechaHoyEnZonaClub, construirFechaHora } from '@/lib/zonaHoraria'
+import { fechaHoyEnZonaClub, construirFechaHora, ZONA_HORARIA_POR_DEFECTO } from '@/lib/zonaHoraria'
+
+// Zona del club de prueba (la que tiene `clubes.zona_horaria` por defecto).
+const zona = ZONA_HORARIA_POR_DEFECTO
 
 const limpieza = registroDeLimpieza()
 afterAll(() => limpieza.limpiar())
@@ -48,7 +51,7 @@ describe('obtenerAgendaHoy', () => {
     const idAdmin = await idPerfilPorEmail('admin@test.local')
     const canchaId = await crearCanchaDePrueba()
     const { id: equipoId, nombre: nombreEquipo } = await crearEquipoDePrueba()
-    const { diaSemana } = fechaHoyEnZonaClub()
+    const { diaSemana } = fechaHoyEnZonaClub(zona)
     await admin.from('horarios_planificados').insert({
       equipo_id: equipoId,
       cancha_id: canchaId,
@@ -69,7 +72,7 @@ describe('obtenerAgendaHoy', () => {
     const idAdmin = await idPerfilPorEmail('admin@test.local')
     const canchaId = await crearCanchaDePrueba()
     const { id: equipoId, nombre: nombreEquipo } = await crearEquipoDePrueba()
-    const { fechaISO: hoy, diaSemana } = fechaHoyEnZonaClub()
+    const { fechaISO: hoy, diaSemana } = fechaHoyEnZonaClub(zona)
     const { data: horario } = await admin
       .from('horarios_planificados')
       .insert({
@@ -89,7 +92,7 @@ describe('obtenerAgendaHoy', () => {
         horario_planificado_id: horario!.id,
         equipo_id: equipoId,
         cancha_id: canchaId,
-        fecha_hora: construirFechaHora(hoy, '06:30'),
+        fecha_hora: construirFechaHora(zona, hoy, '06:30'),
         duracion_minutos: 60,
         estado: 'cancelado',
         motivo_cancelacion: 'otros',
@@ -108,14 +111,14 @@ describe('obtenerAgendaHoy', () => {
     const idAdmin = await idPerfilPorEmail('admin@test.local')
     const canchaId = await crearCanchaDePrueba()
     const { id: equipoId, nombre: nombreEquipo } = await crearEquipoDePrueba()
-    const { fechaISO: hoy } = fechaHoyEnZonaClub()
+    const { fechaISO: hoy } = fechaHoyEnZonaClub(zona)
     const { data: evento } = await admin
       .from('eventos')
       .insert({
         tipo: 'entrenamiento',
         equipo_id: equipoId,
         cancha_id: canchaId,
-        fecha_hora: construirFechaHora(hoy, '06:45'),
+        fecha_hora: construirFechaHora(zona, hoy, '06:45'),
         duracion_minutos: 90,
       })
       .select('id')
@@ -132,7 +135,7 @@ describe('obtenerAgendaHoy', () => {
     const idAdmin = await idPerfilPorEmail('admin@test.local')
     const canchaId = await crearCanchaDePrueba()
     const { id: equipoId, nombre: nombreEquipo } = await crearEquipoDePrueba()
-    const { fechaISO: hoy } = fechaHoyEnZonaClub()
+    const { fechaISO: hoy } = fechaHoyEnZonaClub(zona)
     const rival = `Rival de prueba ${randomUUID()}`
     const { data: evento } = await admin
       .from('eventos')
@@ -140,7 +143,7 @@ describe('obtenerAgendaHoy', () => {
         tipo: 'partido',
         equipo_id: equipoId,
         cancha_id: canchaId,
-        fecha_hora: construirFechaHora(hoy, '07:00'),
+        fecha_hora: construirFechaHora(zona, hoy, '07:00'),
         duracion_minutos: 90,
       })
       .select('id')
@@ -158,14 +161,14 @@ describe('obtenerAgendaHoy', () => {
     const idAdmin = await idPerfilPorEmail('admin@test.local')
     const { id: equipoLocal, nombre: nombreLocal } = await crearEquipoDePrueba()
     const { id: equipoVisitante, nombre: nombreVisitante } = await crearEquipoDePrueba()
-    const { fechaISO: hoy } = fechaHoyEnZonaClub()
+    const { fechaISO: hoy } = fechaHoyEnZonaClub(zona)
     for (const [equipoId, esLocal, lugar] of [
       [equipoLocal, true, 'PABELLON KIKE BLANCO, C/ RIO 2'],
       [equipoVisitante, false, 'Pabellón rival'],
     ] as const) {
       const { data: evento } = await admin
         .from('eventos')
-        .insert({ tipo: 'partido', equipo_id: equipoId, fecha_hora: construirFechaHora(hoy, '07:05') })
+        .insert({ tipo: 'partido', equipo_id: equipoId, fecha_hora: construirFechaHora(zona, hoy, '07:05') })
         .select('id')
         .single()
       await admin.from('partidos').insert({ evento_id: evento!.id, es_local: esLocal, lugar, rival: 'Rival' })
@@ -183,7 +186,7 @@ describe('obtenerAgendaHoy', () => {
     const { id: localSinCancha, nombre: nombreLocalSinCancha } = await crearEquipoDePrueba()
     const { id: localConCancha, nombre: nombreLocalConCancha } = await crearEquipoDePrueba()
     const { id: visitante, nombre: nombreVisitante } = await crearEquipoDePrueba()
-    const { fechaISO: hoy } = fechaHoyEnZonaClub()
+    const { fechaISO: hoy } = fechaHoyEnZonaClub(zona)
     for (const [equipoId, esLocal, cancha, lugar] of [
       [localSinCancha, true, null, '  PABELLON KIKE BLANCO  '],
       [localConCancha, true, canchaId, 'Texto del proveedor'],
@@ -191,7 +194,7 @@ describe('obtenerAgendaHoy', () => {
     ] as const) {
       const { data: evento } = await admin
         .from('eventos')
-        .insert({ tipo: 'partido', equipo_id: equipoId, cancha_id: cancha, fecha_hora: construirFechaHora(hoy, '07:10') })
+        .insert({ tipo: 'partido', equipo_id: equipoId, cancha_id: cancha, fecha_hora: construirFechaHora(zona, hoy, '07:10') })
         .select('id')
         .single()
       await admin.from('partidos').insert({ evento_id: evento!.id, es_local: esLocal, lugar, rival: 'Rival' })
@@ -208,10 +211,10 @@ describe('obtenerAgendaHoy', () => {
   it('un partido con fecha por confirmar no aparece aunque su fecha de referencia sea hoy (feature #689)', async () => {
     const idAdmin = await idPerfilPorEmail('admin@test.local')
     const { id: equipoId, nombre: nombreEquipo } = await crearEquipoDePrueba()
-    const { fechaISO: hoy } = fechaHoyEnZonaClub()
+    const { fechaISO: hoy } = fechaHoyEnZonaClub(zona)
     const { data: evento } = await admin
       .from('eventos')
-      .insert({ tipo: 'partido', equipo_id: equipoId, fecha_hora: construirFechaHora(hoy, '00:00') })
+      .insert({ tipo: 'partido', equipo_id: equipoId, fecha_hora: construirFechaHora(zona, hoy, '00:00') })
       .select('id')
       .single()
     await admin.from('partidos').insert({ evento_id: evento!.id, es_local: true, rival: 'Rival', fecha_por_confirmar: true })
@@ -225,14 +228,14 @@ describe('obtenerAgendaHoy', () => {
     const idAdmin = await idPerfilPorEmail('admin@test.local')
     const canchaId = await crearCanchaDePrueba()
     const { id: equipoId, nombre: nombreEquipo } = await crearEquipoDePrueba()
-    const { fechaISO: hoy } = fechaHoyEnZonaClub()
+    const { fechaISO: hoy } = fechaHoyEnZonaClub(zona)
     const { data: evento } = await admin
       .from('eventos')
       .insert({
         tipo: 'partido',
         equipo_id: equipoId,
         cancha_id: canchaId,
-        fecha_hora: construirFechaHora(hoy, '07:05'),
+        fecha_hora: construirFechaHora(zona, hoy, '07:05'),
         duracion_minutos: 90,
       })
       .select('id')
@@ -270,7 +273,7 @@ describe('obtenerAgendaHoy', () => {
 
   it('marca como sincronizable solo un partido sincronizado de proveedor activo no manual (issue #620)', async () => {
     const idAdmin = await idPerfilPorEmail('admin@test.local')
-    const { fechaISO: hoy } = fechaHoyEnZonaClub()
+    const { fechaISO: hoy } = fechaHoyEnZonaClub(zona)
 
     async function crearPartidoDeHoy(origen: 'manual' | 'sincronizado', proveedorCode: string | null): Promise<string> {
       const { id: equipoId, nombre } = await crearEquipoDePrueba()
@@ -286,7 +289,7 @@ describe('obtenerAgendaHoy', () => {
       }
       const { data: evento } = await admin
         .from('eventos')
-        .insert({ tipo: 'partido', equipo_id: equipoId, fecha_hora: construirFechaHora(hoy, '07:10') })
+        .insert({ tipo: 'partido', equipo_id: equipoId, fecha_hora: construirFechaHora(zona, hoy, '07:10') })
         .select('id')
         .single()
       await admin
@@ -310,7 +313,7 @@ describe('obtenerAgendaHoy', () => {
     const idAdmin = await idPerfilPorEmail('admin@test.local')
     const canchaId = await crearCanchaDePrueba()
     const { id: equipoId, nombre: nombreEquipo } = await crearEquipoDePrueba()
-    const { diaSemana } = fechaHoyEnZonaClub()
+    const { diaSemana } = fechaHoyEnZonaClub(zona)
     await admin.from('horarios_planificados').insert({
       equipo_id: equipoId,
       cancha_id: canchaId,
@@ -331,14 +334,14 @@ describe('obtenerAgendaHoy', () => {
     const idAdmin = await idPerfilPorEmail('admin@test.local')
     const canchaId = await crearCanchaDePrueba()
     const { id: equipoId, nombre: nombreEquipo } = await crearEquipoDePrueba()
-    const { fechaISO: hoy } = fechaHoyEnZonaClub()
+    const { fechaISO: hoy } = fechaHoyEnZonaClub(zona)
     const { data: evento } = await admin
       .from('eventos')
       .insert({
         tipo: 'partido',
         equipo_id: equipoId,
         cancha_id: canchaId,
-        fecha_hora: construirFechaHora(hoy, '07:15'),
+        fecha_hora: construirFechaHora(zona, hoy, '07:15'),
         duracion_minutos: 90,
       })
       .select('id')
@@ -356,7 +359,7 @@ describe('obtenerAgendaHoy', () => {
     const canchaId = await crearCanchaDePrueba()
     const { id: equipoTarde, nombre: nombreTarde } = await crearEquipoDePrueba()
     const { id: equipoTemprano, nombre: nombreTemprano } = await crearEquipoDePrueba()
-    const { diaSemana } = fechaHoyEnZonaClub()
+    const { diaSemana } = fechaHoyEnZonaClub(zona)
     await admin.from('horarios_planificados').insert({
       equipo_id: equipoTarde,
       cancha_id: canchaId,
@@ -391,7 +394,7 @@ describe('obtenerAgendaHoy', () => {
     await admin.from('canchas').insert({ id: canchaId, pabellon_id: pabellonId, nombre: `Cancha de prueba ${canchaId}` })
     limpieza.pabellon(pabellonId)
     const { id: equipoId, nombre: nombreEquipo } = await crearEquipoDePrueba()
-    const { diaSemana } = fechaHoyEnZonaClub()
+    const { diaSemana } = fechaHoyEnZonaClub(zona)
     await admin.from('horarios_planificados').insert({
       equipo_id: equipoId,
       cancha_id: canchaId,
@@ -410,13 +413,13 @@ describe('obtenerAgendaHoy', () => {
   it('una entrada sin cancha asignada tiene pabellonId null', async () => {
     const idAdmin = await idPerfilPorEmail('admin@test.local')
     const { id: equipoId, nombre: nombreEquipo } = await crearEquipoDePrueba()
-    const { fechaISO: hoy } = fechaHoyEnZonaClub()
+    const { fechaISO: hoy } = fechaHoyEnZonaClub(zona)
     const { data: evento } = await admin
       .from('eventos')
       .insert({
         tipo: 'entrenamiento',
         equipo_id: equipoId,
-        fecha_hora: construirFechaHora(hoy, '09:15'),
+        fecha_hora: construirFechaHora(zona, hoy, '09:15'),
         duracion_minutos: 90,
       })
       .select('id')

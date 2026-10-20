@@ -67,6 +67,7 @@ describe('exportarConfiguracionClub', () => {
       red_instagram: 'prueba',
       paleta: JSON.stringify({ primario: '#0f5a2a', secundario: '#F2C230', acento: '#111111', fondo: '#F5F5F0', tarjetas: '#FFFFFF', textoSecundario: '#555555', bordes: '#D8D5CF' }),
       duracion_entrenamiento_minutos: 75,
+      zona_horaria: 'Atlantic/Canary',
       escudo_url: null,
       login_imagen_url: null,
     })
@@ -90,7 +91,7 @@ describe('exportarConfiguracionClub', () => {
       redInstagram: 'prueba',
     })
     expect(configuracion.apariencia.paleta?.primario).toBe('#0F5A2A')
-    expect(configuracion.general).toEqual({ duracionEntrenamientoMinutos: 75 })
+    expect(configuracion.general).toEqual({ duracionEntrenamientoMinutos: 75, zonaHoraria: 'Atlantic/Canary' })
     expect(configuracion.imagenes).toEqual({ escudo: null, login: null })
   })
 

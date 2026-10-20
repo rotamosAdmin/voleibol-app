@@ -18,6 +18,8 @@ import { obtenerProximoPartidoDeportista } from '@/lib/deportista/obtenerProximo
 import { obtenerMiSemanaDeportista, lunesDeLaSemana } from '@/lib/deportista/obtenerMiSemanaDeportista'
 import { obtenerCalendarioPartidosDeportista } from '@/lib/deportista/obtenerCalendarioPartidosDeportista'
 import { fechaHoyEnZonaClub, sumarDias } from '@/lib/zonaHoraria'
+import { obtenerZonaClub } from '@/lib/club'
+import { rangoSemana } from '@/lib/formatoFecha'
 
 const PARTIDOS_VISIBLES_TARJETA = 2
 
@@ -125,14 +127,14 @@ export default async function PaginaFamilia({
 
   // Misma navegación por `?semana=` que el dashboard de Deportista: una sola
   // semana para todos los hijos de la página.
-  const { fechaISO: hoy } = fechaHoyEnZonaClub()
+  const zona = await obtenerZonaClub()
+  const { fechaISO: hoy } = fechaHoyEnZonaClub(zona)
   const inicioSemana = sp.semana || lunesDeLaSemana(hoy)
   const finSemana = sumarDias(inicioSemana, 6)
   const semana: Semana = {
     inicio: inicioSemana,
     rangoTexto:
-      `${new Date(`${inicioSemana}T12:00:00`).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' })}` +
-      ` – ${new Date(`${finSemana}T12:00:00`).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' })}`,
+      rangoSemana(inicioSemana, finSemana),
     hrefAnterior: `/familia?semana=${sumarDias(inicioSemana, -7)}`,
     hrefSiguiente: `/familia?semana=${sumarDias(inicioSemana, 7)}`,
   }

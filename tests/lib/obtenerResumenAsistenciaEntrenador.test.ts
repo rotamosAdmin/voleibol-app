@@ -1,9 +1,12 @@
 import { randomUUID } from 'node:crypto'
 import { describe, it, expect, afterAll, beforeAll } from 'vitest'
 import { obtenerResumenAsistenciaEntrenador } from '@/lib/entrenador/obtenerResumenAsistenciaEntrenador'
-import { fechaHoyEnZonaClub, construirFechaHora, horaAhoraEnZonaClub } from '@/lib/zonaHoraria'
+import { fechaHoyEnZonaClub, construirFechaHora, horaAhoraEnZonaClub, ZONA_HORARIA_POR_DEFECTO } from '@/lib/zonaHoraria'
 import { admin, crearPerfilDePrueba, idDeUsuarioDePrueba } from '../setup/seedUsuarios'
 import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
+
+// Zona del club de prueba (la que tiene `clubes.zona_horaria` por defecto).
+const zona = ZONA_HORARIA_POR_DEFECTO
 
 // Feature #583 (RLS real): las lecturas corren en nombre de un usuario del club.
 let usuarioPruebaId: string
@@ -22,13 +25,13 @@ async function crearEquipoDePrueba(): Promise<string> {
 }
 
 async function crearEventoDeHoyDePrueba(equipoId: string, opciones: { estado?: string } = {}): Promise<string> {
-  const { fechaISO } = fechaHoyEnZonaClub()
+  const { fechaISO } = fechaHoyEnZonaClub(zona)
   const { data, error } = await admin
     .from('eventos')
     .insert({
       tipo: 'entrenamiento',
       equipo_id: equipoId,
-      fecha_hora: construirFechaHora(fechaISO, horaAhoraEnZonaClub()),
+      fecha_hora: construirFechaHora(zona, fechaISO, horaAhoraEnZonaClub(zona)),
       estado: opciones.estado ?? 'pendiente',
     })
     .select('id')

@@ -4,6 +4,7 @@ import type { PoolClient } from 'pg'
 import { conTransaccion } from '@/lib/db/conTransaccion'
 import { comprobarPermiso } from '@/lib/auth/permisos'
 import { construirFechaHora, sumarDias } from '@/lib/zonaHoraria'
+import { zonaClubDe } from '@/lib/club'
 import { etiquetaCompeticion } from '@/lib/competiciones/etiquetaCompeticion'
 import { obtenerPartidosCalendarioPorIds, type PartidoCalendarioDeportista } from '@/lib/deportista/obtenerCalendarioPartidosDeportista'
 import { sqlCompeticionVigente } from '@/lib/competiciones/reglasCompeticion'
@@ -152,10 +153,11 @@ async function consultarPartidos(
 
   if (rango === 'temporada' && !temporada) return { ...SIN_PARTIDOS }
 
+  const zona = await zonaClubDe(client)
   const [condicionRango, parametros]: [string, string[]] =
     rango === 'temporada'
       ? ['eq.temporada_id = $1', [temporada!.id]]
-      : ['e.fecha_hora >= $1 and e.fecha_hora < $2', [construirFechaHora(rango.desde, '00:00'), construirFechaHora(sumarDias(rango.hasta, 1), '00:00')]]
+      : ['e.fecha_hora >= $1 and e.fecha_hora < $2', [construirFechaHora(zona, rango.desde, '00:00'), construirFechaHora(zona, sumarDias(rango.hasta, 1), '00:00')]]
 
   let condicion = condicionRango
   if (entrenadorId) {

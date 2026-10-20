@@ -48,10 +48,13 @@ import type { DiaMiSemana } from '@/lib/deportista/obtenerMiSemanaDeportista'
 import type { ClasificacionDeEquipo } from '@/lib/competiciones/obtenerClasificaciones'
 import type { ResultadosDeEquipo } from '@/lib/competiciones/obtenerResultados'
 import type { PartidoCalendarioDeportista } from '@/lib/deportista/obtenerCalendarioPartidosDeportista'
-import { construirFechaHora, fechaHoyEnZonaClub, sumarDias } from '@/lib/zonaHoraria'
+import { construirFechaHora, fechaHoyEnZonaClub, sumarDias, ZONA_HORARIA_POR_DEFECTO } from '@/lib/zonaHoraria'
 import { lunesDeLaSemana } from '@/lib/calendario/construirSemanaCuadrante'
+import { rangoSemana } from '@/lib/formatoFecha'
 
-const { fechaISO: HOY_DEMO } = fechaHoyEnZonaClub()
+// Datos de muestra: la zona por defecto, no la del club.
+const zona = ZONA_HORARIA_POR_DEFECTO
+const { fechaISO: HOY_DEMO } = fechaHoyEnZonaClub(zona)
 const INICIO_SEMANA_DEMO = lunesDeLaSemana(HOY_DEMO)
 
 function fechaDemo(offset: number) {
@@ -360,7 +363,7 @@ function DemoMensajeEntrenadorEditable() {
         titulo: datos.titulo,
         contenido: datos.contenido,
         publicadoEn: new Date().toISOString(),
-        expiraEn: datos.expiraFecha ? construirFechaHora(sumarDias(datos.expiraFecha, 1), '00:00') : null,
+        expiraEn: datos.expiraFecha ? construirFechaHora(zona, sumarDias(datos.expiraFecha, 1), '00:00') : null,
         equipoIds: datos.equipoIds,
       },
       ...actuales
@@ -448,11 +451,11 @@ function DemoMisEquiposEntrenador({ equipos }: { equipos: EquipoConDetalleEntren
 
 /** Sesiones de hoy simuladas para `AsistenciaEquipoEntrenador` (issue #530) — en la app las sirve `obtenerResumenAsistenciaEntrenador`. */
 function resumenAsistenciaDemo(): ResumenAsistenciaEntrenador {
-  const { fechaISO } = fechaHoyEnZonaClub()
+  const { fechaISO } = fechaHoyEnZonaClub(zona)
   const eventos = [
-    { eventoId: 'asis-1', tipo: 'entrenamiento', fechaHora: construirFechaHora(fechaISO, '16:00'), equipoId: 'infantil-a', equipoNombre: 'Infantil A', confirmados: 11, noAsisten: 1, pendientes: 0, totalRoster: 12 },
-    { eventoId: 'asis-2', tipo: 'entrenamiento', fechaHora: construirFechaHora(fechaISO, '18:00'), equipoId: 'juvenil-verde', equipoNombre: 'Juvenil Verde', confirmados: 10, noAsisten: 1, pendientes: 1, totalRoster: 12 },
-    { eventoId: 'asis-3', tipo: 'partido', fechaHora: construirFechaHora(fechaISO, '20:00'), equipoId: 'cadete-negro', equipoNombre: 'Cadete Negro', confirmados: 12, noAsisten: 0, pendientes: 2, totalRoster: 14 },
+    { eventoId: 'asis-1', tipo: 'entrenamiento', fechaHora: construirFechaHora(zona, fechaISO, '16:00'), equipoId: 'infantil-a', equipoNombre: 'Infantil A', confirmados: 11, noAsisten: 1, pendientes: 0, totalRoster: 12 },
+    { eventoId: 'asis-2', tipo: 'entrenamiento', fechaHora: construirFechaHora(zona, fechaISO, '18:00'), equipoId: 'juvenil-verde', equipoNombre: 'Juvenil Verde', confirmados: 10, noAsisten: 1, pendientes: 1, totalRoster: 12 },
+    { eventoId: 'asis-3', tipo: 'partido', fechaHora: construirFechaHora(zona, fechaISO, '20:00'), equipoId: 'cadete-negro', equipoNombre: 'Cadete Negro', confirmados: 12, noAsisten: 0, pendientes: 2, totalRoster: 14 },
   ]
   return {
     confirmadas: eventos.reduce((n, e) => n + e.confirmados, 0),
@@ -1063,7 +1066,7 @@ export default function PaginaDesignSystem() {
           <div className="max-w-3xl">
             <MiSemanaCard
               dias={DIAS_MI_SEMANA_DEMO}
-              rangoTexto={`${new Date(`${fechaDemo(0)}T12:00:00`).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' })} – ${new Date(`${fechaDemo(6)}T12:00:00`).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' })}`}
+              rangoTexto={rangoSemana(fechaDemo(0), fechaDemo(6))}
               onSemanaAnterior={() => {}}
               onSemanaSiguiente={() => {}}
             />

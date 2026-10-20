@@ -37,13 +37,11 @@ Este documento ya no contiene tareas. Sirve solo para orientarse.
 | Avisos al director técnico y al responsable de material | #926 |
 | Mostrar las cancelaciones solo a quien canceló | #90 (texto en un comentario) |
 | Reservar un hueco libre desde el email | #927 |
-| Zona horaria configurable | #720 |
 | Varios idiomas | #721 |
 | Franja horaria por pabellón | #928 |
 | Excluir las canceladas de las estadísticas | #929 |
 | Sugerir dividir canchas fusionadas | #930 |
 | Condición de carrera en entrenamientos puntuales | #897 |
 | Revisar el alcance de la #207 | Obsoleta (#207 cerrada) |
-| Context Provider para datos del club | #720 (texto en un comentario) |
 | Extender el RLS real al resto de tablas | #892 |
 | Caché en disco de Turbopack | #931 |

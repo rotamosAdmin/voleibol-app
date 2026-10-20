@@ -7,6 +7,7 @@ import { claveIntervalo, leerIntervaloPreferidoNavegador, navegacionDelIntervalo
 import { partidosDelIntervalo } from '@/lib/webPublica/partidosDelIntervalo'
 import type { PartidoAdmin } from '@/lib/partidos/obtenerPartidosAdmin'
 import type { ClasificacionDeEquipo } from '@/lib/competiciones/obtenerClasificaciones'
+import { useZonaClub } from '@/components/ProveedorZonaClub'
 
 type PartidosWebPublicaProps = {
   slug: string
@@ -28,8 +29,9 @@ type PartidosWebPublicaProps = {
  * de la temporada que ya trae `datos.json` (`partidosDelIntervalo`).
  */
 export default function PartidosWebPublica({ slug, partidos, equipos, clasificaciones, temporadaNombre, nombreClub }: PartidosWebPublicaProps) {
+  const zona = useZonaClub()
   const sp = useSearchParams()
-  const { fechaISO: hoy } = fechaHoyEnZonaClub()
+  const { fechaISO: hoy } = fechaHoyEnZonaClub(zona)
   // Feature #807: sin `?intervalo=`, el último periodo elegido en este
   // navegador (cookie; este componente solo se pinta en el navegador, bajo
   // `Suspense` por `useSearchParams`).
@@ -42,7 +44,7 @@ export default function PartidosWebPublica({ slug, partidos, equipos, clasificac
       key={claveIntervalo(intervalo)}
       modo="publico"
       ruta={`/${slug}/`}
-      partidos={partidosDelIntervalo(partidos, intervalo)}
+      partidos={partidosDelIntervalo(partidos, intervalo, zona)}
       equipos={equipos}
       entrenadores={[]}
       clasificaciones={clasificaciones}

@@ -2,8 +2,8 @@ import { describe, it, expect } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import AuthLayout from '@/layout/AuthLayout'
 
-const CLUB = { nombre: 'Club Voleibol Collado Villalba', nombreCorto: 'Collado Villalba', escudoUrl: '/escudo.png', loginImagenUrl: '/login-hero.png' }
-const OTRO_CLUB = { nombre: 'Club Voleibol Majadahonda', nombreCorto: 'Majadahonda', escudoUrl: '/escudo.png', loginImagenUrl: null }
+const CLUB = { nombre: 'Club Voleibol Collado Villalba', nombreCorto: 'Collado Villalba', escudoUrl: '/escudo.png', loginImagenUrl: '/login-hero.png', zonaHoraria: 'Europe/Madrid' }
+const OTRO_CLUB = { nombre: 'Club Voleibol Majadahonda', nombreCorto: 'Majadahonda', escudoUrl: '/escudo.png', loginImagenUrl: null, zonaHoraria: 'Europe/Madrid' }
 
 // Cubre la issue #241 (Fase 0 de la #239): el nombre del club llega como
 // dato (prop `nombreClub`) en vez de estar escrito a mano dos veces

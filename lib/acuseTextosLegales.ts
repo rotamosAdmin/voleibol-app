@@ -1,5 +1,6 @@
 import type { PoolClient } from 'pg'
 import { fechaHoyEnZonaClub } from './zonaHoraria'
+import { zonaClubDe } from './club'
 import { EDAD_MINIMA_CUENTA_PROPIA } from './fechaNacimiento'
 
 /** Hijo menor de 14 en cuyo nombre acusa el tutor. */
@@ -31,6 +32,7 @@ export type AcusePendiente = {
  * registrarAcuse() dentro de la misma transacción que inserta.
  */
 export async function consultarAcusePendiente(client: PoolClient, usuarioId: string): Promise<AcusePendiente | null> {
+  const zona = await zonaClubDe(client)
   const { rows } = await client.query<{ texto_legal_id: string; persona_id: string | null; nombre: string | null }>(
     `with vigente as (
        select id from textos_legales
@@ -62,7 +64,7 @@ export async function consultarAcusePendiente(client: PoolClient, usuarioId: str
            and a.en_nombre_de_persona_id is not distinct from c.persona_id
       )
       order by c.persona_id is not null, c.nombre`,
-    [usuarioId, fechaHoyEnZonaClub().fechaISO, EDAD_MINIMA_CUENTA_PROPIA],
+    [usuarioId, fechaHoyEnZonaClub(zona).fechaISO, EDAD_MINIMA_CUENTA_PROPIA],
   )
 
   if (rows.length === 0) return null

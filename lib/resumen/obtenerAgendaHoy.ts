@@ -3,10 +3,12 @@ import { esEquipoDescanso, TEXTO_DESCANSA_JORNADA } from '@/lib/partidos/descans
 import { conTransaccion } from '@/lib/db/conTransaccion'
 import { comprobarPermiso } from '@/lib/auth/permisos'
 import { fechaHoyEnZonaClub, construirFechaHora, sumarDias } from '@/lib/zonaHoraria'
+import { obtenerZonaClub } from '@/lib/club'
 import { obtenerPartidosCalendarioPorIds, type PartidoCalendarioDeportista } from '@/lib/deportista/obtenerCalendarioPartidosDeportista'
 import { textoLugarPartido } from '@/lib/partidos/lugarPartido'
 import { sqlCompeticionVigente } from '@/lib/competiciones/reglasCompeticion'
 import { nombreConPosicion } from '@/lib/partidos/posicionEquipo'
+import { horaEnZona } from '@/lib/formatoFecha'
 
 export type AgendaHoyTipo = 'entrenamiento' | 'partido' | 'cancelado'
 
@@ -130,9 +132,10 @@ export async function obtenerAgendaHoy(usuarioId?: string): Promise<{ entradas: 
     return { entradas: [], error: null }
   }
 
-  const { fechaISO: hoy, diaSemana } = fechaHoyEnZonaClub()
-  const inicioDia = construirFechaHora(hoy, '00:00')
-  const finDia = construirFechaHora(sumarDias(hoy, 1), '00:00')
+  const zona = await obtenerZonaClub()
+  const { fechaISO: hoy, diaSemana } = fechaHoyEnZonaClub(zona)
+  const inicioDia = construirFechaHora(zona, hoy, '00:00')
+  const finDia = construirFechaHora(zona, sumarDias(hoy, 1), '00:00')
 
   const datos = await conTransaccion(async (client) => {
     if (!(await comprobarPermiso(client, 'gestionarDeportivo'))) {
@@ -265,7 +268,7 @@ export async function obtenerAgendaHoy(usuarioId?: string): Promise<{ entradas: 
     })
 
   const entradasPuntuales: AgendaHoyEntrada[] = (datos.puntuales ?? []).map((s) => {
-    const inicio = new Date(s.fecha_hora).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Madrid' })
+    const inicio = horaEnZona(s.fecha_hora, zona)
     const duracionMin = s.duracion_minutos ?? 90
     const fin = minutosAHora(aMinutos(inicio) + duracionMin)
     const cancelada = s.estado === 'cancelada'
@@ -287,7 +290,7 @@ export async function obtenerAgendaHoy(usuarioId?: string): Promise<{ entradas: 
 
   const entradasPartidos: AgendaHoyEntrada[] = (datos.partidos ?? []).map((p) => {
     const detallePartido = detallePorPartido.get(p.id)
-    const inicio = new Date(p.fecha_hora).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Madrid' })
+    const inicio = horaEnZona(p.fecha_hora, zona)
     const duracionMin = p.duracion_minutos ?? 90
     const fin = minutosAHora(aMinutos(inicio) + duracionMin)
     const cancelado = p.estado === 'cancelado'

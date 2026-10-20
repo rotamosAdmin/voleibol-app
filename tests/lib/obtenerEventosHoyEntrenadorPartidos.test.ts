@@ -1,9 +1,12 @@
 import { randomUUID } from 'node:crypto'
 import { describe, it, expect, afterAll } from 'vitest'
 import { obtenerEventosHoyEntrenador } from '@/lib/entrenador/obtenerEventosHoyEntrenador'
-import { fechaHoyEnZonaClub, construirFechaHora, horaAhoraEnZonaClub } from '@/lib/zonaHoraria'
+import { fechaHoyEnZonaClub, construirFechaHora, horaAhoraEnZonaClub, ZONA_HORARIA_POR_DEFECTO } from '@/lib/zonaHoraria'
 import { admin } from '../setup/seedUsuarios'
 import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
+
+// Zona del club de prueba (la que tiene `clubes.zona_horaria` por defecto).
+const zona = ZONA_HORARIA_POR_DEFECTO
 
 // Feature #587: el partido de hoy sale en "Hoy" del entrenador asignado
 // (también tras cederlo), de quien lo lleva por reasignación y, aparte
@@ -32,10 +35,10 @@ async function crearPartidoDeHoy(datos: { principal: string; secundario: string;
 
   // Hora de "ahora" en Europe/Madrid — mismo criterio que
   // tests/lib/paginaEntrenadorHome.test.ts para no caer fuera de "hoy".
-  const { fechaISO } = fechaHoyEnZonaClub()
+  const { fechaISO } = fechaHoyEnZonaClub(zona)
   const { data: evento, error } = await admin
     .from('eventos')
-    .insert({ tipo: 'partido', equipo_id: equipoId, cancha_id: CANCHA_SEED_ID, fecha_hora: construirFechaHora(fechaISO, horaAhoraEnZonaClub()) })
+    .insert({ tipo: 'partido', equipo_id: equipoId, cancha_id: CANCHA_SEED_ID, fecha_hora: construirFechaHora(zona, fechaISO, horaAhoraEnZonaClub(zona)) })
     .select('id')
     .single()
   if (error || !evento) throw new Error(`No se pudo crear el evento: ${error?.message}`)

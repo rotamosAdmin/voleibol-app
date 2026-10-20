@@ -12,16 +12,19 @@ import { obtenerMiSemanaDeportista, lunesDeLaSemana } from '@/lib/deportista/obt
 import { obtenerMiEquipoDeportista } from '@/lib/deportista/obtenerMiEquipoDeportista'
 import { obtenerAsistenciaEventoEntrenador } from '@/lib/entrenador/obtenerAsistenciaEventoEntrenador'
 import { obtenerResumenAsistenciaEntrenador } from '@/lib/entrenador/obtenerResumenAsistenciaEntrenador'
-import { fechaHoyEnZonaClub, construirFechaHora, sumarDias } from '@/lib/zonaHoraria'
+import { fechaHoyEnZonaClub, construirFechaHora, sumarDias, ZONA_HORARIA_POR_DEFECTO } from '@/lib/zonaHoraria'
 import { admin, crearPerfilDePrueba } from '../setup/seedUsuarios'
 import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
+
+// Zona del club de prueba (la que tiene `clubes.zona_horaria` por defecto).
+const zona = ZONA_HORARIA_POR_DEFECTO
 
 // Feature #630: convocatoria puntual de deportistas de otros equipos.
 
 const limpieza = registroDeLimpieza()
 afterAll(() => limpieza.limpiar())
 
-const MANANA = sumarDias(fechaHoyEnZonaClub().fechaISO, 1)
+const MANANA = sumarDias(fechaHoyEnZonaClub(zona).fechaISO, 1)
 
 async function crearEntrenadorDePrueba(): Promise<string> {
   const usuarioId = await crearPerfilDePrueba(`entrenador-${randomUUID()}@test.local`, { rol: 'entrenador' })
@@ -47,7 +50,7 @@ async function crearEquipoDePrueba({ tipoLiga = 'federado', categoria, genero = 
 async function crearPartidoDePrueba(equipoId: string, hora = '18:00'): Promise<{ partidoId: string; eventoId: string }> {
   const { data: evento, error } = await admin
     .from('eventos')
-    .insert({ tipo: 'partido', equipo_id: equipoId, fecha_hora: construirFechaHora(MANANA, hora), duracion_minutos: 90 })
+    .insert({ tipo: 'partido', equipo_id: equipoId, fecha_hora: construirFechaHora(zona, MANANA, hora), duracion_minutos: 90 })
     .select('id')
     .single()
   if (error || !evento) throw new Error(`No se pudo crear el evento de prueba: ${error?.message}`)
@@ -63,7 +66,7 @@ async function crearPartidoDePrueba(equipoId: string, hora = '18:00'): Promise<{
 async function crearEntrenamientoPuntualDePrueba(equipoId: string, hora: string, entrenadorId: string): Promise<void> {
   const { data: evento, error } = await admin
     .from('eventos')
-    .insert({ tipo: 'entrenamiento', equipo_id: equipoId, fecha_hora: construirFechaHora(MANANA, hora), duracion_minutos: 90 })
+    .insert({ tipo: 'entrenamiento', equipo_id: equipoId, fecha_hora: construirFechaHora(zona, MANANA, hora), duracion_minutos: 90 })
     .select('id')
     .single()
   if (error || !evento) throw new Error(`No se pudo crear el evento de prueba: ${error?.message}`)
@@ -176,7 +179,7 @@ describe('obtenerConvocablesOtrosEquipos', () => {
     const deBaja = await darDeAltaDeportistaDePrueba(equipoInfantil)
     await admin
       .from('equipo_deportistas')
-      .update({ fecha_baja: fechaHoyEnZonaClub().fechaISO })
+      .update({ fecha_baja: fechaHoyEnZonaClub(zona).fechaISO })
       .eq('persona_id', deBaja.personaId)
       .eq('equipo_id', equipoInfantil)
 
@@ -284,7 +287,7 @@ describe('vistas de la deportista convocada desde otro equipo', () => {
     const detalle = await obtenerAsistenciaEventoEntrenador(entrenadorId, eventoId)
     expect(detalle?.map((d) => d.personaId)).toEqual([propia.personaId])
 
-    await admin.from('eventos').update({ fecha_hora: construirFechaHora(fechaHoyEnZonaClub().fechaISO, '23:00') }).eq('id', eventoId)
+    await admin.from('eventos').update({ fecha_hora: construirFechaHora(zona, fechaHoyEnZonaClub(zona).fechaISO, '23:00') }).eq('id', eventoId)
     const resumen = await obtenerResumenAsistenciaEntrenador([equipoId], entrenadorId)
     expect(resumen.eventos.find((e) => e.eventoId === eventoId)).toMatchObject({ totalRoster: 1, confirmados: 0, noAsisten: 1, pendientes: 0 })
 

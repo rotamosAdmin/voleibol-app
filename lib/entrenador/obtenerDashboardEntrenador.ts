@@ -10,6 +10,7 @@ import {
 import { obtenerMiSemanaEntrenador, type MiSemanaEntrenador } from './obtenerMiSemanaEntrenador'
 import { lunesDeLaSemana } from '@/lib/calendario/construirSemanaCuadrante'
 import { fechaHoyEnZonaClub } from '@/lib/zonaHoraria'
+import { obtenerZonaClub } from '@/lib/club'
 
 export type DashboardEntrenador = {
   equipos: EquipoConDetalleEntrenador[]
@@ -55,7 +56,8 @@ export async function obtenerDashboardEntrenador(usuarioId: string): Promise<Das
   const equipos = await obtenerMisEquiposEntrenador(usuarioId)
   const equipoIds = equipos.map((e) => e.id)
 
-  const inicioSemana = lunesDeLaSemana(fechaHoyEnZonaClub().fechaISO)
+  const zona = await obtenerZonaClub()
+  const inicioSemana = lunesDeLaSemana(fechaHoyEnZonaClub(zona).fechaISO)
 
   const [eventosHoy, resumenAsistencia, clasificaciones, resultados, proximosPartidos, miSemana] = await Promise.all([
     obtenerEventosHoyEntrenador(usuarioId),

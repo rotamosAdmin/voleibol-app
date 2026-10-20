@@ -14,6 +14,9 @@ import type {
   EquipoEntrenador,
   ResultadoGuardarMensajeEquipo,
 } from '@/lib/entrenador/gestionarMensajeEquipo'
+import { fechaMediana } from '@/lib/formatoFecha'
+import { useZonaClub } from '@/components/ProveedorZonaClub'
+import { fechaHoyEnZonaClub } from '@/lib/zonaHoraria'
 
 export type DatosGuardarMensajeEntrenador = {
   equipoIds: string[]
@@ -34,19 +37,9 @@ type MensajeEntrenadorEditableProps = {
 }
 
 const TODOS = 'todos'
-const ZONA_CLUB = 'Europe/Madrid'
-
-function formatearFecha(instante: Date): string {
-  return instante.toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: 'numeric', timeZone: ZONA_CLUB })
-}
-
 /** `expira_en` es el inicio exclusivo del día siguiente (ver `guardarMensajeEquipos`): el último día vigente es el instante anterior. */
 function ultimoDiaVigente(expiraEn: string): Date {
   return new Date(Date.parse(expiraEn) - 1)
-}
-
-function fechaISOEnZonaClub(instante: Date): string {
-  return new Intl.DateTimeFormat('en-CA', { timeZone: ZONA_CLUB, year: 'numeric', month: '2-digit', day: '2-digit' }).format(instante)
 }
 
 /**
@@ -67,6 +60,7 @@ function fechaISOEnZonaClub(instante: Date): string {
  * `app/entrenador/page.tsx` en la issue #525.
  */
 export default function MensajeEntrenadorEditable({ equipos, comunicados, onGuardar, onGuardado }: MensajeEntrenadorEditableProps) {
+  const zona = useZonaClub()
   const [filtro, setFiltro] = useState<string>(TODOS)
   const [editando, setEditando] = useState(false)
 
@@ -135,8 +129,8 @@ export default function MensajeEntrenadorEditable({ equipos, comunicados, onGuar
               <div className="mt-3 flex flex-wrap items-center justify-between gap-2 font-body text-xs text-text-secondary">
                 <p className="flex flex-wrap items-center gap-x-1.5">
                   <CalendarDays size={14} strokeWidth={1.75} aria-hidden="true" />
-                  <span>{formatearFecha(new Date(visible.publicadoEn))}</span>
-                  {visible.expiraEn && <span>· Hasta {formatearFecha(ultimoDiaVigente(visible.expiraEn))}</span>}
+                  <span>{fechaMediana(visible.publicadoEn, zona)}</span>
+                  {visible.expiraEn && <span>· Hasta {fechaMediana(ultimoDiaVigente(visible.expiraEn), zona)}</span>}
                   <span>· {destinatariosTexto(visible.equipoIds)}</span>
                 </p>
                 <span>
@@ -166,7 +160,7 @@ export default function MensajeEntrenadorEditable({ equipos, comunicados, onGuar
           inicial={{
             titulo: visible?.titulo ?? '',
             contenido: visible?.contenido ?? '',
-            expiraFecha: visible?.expiraEn ? fechaISOEnZonaClub(ultimoDiaVigente(visible.expiraEn)) : '',
+            expiraFecha: visible?.expiraEn ? fechaHoyEnZonaClub(zona, ultimoDiaVigente(visible.expiraEn)).fechaISO : '',
             equipoIds: visible ? visible.equipoIds : filtro === TODOS ? equipos.map((e) => e.id) : [filtro],
           }}
           onGuardar={onGuardar}

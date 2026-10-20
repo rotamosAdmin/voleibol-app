@@ -19,6 +19,7 @@ type FilaClub = {
   paleta: unknown
   temporada_nombre: string | null
   patrocinadores_orden_aleatorio: boolean
+  zona_horaria: string
 }
 
 type FilaPartidoPublico = FilaPartidoCalendario & {
@@ -77,7 +78,7 @@ export async function obtenerDatosWebPublica(
   ahora: Date = new Date()
 ): Promise<ResultadoDatosWebPublica> {
   const { rows: clubes } = await client.query<FilaClub>(
-    `select id, nombre, nombre_corto, escudo_url, paleta, temporada_nombre, patrocinadores_orden_aleatorio
+    `select id, nombre, nombre_corto, escudo_url, paleta, temporada_nombre, patrocinadores_orden_aleatorio, zona_horaria
        from web_publica_club
       where $1::uuid is null or id = $1::uuid`,
     [clubId]
@@ -179,6 +180,7 @@ export async function obtenerDatosWebPublica(
         escudoUrl: null,
         paleta: club.paleta === null ? null : paletaDesdeBD(club.paleta),
         patrocinadoresOrdenAleatorio: club.patrocinadores_orden_aleatorio,
+        zonaHoraria: club.zona_horaria,
       },
       temporadaNombre: club.temporada_nombre,
       equipos: [...equipos].sort((a, b) => a.nombre.localeCompare(b.nombre, 'es')),

@@ -8,10 +8,13 @@ import { obtenerMiSemanaDeportista, lunesDeLaSemana } from '@/lib/deportista/obt
 import { obtenerAsistenciaEventoEntrenador } from '@/lib/entrenador/obtenerAsistenciaEventoEntrenador'
 import { obtenerResumenAsistenciaEntrenador } from '@/lib/entrenador/obtenerResumenAsistenciaEntrenador'
 import { obtenerDatosExportablesPersona } from '@/lib/compliance/exportarDatosPersona'
-import { fechaHoyEnZonaClub, construirFechaHora, sumarDias } from '@/lib/zonaHoraria'
+import { fechaHoyEnZonaClub, construirFechaHora, sumarDias, ZONA_HORARIA_POR_DEFECTO } from '@/lib/zonaHoraria'
 import { admin, crearPerfilDePrueba } from '../setup/seedUsuarios'
 import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
 import { conTransaccionPropietario } from '../setup/conTransaccionPropietario'
+
+// Zona del club de prueba (la que tiene `clubes.zona_horaria` por defecto).
+const zona = ZONA_HORARIA_POR_DEFECTO
 
 // Feature #546: convocatoria de partido.
 
@@ -35,8 +38,8 @@ async function crearEquipoDePrueba(opciones: { entrenadorPrincipalId?: string; e
 }
 
 function mananaALas(hora: string): string {
-  const { fechaISO } = fechaHoyEnZonaClub()
-  return construirFechaHora(sumarDias(fechaISO, 1), hora)
+  const { fechaISO } = fechaHoyEnZonaClub(zona)
+  return construirFechaHora(zona, sumarDias(fechaISO, 1), hora)
 }
 
 async function crearPartidoDePrueba(
@@ -175,8 +178,8 @@ describe('guardarConvocatoriaPartido', () => {
   it('rechaza un partido ya jugado o cancelado', async () => {
     const entrenadorId = await crearEntrenadorDePrueba()
     const equipoId = await crearEquipoDePrueba({ entrenadorPrincipalId: entrenadorId })
-    const { fechaISO } = fechaHoyEnZonaClub()
-    const pasado = await crearPartidoDePrueba(equipoId, { fechaHoraISO: construirFechaHora(sumarDias(fechaISO, -2), '18:00') })
+    const { fechaISO } = fechaHoyEnZonaClub(zona)
+    const pasado = await crearPartidoDePrueba(equipoId, { fechaHoraISO: construirFechaHora(zona, sumarDias(fechaISO, -2), '18:00') })
     const cancelado = await crearPartidoDePrueba(equipoId, { estado: 'cancelado' })
 
     expect(await guardarConvocatoriaPartido(entrenadorId, pasado.partidoId, [])).toMatchObject({ ok: false })
@@ -202,7 +205,7 @@ describe('convocatoria en la vista Deportista', () => {
     const calendario = await obtenerCalendarioPartidosDeportista([equipoId], bea.usuarioId)
     expect(calendario.find((p) => p.id === partidoId)?.convocatoria).toBe('fuera_convocatoria')
 
-    const manana = sumarDias(fechaHoyEnZonaClub().fechaISO, 1)
+    const manana = sumarDias(fechaHoyEnZonaClub(zona).fechaISO, 1)
     const { dias } = await obtenerMiSemanaDeportista([equipoId], lunesDeLaSemana(manana), ana.usuarioId)
     expect(dias.find((d) => d.fecha === manana)?.partidoDetalle?.convocatoria).toBe('en_convocatoria')
   })
@@ -234,7 +237,7 @@ describe('convocatoria en la asistencia del entrenador', () => {
     await registrarRespuestaAsistenciaDeportista(ana.usuarioId, { eventoId }, 'confirmado')
     // La convocatoria solo se genera en un partido futuro; para el resumen de
     // hoy se mueve después el evento a hoy.
-    await admin.from('eventos').update({ fecha_hora: construirFechaHora(fechaHoyEnZonaClub().fechaISO, '12:00') }).eq('id', eventoId)
+    await admin.from('eventos').update({ fecha_hora: construirFechaHora(zona, fechaHoyEnZonaClub(zona).fechaISO, '12:00') }).eq('id', eventoId)
 
     const detalle = await obtenerAsistenciaEventoEntrenador(entrenadorId, eventoId)
     expect(detalle?.map((d) => d.personaId).sort()).toEqual([ana.personaId, bea.personaId].sort())

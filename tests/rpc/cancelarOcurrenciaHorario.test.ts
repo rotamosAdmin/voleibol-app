@@ -3,7 +3,10 @@ import { describe, it, expect, afterAll } from 'vitest'
 import { admin, USUARIOS_PRUEBA } from '../setup/seedUsuarios'
 import { ejecutarComo } from '../setup/ejecutarComo'
 import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
-import { construirFechaHora, fechaHoyEnZonaClub, sumarDias } from '@/lib/zonaHoraria'
+import { construirFechaHora, fechaHoyEnZonaClub, sumarDias, ZONA_HORARIA_POR_DEFECTO } from '@/lib/zonaHoraria'
+
+// Zona del club de prueba (la que tiene `clubes.zona_horaria` por defecto).
+const zona = ZONA_HORARIA_POR_DEFECTO
 
 // --- Ayudas locales a este fichero -----------------------------------
 // (Se repiten, con pequeñas variaciones, en los otros tests de tests/rpc/
@@ -86,7 +89,7 @@ async function crearHorarioDePrueba(datos: {
  *  futuras (relativas a hoy), no fijas. Devuelve el día de la semana
  *  `diaSemana` (0-6) de dentro de entre 1 y 2 semanas. */
 function fechaFutura(diaSemana: number): string {
-  const desde = sumarDias(fechaHoyEnZonaClub().fechaISO, 7)
+  const desde = sumarDias(fechaHoyEnZonaClub(zona).fechaISO, 7)
   const dia = new Date(`${desde}T12:00:00Z`).getUTCDay()
   return sumarDias(desde, (diaSemana - dia + 7) % 7)
 }
@@ -181,7 +184,7 @@ describe('cancelar_ocurrencia_horario', () => {
         horario_planificado_id: horarioId,
         equipo_id: equipoId,
         cancha_id: canchaId,
-        fecha_hora: construirFechaHora(FECHA_OCURRENCIA, '10:00'),
+        fecha_hora: construirFechaHora(zona, FECHA_OCURRENCIA, '10:00'),
         duracion_minutos: 90,
       })
       .select('id')
@@ -206,7 +209,7 @@ describe('cancelar_ocurrencia_horario', () => {
     const canchaId = await crearCanchaDePrueba()
     const equipoId = await crearEquipoDePrueba({ entrenadorPrincipalId: principalId })
     const horarioId = await crearHorarioDePrueba({ equipoId, canchaId })
-    const fechaPasada = sumarDias(fechaHoyEnZonaClub().fechaISO, -7)
+    const fechaPasada = sumarDias(fechaHoyEnZonaClub(zona).fechaISO, -7)
 
     const { error } = await ejecutarComo(principalId, (client) =>
       client.query('select cancelar_ocurrencia_horario($1, $2, $3)', [horarioId, fechaPasada, 'faltan_jugadores'])

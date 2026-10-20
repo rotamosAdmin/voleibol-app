@@ -18,6 +18,9 @@ import ModalElegirEquipos from './ModalElegirEquipos'
 import PartidosWebPublica from './PartidosWebPublica'
 import PoweredByRotamos from './PoweredByRotamos'
 import ProveedorAnalisisRivalWebPublica from './ProveedorAnalisisRivalWebPublica'
+import { fechaCorta, horaEnZona } from '@/lib/formatoFecha'
+import { ZONA_HORARIA_POR_DEFECTO } from '@/lib/zonaHoraria'
+import ProveedorZonaClub from '@/components/ProveedorZonaClub'
 
 type WebPublicaClubProps = {
   slug: string
@@ -32,18 +35,8 @@ type Estado =
   /** `patrocinadores`: los de `datos`, ya barajados si el club eligió «Orden aleatorio». */
   | { tipo: 'listo'; datos: DatosWebPublica; patrocinadores: PatrocinadorVisible[] }
 
-const FORMATO_ACTUALIZADO = new Intl.DateTimeFormat('es-ES', {
-  timeZone: 'Europe/Madrid',
-  day: '2-digit',
-  month: '2-digit',
-  year: 'numeric',
-  hour: '2-digit',
-  minute: '2-digit',
-})
-
-function textoActualizado(iso: string): string {
-  const partes = Object.fromEntries(FORMATO_ACTUALIZADO.formatToParts(new Date(iso)).map((p) => [p.type, p.value]))
-  return `Actualizado el ${partes.day}/${partes.month}/${partes.year} a las ${partes.hour}:${partes.minute}`
+function textoActualizado(iso: string, zona: string): string {
+  return `Actualizado el ${fechaCorta(iso, zona)} a las ${horaEnZona(iso, zona)}`
 }
 
 /**
@@ -116,6 +109,7 @@ export default function WebPublicaClub({ slug, pagina }: WebPublicaClubProps) {
   }
 
   const { datos, patrocinadores } = estado
+  const zona = datos.club.zonaHoraria ?? ZONA_HORARIA_POR_DEFECTO
   const visibles = new Set(idsVisibles(seleccion, datos.equipos.map((e) => e.id)))
   const equipos = datos.equipos.filter((e) => visibles.has(e.id))
   const partidos = datos.partidos.filter((p) => visibles.has(p.equipoId))
@@ -128,7 +122,7 @@ export default function WebPublicaClub({ slug, pagina }: WebPublicaClubProps) {
   }
 
   return (
-    <>
+    <ProveedorZonaClub zona={zona}>
       {datos.club.paleta && <style id="paleta-club">{cssPaleta(datos.club.paleta)}</style>}
       <AppLayout
         club={{
@@ -150,7 +144,7 @@ export default function WebPublicaClub({ slug, pagina }: WebPublicaClubProps) {
         patrocinadores={<FranjaPatrocinadores patrocinadores={patrocinadores} />}
         pie={
           <div className="flex flex-col items-center gap-2">
-            <p className="font-body text-xs text-text-secondary">{textoActualizado(datos.generadoEn)}</p>
+            <p className="font-body text-xs text-text-secondary">{textoActualizado(datos.generadoEn, zona)}</p>
             <PoweredByRotamos />
           </div>
         }
@@ -195,6 +189,6 @@ export default function WebPublicaClub({ slug, pagina }: WebPublicaClubProps) {
           onCerrar={() => setEligiendo(false)}
         />
       )}
-    </>
+    </ProveedorZonaClub>
   )
 }

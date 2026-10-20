@@ -3,7 +3,10 @@ import { describe, it, expect, afterAll } from 'vitest'
 import { obtenerPartidosAdmin, obtenerPartidosEntrenador } from '@/lib/partidos/obtenerPartidosAdmin'
 import { admin } from '../setup/seedUsuarios'
 import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
-import { construirFechaHora } from '@/lib/zonaHoraria'
+import { construirFechaHora, ZONA_HORARIA_POR_DEFECTO } from '@/lib/zonaHoraria'
+
+// Zona del club de prueba (la que tiene `clubes.zona_horaria` por defecto).
+const zona = ZONA_HORARIA_POR_DEFECTO
 
 const limpieza = registroDeLimpieza()
 afterAll(() => limpieza.limpiar())
@@ -58,10 +61,10 @@ describe('obtenerPartidosAdmin (feature #632)', () => {
   it('incluye los partidos de lunes 00:00 a domingo 23:59 en hora de Madrid, ordenados por fecha, y nada fuera', async () => {
     const idAdmin = await idPerfilPorEmail('admin@test.local')
     const { id: equipoId } = await crearEquipoDePrueba()
-    const domingoNoche = await crearPartido(equipoId, construirFechaHora('2031-10-12', '23:30'))
-    const lunesMadrugada = await crearPartido(equipoId, construirFechaHora('2031-10-06', '00:15'))
-    const domingoAnterior = await crearPartido(equipoId, construirFechaHora('2031-10-05', '23:45'))
-    const lunesSiguiente = await crearPartido(equipoId, construirFechaHora('2031-10-13', '00:15'))
+    const domingoNoche = await crearPartido(equipoId, construirFechaHora(zona, '2031-10-12', '23:30'))
+    const lunesMadrugada = await crearPartido(equipoId, construirFechaHora(zona, '2031-10-06', '00:15'))
+    const domingoAnterior = await crearPartido(equipoId, construirFechaHora(zona, '2031-10-05', '23:45'))
+    const lunesSiguiente = await crearPartido(equipoId, construirFechaHora(zona, '2031-10-13', '00:15'))
 
     const { partidos, error } = await obtenerPartidosAdmin(idAdmin, SEMANA)
 
@@ -93,14 +96,14 @@ describe('obtenerPartidosAdmin (feature #632)', () => {
       .single()
     limpieza.competicion(competicion!.id as string)
 
-    const sincronizado = await crearPartido(equipoId, construirFechaHora('2031-10-08', '18:00'), {
+    const sincronizado = await crearPartido(equipoId, construirFechaHora(zona, '2031-10-08', '18:00'), {
       origen: 'sincronizado',
       competicion_id: competicion!.id,
       external_id: randomUUID(),
       jornada: '3',
     })
-    const manual = await crearPartido(equipoId, construirFechaHora('2031-10-09', '18:00'), { competicion: 'Amistoso de pretemporada' })
-    const sinNada = await crearPartido(equipoId, construirFechaHora('2031-10-10', '18:00'))
+    const manual = await crearPartido(equipoId, construirFechaHora(zona, '2031-10-09', '18:00'), { competicion: 'Amistoso de pretemporada' })
+    const sinNada = await crearPartido(equipoId, construirFechaHora(zona, '2031-10-10', '18:00'))
 
     const { partidos } = await obtenerPartidosAdmin(idAdmin, SEMANA)
     const porId = new Map(partidos.map((p) => [p.id, p]))
@@ -128,7 +131,7 @@ describe('obtenerPartidosAdmin (feature #632)', () => {
     const competicionId = competicion!.id as string
 
     const descanso = (jornada: string, fecha: string) =>
-      crearPartido(equipoId, construirFechaHora(fecha, '18:00'), {
+      crearPartido(equipoId, construirFechaHora(zona, fecha, '18:00'), {
         origen: 'sincronizado',
         competicion_id: competicionId,
         external_id: randomUUID(),
@@ -140,7 +143,7 @@ describe('obtenerPartidosAdmin (feature #632)', () => {
         competicion_id: competicionId,
         external_id: randomUUID(),
         jornada,
-        fecha_hora: construirFechaHora('2031-10-08', '18:00'),
+        fecha_hora: construirFechaHora(zona, '2031-10-08', '18:00'),
         local_nombre: local,
         visitante_nombre: visitante,
         estado,
@@ -177,8 +180,8 @@ describe('obtenerPartidosAdmin (feature #632)', () => {
     limpieza.temporada(idTemporadaInactiva)
     const { id: equipoInactivo } = await crearEquipoDePrueba(idTemporadaInactiva)
 
-    const partidoActivo = await crearPartido(equipoActivo, construirFechaHora('2033-03-01', '10:00'))
-    const partidoInactivo = await crearPartido(equipoInactivo, construirFechaHora('2033-03-01', '10:00'))
+    const partidoActivo = await crearPartido(equipoActivo, construirFechaHora(zona, '2033-03-01', '10:00'))
+    const partidoInactivo = await crearPartido(equipoInactivo, construirFechaHora(zona, '2033-03-01', '10:00'))
 
     const { partidos, equipos, temporada, error } = await obtenerPartidosAdmin(idAdmin, 'temporada')
 
@@ -208,12 +211,12 @@ describe('obtenerPartidosAdmin (feature #632)', () => {
     const nombre = new Map((nombres as { id: string; nombre: string }[]).map((n) => [n.id, n.nombre]))
     const { id: equipoId } = await crearEquipoDePrueba()
 
-    const asignado = await crearPartido(equipoId, construirFechaHora('2031-10-07', '18:00'), { entrenador_id: idPrincipal })
-    const reasignado = await crearPartido(equipoId, construirFechaHora('2031-10-08', '18:00'), {
+    const asignado = await crearPartido(equipoId, construirFechaHora(zona, '2031-10-07', '18:00'), { entrenador_id: idPrincipal })
+    const reasignado = await crearPartido(equipoId, construirFechaHora(zona, '2031-10-08', '18:00'), {
       entrenador_id: idPrincipal,
       entrenador_real_id: idSecundario,
     })
-    const sinEntrenador = await crearPartido(equipoId, construirFechaHora('2031-10-09', '18:00'))
+    const sinEntrenador = await crearPartido(equipoId, construirFechaHora(zona, '2031-10-09', '18:00'))
 
     const { partidos, entrenadores } = await obtenerPartidosAdmin(idAdmin, SEMANA)
     const porId = new Map(partidos.map((p) => [p.id, p]))
@@ -231,7 +234,7 @@ describe('obtenerPartidosAdmin (feature #632)', () => {
     const idPrincipal = await idPerfilPorEmail('principal@test.local')
     const idSecundario = await idPerfilPorEmail('secundario@test.local')
     const { id: equipoId } = await crearEquipoDePrueba()
-    const partidoId = await crearPartido(equipoId, construirFechaHora('2031-10-10', '18:00'), {
+    const partidoId = await crearPartido(equipoId, construirFechaHora(zona, '2031-10-10', '18:00'), {
       entrenador_id: idPrincipal,
       entrenador_real_id: idSecundario,
       competicion: 'Copa de prueba',
@@ -268,9 +271,9 @@ describe('obtenerPartidosEntrenador (feature #704)', () => {
     limpieza.equipo(id)
     const { id: equipoAjeno } = await crearEquipoDePrueba()
 
-    const deSuEquipo = await crearPartido(id, construirFechaHora('2031-10-07', '18:00'), { entrenador_id: idOtro })
-    const reasignadoAEl = await crearPartido(equipoAjeno, construirFechaHora('2031-10-08', '18:00'), { entrenador_id: idOtro, entrenador_real_id: idEntrenador })
-    const ajeno = await crearPartido(equipoAjeno, construirFechaHora('2031-10-09', '18:00'), { entrenador_id: idOtro })
+    const deSuEquipo = await crearPartido(id, construirFechaHora(zona, '2031-10-07', '18:00'), { entrenador_id: idOtro })
+    const reasignadoAEl = await crearPartido(equipoAjeno, construirFechaHora(zona, '2031-10-08', '18:00'), { entrenador_id: idOtro, entrenador_real_id: idEntrenador })
+    const ajeno = await crearPartido(equipoAjeno, construirFechaHora(zona, '2031-10-09', '18:00'), { entrenador_id: idOtro })
 
     const { partidos, equipos, entrenadores, error } = await obtenerPartidosEntrenador(idEntrenador, SEMANA)
 

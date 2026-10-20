@@ -11,11 +11,12 @@ import StatusBadge from '@/components/ui/StatusBadge'
 import ModalEditarDatosPersonales from '../../ModalEditarDatosPersonales'
 import BloqueProteccionDatos from '../../BloqueProteccionDatos'
 import BotonRestablecerContrasena from '../../BotonRestablecerContrasena'
-import { formatoFecha } from '@/lib/formatoFecha'
+import { formatoFecha, diaMesHora } from '@/lib/formatoFecha'
 import { ETIQUETA_NIVEL } from '@/lib/ligas/arbitrosLiga'
 import type { AsignacionDeArbitro, EdicionAsignable } from '@/lib/ligas/arbitrosLigaDb'
 import { quitarAsignacionArbitroLiga } from '@/app/admin/ligas/arbitrosActions'
 import ModalAsignarArbitro from './ModalAsignarArbitro'
+import { useZonaClub } from '@/components/ProveedorZonaClub'
 
 export type DatosFichaArbitro = {
   arbitro: {
@@ -49,14 +50,12 @@ function iniciales(nombre: string) {
   return nombre.split(' ').map((p) => p[0]).slice(0, 2).join('').toUpperCase()
 }
 
-const FORMATO_PARTIDO = new Intl.DateTimeFormat('es-ES', { timeZone: 'Europe/Madrid', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
-
-function textoAsignacion(a: AsignacionDeArbitro): { titulo: string; detalle: string } {
+function textoAsignacion(a: AsignacionDeArbitro, zona: string): { titulo: string; detalle: string } {
   const competicion = `${a.ligaNombre} · ${a.temporadaNombre}`
   if (a.nivel === 'partido' && a.partido) {
     return {
       titulo: `${a.partido.local} - ${a.partido.visitante}`,
-      detalle: `${competicion} · Jornada ${a.jornadaNumero} · ${FORMATO_PARTIDO.format(new Date(a.partido.fechaHora))}`,
+      detalle: `${competicion} · Jornada ${a.jornadaNumero} · ${diaMesHora(a.partido.fechaHora, zona)}`,
     }
   }
   if (a.nivel === 'jornada') return { titulo: `Jornada ${a.jornadaNumero}`, detalle: competicion }
@@ -79,6 +78,7 @@ export default function FichaArbitro({
   puedeAsignar?: boolean
   puedeSuprimir?: boolean
 }) {
+  const zona = useZonaClub()
   const router = useRouter()
   const { arbitro, asignaciones, ediciones, invitacionEnviadaEn } = datos
   const [editando, setEditando] = useState(false)
@@ -182,7 +182,7 @@ export default function FichaArbitro({
         ) : (
           <ul className="flex flex-col divide-y divide-line">
             {asignaciones.map((a) => {
-              const { titulo, detalle } = textoAsignacion(a)
+              const { titulo, detalle } = textoAsignacion(a, zona)
               return (
                 <li key={a.id} className="flex items-center justify-between gap-3 py-2">
                   <div className="flex min-w-0 flex-col gap-0.5">
@@ -217,13 +217,13 @@ export default function FichaArbitro({
           <StatusBadge label={estadoLabel} tono={arbitro.activo ? 'exito' : 'neutral'} />
         </InfoBlockCampo>
         <InfoBlockCampo icono={<ShieldCheck size={16} aria-hidden="true" />} etiqueta="Invitación">
-          {invitacionEnviadaEn ? `Enviada el ${formatoFecha(invitacionEnviadaEn)}` : '—'}
+          {invitacionEnviadaEn ? `Enviada el ${formatoFecha(invitacionEnviadaEn, zona)}` : '—'}
         </InfoBlockCampo>
         <InfoBlockCampo icono={<ShieldCheck size={16} aria-hidden="true" />} etiqueta="Acceso a la aplicación">
           <StatusBadge label={arbitro.activo ? 'Sí' : 'No'} tono={arbitro.activo ? 'exito' : 'neutral'} />
         </InfoBlockCampo>
         <InfoBlockCampo icono={<ShieldCheck size={16} aria-hidden="true" />} etiqueta="Última actividad">
-          {formatoFecha(arbitro.ultimo_login_en)}
+          {formatoFecha(arbitro.ultimo_login_en, zona)}
         </InfoBlockCampo>
       </InfoBlock>
 

@@ -1,5 +1,9 @@
 import { describe, it, expect } from 'vitest'
 import { usuarioDeRed, validarIdentidadClub, webVisible } from '@/lib/identidadClub'
+import { ZONA_HORARIA_POR_DEFECTO, fechaHoyEnZonaClub } from '@/lib/zonaHoraria'
+
+// Hoy en la zona del club de prueba.
+const HOY_CLUB = fechaHoyEnZonaClub(ZONA_HORARIA_POR_DEFECTO).fechaISO
 
 // Feature #672: validación y normalización de Ajustes › Identidad,
 // compartida por el formulario y la Server Action.
@@ -8,7 +12,7 @@ const MINIMO = { nombre: 'Club Voleibol Collado Villalba', nombreCorto: 'Collado
 
 describe('validarIdentidadClub', () => {
   it('acepta solo los obligatorios y deja el resto a null', () => {
-    const resultado = validarIdentidadClub(MINIMO)
+    const resultado = validarIdentidadClub(MINIMO, HOY_CLUB)
 
     expect(resultado).toEqual({
       ok: true,
@@ -32,7 +36,7 @@ describe('validarIdentidadClub', () => {
   })
 
   it('exige nombre oficial y nombre corto', () => {
-    const resultado = validarIdentidadClub({ nombre: '   ', nombreCorto: '' })
+    const resultado = validarIdentidadClub({ nombre: '   ', nombreCorto: '' }, HOY_CLUB)
 
     expect(resultado).toEqual({
       ok: false,
@@ -53,7 +57,7 @@ describe('validarIdentidadClub', () => {
       redX: 'https://twitter.com/cvillalba?lang=es',
       redFacebook: 'facebook.com/cvillalba/',
       redYoutube: 'https://www.youtube.com/@cvillalba',
-    })
+    }, HOY_CLUB)
 
     expect(resultado.ok).toBe(true)
     if (!resultado.ok) return
@@ -79,7 +83,7 @@ describe('validarIdentidadClub', () => {
       web: 'no es una web',
       fechaConstitucion: '2005-02-30',
       redInstagram: 'https://www.facebook.com/cvillalba',
-    })
+    }, HOY_CLUB)
 
     expect(resultado.ok).toBe(false)
     if (resultado.ok) return
@@ -89,19 +93,19 @@ describe('validarIdentidadClub', () => {
   })
 
   it('rechaza una fecha de constitución futura', () => {
-    const resultado = validarIdentidadClub({ ...MINIMO, fechaConstitucion: '2999-01-01' })
+    const resultado = validarIdentidadClub({ ...MINIMO, fechaConstitucion: '2999-01-01' }, HOY_CLUB)
 
     expect(resultado).toEqual({ ok: false, errores: { fechaConstitucion: 'La fecha no puede ser futura.' } })
   })
 
   it('limita la longitud de cada campo', () => {
-    const resultado = validarIdentidadClub({ ...MINIMO, nombreCorto: 'x'.repeat(41) })
+    const resultado = validarIdentidadClub({ ...MINIMO, nombreCorto: 'x'.repeat(41) }, HOY_CLUB)
 
     expect(resultado).toEqual({ ok: false, errores: { nombreCorto: 'Máximo 40 caracteres.' } })
   })
 
   it('ignora cualquier campo que no sea de Identidad (payload manipulado)', () => {
-    const resultado = validarIdentidadClub({ ...MINIMO, id: 'otro', escudoUrl: 'https://malicioso', razonSocial: 'X' })
+    const resultado = validarIdentidadClub({ ...MINIMO, id: 'otro', escudoUrl: 'https://malicioso', razonSocial: 'X' }, HOY_CLUB)
 
     expect(resultado.ok).toBe(true)
     if (!resultado.ok) return
@@ -111,8 +115,8 @@ describe('validarIdentidadClub', () => {
   })
 
   it('no falla con una entrada que no es un objeto', () => {
-    expect(validarIdentidadClub(null).ok).toBe(false)
-    expect(validarIdentidadClub('texto').ok).toBe(false)
+    expect(validarIdentidadClub(null, HOY_CLUB).ok).toBe(false)
+    expect(validarIdentidadClub('texto', HOY_CLUB).ok).toBe(false)
   })
 })
 

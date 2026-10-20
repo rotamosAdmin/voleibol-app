@@ -1,4 +1,5 @@
-import { obtenerEventosSemanaEquipos, horaEnZonaClub } from '@/lib/calendario/obtenerEventosSemanaEquipos'
+import { obtenerEventosSemanaEquipos } from '@/lib/calendario/obtenerEventosSemanaEquipos'
+import { horaEnZona } from '@/lib/formatoFecha'
 
 export type EventoMiSemanaEntrenador = {
   tipo: 'entrenamiento' | 'partido'
@@ -40,7 +41,7 @@ export async function obtenerMiSemanaEntrenador(
   inicioSemana: string,
   usuarioId: string
 ): Promise<MiSemanaEntrenador> {
-  const { diasDeLaSemana, hoy, entrenamientosPorFecha, partidosPorFecha } = await obtenerEventosSemanaEquipos(
+  const { diasDeLaSemana, hoy, entrenamientosPorFecha, partidosPorFecha, zona } = await obtenerEventosSemanaEquipos(
     equipoIds,
     inicioSemana,
     usuarioId
@@ -58,7 +59,7 @@ export async function obtenerMiSemanaEntrenador(
     const partidos: EventoMiSemanaEntrenador[] = (partidosPorFecha.get(fecha) ?? []).map((p) => ({
       tipo: 'partido',
       eventoId: p.eventoId,
-      horaInicio: horaEnZonaClub(p.fechaHora),
+      horaInicio: horaEnZona(p.fechaHora, zona),
       equipoNombre: p.equipoNombre,
       rival: p.rival,
       cancelado: p.cancelado,

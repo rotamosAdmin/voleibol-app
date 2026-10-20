@@ -20,6 +20,7 @@ import {
   type DatosPoliticaPrivacidad,
 } from '@/lib/compliance/plantillaPoliticaPrivacidad'
 import { esEmailValido, validarIdentidadClub } from '@/lib/identidadClub'
+import { fechaHoyEnZonaClub, ZONA_HORARIA_POR_DEFECTO } from '@/lib/zonaHoraria'
 import { validarNombrePersona, type NombrePersona } from '@/lib/personas/nombrePersona'
 
 export type DatosInstalacion = {
@@ -77,7 +78,9 @@ export type ResultadoValidacionInstalacion =
 export function validarDatosInstalacion(entrada: EntradaInstalacion): ResultadoValidacionInstalacion {
   const errores: Partial<Record<CampoInstalacion, string>> = {}
 
-  const identidad = validarIdentidadClub({ nombre: entrada.nombre, nombreCorto: entrada.nombreCorto, cif: entrada.cif })
+  // Sin fecha de constitución en el instalador: `hoyISO` no llega a usarse.
+  const hoyISO = fechaHoyEnZonaClub(ZONA_HORARIA_POR_DEFECTO).fechaISO
+  const identidad = validarIdentidadClub({ nombre: entrada.nombre, nombreCorto: entrada.nombreCorto, cif: entrada.cif }, hoyISO)
   if (!identidad.ok) {
     for (const campo of ['nombre', 'nombreCorto', 'cif'] as const) {
       if (identidad.errores[campo]) errores[campo] = identidad.errores[campo]

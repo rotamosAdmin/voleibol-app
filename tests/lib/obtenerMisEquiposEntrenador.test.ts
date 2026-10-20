@@ -6,6 +6,10 @@ import { registroDeLimpieza, borrarFamiliaDePrueba } from '../setup/limpiezaDato
 import { conTransaccionPropietario } from '../setup/conTransaccionPropietario'
 import { obtenerMiEquipoDeportista } from '@/lib/deportista/obtenerMiEquipoDeportista'
 import { calcularEdad } from '@/lib/fechaNacimiento'
+import { ZONA_HORARIA_POR_DEFECTO, fechaHoyEnZonaClub } from '@/lib/zonaHoraria'
+
+// Hoy en la zona del club de prueba.
+const HOY_CLUB = fechaHoyEnZonaClub(ZONA_HORARIA_POR_DEFECTO).fechaISO
 
 const limpieza = registroDeLimpieza()
 // Borrar sus personas solo arrastra familia_tutores/familiares_deportista
@@ -229,11 +233,11 @@ describe('obtenerDetalleEquipoEntrenador — contacto (feature #605)', () => {
     const contactoDe = (personaId: string) => detalle!.jugadores.find((j) => j.personaId === personaId)!.contacto
 
     expect(contactoDe(conTutores)).toEqual({
-      edad: calcularEdad('2012-03-15'),
+      edad: calcularEdad('2012-03-15', HOY_CLUB),
       telefonosTutores: ['600111222', '600333444'],
     })
     // Solo el año: edad mínima (31/12), nunca mayor que la real.
-    expect(contactoDe(soloAnio)).toEqual({ edad: calcularEdad('2011-12-31'), telefonosTutores: [] })
+    expect(contactoDe(soloAnio)).toEqual({ edad: calcularEdad('2011-12-31', HOY_CLUB), telefonosTutores: [] })
     expect(contactoDe(sinNada)).toEqual({ edad: null, telefonosTutores: [] })
     expect(contactoDe(familiaInactiva)!.telefonosTutores).toEqual([])
 

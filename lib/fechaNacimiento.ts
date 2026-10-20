@@ -1,5 +1,3 @@
-import { fechaHoyEnZonaClub } from './zonaHoraria'
-
 /** Edad desde la que un menor puede tener cuenta propia (art. 7 LOPDGDD). */
 export const EDAD_MINIMA_CUENTA_PROPIA = 14
 
@@ -18,7 +16,7 @@ const REGEX_FECHA = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/
  */
 export function interpretarFechaNacimiento(
   texto: string,
-  hoyISO: string = fechaHoyEnZonaClub().fechaISO
+  hoyISO: string
 ): { fecha: FechaNacimiento | null; error: null } | { fecha: null; error: string } {
   const limpio = texto.trim()
   const error = (mensaje: string) => ({ fecha: null, error: mensaje })
@@ -52,7 +50,7 @@ export function interpretarFechaNacimiento(
 }
 
 /** Años cumplidos en `hoyISO` (ambas fechas en formato "AAAA-MM-DD"). */
-export function calcularEdad(fechaISO: string, hoyISO: string = fechaHoyEnZonaClub().fechaISO): number {
+export function calcularEdad(fechaISO: string, hoyISO: string): number {
   const edad = Number(hoyISO.slice(0, 4)) - Number(fechaISO.slice(0, 4))
   return hoyISO.slice(5) < fechaISO.slice(5) ? edad - 1 : edad
 }
@@ -67,7 +65,7 @@ export function calcularEdad(fechaISO: string, hoyISO: string = fechaHoyEnZonaCl
 export function puedeTenerCuentaPropia(
   fechaISO: string | null,
   mayorDe14SinFecha: boolean,
-  hoyISO: string = fechaHoyEnZonaClub().fechaISO
+  hoyISO: string
 ): boolean {
   if (fechaISO === null) return mayorDe14SinFecha
   return calcularEdad(fechaISO, hoyISO) >= EDAD_MINIMA_CUENTA_PROPIA

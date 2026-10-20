@@ -14,6 +14,7 @@ import type {
 import { accionComo } from '../setup/peticionComo'
 import { admin } from '../setup/seedUsuarios'
 import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
+import { ZONA_HORARIA_POR_DEFECTO } from '@/lib/zonaHoraria'
 
 const limpieza = registroDeLimpieza()
 afterAll(() => limpieza.limpiar())
@@ -251,7 +252,7 @@ describe('CompetitionService.sincronizarCompeticion — fixtures (CSVAdapter)', 
       `${externalIdPartido1};Jornada 1;Rival Uno;local;2030-10-05;18:00;;no\n` +
       `${externalIdPartido2};Jornada 2;Rival Dos;visitante;2030-10-12;19:30;Pabellón rival;si\n`
 
-    const servicio = new CompetitionService(new CSVAdapter(csv))
+    const servicio = new CompetitionService(new CSVAdapter(csv, ZONA_HORARIA_POR_DEFECTO))
     const resultado = await accionComo('admin', () => servicio.sincronizarCompeticion(competicionId))
     expect(resultado).toEqual({ ok: true })
 
@@ -293,7 +294,7 @@ describe('CompetitionService.sincronizarCompeticion — limpieza de obsoletos (i
       'external_id;jornada;rival;es_local;fecha;hora;lugar;jugado\n' +
       `${externalIdObsoleto};Jornada 1;Rival viejo;local;2030-10-05;18:00;;no\n` +
       `${externalIdVigente};Jornada 2;Rival nuevo;local;2030-10-12;18:00;;no\n`
-    await accionComo('admin', () => new CompetitionService(new CSVAdapter(csvInicial)).sincronizarCompeticion(competicionId))
+    await accionComo('admin', () => new CompetitionService(new CSVAdapter(csvInicial, ZONA_HORARIA_POR_DEFECTO)).sincronizarCompeticion(competicionId))
 
     const { data: trasPrimera } = await admin.from('partidos').select('external_id').eq('competicion_id', competicionId)
     expect(trasPrimera).toHaveLength(2)
@@ -305,7 +306,7 @@ describe('CompetitionService.sincronizarCompeticion — limpieza de obsoletos (i
       'external_id;jornada;rival;es_local;fecha;hora;lugar;jugado\n' +
       `${externalIdVigente};Jornada 2;Rival nuevo;local;2030-10-12;18:00;;no\n`
     const resultado = await accionComo('admin', () =>
-      new CompetitionService(new CSVAdapter(csvCorregido)).sincronizarCompeticion(competicionId)
+      new CompetitionService(new CSVAdapter(csvCorregido, ZONA_HORARIA_POR_DEFECTO)).sincronizarCompeticion(competicionId)
     )
     expect(resultado).toEqual({ ok: true })
 
@@ -324,7 +325,7 @@ describe('CompetitionService.sincronizarCompeticion — limpieza de obsoletos (i
 
     const externalId = `x-${randomUUID()}`
     const csv = 'external_id;jornada;rival;es_local;fecha;hora;lugar;jugado\n' + `${externalId};Jornada 1;Rival;local;2030-10-05;18:00;;no\n`
-    await accionComo('admin', () => new CompetitionService(new CSVAdapter(csv)).sincronizarCompeticion(competicionId))
+    await accionComo('admin', () => new CompetitionService(new CSVAdapter(csv, ZONA_HORARIA_POR_DEFECTO)).sincronizarCompeticion(competicionId))
 
     const resultado = await accionComo('admin', () =>
       new CompetitionService(new ProveedorPrueba({})).sincronizarCompeticion(competicionId)
@@ -429,7 +430,7 @@ describe('CompetitionService.sincronizarCompeticion — sets (issue #467)', () =
     const externalId = `csv-${randomUUID()}`
     const csv = 'external_id;jornada;rival;es_local;fecha;hora;lugar;jugado\n' + `${externalId};Jornada 1;Rival;local;2030-10-05;18:00;;si\n`
 
-    const resultado = await accionComo('admin', () => new CompetitionService(new CSVAdapter(csv)).sincronizarCompeticion(competicionId))
+    const resultado = await accionComo('admin', () => new CompetitionService(new CSVAdapter(csv, ZONA_HORARIA_POR_DEFECTO)).sincronizarCompeticion(competicionId))
     expect(resultado).toEqual({ ok: true })
 
     const { data: partido } = await admin

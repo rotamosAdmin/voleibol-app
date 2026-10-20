@@ -1,11 +1,14 @@
 import { describe, it, expect, afterEach, vi } from 'vitest'
-import { construirFechaHora } from '@/lib/zonaHoraria'
+import { construirFechaHora, ZONA_HORARIA_POR_DEFECTO } from '@/lib/zonaHoraria'
 import { resolverIntervaloPartidos } from '@/lib/partidos/intervaloPartidos'
 import { partidosDelIntervalo } from '@/lib/webPublica/partidosDelIntervalo'
 import { esDatosWebPublicaValidos, VERSION_FORMATO_WEB_PUBLICA } from '@/lib/webPublica/formato'
 import { slugsWebPublica } from '@/lib/webPublica/slugs'
 import { nombreFicheroEscudo, urlEscudo } from '@/lib/competiciones/urlEscudo'
 import type { PartidoAdmin } from '@/lib/partidos/obtenerPartidosAdmin'
+
+// Zona del club de prueba (la que tiene `clubes.zona_horaria` por defecto).
+const zona = ZONA_HORARIA_POR_DEFECTO
 
 // Feature #728: lógica pura de la web pública (sin base de datos).
 
@@ -21,23 +24,23 @@ describe('partidosDelIntervalo', () => {
   // Semana del lunes 26 de octubre de 2026: el domingo 25 cambia CEST → CET.
   const SEMANA = resolverIntervaloPartidos('semana', '2026-10-26', '2026-10-26')
   const PARTIDOS = [
-    partido('domingo-anterior-noche', new Date(construirFechaHora('2026-10-25', '23:30')).toISOString()),
-    partido('lunes-madrugada', new Date(construirFechaHora('2026-10-26', '00:15')).toISOString()),
-    partido('domingo-noche', new Date(construirFechaHora('2026-11-01', '23:45')).toISOString()),
-    partido('lunes-siguiente', new Date(construirFechaHora('2026-11-02', '00:00')).toISOString()),
+    partido('domingo-anterior-noche', new Date(construirFechaHora(zona, '2026-10-25', '23:30')).toISOString()),
+    partido('lunes-madrugada', new Date(construirFechaHora(zona, '2026-10-26', '00:15')).toISOString()),
+    partido('domingo-noche', new Date(construirFechaHora(zona, '2026-11-01', '23:45')).toISOString()),
+    partido('lunes-siguiente', new Date(construirFechaHora(zona, '2026-11-02', '00:00')).toISOString()),
   ]
 
   it('de lunes 00:00 a domingo 23:59 en hora de Madrid, como obtenerPartidosAdmin', () => {
-    expect(partidosDelIntervalo(PARTIDOS, SEMANA).map((p) => p.id)).toEqual(['lunes-madrugada', 'domingo-noche'])
+    expect(partidosDelIntervalo(PARTIDOS, SEMANA, zona).map((p) => p.id)).toEqual(['lunes-madrugada', 'domingo-noche'])
   })
 
   it('mes: del día 1 al último día', () => {
     const NOVIEMBRE = resolverIntervaloPartidos('mes', '2026-11-15', '2026-10-26')
-    expect(partidosDelIntervalo(PARTIDOS, NOVIEMBRE).map((p) => p.id)).toEqual(['domingo-noche', 'lunes-siguiente'])
+    expect(partidosDelIntervalo(PARTIDOS, NOVIEMBRE, zona).map((p) => p.id)).toEqual(['domingo-noche', 'lunes-siguiente'])
   })
 
   it('temporada: todos', () => {
-    expect(partidosDelIntervalo(PARTIDOS, { intervalo: 'temporada' })).toHaveLength(4)
+    expect(partidosDelIntervalo(PARTIDOS, { intervalo: 'temporada' }, zona)).toHaveLength(4)
   })
 })
 

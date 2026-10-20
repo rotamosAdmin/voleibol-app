@@ -14,6 +14,8 @@ import CamposNombreApellidos, {
 } from './CamposNombreApellidos'
 import { EDAD_MINIMA_CUENTA_PROPIA, interpretarFechaNacimiento, puedeTenerCuentaPropia } from '@/lib/fechaNacimiento'
 import { describirPersonaNombreParecido, type PersonaNombreParecido } from '@/lib/personas/posiblesDuplicados'
+import { useZonaClub } from '@/components/ProveedorZonaClub'
+import { fechaHoyEnZonaClub } from '@/lib/zonaHoraria'
 
 /**
  * Alta de deportista. Feature #579 (art. 7 LOPDGDD): fecha de nacimiento
@@ -35,6 +37,8 @@ import { describirPersonaNombreParecido, type PersonaNombreParecido } from '@/li
  * y quien lo monta cierra el alta y muestra `ModalAltaCompletada`.
  */
 export default function FormularioDeportista({ onAltaCompletada }: { onAltaCompletada: (alta: AltaCompletada) => void }) {
+  const zona = useZonaClub()
+  const hoy = fechaHoyEnZonaClub(zona).fechaISO
   const [nombre, setNombre] = useState(NOMBRE_APELLIDOS_VACIO)
   const [fechaNacimiento, setFechaNacimiento] = useState('')
   const [mayorDe14, setMayorDe14] = useState(false)
@@ -45,10 +49,10 @@ export default function FormularioDeportista({ onAltaCompletada }: { onAltaCompl
   const [posiblesDuplicados, setPosiblesDuplicados] = useState<PersonaNombreParecido[]>([])
   const router = useRouter()
 
-  const fecha = interpretarFechaNacimiento(fechaNacimiento)
+  const fecha = interpretarFechaNacimiento(fechaNacimiento, hoy)
   const sinFecha = !fechaNacimiento.trim()
   const mayorDe14SinFecha = sinFecha && mayorDe14
-  const admiteCuenta = !fecha.error && puedeTenerCuentaPropia(fecha.fecha?.fechaISO ?? null, mayorDe14SinFecha)
+  const admiteCuenta = !fecha.error && puedeTenerCuentaPropia(fecha.fecha?.fechaISO ?? null, mayorDe14SinFecha, hoy)
   const conCuenta = crearCuenta && admiteCuenta
 
   function cambiarNombre(valor: typeof nombre) {

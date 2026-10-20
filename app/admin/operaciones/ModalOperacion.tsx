@@ -19,6 +19,7 @@ import {
 } from './actions'
 import ModalContrasenaTemporal from '@/app/admin/personas/ModalContrasenaTemporal'
 import { AREAS, SUBTIPOS_INCIDENCIA, type OperacionRow, type ResponsableDisponible } from './OperacionesExplorer'
+import { useZonaClub } from '@/components/ProveedorZonaClub'
 
 const SIN_RESPONSABLE = ''
 
@@ -38,6 +39,7 @@ type ModalOperacionProps = {
  * (`historial_operaciones_responsable`).
  */
 export default function ModalOperacion({ operacion, responsablesDisponibles, onCerrar, onGuardado }: ModalOperacionProps) {
+  const zona = useZonaClub()
   const [area, setArea] = useState(operacion.areaResponsable)
   const [responsableId, setResponsableId] = useState(operacion.responsableId ?? SIN_RESPONSABLE)
   const [guardandoReasignacion, setGuardandoReasignacion] = useState(false)
@@ -151,7 +153,7 @@ export default function ModalOperacion({ operacion, responsablesDisponibles, onC
 
         {operacion.estado === 'resuelta' && operacion.resueltaEn && (
           <p className="text-xs font-body text-text-secondary">
-            Resuelta el {formatoFecha(operacion.resueltaEn)}{operacion.resueltaPorNombre ? ` por ${operacion.resueltaPorNombre}` : ''}
+            Resuelta el {formatoFecha(operacion.resueltaEn, zona)}{operacion.resueltaPorNombre ? ` por ${operacion.resueltaPorNombre}` : ''}
           </p>
         )}
 
@@ -236,7 +238,7 @@ export default function ModalOperacion({ operacion, responsablesDisponibles, onC
                     {h.responsableAnteriorNombre ?? 'Sin asignar'} → <span className="font-medium text-ink">{h.responsableNuevoNombre ?? 'Sin asignar'}</span>
                   </p>
                   <p>
-                    Por {h.cambiadoPorNombre ?? '—'} · {formatoFecha(h.fechaHora)}
+                    Por {h.cambiadoPorNombre ?? '—'} · {formatoFecha(h.fechaHora, zona)}
                   </p>
                 </li>
               ))}

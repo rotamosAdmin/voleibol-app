@@ -16,6 +16,13 @@ import type {
 } from './CompetitionProvider'
 import { datoClubOrganizador } from './datoClubOrganizador'
 
+/**
+ * La FMVB (Comunidad de Madrid) publica la hora de Madrid: se interpreta en
+ * esa zona, no en la del club (Ajustes › General), para guardar el instante
+ * real del partido.
+ */
+const ZONA_FMVB = 'Europe/Madrid'
+
 // Adaptador contra la API de la Federación Madrileña de Voleibol (issue
 // #360, Fase B del análisis #356) — primer CompetitionProvider real, contra
 // una API de terceros no versionada por nosotros. Payloads inspeccionados a
@@ -190,7 +197,7 @@ async function obtenerJSON<T>(ruta: string, params: Record<string, string | numb
 function fechaHoraISOFMVB(fecha: string, hora: string): string {
   const [dia, mes, anio] = fecha.split('/')
   const [h, m] = hora.split(':')
-  return construirFechaHora(`${anio}-${mes}-${dia}`, `${h.padStart(2, '0')}:${m.padStart(2, '0')}`)
+  return construirFechaHora(ZONA_FMVB, `${anio}-${mes}-${dia}`, `${h.padStart(2, '0')}:${m.padStart(2, '0')}`)
 }
 
 function numeroONulo(valor: string | undefined): number | null {

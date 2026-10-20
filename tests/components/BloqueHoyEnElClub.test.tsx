@@ -3,8 +3,11 @@ import { render, screen, fireEvent, waitFor, within } from '@testing-library/rea
 import BloqueHoyEnElClub from '@/components/resumen/BloqueHoyEnElClub'
 import { actualizarResultadoPartidoAction } from '@/app/admin/temporadas/competicionesActions'
 import type { AgendaHoyEntrada } from '@/lib/resumen/obtenerAgendaHoy'
-import { construirFechaHoraDeHoy } from '@/lib/zonaHoraria'
+import { construirFechaHoraDeHoy, ZONA_HORARIA_POR_DEFECTO } from '@/lib/zonaHoraria'
 import type { PartidoCalendarioDeportista } from '@/lib/deportista/obtenerCalendarioPartidosDeportista'
+
+// Zona del club de prueba (la que tiene `clubes.zona_horaria` por defecto).
+const zona = ZONA_HORARIA_POR_DEFECTO
 
 const refresh = vi.fn()
 vi.mock('next/navigation', () => ({
@@ -105,7 +108,7 @@ const PARTIDO_CANCELADO: AgendaHoyEntrada = {
 const PARTIDO_EN_JUEGO: AgendaHoyEntrada = {
   ...PARTIDO,
   id: '6',
-  partido: datosPartido({ id: 'partido-en-juego', fechaHora: construirFechaHoraDeHoy('00:00') }),
+  partido: datosPartido({ id: 'partido-en-juego', fechaHora: construirFechaHoraDeHoy(zona, '00:00') }),
   resultadoSincronizable: true,
 }
 

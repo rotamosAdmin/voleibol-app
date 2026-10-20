@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react'
 import type { ActaLigaClub } from '@/lib/partidos/actaLiga'
 import SetDelActa from './SetDelActa'
-import { textoDiaHoraLiga } from './textoPartidoLiga'
+import { diaHora } from '@/lib/formatoFecha'
+import { useZonaClub } from '@/components/ProveedorZonaClub'
 
 function Dato({ etiqueta, children }: { etiqueta: string; children: ReactNode }) {
   return (
@@ -23,6 +24,7 @@ function Dato({ etiqueta, children }: { etiqueta: string; children: ReactNode })
  * Actions: sirve en la web pública estática.
  */
 export default function ContenidoActaPartidoLiga({ acta }: { acta: ActaLigaClub }) {
+  const zona = useZonaClub()
   const conArbitro = acta.arbitroInicia !== undefined
   const correcciones = acta.correcciones ?? []
   return (
@@ -30,8 +32,8 @@ export default function ContenidoActaPartidoLiga({ acta }: { acta: ActaLigaClub 
       <dl>
         {conArbitro && <Dato etiqueta="Árbitro">{acta.arbitroInicia ?? 'Sin registrar'}</Dato>}
         {acta.arbitroFinaliza && <Dato etiqueta="Lo finalizó">{acta.arbitroFinaliza}</Dato>}
-        <Dato etiqueta="Inicio del partido">{acta.inicioEn ? textoDiaHoraLiga(acta.inicioEn) : '-'}</Dato>
-        <Dato etiqueta="Fin del partido">{acta.finEn ? textoDiaHoraLiga(acta.finEn) : '-'}</Dato>
+        <Dato etiqueta="Inicio del partido">{acta.inicioEn ? diaHora(acta.inicioEn, zona) : '-'}</Dato>
+        <Dato etiqueta="Fin del partido">{acta.finEn ? diaHora(acta.finEn, zona) : '-'}</Dato>
         {acta.ausenteNombre && <Dato etiqueta="No se presentó">{acta.ausenteNombre}</Dato>}
       </dl>
 
@@ -52,7 +54,7 @@ export default function ContenidoActaPartidoLiga({ acta }: { acta: ActaLigaClub 
           <ul>
             {correcciones.map((correccion, i) => (
               <li key={i} className="border-b border-line py-2 font-body text-sm text-ink last:border-b-0">
-                Resultado corregido por {correccion.nombre ?? 'una persona que ya no está'} · {textoDiaHoraLiga(correccion.en)}
+                Resultado corregido por {correccion.nombre ?? 'una persona que ya no está'} · {diaHora(correccion.en, zona)}
               </li>
             ))}
           </ul>

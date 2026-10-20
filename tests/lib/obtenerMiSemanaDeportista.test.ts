@@ -3,7 +3,10 @@ import { describe, it, expect, afterAll, beforeAll } from 'vitest'
 import { obtenerMiSemanaDeportista, lunesDeLaSemana } from '@/lib/deportista/obtenerMiSemanaDeportista'
 import { admin, crearPerfilDePrueba, personaIdDe, idDeUsuarioDePrueba } from '../setup/seedUsuarios'
 import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
-import { fechaHoyEnZonaClub, construirFechaHora, sumarDias } from '@/lib/zonaHoraria'
+import { fechaHoyEnZonaClub, construirFechaHora, sumarDias, ZONA_HORARIA_POR_DEFECTO } from '@/lib/zonaHoraria'
+
+// Zona del club de prueba (la que tiene `clubes.zona_horaria` por defecto).
+const zona = ZONA_HORARIA_POR_DEFECTO
 
 // Feature #583 (RLS real): las lecturas corren en nombre de un usuario del club.
 let usuarioPruebaId: string
@@ -62,7 +65,7 @@ async function crearPartidoDePrueba(opciones: {
 }
 
 function inicioDeEstaSemana(): string {
-  const { fechaISO: hoy } = fechaHoyEnZonaClub()
+  const { fechaISO: hoy } = fechaHoyEnZonaClub(zona)
   return lunesDeLaSemana(hoy)
 }
 
@@ -125,7 +128,7 @@ describe('obtenerMiSemanaDeportista', () => {
   it('un partido esa semana marca el día como partido activo', async () => {
     const equipoId = await crearEquipoDePrueba()
     const inicioSemana = inicioDeEstaSemana()
-    await crearPartidoDePrueba({ equipoId, fechaHoraISO: construirFechaHora(sumarDias(inicioSemana, 5), '18:00'), rival: 'Leganés' })
+    await crearPartidoDePrueba({ equipoId, fechaHoraISO: construirFechaHora(zona, sumarDias(inicioSemana, 5), '18:00'), rival: 'Leganés' })
 
     const { dias } = await obtenerMiSemanaDeportista([equipoId], inicioSemana, usuarioPruebaId)
 
@@ -137,7 +140,7 @@ describe('obtenerMiSemanaDeportista', () => {
   it('un partido cancelado marca el día como cancelado (se sigue mostrando, no desaparece)', async () => {
     const equipoId = await crearEquipoDePrueba()
     const inicioSemana = inicioDeEstaSemana()
-    await crearPartidoDePrueba({ equipoId, fechaHoraISO: construirFechaHora(sumarDias(inicioSemana, 5), '18:00'), estado: 'cancelado' })
+    await crearPartidoDePrueba({ equipoId, fechaHoraISO: construirFechaHora(zona, sumarDias(inicioSemana, 5), '18:00'), estado: 'cancelado' })
 
     const { dias } = await obtenerMiSemanaDeportista([equipoId], inicioSemana, usuarioPruebaId)
 
@@ -157,7 +160,7 @@ describe('obtenerMiSemanaDeportista', () => {
       duracion_minutos: 90,
       vigente_desde: '2020-01-01',
     })
-    await crearPartidoDePrueba({ equipoId, fechaHoraISO: construirFechaHora(sumarDias(inicioSemana, 1), '18:00') })
+    await crearPartidoDePrueba({ equipoId, fechaHoraISO: construirFechaHora(zona, sumarDias(inicioSemana, 1), '18:00') })
 
     const { dias } = await obtenerMiSemanaDeportista([equipoId], inicioSemana, usuarioPruebaId)
 
@@ -168,7 +171,7 @@ describe('obtenerMiSemanaDeportista', () => {
     const equipoPropio = await crearEquipoDePrueba()
     const equipoAjeno = await crearEquipoDePrueba()
     const inicioSemana = inicioDeEstaSemana()
-    await crearPartidoDePrueba({ equipoId: equipoAjeno, fechaHoraISO: construirFechaHora(sumarDias(inicioSemana, 5), '18:00') })
+    await crearPartidoDePrueba({ equipoId: equipoAjeno, fechaHoraISO: construirFechaHora(zona, sumarDias(inicioSemana, 5), '18:00') })
 
     const { dias } = await obtenerMiSemanaDeportista([equipoPropio], inicioSemana, usuarioPruebaId)
 
@@ -179,7 +182,7 @@ describe('obtenerMiSemanaDeportista', () => {
     const equipoId = await crearEquipoDePrueba()
     const usuarioId = await crearDeportistaDePrueba(equipoId)
     const inicioSemana = inicioDeEstaSemana()
-    const eventoId = await crearPartidoDePrueba({ equipoId, fechaHoraISO: construirFechaHora(sumarDias(inicioSemana, 5), '18:00') })
+    const eventoId = await crearPartidoDePrueba({ equipoId, fechaHoraISO: construirFechaHora(zona, sumarDias(inicioSemana, 5), '18:00') })
     await admin
       .from('asistencias_evento')
       .insert({ evento_id: eventoId, deportista_id: await personaIdDe(usuarioId), estado: 'confirmado', motivo: null, respondido_en: new Date().toISOString() })

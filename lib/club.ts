@@ -1,3 +1,5 @@
+import { cache } from 'react'
+import type { PoolClient } from 'pg'
 import { conTransaccionSistema } from './db/conTransaccion'
 import type { DatosConfiguracionGuardada } from './configuracionPortable'
 import type { DatosIdentidadClub } from './identidadClub'
@@ -11,6 +13,8 @@ export type Club = {
   escudoUrl: string | null
   /** `null` sin imagen: el panel del login queda en verde institucional sólido. */
   loginImagenUrl: string | null
+  /** IANA (`clubes.zona_horaria`, Ajustes › General): la zona de todas las fechas y horas de la app. */
+  zonaHoraria: string
 }
 
 /**
@@ -19,17 +23,39 @@ export type Club = {
  * en estilo a obtenerUsuarioActual() (lib/auth/sesion.ts), pero sin sesión.
  * Se llama en cada layout y llega a componentes cliente (AppHeader): solo lo
  * que pintan la cabecera y el login — el resto de la identidad, con
- * obtenerIdentidadClub().
+ * obtenerIdentidadClub(). `cache()`: una lectura por petición de renderizado
+ * aunque la pidan el layout, la página y `obtenerZonaClub()`.
  */
-export async function obtenerClubActual(): Promise<Club> {
+export const obtenerClubActual = cache(async (): Promise<Club> => {
   return conTransaccionSistema(async (client) => {
     const { rows } = await client.query<Club>(
       `select nombre, nombre_corto as "nombreCorto", escudo_url as "escudoUrl",
-              login_imagen_url as "loginImagenUrl"
+              login_imagen_url as "loginImagenUrl", zona_horaria as "zonaHoraria"
        from clubes limit 1`
     )
     return rows[0]
   })
+})
+
+/**
+ * Zona horaria del club (Ajustes › General) para el código de servidor que
+ * formatea fechas o construye límites de fecha (lib/zonaHoraria.ts,
+ * lib/formatoFecha.ts). Sale de la misma lectura que `obtenerClubActual()`,
+ * cacheada por petición de renderizado con `cache()` (en una Server Action,
+ * una lectura por llamada).
+ */
+export async function obtenerZonaClub(): Promise<string> {
+  return (await obtenerClubActual()).zonaHoraria
+}
+
+/**
+ * La zona del club dentro de una transacción ya abierta (`zona_horaria_club()`),
+ * sin pedir otra conexión al pool: `obtenerZonaClub()` abre la suya y, llamada
+ * con una conexión ya tomada, puede agotar el pool.
+ */
+export async function zonaClubDe(client: PoolClient): Promise<string> {
+  const { rows } = await client.query<{ zona: string }>('select zona_horaria_club() as zona')
+  return rows[0].zona
 }
 
 /**
@@ -97,7 +123,7 @@ export async function obtenerConfiguracionGuardadaClub(): Promise<
 > {
   return conTransaccionSistema(async (client) => {
     const { rows } = await client.query<
-      IdentidadClub & { paleta: unknown; duracionEntrenamientoMinutos: number }
+      IdentidadClub & { paleta: unknown; duracionEntrenamientoMinutos: number; zonaHoraria: string }
     >(
       `select nombre, nombre_corto as "nombreCorto", subtitulo, ciudad,
               email_contacto as "emailContacto", telefono, web, descripcion, cif,
@@ -106,14 +132,16 @@ export async function obtenerConfiguracionGuardadaClub(): Promise<
               red_instagram as "redInstagram", red_x as "redX",
               red_facebook as "redFacebook", red_youtube as "redYoutube",
               escudo_url as "escudoUrl", login_imagen_url as "loginImagenUrl",
-              paleta, duracion_entrenamiento_minutos as "duracionEntrenamientoMinutos"
+              paleta, duracion_entrenamiento_minutos as "duracionEntrenamientoMinutos",
+              zona_horaria as "zonaHoraria"
        from clubes limit 1`
     )
-    const { paleta, duracionEntrenamientoMinutos, escudoUrl, loginImagenUrl, ...identidad } = rows[0]
+    const { paleta, duracionEntrenamientoMinutos, zonaHoraria, escudoUrl, loginImagenUrl, ...identidad } = rows[0]
     return {
       identidad,
       paleta: paleta === null ? null : paletaDesdeBD(paleta),
       duracionEntrenamientoMinutos,
+      zonaHoraria,
       escudoUrl,
       loginImagenUrl,
     }

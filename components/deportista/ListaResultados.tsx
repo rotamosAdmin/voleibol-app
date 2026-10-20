@@ -1,6 +1,8 @@
 import { CalendarDays } from 'lucide-react'
 import { esEquipoDescanso, TEXTO_DESCANSA_JORNADA } from '@/lib/partidos/descanso'
 import type { PartidoResultado } from '@/lib/competiciones/obtenerResultados'
+import { diaMesCortoEnZona } from '@/lib/formatoFecha'
+import { useZonaClub } from '@/components/ProveedorZonaClub'
 
 /**
  * Lista compacta de partidos jugados — pestaña "Resultados" de
@@ -18,6 +20,7 @@ import type { PartidoResultado } from '@/lib/competiciones/obtenerResultados'
  * (issue #488) para un partido con sets.
  */
 export function ListaResultadosCompacta({ partidos }: { partidos: PartidoResultado[] }) {
+  const zona = useZonaClub()
   if (partidos.length === 0) {
     return <p className="font-body text-sm text-text-secondary">Sin resultados todavía.</p>
   }
@@ -38,7 +41,7 @@ export function ListaResultadosCompacta({ partidos }: { partidos: PartidoResulta
               </p>
               <p className="mt-0.5 flex items-center gap-1.5 font-body text-xs text-text-secondary">
                 <CalendarDays size={14} strokeWidth={1.75} className="shrink-0" aria-hidden="true" />
-                {formatearFechaCorta(partido.fechaHora)}
+                {diaMesCortoEnZona(partido.fechaHora, zona)}
               </p>
             </div>
             <p className={`shrink-0 font-body text-sm font-bold ${claseResultado}`}>
@@ -49,8 +52,4 @@ export function ListaResultadosCompacta({ partidos }: { partidos: PartidoResulta
       })}
     </ul>
   )
-}
-
-function formatearFechaCorta(fechaHoraISO: string): string {
-  return new Date(fechaHoraISO).toLocaleDateString('es-ES', { day: 'numeric', month: 'short', timeZone: 'Europe/Madrid' })
 }

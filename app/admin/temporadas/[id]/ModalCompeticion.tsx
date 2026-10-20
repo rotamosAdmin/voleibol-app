@@ -26,6 +26,7 @@ import {
 import { sincronizarCompeticionAction, borrarCompeticion, obtenerClasificacionCompeticionAction } from '../competicionesActions'
 import FormularioCompeticion from './FormularioCompeticion'
 import type { EquipoOpcion } from '@/lib/partidos/gestionPartidos'
+import { useZonaClub } from '@/components/ProveedorZonaClub'
 
 type ModalCompeticionProps = {
   temporadaId: string
@@ -78,6 +79,7 @@ export default function ModalCompeticion({
   onSincronizado,
   onBorrado,
 }: ModalCompeticionProps) {
+  const zona = useZonaClub()
   const [seleccionId, setSeleccionId] = useState(inicialId ?? competiciones[0].id)
   const competicion = competiciones.find((c) => c.id === seleccionId) ?? competiciones[0]
   const [error, setError] = useState<string | null>(null)
@@ -216,7 +218,7 @@ export default function ModalCompeticion({
             <dt className="font-body text-xs text-text-secondary">Última sincronización</dt>
             <dd className="font-body text-sm font-medium text-ink">
               {competicion.ultimaSincronizacionEn
-                ? formatoFecha(competicion.ultimaSincronizacionEn)
+                ? formatoFecha(competicion.ultimaSincronizacionEn, zona)
                 : competicion.proveedorCode === PROVEEDOR_MANUAL
                   ? 'No se sincroniza (manual)'
                   : 'Nunca'}

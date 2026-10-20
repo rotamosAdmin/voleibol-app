@@ -6,6 +6,8 @@ import type { PartidoLigaVista } from '@/lib/ligas/resultadosLigaDb'
 import { ETIQUETA_ESTADO_PARTIDO_LIGA, TONO_ESTADO_PARTIDO_LIGA } from '@/lib/ligas/resultadoPartidoLiga'
 import EscudoPartidoLiga from './EscudoPartidoLiga'
 import { textoParcialesLiga } from './textoPartidoLiga'
+import { horaEnZona, partesFechaCaja } from '@/lib/formatoFecha'
+import { useZonaClub } from '@/components/ProveedorZonaClub'
 
 /**
  * Fila de un partido de liga (feature #831): la misma anatomía que
@@ -16,11 +18,10 @@ import { textoParcialesLiga } from './textoPartidoLiga'
  * (también en curso).
  */
 export default function FilaPartidoLiga({ partido, onAbrir }: { partido: PartidoLigaVista; onAbrir: () => void }) {
+  const zona = useZonaClub()
   const fecha = new Date(partido.fechaHora)
-  const diaSemana = fecha.toLocaleDateString('es-ES', { weekday: 'short', timeZone: 'Europe/Madrid' }).slice(0, 3).toUpperCase()
-  const diaNumero = fecha.toLocaleDateString('es-ES', { day: '2-digit', timeZone: 'Europe/Madrid' })
-  const mes = fecha.toLocaleDateString('es-ES', { month: 'short', timeZone: 'Europe/Madrid' }).slice(0, 3).toUpperCase()
-  const hora = fecha.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Madrid' })
+  const { diaSemana, dia: diaNumero, mes } = partesFechaCaja(fecha, zona)
+  const hora = horaEnZona(fecha, zona)
 
   const haySets = partido.setsLocal !== null && partido.setsVisitante !== null
   const marcador = haySets ? `${partido.setsLocal} - ${partido.setsVisitante}` : null

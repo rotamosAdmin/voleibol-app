@@ -34,7 +34,8 @@ import MarcadorSetEnCurso from './MarcadorSetEnCurso'
 import ModalActaPartidoLiga from './ModalActaPartidoLiga'
 import ResumenFinalizarPartidoLiga from './ResumenFinalizarPartidoLiga'
 import TablaSetsLiga from './TablaSetsLiga'
-import { textoFechaHoraPartidoLiga, textoHoraLiga } from './textoPartidoLiga'
+import { horaEnZona, diaHora } from '@/lib/formatoFecha'
+import { useZonaClub } from '@/components/ProveedorZonaClub'
 
 type Vista = 'detalle' | 'set' | 'resumen'
 
@@ -61,6 +62,7 @@ export default function ModalResultadoPartidoLiga({
   puedeAnular: boolean
   onCerrar: () => void
 }) {
+  const zona = useZonaClub()
   const router = useRouter()
   const { reglas, estado } = partido
   const [vista, setVista] = useState<Vista>(estado === 'en_curso' ? 'set' : 'detalle')
@@ -303,7 +305,7 @@ export default function ModalResultadoPartidoLiga({
               <span className="h-2.5 w-2.5 rounded-full bg-club" aria-hidden="true" />
               En juego
             </span>
-            {partido.inicioEn && <span>Inicio: {textoHoraLiga(partido.inicioEn)}</span>}
+            {partido.inicioEn && <span>Inicio: {horaEnZona(partido.inicioEn, zona)}</span>}
           </div>
           {cabeceraPartido}
 
@@ -385,7 +387,7 @@ export default function ModalResultadoPartidoLiga({
             <dl className="flex flex-col gap-1 rounded-lg border border-line p-3 font-body text-sm text-ink">
               <div>
                 <dt className="inline text-text-secondary">Fecha: </dt>
-                <dd className="inline">{textoFechaHoraPartidoLiga(partido.fechaHora)}</dd>
+                <dd className="inline">{diaHora(partido.fechaHora, zona)}</dd>
               </div>
               <div>
                 <dt className="inline text-text-secondary">Pabellón: </dt>

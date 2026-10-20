@@ -1,7 +1,7 @@
 import type { ConflictoHorarioPartido, DatosPartido, ResultadoTemporadas } from '@/app/admin/temporadas/actions'
 import type { DatosResultadoManual } from '@/lib/partidos/resultadoManual'
 import type { OcupacionPartido } from '@/lib/partidos/ocupacionPartido'
-import { formatoFecha } from '@/lib/formatoFecha'
+import { fechaCorta, formatoFecha } from '@/lib/formatoFecha'
 import { TEXTO_FECHA_POR_CONFIRMAR } from '@/lib/partidos/fechaPorConfirmar'
 
 export type EquipoOpcion = { id: string; nombre: string; entrenadorPrincipalId: string | null }
@@ -75,8 +75,7 @@ export type OpcionesGestionPartidos = {
  * (feature #689), la fecha de su jornada y "Fecha y hora por confirmar"
  * (feature #743).
  */
-export function textoFechaPartido(partido: Pick<PartidoEditable, 'fechaHora' | 'fechaPorConfirmar'>): string {
-  if (!partido.fechaPorConfirmar) return formatoFecha(partido.fechaHora)
-  const fecha = new Intl.DateTimeFormat('es-ES', { timeZone: 'Europe/Madrid', day: '2-digit', month: '2-digit', year: 'numeric' }).format(new Date(partido.fechaHora))
-  return `${fecha} · ${TEXTO_FECHA_POR_CONFIRMAR}`
+export function textoFechaPartido(partido: Pick<PartidoEditable, 'fechaHora' | 'fechaPorConfirmar'>, zona: string): string {
+  if (!partido.fechaPorConfirmar) return formatoFecha(partido.fechaHora, zona)
+  return `${fechaCorta(partido.fechaHora, zona)} · ${TEXTO_FECHA_POR_CONFIRMAR}`
 }

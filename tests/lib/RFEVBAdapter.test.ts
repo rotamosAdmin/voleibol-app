@@ -38,6 +38,16 @@ function mockFetchConRespuestas(respuestas: Record<string, unknown>) {
   return fetchMock
 }
 
+// Feature #720: la hora de un partido es la local del pabellón del club
+// local, que se sabe por el código postal de sus pabellones.
+function pabellonesEn(clubId: string, codigoPostal: string): Record<string, unknown> {
+  return {
+    [`equipos/getPabellonesClub?clubId=${clubId}`]: [
+      { id: Number(clubId), nombre: 'PABELLÓN', poblacion: '', direccion: '', codigo_postal: codigoPostal },
+    ],
+  }
+}
+
 beforeEach(() => {
   process.env.RFEVB_API_BASE_URL = URL_BASE
 })
@@ -293,6 +303,7 @@ describe('RFEVBAdapter.getFixtures', () => {
           esAplazado: false,
         },
       ],
+      ...pabellonesEn('9371', '28400'),
     })
 
     const adapter = new RFEVBAdapter(CONTEXTO)
@@ -302,7 +313,7 @@ describe('RFEVBAdapter.getFixtures', () => {
       {
         externalId: '2006',
         rival: 'MAIRENA VÓLEY CLUB',
-        fechaHoraISO: expect.stringContaining('2026-10-03T19:45:00'),
+        fechaHoraISO: '2026-10-03T19:45:00+02:00',
         esLocal: true,
         jornada: '1',
         // Feature #634: de local también se guarda el pabellón del feed.
@@ -323,6 +334,74 @@ describe('RFEVBAdapter.getFixtures', () => {
         fechaPorConfirmar: true,
       },
     ])
+  })
+})
+
+describe('RFEVBAdapter: hora local del pabellón (feature #720)', () => {
+  function partido(id: number, clubLocalId: string, clubVisitanteId: string, hora = '18:00') {
+    return {
+      id,
+      fecha: '17/10/2026',
+      hora,
+      pabellon: 'PABELLÓN',
+      direccion: '',
+      equipo_local: `LOCAL ${clubLocalId}`,
+      equipo_visitante: `VISITANTE ${clubVisitanteId}`,
+      clubLocalId,
+      clubVisitanteId,
+      finalizado: false,
+      esAplazado: false,
+    }
+  }
+
+  it('un partido en casa de un club canario se interpreta en hora de Canarias; uno en la península, en la de Madrid', async () => {
+    const fetchMock = mockFetchConRespuestas({
+      'competiciones/getJornadasGrupo?grupoId=226': [{ id: 672, fecha: '17/10/2026', numero: '5' }],
+      'competiciones/getPartidosByJornada?jornadaId=672': [
+        partido(1, '500', CLUB_ID), // en Las Palmas
+        partido(2, CLUB_ID, '600'), // en Collado Villalba
+        partido(3, '700', CLUB_ID), // en Tenerife
+      ],
+      ...pabellonesEn('500', '35010'),
+      ...pabellonesEn(CLUB_ID, '28400'),
+      ...pabellonesEn('700', '38001'),
+    })
+
+    const fixtures = await new RFEVBAdapter(CONTEXTO).getFixtures({ externalId: '226', temporadaExterna: '2026-2027' })
+
+    expect(fixtures.map((f) => [f.externalId, f.fechaHoraISO])).toEqual([
+      ['1', '2026-10-17T18:00:00+01:00'], // 17:00 UTC: las 19:00 en Madrid
+      ['2', '2026-10-17T18:00:00+02:00'],
+      ['3', '2026-10-17T18:00:00+01:00'],
+    ])
+    // Una consulta de pabellones por club local.
+    expect(fetchMock.mock.calls.filter(([url]) => url.toString().includes('getPabellonesClub'))).toHaveLength(3)
+  })
+
+  it('si no se pueden leer los pabellones del local, hora de la península sin cortar la sincronización', async () => {
+    const errorConsola = vi.spyOn(console, 'error').mockImplementation(() => {})
+    mockFetchConRespuestas({
+      'competiciones/getJornadasGrupo?grupoId=226': [{ id: 672, fecha: '17/10/2026', numero: '5' }],
+      'competiciones/getPartidosByJornada?jornadaId=672': [partido(1, '500', CLUB_ID)],
+    })
+
+    const fixtures = await new RFEVBAdapter(CONTEXTO).getFixtures({ externalId: '226', temporadaExterna: '2026-2027' })
+
+    expect(fixtures[0].fechaHoraISO).toBe('2026-10-17T18:00:00+02:00')
+    expect(errorConsola).toHaveBeenCalled()
+    errorConsola.mockRestore()
+  })
+
+  it('un partido sin programar no consulta los pabellones', async () => {
+    const fetchMock = mockFetchConRespuestas({
+      'competiciones/getJornadasGrupo?grupoId=226': [{ id: 672, fecha: '17/10/2026', numero: '5' }],
+      'competiciones/getPartidosByJornada?jornadaId=672': [partido(1, '500', CLUB_ID, '0:00')],
+    })
+
+    const fixtures = await new RFEVBAdapter(CONTEXTO).getFixtures({ externalId: '226', temporadaExterna: '2026-2027' })
+
+    expect(fixtures[0].fechaPorConfirmar).toBe(true)
+    expect(fetchMock.mock.calls.some(([url]) => url.toString().includes('getPabellonesClub'))).toBe(false)
   })
 })
 
@@ -649,6 +728,8 @@ describe('RFEVBAdapter.getCompetitionMatches', () => {
           esAplazado: false,
         },
       ],
+      ...pabellonesEn('27', '28911'),
+      ...pabellonesEn('30', '28922'),
     })
 
     const adapter = new RFEVBAdapter(CONTEXTO)

@@ -1,11 +1,14 @@
 import { randomUUID } from 'node:crypto'
 import { describe, it, expect, afterAll } from 'vitest'
 import PaginaEntrenador from '@/app/entrenador/page'
-import { fechaHoyEnZonaClub, construirFechaHora, horaAhoraEnZonaClub } from '@/lib/zonaHoraria'
+import { fechaHoyEnZonaClub, construirFechaHora, horaAhoraEnZonaClub, ZONA_HORARIA_POR_DEFECTO } from '@/lib/zonaHoraria'
 import { accionComo } from '../setup/peticionComo'
 import { admin } from '../setup/seedUsuarios'
 import { contieneTexto } from '../setup/contieneTexto'
 import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
+
+// Zona del club de prueba (la que tiene `clubes.zona_horaria` por defecto).
+const zona = ZONA_HORARIA_POR_DEFECTO
 
 const limpieza = registroDeLimpieza()
 afterAll(() => limpieza.limpiar())
@@ -48,7 +51,7 @@ describe('PaginaEntrenador — bloque "como segundo entrenador"', () => {
     })
     limpieza.equipo(equipoId)
 
-    // fechaHoyEnZonaClub() (Europe/Madrid), no new Date() en UTC — la propia
+    // fechaHoyEnZonaClub(zona) (Europe/Madrid), no new Date() en UTC — la propia
     // página filtra "hoy" en esa zona, y ambos días no siempre coinciden
     // (por ejemplo entre las 22:00 y las 00:00 UTC en verano). Con new
     // Date() la sesión de prueba caía a veces fuera del rango de "hoy" que
@@ -66,14 +69,14 @@ describe('PaginaEntrenador — bloque "como segundo entrenador"', () => {
     // finalizadas por defecto).
     // Issue #325 (Fase 3, contract): equipo_id/cancha_id/fecha_hora/
     // duracion_minutos viven ahora en eventos, no en sesiones.
-    const { fechaISO: hoyISO } = fechaHoyEnZonaClub()
+    const { fechaISO: hoyISO } = fechaHoyEnZonaClub(zona)
     const { data: eventoDePrueba, error: errorEvento } = await admin
       .from('eventos')
       .insert({
         tipo: 'entrenamiento',
         equipo_id: equipoId,
         cancha_id: canchaId,
-        fecha_hora: construirFechaHora(hoyISO, horaAhoraEnZonaClub()),
+        fecha_hora: construirFechaHora(zona, hoyISO, horaAhoraEnZonaClub(zona)),
         duracion_minutos: 90,
       })
       .select('id')
@@ -126,7 +129,7 @@ describe('PaginaEntrenador — entrenamiento fusionado (issue #261)', () => {
     await admin.from('equipos').insert({ id: equipoId, nombre: nombreEquipo, entrenador_principal_id: idPrincipal })
     limpieza.equipo(equipoId)
 
-    const { fechaISO: hoy, diaSemana } = fechaHoyEnZonaClub()
+    const { fechaISO: hoy, diaSemana } = fechaHoyEnZonaClub(zona)
     const { data: horarioA } = await admin
       .from('horarios_planificados')
       .insert({

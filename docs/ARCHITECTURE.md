@@ -56,9 +56,38 @@ de cabecera; los componentes, en `docs/COMPONENTES.md`.
 - **Escritura:** Server Actions (`'use server'`) que obtienen el usuario de la sesión, comprueban el permiso dentro de la misma transacción (`comprobarPermiso`) y devuelven `{ ok: true } | { ok: false, error }`. Las reglas que deben cumplirse aunque se salte el código viven en funciones SQL `SECURITY DEFINER` o en restricciones de la base.
 - **Base de datos:** todo acceso por `pg` con el rol `app_voleibol` (RLS). Sin usuario (login, crons, páginas públicas) se usa `conTransaccionSistema`, que debe poder encontrarse con `grep`.
 - **Storage:** solo con `crearClienteSupabaseAdmin()` (service role) desde el servidor; buckets privados con URL firmada.
-- **Datos del club en el cliente:** cada página cliente se divide en `page.tsx` de servidor (resuelve el club) + componente cliente (`docs/DECISIONES.md`).
+- **Datos del club en el cliente:** cada página cliente se divide en `page.tsx` de servidor (resuelve el club) + componente cliente (`docs/DECISIONES.md`). La zona horaria es la excepción: llega por contexto (ver «Zona horaria del club»).
 - **Tareas programadas:** rutas `/api/*` protegidas con `CRON_SECRET`, llamadas desde GitHub Actions.
 - **Web pública:** exportación estática de las páginas `*.publica.tsx`, sin Server Actions ni API (ver «Web pública de partidos»).
+
+## Zona horaria del club (feature #720)
+
+Cada club elige su zona en Ajustes › General (`clubes.zona_horaria`, IANA;
+por defecto `Europe/Madrid`). Nada usa la zona del proceso (Vercel corre en
+UTC) ni un `'Europe/Madrid'` escrito a mano:
+
+- **Funciones de fecha** (`lib/zonaHoraria.ts`: `fechaHoyEnZonaClub`,
+  `construirFechaHora`, `horaAhoraEnZonaClub`…) y **formateo**
+  (`lib/formatoFecha.ts`, único punto de formateo de fechas) reciben la zona
+  como parámetro obligatorio.
+- **Servidor:** `obtenerZonaClub()` (`lib/club.ts`, de la misma lectura
+  cacheada por petición que `obtenerClubActual()`) antes de abrir una
+  transacción; dentro de una ya abierta, `zonaClubDe(client)`, que no pide
+  otra conexión al pool.
+- **Cliente:** `useZonaClub()` de `components/ProveedorZonaClub.tsx`, que
+  siembra `app/layout.tsx` (y `WebPublicaClub` con la zona de `datos.json`).
+- **SQL:** `zona_horaria_club()` en todas las funciones; un filtro por día es
+  un rango sobre `fecha_hora` (`>= dia::timestamp at time zone
+  zona_horaria_club()`), no un `(fecha_hora at time zone …)::date = dia`.
+- **Federaciones:** no usan la zona del club. FMVB publica la hora de
+  Madrid. RFEVB publica la local del pabellón, que es el del club local: el
+  adaptador consulta una vez por club local sus pabellones
+  (`getPabellonesClub`) y, si alguno tiene código postal de Canarias (35, 38),
+  usa `Atlantic/Canary`; si no, o si la consulta falla, `Europe/Madrid`.
+
+Al cambiar la zona, los eventos ya creados (`timestamptz`) conservan su
+instante y se ven a otra hora; los horarios planificados guardan hora de
+pared y sus ocurrencias futuras se crean en la zona nueva.
 
 ## Web pública de partidos (feature #728)
 
@@ -138,7 +167,8 @@ que no sirven para personalizar otra instalación (otro club).
 Fuera, a propósito: usuarios, personas, familias, contraseñas, tokens,
 secretos, equipos, eventos, operaciones y demás datos operativos; también
 los datos del responsable del tratamiento (#575, sin pestaña en Ajustes),
-los textos legales y la zona horaria (fija, issue #720).
+y los textos legales. La zona horaria va en `general` (feature #720);
+un fichero de antes no la trae y al importarlo se conserva la del club.
 `construirConfiguracionPortable()` copia campo a campo (lista cerrada):
 añadir una columna a la consulta no la exporta sin decidirlo ahí.
 

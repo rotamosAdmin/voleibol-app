@@ -12,6 +12,7 @@ import { borrarImagenesClub, procesarImagenClub, subirImagenClub } from '@/lib/i
 import { validarBalonesAGuardar, type BalonesAGuardar, type TipoBalonId } from '@/lib/pabellones/tiposBalon'
 import { construirResumenAfectados, type FilaAfectado } from '@/lib/pabellones/resumenAfectados'
 import { esTipoPabellon, validarDescripcionPabellon, validarNombrePabellon, type TipoPabellon } from '@/lib/pabellones/tipos'
+import { zonaClubDe } from '@/lib/club'
 
 export type ResultadoPabellones = { ok: true } | { ok: false; error: string }
 /** `enlace` (feature #751): temporada activa en la que completar los datos del club del proveedor, si faltan. */
@@ -369,7 +370,7 @@ export async function cerrarPabellon(id: string, motivo: string, fechaFin: strin
       await client.query(
         `insert into incidencias (tipo, descripcion, pabellon_id, reportado_por)
          values ('cierre_recurso', $1, $2, $3)`,
-        [`${motivo}\n\n${construirResumenAfectados(afectados)}`, id, usuarioId]
+        [`${motivo}\n\n${construirResumenAfectados(afectados, await zonaClubDe(client))}`, id, usuarioId]
       )
 
       return true
@@ -436,7 +437,7 @@ export async function cerrarCancha(id: string, motivo: string, fechaFin: string 
       await client.query(
         `insert into incidencias (tipo, descripcion, pabellon_id, cancha_id, reportado_por)
          values ('cierre_recurso', $1, $2, $3, $4)`,
-        [`${motivo}\n\n${construirResumenAfectados(afectados)}`, pabellonId, id, usuarioId]
+        [`${motivo}\n\n${construirResumenAfectados(afectados, await zonaClubDe(client))}`, pabellonId, id, usuarioId]
       )
 
       return true

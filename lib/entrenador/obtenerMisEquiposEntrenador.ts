@@ -7,6 +7,8 @@ import {
 } from '@/lib/deportista/obtenerMiEquipoDeportista'
 import { comprobarPermiso } from '@/lib/auth/permisos'
 import { calcularEdad } from '@/lib/fechaNacimiento'
+import { zonaClubDe } from '@/lib/club'
+import { fechaHoyEnZonaClub } from '@/lib/zonaHoraria'
 
 export type EquipoConDetalleEntrenador = {
   id: string
@@ -148,12 +150,13 @@ async function obtenerContactoDeportistas(personaIds: string[], usuarioId: strin
         group by p.id`,
       [personaIds]
     )
+    const hoy = fechaHoyEnZonaClub(await zonaClubDe(client)).fechaISO
     return new Map(
       rows.map((r) => [
         r.id,
         {
           // Con solo el año se guarda el 31/12 (feature #579): calcularEdad da la edad mínima.
-          edad: r.fecha_nacimiento ? calcularEdad(r.fecha_nacimiento) : null,
+          edad: r.fecha_nacimiento ? calcularEdad(r.fecha_nacimiento, hoy) : null,
           telefonosTutores: r.telefonos,
         },
       ])

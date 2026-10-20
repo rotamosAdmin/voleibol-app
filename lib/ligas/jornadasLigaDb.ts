@@ -1,5 +1,6 @@
 import type { PoolClient } from 'pg'
 import { construirFechaHora } from '@/lib/zonaHoraria'
+import { zonaClubDe } from '@/lib/club'
 import { edicionAbierta, obtenerParticipantes } from './edicionLiga'
 import { generarJornada, type PartidoPropuesto } from './generadorJornada'
 import type { EstadoPartidoLiga } from './resultadoPartidoLiga'
@@ -167,7 +168,7 @@ export async function obtenerJornadas(client: PoolClient, edicionId: string): Pr
             coalesce(el.nombre, pl.nombre) as local_nombre,
             coalesce(ev.nombre, pv.nombre) as visitante_nombre,
             lpa.cancha, lpa.franja,
-            to_char(lpa.fecha_hora at time zone 'Europe/Madrid', 'HH24:MI') as hora,
+            to_char(lpa.fecha_hora at time zone zona_horaria_club(), 'HH24:MI') as hora,
             lpa.estado
        from liga_partidos lpa
        join liga_participantes pl on pl.id = lpa.local_id
@@ -295,9 +296,10 @@ export async function confirmarJornada(
 
   // Todo se calcula y se avisa antes de insertar nada: así un partido de esta
   // misma jornada nunca cuenta como conflicto de otro.
+  const zona = await zonaClubDe(client)
   const detalle = entrada.partidos.map((p) => {
     const hora = horaDeFranja(entrada.datos.horaInicio, entrada.datos.duracionMin, p.franja) as string
-    return { ...p, hora, fechaHora: construirFechaHora(entrada.datos.fecha, hora) }
+    return { ...p, hora, fechaHora: construirFechaHora(zona, entrada.datos.fecha, hora) }
   })
   const avisos: AvisoConflicto[] = []
   if (pabellon.pabellonId) {

@@ -8,6 +8,8 @@ import { descargarFotoIncidencia } from './fotoIncidencia'
 import { etiquetaMotivoCancelacion } from './motivosCancelacion'
 import { etiquetaMotivoDeshacerCancelacion } from './motivosDeshacerCancelacion'
 import { fechaHoyEnZonaClub } from './zonaHoraria'
+import { fechaHoraCompleta, fechaNumerica, horaEnZona } from './formatoFecha'
+import { obtenerZonaClub } from './club'
 import { nombreDia } from './diasSemana'
 
 const TIPOS: Record<string, string> = {
@@ -89,6 +91,7 @@ function destinatariosParaEnvio(direcciones: string[]): { to?: string; bcc?: str
  * (techdebt #176).
  */
 export async function notificarIncidencia(incidenciaId: string): Promise<ResultadoNotificacion> {
+  const zona = await obtenerZonaClub()
   const fila = await conTransaccionSistema(async (client) => {
     const { rows } = await client.query(
       `select
@@ -158,7 +161,7 @@ export async function notificarIncidencia(incidenciaId: string): Promise<Resulta
   const tipoLegible = TIPOS[inc.tipo] ?? inc.tipo
   const nombreReportador = inc.reportado_por?.nombre ?? '—'
   const descripcion = inc.descripcion ?? '(sin descripción)'
-  const fecha = new Date(inc.fecha_hora).toLocaleString('es-ES', { timeZone: 'Europe/Madrid' })
+  const fecha = fechaHoraCompleta(inc.fecha_hora, zona)
 
   // Bucket privado (techdebt #590): no hay URL pública que enlazar y una
   // URL firmada caducaría en el buzón, así que la foto va adjunta e
@@ -251,6 +254,7 @@ export async function notificarIncidencia(incidenciaId: string): Promise<Resulta
  * leerla.
  */
 export async function notificarConflictoResuelto(incidenciaId: string): Promise<ResultadoNotificacion> {
+  const zona = await obtenerZonaClub()
   const fila = await conTransaccionSistema(async (client) => {
     const { rows } = await client.query(
       `select
@@ -316,9 +320,9 @@ export async function notificarConflictoResuelto(incidenciaId: string): Promise<
     return { ok: true, aviso: 'No hay administradores con email configurado' }
   }
 
-  const fechaAbierta = new Date(inc.fecha_hora).toLocaleString('es-ES', { timeZone: 'Europe/Madrid' })
+  const fechaAbierta = fechaHoraCompleta(inc.fecha_hora, zona)
   const fechaResuelta = inc.resuelta_en
-    ? new Date(inc.resuelta_en).toLocaleString('es-ES', { timeZone: 'Europe/Madrid' })
+    ? fechaHoraCompleta(inc.resuelta_en, zona)
     : null
   const cierre = inc.resuelta_por?.nombre ? `${inc.resuelta_por.nombre} (admin)` : 'automático'
   const descripcion = inc.descripcion ?? null
@@ -386,27 +390,22 @@ export async function notificarConflictoResuelto(incidenciaId: string): Promise<
  * Suma minutos reales sobre el Date (no aritmética de strings "HH:MM"),
  * así que un entrenamiento que cruza la medianoche calcula bien la hora de
  * fin sin necesitar la función duracionEnMinutos() ya duplicada en el resto
- * de la app (issue #10). El día de la semana usa fechaHoyEnZonaClub(), que
- * ya corrige el desfase de zona horaria del servidor frente a Europe/Madrid.
+ * de la app (issue #10). Todo en la zona del club, no en la del servidor.
  */
 function formatearFechaHoraCompleta(
   fechaHoraISO: string,
-  duracionMinutos: number | null
+  duracionMinutos: number | null,
+  zona: string
 ): { fechaConDia: string; rangoHoras: string; duracionTexto: string | null } {
   const inicio = new Date(fechaHoraISO)
   const duracion = duracionMinutos ?? 90
 
-  const { diaSemana } = fechaHoyEnZonaClub(inicio)
-  const fechaCorta = inicio.toLocaleDateString('es-ES', { timeZone: 'Europe/Madrid' })
-  const horaInicio = inicio.toLocaleTimeString('es-ES', {
-    hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Madrid',
-  })
-  const fechaConDia = `${nombreDia(diaSemana).toLowerCase()}, ${fechaCorta}`
+  const { diaSemana } = fechaHoyEnZonaClub(zona, inicio)
+  const horaInicio = horaEnZona(inicio, zona)
+  const fechaConDia = `${nombreDia(diaSemana).toLowerCase()}, ${fechaNumerica(inicio, zona)}`
 
   const fin = new Date(inicio.getTime() + duracion * 60000)
-  const horaFin = fin.toLocaleTimeString('es-ES', {
-    hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Madrid',
-  })
+  const horaFin = horaEnZona(fin, zona)
 
   return {
     fechaConDia,
@@ -448,7 +447,7 @@ export async function notificarCambioEntrenadorSesion(datos: {
   }
 
   const contexto = `${datos.equipoNombre} · ${datos.pabellonNombre ?? ''} ${datos.canchaNombre ?? ''}`.trim()
-  const fecha = new Date(datos.fechaHora).toLocaleString('es-ES', { timeZone: 'Europe/Madrid' })
+  const fecha = fechaHoraCompleta(datos.fechaHora, await obtenerZonaClub())
 
   const textoPlano = [
     'Un administrador ha cambiado el entrenador de una planificación y esto afecta al entrenamiento de hoy.',
@@ -526,7 +525,7 @@ export async function notificarHuecoLiberado(datos: {
   }
 
   const contexto = `${datos.equipoNombre} · ${datos.pabellonNombre ?? ''} ${datos.canchaNombre ?? ''}`.trim()
-  const { fechaConDia, rangoHoras, duracionTexto } = formatearFechaHoraCompleta(datos.fechaHora, datos.duracionMinutos)
+  const { fechaConDia, rangoHoras, duracionTexto } = formatearFechaHoraCompleta(datos.fechaHora, datos.duracionMinutos, await obtenerZonaClub())
   const motivoLegible = etiquetaMotivoCancelacion(datos.motivo)
 
   const textoPlano = [
@@ -595,7 +594,7 @@ export async function notificarHuecoOcupado(datos: {
   }
 
   const contexto = `${datos.equipoNombre} · ${datos.pabellonNombre ?? ''} ${datos.canchaNombre ?? ''}`.trim()
-  const { fechaConDia, rangoHoras, duracionTexto } = formatearFechaHoraCompleta(datos.fechaHora, datos.duracionMinutos)
+  const { fechaConDia, rangoHoras, duracionTexto } = formatearFechaHoraCompleta(datos.fechaHora, datos.duracionMinutos, await obtenerZonaClub())
   const motivoLegible = etiquetaMotivoDeshacerCancelacion(datos.motivo)
 
   const textoPlano = [

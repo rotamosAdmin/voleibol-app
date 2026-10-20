@@ -3,7 +3,8 @@
 import { useState } from 'react'
 import { ChevronDown, ChevronUp, Pencil, TriangleAlert } from 'lucide-react'
 import type { ActaPartidoLiga } from '@/lib/ligas/resultadosLigaDb'
-import { textoHoraLiga, textoHoraSegundosLiga } from './textoPartidoLiga'
+import { horaEnZona, horaConSegundos } from '@/lib/formatoFecha'
+import { useZonaClub } from '@/components/ProveedorZonaClub'
 
 type SetActa = ActaPartidoLiga['sets'][number]
 
@@ -26,10 +27,11 @@ const CLASE_MANUAL = `${CLASE_ANOTACION} border-dashed border-line bg-surface te
  * cada anotación irregular se distingue con el color de aviso.
  */
 export default function SetDelActa({ indice, set, localNombre, visitanteNombre }: { indice: number; set: SetActa; localNombre: string; visitanteNombre: string }) {
+  const zona = useZonaClub()
   const [abierto, setAbierto] = useState(false)
   const { puntos } = set
   const desplegable = puntos.length > 0
-  const horas = `${set.inicioEn ? textoHoraLiga(set.inicioEn) : '-'} – ${set.finEn ? textoHoraLiga(set.finEn) : '-'}`
+  const horas = `${set.inicioEn ? horaEnZona(set.inicioEn, zona) : '-'} – ${set.finEn ? horaEnZona(set.finEn, zona) : '-'}`
 
   const fila = (
     <>
@@ -85,7 +87,7 @@ export default function SetDelActa({ indice, set, localNombre, visitanteNombre }
               const tipoTexto = p.tipo === 'correccion' ? 'corrección' : p.tipo === 'manual' ? 'puntos escritos' : 'punto'
               const etiqueta = p.irregular ? `${tipoTexto} irregular` : tipoTexto
               return (
-                <li key={i} className={clase} title={`${textoHoraSegundosLiga(p.en)} · ${etiqueta}`}>
+                <li key={i} className={clase} title={`${horaConSegundos(p.en, zona)} · ${etiqueta}`}>
                   {p.tipo === 'manual' && <Pencil size={10} strokeWidth={1.75} aria-label="Puntos escritos" />}
                   {p.tipo === 'correccion' && <span aria-label="Corrección">−</span>}
                   {p.local}-{p.visitante}

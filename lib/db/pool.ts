@@ -6,7 +6,7 @@ import { Pool, types } from 'pg'
 // como string) asume ese formato de texto — se desactiva el parseo a Date
 // para mantener el mismo comportamiento con ambos drivers (techdebt #173).
 // Ojo: un TIMESTAMPTZ llega en UTC (la sesión de Postgres corre en UTC);
-// su día de calendario se saca con `fechaHoyEnZonaClub(new Date(...))`
+// su día de calendario se saca con `fechaHoyEnZonaClub(zona, new Date(...))`
 // (lib/zonaHoraria.ts), nunca con `slice(0, 10)` (issues #454 y #700).
 types.setTypeParser(types.builtins.DATE, (valor) => valor)
 types.setTypeParser(types.builtins.TIMESTAMP, (valor) => valor)

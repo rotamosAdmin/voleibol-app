@@ -8,6 +8,8 @@ import DetalleProximoPartidoModal from './DetalleProximoPartidoModal'
 import { enlaceMapsPartido, textoLugarPartido } from '@/lib/partidos/lugarPartido'
 import { TEXTO_FECHA_POR_CONFIRMAR } from '@/lib/partidos/fechaPorConfirmar'
 import { textoEnfrentamiento } from '@/lib/partidos/posicionEquipo'
+import { horaEnZona, fechaLarga } from '@/lib/formatoFecha'
+import { useZonaClub } from '@/components/ProveedorZonaClub'
 
 type ProximoPartidoCardProps = {
   partido: ProximoPartidoDeportista
@@ -45,6 +47,7 @@ type ProximoPartidoCardProps = {
  * abriéndose, con la asistencia deshabilitada).
  */
 export default function ProximoPartidoCard({ partido, deportistaId }: ProximoPartidoCardProps) {
+  const zona = useZonaClub()
   const [detalleAbierto, setDetalleAbierto] = useState(false)
   const [estadoInicial, setEstadoInicial] = useState<'rechazado' | null>(null)
 
@@ -102,7 +105,7 @@ export default function ProximoPartidoCard({ partido, deportistaId }: ProximoPar
 
         <p className="mt-2 flex items-center gap-1.5 font-body text-sm text-text-secondary">
           <CalendarDays size={16} strokeWidth={1.75} className="shrink-0" aria-hidden="true" />
-          {formatearFechaLarga(partido.fechaHora)} · {partido.fechaPorConfirmar ? TEXTO_FECHA_POR_CONFIRMAR : formatearHora(partido.fechaHora)}
+          {fechaLarga(partido.fechaHora, zona, { conAnio: false })} · {partido.fechaPorConfirmar ? TEXTO_FECHA_POR_CONFIRMAR : horaEnZona(partido.fechaHora, zona)}
         </p>
 
         {lugar && (
@@ -153,18 +156,4 @@ export default function ProximoPartidoCard({ partido, deportistaId }: ProximoPar
       )}
     </>
   )
-}
-
-function formatearFechaLarga(fechaHoraISO: string): string {
-  const texto = new Date(fechaHoraISO).toLocaleDateString('es-ES', {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long',
-    timeZone: 'Europe/Madrid',
-  })
-  return texto.charAt(0).toUpperCase() + texto.slice(1)
-}
-
-function formatearHora(fechaHoraISO: string): string {
-  return new Date(fechaHoraISO).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Madrid' })
 }

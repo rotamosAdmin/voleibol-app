@@ -1,5 +1,6 @@
 import { conTransaccion } from '@/lib/db/conTransaccion'
 import { fechaHoyEnZonaClub, construirFechaHora, sumarDias } from '@/lib/zonaHoraria'
+import { obtenerZonaClub } from '@/lib/club'
 
 export type AsistenciaEventoHoy = {
   eventoId: string
@@ -40,9 +41,10 @@ export async function obtenerResumenAsistenciaEntrenador(
 ): Promise<ResumenAsistenciaEntrenador> {
   if (equipoIds.length === 0) return { confirmadas: 0, noAsisten: 0, pendientes: 0, eventos: [] }
 
-  const { fechaISO } = fechaHoyEnZonaClub()
-  const inicioHoy = construirFechaHora(fechaISO, '00:00')
-  const inicioManana = construirFechaHora(sumarDias(fechaISO, 1), '00:00')
+  const zona = await obtenerZonaClub()
+  const { fechaISO } = fechaHoyEnZonaClub(zona)
+  const inicioHoy = construirFechaHora(zona, fechaISO, '00:00')
+  const inicioManana = construirFechaHora(zona, sumarDias(fechaISO, 1), '00:00')
 
   return conTransaccion(async (client) => {
     const { rows: eventos } = await client.query<{
