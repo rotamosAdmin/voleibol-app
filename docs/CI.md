@@ -473,10 +473,15 @@ simula. El job no arranca Kong, PostgREST, GoTrue ni Storage:
    prueba ghcr.io (autenticado con el `GITHUB_TOKEN`), Docker Hub y
    public.ecr.aws, con reintentos.
 2. **`tests/setup/ci/serviciosSupabase.sql`**, como `supabase_admin`
-   (`docker exec` al contenedor): lo que en un Supabase real crean las
-   migraciones propias de Storage al arrancar el servicio y que las del
-   proyecto dan por hecho (columnas `public`, `file_size_limit`… de
-   `storage.buckets` y RLS en `storage`). Solo para CI.
+   (`docker exec` al contenedor). La imagen trae el esquema `auth` completo
+   para lo que usan las migraciones, pero de `storage` solo el esquema vacío:
+   sus tablas las crea el servicio de Storage al arrancar. El script crea
+   `storage.buckets` y `storage.objects` con la definición de Storage
+   (columnas, claves, dueño `supabase_storage_admin`, permisos y RLS), sin
+   sus triggers ni funciones internas; las migraciones del proyecto insertan
+   buckets y crean policies sobre ellas. Si una migración nueva usa otra
+   tabla o columna de `storage`, hay que añadirla aquí (definición: `pg_dump
+   --schema-only -t storage.<tabla>` sobre el Supabase local). Solo para CI.
 3. `supabase/migrations/*.sql` y `supabase/seed.sql` con `psql`, lo que
    antes hacía `supabase start`.
 4. La baseline con `--fake`, `node-pg-migrate up` y los `ALTER ROLE` de
