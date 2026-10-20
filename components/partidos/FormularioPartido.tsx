@@ -10,6 +10,7 @@ import { construirFechaHora } from '@/lib/zonaHoraria'
 import { DURACION_PARTIDO_MINUTOS_POR_DEFECTO } from '@/lib/duracionPartido'
 import type { DatosPartido } from '@/app/admin/temporadas/actions'
 import type { AccionesGestionPartidos, EquipoOpcion, EntrenadorOpcion, PabellonOpcion } from '@/lib/partidos/gestionPartidos'
+import { useZonaClub } from '@/components/ProveedorZonaClub'
 
 const SIN_ENTRENADOR = ''
 
@@ -31,6 +32,7 @@ type FormularioPartidoProps = {
  * Administración (antes, desde la ficha de la temporada).
  */
 export default function FormularioPartido({ acciones, equipos, entrenadores, pabellones, onCreado }: FormularioPartidoProps) {
+  const zona = useZonaClub()
   const [equipoId, setEquipoId] = useState(equipos[0]?.id ?? '')
   const [rival, setRival] = useState('')
   const [fecha, setFecha] = useState('')
@@ -77,7 +79,7 @@ export default function FormularioPartido({ acciones, equipos, entrenadores, pab
     if (esLocal) {
       const resultadoConflicto = await acciones.comprobarConflicto(
         seleccionOcupacion.canchasAComprobar(),
-        construirFechaHora(fecha, hora),
+        construirFechaHora(zona, fecha, hora),
         DURACION_PARTIDO_MINUTOS_POR_DEFECTO,
         equipoId
       )
@@ -109,7 +111,7 @@ export default function FormularioPartido({ acciones, equipos, entrenadores, pab
     const datos: DatosPartido = {
       equipoId,
       rival: rival.trim(),
-      fechaHoraISO: construirFechaHora(fecha, hora),
+      fechaHoraISO: construirFechaHora(zona, fecha, hora),
       esLocal,
       ocupacion,
       lugar: esLocal ? null : lugar.trim(),

@@ -3,7 +3,10 @@ import { describe, it, expect, afterAll } from 'vitest'
 import { obtenerDashboardDeportista } from '@/lib/deportista/obtenerDashboardDeportista'
 import { admin, crearPerfilDePrueba } from '../setup/seedUsuarios'
 import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
-import { fechaHoyEnZonaClub, construirFechaHora, sumarDias } from '@/lib/zonaHoraria'
+import { fechaHoyEnZonaClub, construirFechaHora, sumarDias, ZONA_HORARIA_POR_DEFECTO } from '@/lib/zonaHoraria'
+
+// Zona del club de prueba (la que tiene `clubes.zona_horaria` por defecto).
+const zona = ZONA_HORARIA_POR_DEFECTO
 
 const limpieza = registroDeLimpieza()
 afterAll(() => limpieza.limpiar())
@@ -51,13 +54,13 @@ describe('obtenerDashboardDeportista', () => {
     const equipoId = await crearEquipoDePrueba()
     await admin.from('equipo_deportistas').insert({ persona_id: personaId, equipo_id: equipoId })
 
-    const { fechaISO: hoy } = fechaHoyEnZonaClub()
+    const { fechaISO: hoy } = fechaHoyEnZonaClub(zona)
     const { data: evento } = await admin
       .from('eventos')
       .insert({
         tipo: 'partido',
         equipo_id: equipoId,
-        fecha_hora: construirFechaHora(sumarDias(hoy, 1), '18:00'),
+        fecha_hora: construirFechaHora(zona, sumarDias(hoy, 1), '18:00'),
         duracion_minutos: 90,
       })
       .select('id')

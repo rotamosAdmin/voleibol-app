@@ -8,12 +8,7 @@ import type { AsignacionEdicion } from '@/lib/ligas/arbitrosLigaDb'
 import { ETIQUETA_ESTADO_PARTIDO_LIGA, TONO_ESTADO_PARTIDO_LIGA } from '@/lib/ligas/resultadoPartidoLiga'
 import type { PartidoLigaVista } from '@/lib/ligas/resultadosLigaDb'
 import type { JornadaVista, PartidoJornadaVista } from '@/lib/ligas/jornadasLigaDb'
-
-const FORMATO_FECHA = new Intl.DateTimeFormat('es-ES', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' })
-
-function fechaLarga(fechaISO: string): string {
-  return FORMATO_FECHA.format(new Date(`${fechaISO}T00:00:00Z`))
-}
+import { formatearDiaCalendario } from '@/lib/formatoFecha'
 
 /**
  * Jornadas de una edición (feature #830): una caja por jornada, con su título
@@ -116,7 +111,7 @@ export default function ListaJornadasLiga({
             <header className="flex items-start justify-between gap-3">
               <div className="flex min-w-0 flex-col gap-1">
                 <h2 className="font-display text-xl font-bold uppercase tracking-wide text-ink">Jornada {jornada.numero}</h2>
-                <p className="font-body text-sm capitalize text-text-secondary">{fechaLarga(jornada.fecha)}</p>
+                <p className="font-body text-sm capitalize text-text-secondary">{formatearDiaCalendario(jornada.fecha, { weekday: 'long', day: 'numeric', month: 'long' })}</p>
                 <p className="font-body text-sm text-text-secondary">
                   {jornada.pabellonNombre} · {jornada.horaInicio} · {jornada.duracionMin} min · {jornada.partidosPorEquipo} partidos por equipo
                 </p>

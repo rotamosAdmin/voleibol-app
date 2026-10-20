@@ -4,8 +4,11 @@ import PaginaCuadranteEntrenador from '@/app/entrenador/cuadrante/page'
 import { accionComo } from '../setup/peticionComo'
 import { admin } from '../setup/seedUsuarios'
 import { contieneTexto } from '../setup/contieneTexto'
-import { fechaHoyEnZonaClub, construirFechaHora } from '@/lib/zonaHoraria'
+import { fechaHoyEnZonaClub, construirFechaHora, ZONA_HORARIA_POR_DEFECTO } from '@/lib/zonaHoraria'
 import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
+
+// Zona del club de prueba (la que tiene `clubes.zona_horaria` por defecto).
+const zona = ZONA_HORARIA_POR_DEFECTO
 
 const limpieza = registroDeLimpieza()
 afterAll(() => limpieza.limpiar())
@@ -35,12 +38,12 @@ async function idPerfilPorEmail(email: string): Promise<string> {
 
 // Fecha (YYYY-MM-DD) del lunes de esta semana en la zona del club — no
 // new Date() en la zona del proceso: la página calcula "esta semana" con
-// fechaHoyEnZonaClub() (Europe/Madrid), y ambos días no siempre coinciden
+// fechaHoyEnZonaClub(zona) (Europe/Madrid), y ambos días no siempre coinciden
 // (p. ej. entre las 22:00 y las 00:00 UTC en verano) — con new Date() a
 // secas el horario de prueba caía a veces fuera de la semana que muestra
 // la página, dando un test intermitente en CI.
 function fechaLunesDeEstaSemana(): string {
-  const { fechaISO: hoy } = fechaHoyEnZonaClub()
+  const { fechaISO: hoy } = fechaHoyEnZonaClub(zona)
   const d = new Date(`${hoy}T12:00:00`) // mediodía: evita cruces de día por huso horario
   d.setDate(d.getDate() - ((d.getDay() + 6) % 7))
   return d.toISOString().slice(0, 10)
@@ -103,7 +106,7 @@ describe('PaginaCuadranteEntrenador', () => {
         horario_planificado_id: horarioId,
         equipo_id: equipoId,
         cancha_id: canchaId,
-        fecha_hora: construirFechaHora(fechaLunes, '10:00'),
+        fecha_hora: construirFechaHora(zona, fechaLunes, '10:00'),
         duracion_minutos: 90,
         estado: 'cancelado',
         // Motivo poco frecuente a propósito: la base de datos local de tests
@@ -155,7 +158,7 @@ describe('PaginaCuadranteEntrenador', () => {
     const rival = `Rival de prueba ${randomUUID()}`
     const { data: evento } = await admin
       .from('eventos')
-      .insert({ tipo: 'partido', equipo_id: equipoId, cancha_id: canchaId, fecha_hora: construirFechaHora(fechaLunes, '18:00') })
+      .insert({ tipo: 'partido', equipo_id: equipoId, cancha_id: canchaId, fecha_hora: construirFechaHora(zona, fechaLunes, '18:00') })
       .select('id')
       .single()
     await admin.from('partidos').insert({
@@ -194,7 +197,7 @@ describe('PaginaCuadranteEntrenador', () => {
         tipo: 'entrenamiento',
         equipo_id: equipoId,
         cancha_id: canchaId,
-        fecha_hora: construirFechaHora(fechaLunes, '00:30'),
+        fecha_hora: construirFechaHora(zona, fechaLunes, '00:30'),
         duracion_minutos: 60,
       })
       .select('id')
@@ -204,7 +207,7 @@ describe('PaginaCuadranteEntrenador', () => {
     const rival = `Rival de prueba ${randomUUID()}`
     const { data: eventoPartido } = await admin
       .from('eventos')
-      .insert({ tipo: 'partido', equipo_id: equipoId, cancha_id: canchaId, fecha_hora: construirFechaHora(fechaLunes, '00:30') })
+      .insert({ tipo: 'partido', equipo_id: equipoId, cancha_id: canchaId, fecha_hora: construirFechaHora(zona, fechaLunes, '00:30') })
       .select('id')
       .single()
     await admin.from('partidos').insert({ evento_id: eventoPartido!.id, rival, es_local: true, estado: 'confirmado' })

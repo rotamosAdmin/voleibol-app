@@ -51,6 +51,12 @@ export type DatosWebPublica = {
      * `patrocinadores` en cada carga. Opcional, como `patrocinadores`.
      */
     patrocinadoresOrdenAleatorio?: boolean
+    /**
+     * Zona horaria del club (Ajustes › General): la de todas las fechas y
+     * horas de la página. Opcional: un `datos.json` de antes no la trae y se
+     * usa `ZONA_HORARIA_POR_DEFECTO`, sin subir la versión.
+     */
+    zonaHoraria?: string
   }
   temporadaNombre: string | null
   /** Equipos de la temporada activa, por nombre. */

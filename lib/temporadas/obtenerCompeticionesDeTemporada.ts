@@ -2,6 +2,8 @@ import type { PoolClient } from 'pg'
 import { escudoOrganizadorDelAdaptador } from '@/lib/competiciones/proveedores/construirAdaptador'
 import { competicionTerminada, type Modalidad, type SetsPorPartido } from '@/lib/competiciones/reglasCompeticion'
 import type { CompeticionRow } from './competicionesDeTemporada'
+import { zonaClubDe } from '@/lib/club'
+import { fechaHoyEnZonaClub } from '@/lib/zonaHoraria'
 
 /*
  * Solo servidor. Vive aparte de `competicionesDeTemporada.ts` porque ese módulo
@@ -48,6 +50,7 @@ export async function obtenerCompeticionesDeTemporada(client: PoolClient, tempor
     order by eq.nombre, c.created_at, c.id`,
     [temporadaId]
   )
+  const hoy = fechaHoyEnZonaClub(await zonaClubDe(client)).fechaISO
   return rows.map((c) => ({
     id: c.id,
     equipoId: c.equipo_id,
@@ -71,6 +74,6 @@ export async function obtenerCompeticionesDeTemporada(client: PoolClient, tempor
     modalidad: c.modalidad,
     setsPorPartido: c.sets_por_partido,
     fechaFin: c.fecha_fin,
-    terminada: competicionTerminada(c.fecha_fin),
+    terminada: competicionTerminada(c.fecha_fin, hoy),
   }))
 }

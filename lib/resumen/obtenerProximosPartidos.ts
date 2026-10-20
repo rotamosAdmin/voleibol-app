@@ -3,6 +3,8 @@ import { comprobarPermiso } from '@/lib/auth/permisos'
 import { textoLugarPartido } from '@/lib/partidos/lugarPartido'
 import { TEXTO_FECHA_POR_CONFIRMAR } from '@/lib/partidos/fechaPorConfirmar'
 import { fechaHoyEnZonaClub } from '@/lib/zonaHoraria'
+import { partesFechaCaja } from '@/lib/formatoFecha'
+import { obtenerZonaClub } from '@/lib/club'
 
 // fecha_hora (timestamptz) llega como texto — lib/db/pool.ts.
 type FilaProximoPartido = {
@@ -84,15 +86,17 @@ export async function obtenerProximosPartidos(usuarioId?: string): Promise<{ par
     return { partidos: [], error: datos.error }
   }
 
+  const zona = await obtenerZonaClub()
   const partidos: ProximoPartido[] = datos.filas.map((p) => {
     const fecha = new Date(p.fecha_hora)
     // Feature #689/#743: sin programar, la caja muestra la fecha de su
     // jornada y la hora es "Fecha y hora por confirmar".
     const porConfirmar: boolean = p.fecha_por_confirmar
-    const diaSemanaCorta = fecha.toLocaleDateString('es-ES', { weekday: 'short', timeZone: 'Europe/Madrid' }).slice(0, 3).toUpperCase()
-    const diaNumero = fecha.toLocaleDateString('es-ES', { day: '2-digit', timeZone: 'Europe/Madrid' })
-    const mesCorto = fecha.toLocaleDateString('es-ES', { month: 'short', timeZone: 'Europe/Madrid' }).slice(0, 3).toUpperCase()
-    const hora = porConfirmar ? TEXTO_FECHA_POR_CONFIRMAR : fecha.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Madrid' })
+    const caja = partesFechaCaja(fecha, zona)
+    const diaSemanaCorta = caja.diaSemana
+    const diaNumero = caja.dia
+    const mesCorto = caja.mes
+    const hora = porConfirmar ? TEXTO_FECHA_POR_CONFIRMAR : caja.hora
 
     const instalacion = textoLugarPartido({
       esLocal: p.es_local,
@@ -113,7 +117,7 @@ export async function obtenerProximosPartidos(usuarioId?: string): Promise<{ par
       posicionRival: p.posicion_rival,
       instalacion,
       tipoLiga: p.tipo_liga,
-      fecha: fechaHoyEnZonaClub(fecha).fechaISO,
+      fecha: fechaHoyEnZonaClub(zona, fecha).fechaISO,
     }
   })
 

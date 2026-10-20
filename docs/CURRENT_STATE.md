@@ -3076,11 +3076,16 @@ con permiso `gestionarDeportivo` (admin y director técnico; el entrenador no).
   títulos y enlaces en primario, texto en acento, notas en texto
   secundario, y los avisos con el criterio de la app (secundario al 20 %
   sobre tarjetas, texto en acento).
-- **General (feature #674):** zona horaria en solo lectura
-  (`Europe/Madrid` con su desfase actual: está fijada en el código y en
-  las funciones SQL; hacerla configurable es la issue #720) e idioma
-  (solo "Español", el único implementado). Editable: duración por
-  defecto de un entrenamiento (15–180 minutos, enteros; error explicado
+- **General (feature #674):** zona horaria editable (feature #720): un
+  selector con todas las zonas IANA y su desfase actual («Europe/Madrid
+  (GMT+02:00)»). Antes de guardar un cambio de zona se confirma en un
+  `Modal` que dice cuántos entrenamientos y partidos ya creados a partir de
+  hoy conservan su momento real (se verán con la diferencia horaria) y que
+  los horarios planificados mantienen su hora en la zona nueva. La zona
+  rige todas las fechas y horas de la app, los emails, la web pública y la
+  exportación de configuración. Idioma en solo lectura (solo "Español", el
+  único implementado). Editable también: duración por defecto de un
+  entrenamiento (15–180 minutos, enteros; error explicado
   bajo el campo), que precarga la hora de fin al crear un horario
   planificado de equipo y un entrenamiento puntual — no cambia los
   entrenamientos ya creados. "Cambios sin guardar" y "Guardar

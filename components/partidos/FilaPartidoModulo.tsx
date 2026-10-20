@@ -16,6 +16,8 @@ import EnlaceActa from './EnlaceActa'
 import EnlaceResultadosJornada from './EnlaceResultadosJornada'
 import AnalisisRivalModal from './AnalisisRivalModal'
 import { useCargarAnalisisRival } from './ProveedorAnalisisRival'
+import { horaEnZona, partesFechaCaja } from '@/lib/formatoFecha'
+import { useZonaClub } from '@/components/ProveedorZonaClub'
 
 type FilaPartidoModuloProps = {
   partido: PartidoAdmin
@@ -83,12 +85,11 @@ type Lado = { nombre: string; clubIdExterno: string | null; propio: boolean; pos
  * la web pública se consulta sobre todo desde el móvil).
  */
 export default function FilaPartidoModulo({ partido, onAbrir, acciones, huecoAcciones = false, conPosicion = false }: FilaPartidoModuloProps) {
+  const zona = useZonaClub()
   const fecha = new Date(partido.fechaHora)
   const porConfirmar = !!partido.fechaPorConfirmar
-  const diaSemana = fecha.toLocaleDateString('es-ES', { weekday: 'short', timeZone: 'Europe/Madrid' }).slice(0, 3).toUpperCase()
-  const diaNumero = fecha.toLocaleDateString('es-ES', { day: '2-digit', timeZone: 'Europe/Madrid' })
-  const mes = fecha.toLocaleDateString('es-ES', { month: 'short', timeZone: 'Europe/Madrid' }).slice(0, 3).toUpperCase()
-  const hora = porConfirmar ? TEXTO_FECHA_POR_CONFIRMAR : fecha.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Madrid' })
+  const { diaSemana, dia: diaNumero, mes } = partesFechaCaja(fecha, zona)
+  const hora = porConfirmar ? TEXTO_FECHA_POR_CONFIRMAR : horaEnZona(fecha, zona)
 
   const [analisisAbierto, setAnalisisAbierto] = useState(false)
   const cargarAnalisis = useCargarAnalisisRival()

@@ -17,6 +17,7 @@ import {
   comprobarConflictoHorarioPuntual,
   crearEntrenamientoPuntual,
 } from './actions'
+import { useZonaClub } from '@/components/ProveedorZonaClub'
 
 type Equipo = { id: string; nombre: string; tipo_liga: string | null }
 
@@ -45,6 +46,7 @@ function duracionEnMinutos(horaInicio: string, horaFin: string): number {
 }
 
 export default function PaginaEntrenamientoPuntual() {
+  const zona = useZonaClub()
   const router = useRouter()
 
   const [cargando, setCargando] = useState(true)
@@ -111,7 +113,7 @@ export default function PaginaEntrenamientoPuntual() {
 
     setError(null)
 
-    const fechaHora = construirFechaHora(fecha, hora)
+    const fechaHora = construirFechaHora(zona, fecha, hora)
 
     if (new Date(fechaHora) < new Date()) {
       setError('No puedes crear un entrenamiento en una fecha u hora que ya ha pasado.')

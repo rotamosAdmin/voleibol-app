@@ -15,6 +15,7 @@ import { useDecisionComparticion } from '@/lib/decisionComparticionHorarios'
 import { parejaCompartible } from '@/lib/comparticionHorarios'
 import SelectorPabellonCancha from '@/components/ui/SelectorPabellonCancha'
 import { comprobarSolapamientoHorarios, crearHorarioEquipo } from './actions'
+import { useZonaClub } from '@/components/ProveedorZonaClub'
 
 type Entrenador = { id: string; nombre: string }
 
@@ -70,11 +71,12 @@ export default function FormularioHorarioEquipo({
   /** Feature #75: fin de la temporada del equipo (YYYY-MM-DD): fecha de fin por defecto y tope. */
   finTemporada: string
 }) {
+  const zona = useZonaClub()
   const [mostrar, setMostrar] = useState(false)
   const [diaSemana, setDiaSemana] = useState('')
   const [hora, setHora] = useState('')
   const [horaFin, setHoraFin] = useState('')
-  const [vigenteDesde, setVigenteDesde] = useState(() => fechaHoyEnZonaClub().fechaISO)
+  const [vigenteDesde, setVigenteDesde] = useState(() => fechaHoyEnZonaClub(zona).fechaISO)
   const [vigenteHasta, setVigenteHasta] = useState(finTemporada)
 
   function cambiarHoraInicio(nuevaHora: string) {
@@ -128,7 +130,7 @@ export default function FormularioHorarioEquipo({
     setError(null)
     setGuardando(true)
 
-    const { fechaISO: hoy } = fechaHoyEnZonaClub()
+    const { fechaISO: hoy } = fechaHoyEnZonaClub(zona)
     const diaSemanaNum = Number(diaSemana)
 
     // Un horario que cruza la medianoche puede solaparse con otro del día
@@ -239,7 +241,7 @@ export default function FormularioHorarioEquipo({
     }
 
     setDiaSemana(''); setHora(''); setHoraFin(''); cambiarPabellon('')
-    setVigenteDesde(fechaHoyEnZonaClub().fechaISO); setVigenteHasta(finTemporada)
+    setVigenteDesde(fechaHoyEnZonaClub(zona).fechaISO); setVigenteHasta(finTemporada)
     setMostrar(false)
     router.refresh()
   }

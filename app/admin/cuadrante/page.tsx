@@ -35,6 +35,8 @@ import LeyendaTiposLiga from '@/components/cuadrante/LeyendaTiposLiga'
 import EtiquetaDiaCuadrante from '@/components/cuadrante/EtiquetaDiaCuadrante'
 import BotonBorrarPuntual from './BotonBorrarPuntual'
 import { textoLugarPartido } from '@/lib/partidos/lugarPartido'
+import { horaEnZona, rangoSemana } from '@/lib/formatoFecha'
+import { obtenerZonaClub } from '@/lib/club'
 
 /*
  * Techdebt #697: tipos de fila de las consultas propias de esta pantalla y
@@ -151,7 +153,8 @@ export default async function PaginaCuadrante({
 }) {
   await exigirPermiso('gestionarDeportivo')
   const sp = await searchParams
-  const { fechaISO: hoy } = fechaHoyEnZonaClub()
+  const zona = await obtenerZonaClub()
+  const { fechaISO: hoy } = fechaHoyEnZonaClub(zona)
   const inicioSemana = sp.inicio || lunesDeLaSemana(hoy)
   const finSemana = sumarDias(inicioSemana, 6)
   const pabellonFiltro = sp.pabellon || ''
@@ -204,7 +207,7 @@ export default async function PaginaCuadrante({
            left join pabellones pa on pa.id = coalesce(ca.pabellon_id, e.pabellon_id)
            where e.horario_planificado_id is null
              and e.fecha_hora >= $1 and e.fecha_hora < $2`,
-          [construirFechaHora(inicioSemana, '00:00'), construirFechaHora(sumarDias(finSemana, 1), '00:00')]
+          [construirFechaHora(zona, inicioSemana, '00:00'), construirFechaHora(zona, sumarDias(finSemana, 1), '00:00')]
         )
         const idsPuntuales = puntualesRows.map((s) => s.id)
         const { rows: incidenciasPuntuales } = idsPuntuales.length > 0
@@ -247,7 +250,7 @@ export default async function PaginaCuadrante({
            left join pabellones pab on pab.id = coalesce(ca.pabellon_id, e.pabellon_id)
            where e.fecha_hora >= $1 and e.fecha_hora < $2
              and not pa.fecha_por_confirmar`,
-          [construirFechaHora(inicioSemana, '00:00'), construirFechaHora(sumarDias(finSemana, 1), '00:00')]
+          [construirFechaHora(zona, inicioSemana, '00:00'), construirFechaHora(zona, sumarDias(finSemana, 1), '00:00')]
         )
         const partidos: Partido[] = partidosRows.map((p) => ({
           id: p.id,
@@ -267,6 +270,7 @@ export default async function PaginaCuadrante({
         }))
 
         const { horarios, ocurrenciasCanceladas, sesionesMaterializadas } = await obtenerHorariosYEstadoReal(client, {
+          zona,
           inicioSemana,
           finSemana,
         })
@@ -315,20 +319,20 @@ export default async function PaginaCuadrante({
   const ocurrenciasCanceladasPorClave = new Map(
     ocurrenciasCanceladas.map((o) => [`${o.horario_planificado_id}_${o.fecha}`, o.motivo] as const)
   )
-  const sesionesPorOcurrencia = mapaSesionesPorOcurrencia(sesionesMaterializadas)
+  const sesionesPorOcurrencia = mapaSesionesPorOcurrencia(sesionesMaterializadas, zona)
 
   const error = errorHorarios || errorPuntuales
 
   // Entradas puntuales agrupadas por fecha (YYYY-MM-DD)
   const puntualesPorFecha = new Map<string, EntradaPuntual[]>()
   for (const s of puntuales) {
-    // Día en Europe/Madrid, no slice(0, 10) en UTC: un puntual de madrugada
+    // Día en la zona del club, no slice(0, 10) en UTC: un puntual de madrugada
     // caería en el día anterior (issue #700, mismo hallazgo que la #454).
-    const fecha = fechaHoyEnZonaClub(new Date(s.fecha_hora)).fechaISO
+    const fecha = fechaHoyEnZonaClub(zona, new Date(s.fecha_hora)).fechaISO
     if (!puntualesPorFecha.has(fecha)) puntualesPorFecha.set(fecha, [])
     const incidenciasAbiertas = (s.incidencias ?? []).filter((i) => i.estado === 'abierta').length
     const entrenadorId = s.entrenador_real_id ?? null
-    const inicio = new Date(s.fecha_hora).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Madrid' })
+    const inicio = horaEnZona(s.fecha_hora, zona)
     const duracionMin = s.duracion_minutos ?? 90
     const fin = minutosAHora(aMinutos(inicio) + duracionMin)
     puntualesPorFecha.get(fecha)!.push({
@@ -359,10 +363,10 @@ export default async function PaginaCuadrante({
   const partidosPorFecha = new Map<string, EntradaPartido[]>()
   for (const p of partidos) {
     // Mismo motivo que los puntuales (issue #700).
-    const fecha = fechaHoyEnZonaClub(new Date(p.fecha_hora)).fechaISO
+    const fecha = fechaHoyEnZonaClub(zona, new Date(p.fecha_hora)).fechaISO
     if (!partidosPorFecha.has(fecha)) partidosPorFecha.set(fecha, [])
     const entrenadorId = p.entrenador_id ?? null
-    const inicio = new Date(p.fecha_hora).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Madrid' })
+    const inicio = horaEnZona(p.fecha_hora, zona)
     const duracionMin = p.duracion_minutos ?? DURACION_PARTIDO_MINUTOS_POR_DEFECTO
     const fin = minutosAHora(aMinutos(inicio) + duracionMin)
     partidosPorFecha.get(fecha)!.push({
@@ -406,8 +410,7 @@ export default async function PaginaCuadrante({
 
   const hrefSemana = (inicio: string) => `/admin/cuadrante?inicio=${inicio}${sufijoFiltros}`
   const rangoTexto =
-    `${new Date(`${inicioSemana}T12:00:00`).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' })}` +
-    ` – ${new Date(`${finSemana}T12:00:00`).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' })}`
+    rangoSemana(inicioSemana, finSemana)
 
   const dias = diasDeLaSemana.map((fecha) => {
     const entradas = entradasDelDia(fecha)

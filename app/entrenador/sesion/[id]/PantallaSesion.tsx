@@ -23,6 +23,8 @@ import {
   deshacerCancelacionSesion,
   finalizarSesion,
 } from './actions'
+import { horaEnZona } from '@/lib/formatoFecha'
+import { useZonaClub } from '@/components/ProveedorZonaClub'
 
 type Entrenador = { id: string; nombre: string }
 
@@ -67,6 +69,7 @@ export default function PantallaSesion({
   puedeCancelar: boolean
   huecoLibre: boolean
 }) {
+  const zona = useZonaClub()
   const [balonesRecibidos, setBalonesRecibidos] = useState(sesion.balones_recibidos ?? 0)
   const [balonesPerdidos, setBalonesPerdidos] = useState(sesion.balones_perdidos)
   const [estado, setEstado] = useState(sesion.estado)
@@ -290,11 +293,7 @@ export default function PantallaSesion({
     router.refresh()
   }
 
-  const hora = new Date(sesion.fecha_hora).toLocaleTimeString('es-ES', {
-    hour: '2-digit',
-    minute: '2-digit',
-    timeZone: 'Europe/Madrid',
-  })
+  const hora = horaEnZona(sesion.fecha_hora, zona)
 
   const badge = BADGE_ESTADO[estado] ?? { texto: estado, tono: 'neutral' as const }
 

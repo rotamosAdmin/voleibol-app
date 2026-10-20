@@ -19,6 +19,7 @@ import FormularioFamilia from './FormularioFamilia'
 import { type PersonaVinculable } from './SelectorPersonaExistente'
 import { alternarActivoPersona, alternarActivoFamilia } from './actions'
 import BotonRestablecerContrasena from './BotonRestablecerContrasena'
+import { useZonaClub } from '@/components/ProveedorZonaClub'
 
 export type Entrenador = {
   id: string
@@ -192,6 +193,7 @@ export default function PersonasExplorer({
   puedeImportarDeportistas = false,
   error,
 }: PersonasExplorerProps) {
+  const zona = useZonaClub()
   const router = useRouter()
   const [pestana, setPestana] = useState<Pestana>('entrenadores')
   const [busqueda, setBusqueda] = useState('')
@@ -449,7 +451,7 @@ export default function PersonasExplorer({
     { id: 'equipos', etiqueta: 'Equipos', ordenable: true, valorOrden: (e) => e.equipos.join(', '), render: (e) => e.equipos.join(', ') || '—' },
     { id: 'telefono', etiqueta: 'Teléfono', ordenable: true, valorOrden: (e) => e.telefono ?? '', render: (e) => e.telefono ?? '—' },
     { id: 'estado', etiqueta: 'Estado', ordenable: true, valorOrden: (e) => etiquetaEstado(e).label, render: (e) => <StatusBadge {...etiquetaEstado(e)} /> },
-    { id: 'actividad', etiqueta: 'Última actividad', ordenable: true, valorOrden: (e) => e.ultimo_login_en ?? '', render: (e) => formatoFecha(e.ultimo_login_en) },
+    { id: 'actividad', etiqueta: 'Última actividad', ordenable: true, valorOrden: (e) => e.ultimo_login_en ?? '', render: (e) => formatoFecha(e.ultimo_login_en, zona) },
     { id: 'incidencias', etiqueta: 'Incidencias', ordenable: true, valorOrden: (e) => e.incidencias, render: (e) => <StatusBadge label={String(e.incidencias)} tono={e.incidencias > 0 ? 'error' : 'neutral'} /> },
   ]
 
@@ -464,7 +466,7 @@ export default function PersonasExplorer({
     },
     { id: 'telefono', etiqueta: 'Teléfono', ordenable: true, valorOrden: (a) => a.telefono ?? '', render: (a) => a.telefono ?? '—' },
     { id: 'estado', etiqueta: 'Estado', ordenable: true, valorOrden: (a) => etiquetaEstado(a).label, render: (a) => <StatusBadge {...etiquetaEstado(a)} /> },
-    { id: 'actividad', etiqueta: 'Última actividad', ordenable: true, valorOrden: (a) => a.ultimo_login_en ?? '', render: (a) => formatoFecha(a.ultimo_login_en) },
+    { id: 'actividad', etiqueta: 'Última actividad', ordenable: true, valorOrden: (a) => a.ultimo_login_en ?? '', render: (a) => formatoFecha(a.ultimo_login_en, zona) },
   ]
 
   const columnasDeportistas: DataTableColumna<Deportista>[] = [
@@ -474,7 +476,7 @@ export default function PersonasExplorer({
     { id: 'temporada', etiqueta: 'Temporada', ordenable: true, valorOrden: (d) => d.temporadas.join(', '), render: (d) => d.temporadas.join(', ') || '—' },
     { id: 'telefono', etiqueta: 'Teléfono', ordenable: true, valorOrden: (d) => d.telefono ?? '', render: (d) => d.telefono ?? '—' },
     { id: 'estado', etiqueta: 'Estado', ordenable: true, valorOrden: (d) => etiquetaEstado(d).label, render: (d) => <StatusBadge {...etiquetaEstado(d)} /> },
-    { id: 'actividad', etiqueta: 'Última actividad', ordenable: true, valorOrden: (d) => d.ultimo_login_en ?? '', render: (d) => formatoFecha(d.ultimo_login_en) },
+    { id: 'actividad', etiqueta: 'Última actividad', ordenable: true, valorOrden: (d) => d.ultimo_login_en ?? '', render: (d) => formatoFecha(d.ultimo_login_en, zona) },
     { id: 'incidencias', etiqueta: 'Incidencias', render: () => <span className="text-text-secondary">—</span> },
   ]
 

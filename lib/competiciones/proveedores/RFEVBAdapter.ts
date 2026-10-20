@@ -16,6 +16,18 @@ import type {
 } from './CompetitionProvider'
 import { datoClubOrganizador } from './datoClubOrganizador'
 
+/**
+ * La RFEVB publica la hora local del pabellón donde se juega, que es el del
+ * club local: la de Canarias para un local canario, la de la península para
+ * el resto (Baleares, Ceuta y Melilla incluidas). Se sabe por el código
+ * postal de los pabellones del club local (35 Las Palmas, 38 Santa Cruz de
+ * Tenerife), porque el partido no lo trae. No depende de la zona del club
+ * (Ajustes › General).
+ */
+const ZONA_PENINSULA = 'Europe/Madrid'
+const ZONA_CANARIAS = 'Atlantic/Canary'
+const RE_CODIGO_POSTAL_CANARIAS = /^(35|38)\d{3}$/
+
 // Adaptador contra la API de la Real Federación Española de Voleibol (issue
 // #505) — segundo CompetitionProvider real, del mismo proveedor de software
 // que FMVBAdapter.ts (rfevb.fontventa.com, mismo backend que
@@ -188,11 +200,12 @@ async function obtenerJSON<T>(ruta: string, params: Record<string, string | numb
   return cuerpo.content as T
 }
 
-// fecha: "DD/MM/YYYY", hora: "H:mm" — mismo formato que FMVB (mismo backend).
-function fechaHoraISORFEVB(fecha: string, hora: string): string {
+// fecha: "DD/MM/YYYY", hora: "H:mm" — mismo formato que FMVB (mismo backend),
+// en la zona del pabellón (`zonaDeLosPartidos`).
+function fechaHoraISORFEVB(fecha: string, hora: string, zona: string): string {
   const [dia, mes, anio] = fecha.split('/')
   const [h, m] = hora.split(':')
-  return construirFechaHora(`${anio}-${mes}-${dia}`, `${h.padStart(2, '0')}:${m.padStart(2, '0')}`)
+  return construirFechaHora(zona, `${anio}-${mes}-${dia}`, `${h.padStart(2, '0')}:${m.padStart(2, '0')}`)
 }
 
 function numeroONulo(valor: string | undefined): number | null {
@@ -290,6 +303,34 @@ export class RFEVBAdapter implements CompetitionProvider {
   // comparten el mismo fetch de jornadas+partidos por grupo.
   private readonly cachePartidos = new Map<string, Promise<PartidoConJornada[]>>()
 
+  // Una consulta de pabellones por club local y sincronización.
+  private readonly cacheZonas = new Map<string, Promise<string>>()
+
+  private zonaDelClubLocal(clubId: string): Promise<string> {
+    let promesa = this.cacheZonas.get(clubId)
+    if (!promesa) {
+      promesa = obtenerJSON<PabellonClubRFEVB[]>('equipos/getPabellonesClub', { clubId })
+        .then((pabellones) =>
+          pabellones.some((p) => RE_CODIGO_POSTAL_CANARIAS.test((p.codigo_postal ?? '').trim())) ? ZONA_CANARIAS : ZONA_PENINSULA
+        )
+        .catch((error) => {
+          // Sin pabellones no se cae la sincronización: hora de la península.
+          console.error(`RFEVB: no se han podido leer los pabellones del club ${clubId}`, error)
+          return ZONA_PENINSULA
+        })
+      this.cacheZonas.set(clubId, promesa)
+    }
+    return promesa
+  }
+
+  /** Zona de la hora de cada partido, por id. Uno sin programar no tiene hora real: la de la península, sin consultar. */
+  private async zonaDeLosPartidos(partidos: PartidoRFEVB[]): Promise<Map<number, string>> {
+    const zonas = await Promise.all(
+      partidos.map(async (p) => [p.id, sinProgramarRFEVB(p) || !p.clubLocalId ? ZONA_PENINSULA : await this.zonaDelClubLocal(p.clubLocalId)] as const)
+    )
+    return new Map(zonas)
+  }
+
   private async partidosDelGrupo(grupoId: string): Promise<PartidoConJornada[]> {
     let promesa = this.cachePartidos.get(grupoId)
     if (!promesa) {
@@ -379,9 +420,11 @@ export class RFEVBAdapter implements CompetitionProvider {
 
   async getFixtures(ref: CompetitionRef): Promise<FixtureDTO[]> {
     const miClubId = idClub(this.contexto)
-    const partidos = await this.partidosDelGrupo(ref.externalId)
+    const partidos = (await this.partidosDelGrupo(ref.externalId)).filter(
+      (p) => p.clubLocalId === miClubId || p.clubVisitanteId === miClubId
+    )
+    const zonas = await this.zonaDeLosPartidos(partidos)
     return partidos
-      .filter((p) => p.clubLocalId === miClubId || p.clubVisitanteId === miClubId)
       // Mismo criterio que FMVBAdapter (feature #689): un partido sin
       // programar se carga marcado como fecha por confirmar — ver comentario
       // de estadoPartidoRFEVB sobre por qué en RFEVB casi nunca ocurre.
@@ -395,7 +438,7 @@ export class RFEVBAdapter implements CompetitionProvider {
         return {
           externalId: String(p.id),
           rival: (esLocal ? p.equipo_visitante : p.equipo_local).trim(),
-          fechaHoraISO: fechaHoraISORFEVB(p.fecha, p.hora),
+          fechaHoraISO: fechaHoraISORFEVB(p.fecha, p.hora, zonas.get(p.id)!),
           esLocal,
           jornada: p.jornadaNumero,
           lugar,
@@ -432,12 +475,13 @@ export class RFEVBAdapter implements CompetitionProvider {
   // Feature #868: todos los partidos del grupo, con local y visitante tal cual.
   async getCompetitionMatches(ref: CompetitionRef): Promise<PartidoCompeticionDTO[]> {
     const partidos = await this.partidosDelGrupo(ref.externalId)
+    const zonas = await this.zonaDeLosPartidos(partidos)
     return partidos.map((p): PartidoCompeticionDTO => {
       const estado = estadoPartidoRFEVB(p)
       const base: PartidoCompeticionDTO = {
         externalId: String(p.id),
         jornada: p.jornadaNumero,
-        fechaHoraISO: fechaHoraISORFEVB(p.fecha, p.hora),
+        fechaHoraISO: fechaHoraISORFEVB(p.fecha, p.hora, zonas.get(p.id)!),
         fechaPorConfirmar: sinProgramarRFEVB(p),
         localNombre: p.equipo_local.trim(),
         localClubIdExterno: p.clubLocalId || null,

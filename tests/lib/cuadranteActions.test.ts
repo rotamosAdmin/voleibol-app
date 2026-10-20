@@ -5,7 +5,10 @@ import { accionComo } from '../setup/peticionComo'
 import { almacenCookiePeticion } from '../setup/mockNextHeaders'
 import { admin } from '../setup/seedUsuarios'
 import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
-import { fechaHoyEnZonaClub, sumarDias } from '@/lib/zonaHoraria'
+import { fechaHoyEnZonaClub, sumarDias, ZONA_HORARIA_POR_DEFECTO } from '@/lib/zonaHoraria'
+
+// Zona del club de prueba (la que tiene `clubes.zona_horaria` por defecto).
+const zona = ZONA_HORARIA_POR_DEFECTO
 
 const limpieza = registroDeLimpieza()
 afterAll(() => limpieza.limpiar())
@@ -152,7 +155,7 @@ describe('cancelarCuadrante / deshacerCancelacionCuadrante — modo sesion', () 
  *  futuras (relativas a hoy), no fijas. Devuelve el día de la semana
  *  `diaSemana` (0-6) de dentro de entre 1 y 2 semanas. */
 function fechaFutura(diaSemana: number): string {
-  const desde = sumarDias(fechaHoyEnZonaClub().fechaISO, 7)
+  const desde = sumarDias(fechaHoyEnZonaClub(zona).fechaISO, 7)
   const dia = new Date(`${desde}T12:00:00Z`).getUTCDay()
   return sumarDias(desde, (diaSemana - dia + 7) % 7)
 }

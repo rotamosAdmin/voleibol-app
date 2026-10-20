@@ -1,6 +1,7 @@
 import { conTransaccion } from '@/lib/db/conTransaccion'
 import { textoContraRival } from '@/lib/partidos/descanso'
 import { construirFechaHora, fechaHoyEnZonaClub, sumarDias } from '@/lib/zonaHoraria'
+import { obtenerZonaClub } from '@/lib/club'
 import { DURACION_PARTIDO_MINUTOS_POR_DEFECTO } from '@/lib/duracionPartido'
 import { textoLugarPartido } from '@/lib/partidos/lugarPartido'
 import { sqlConvocadaEnPartido } from '@/lib/deportista/convocatoria'
@@ -17,6 +18,7 @@ import {
   mapaSesionesPorOcurrencia,
   type FilaPuntualCuadrante,
 } from '@/lib/calendario/construirSemanaCuadrante'
+import { horaEnZona } from '@/lib/formatoFecha'
 
 export { lunesDeLaSemana }
 
@@ -86,7 +88,8 @@ export async function obtenerSemanaEntrenamientos(
     return { dias: [], error: null }
   }
 
-  const { fechaISO: hoy } = fechaHoyEnZonaClub()
+  const zona = await obtenerZonaClub()
+  const { fechaISO: hoy } = fechaHoyEnZonaClub(zona)
   const finSemana = sumarDias(inicioSemana, 6)
   const diasDeLaSemana = Array.from({ length: 7 }, (_, i) => sumarDias(inicioSemana, i))
 
@@ -101,6 +104,7 @@ export async function obtenerSemanaEntrenamientos(
       equipoIds,
       inicioSemana,
       finSemana,
+      zona,
     })
 
     const { rows: partidos } = await client.query<FilaPartidoSemana>(
@@ -119,8 +123,8 @@ export async function obtenerSemanaEntrenamientos(
          and not p.fecha_por_confirmar`,
       [
         equipoIds,
-        construirFechaHora(inicioSemana, '00:00'),
-        construirFechaHora(sumarDias(finSemana, 1), '00:00'),
+        construirFechaHora(zona, inicioSemana, '00:00'),
+        construirFechaHora(zona, sumarDias(finSemana, 1), '00:00'),
         personasConvocadas,
       ]
     )
@@ -143,15 +147,15 @@ export async function obtenerSemanaEntrenamientos(
   const motivoOcurrenciaPorClave = new Map(
     ocurrenciasCanceladas.map((o) => [`${o.horario_planificado_id}_${o.fecha}`, o.motivo] as const)
   )
-  const sesionesPorOcurrencia = mapaSesionesPorOcurrencia(sesionesMaterializadas)
+  const sesionesPorOcurrencia = mapaSesionesPorOcurrencia(sesionesMaterializadas, zona)
 
   const puntualesPorFecha = new Map<string, EventoSemana[]>()
   for (const s of puntuales) {
     // fecha_hora llega como texto en UTC (lib/db/pool.ts no parsea
     // TIMESTAMPTZ) — slice(0, 10) daría el día de calendario en UTC, no en
-    // Europe/Madrid, y un puntual de madrugada quedaría bajo el día
+    // la zona del club, y un puntual de madrugada quedaría bajo el día
     // anterior, fuera de diasDeLaSemana (issue #454).
-    const fecha = fechaHoyEnZonaClub(new Date(s.fecha_hora)).fechaISO
+    const fecha = fechaHoyEnZonaClub(zona, new Date(s.fecha_hora)).fechaISO
     if (!puntualesPorFecha.has(fecha)) puntualesPorFecha.set(fecha, [])
     const cancelada = s.estado === 'cancelada'
     const equipoParaRol = {
@@ -159,7 +163,7 @@ export async function obtenerSemanaEntrenamientos(
       entrenador_secundario_id: s.equipo_entrenador_secundario_id ?? null,
     }
     const entrenadorId = s.entrenador_real_id ?? null
-    const inicio = new Date(s.fecha_hora).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Madrid' })
+    const inicio = horaEnZona(s.fecha_hora, zona)
     const duracionMin = s.duracion_minutos ?? 90
     const fin = minutosAHora(aMinutos(inicio) + duracionMin)
     const entrenadorNombre = entrenadorId ? nombrePorEntrenadorId.get(entrenadorId) ?? null : null
@@ -185,9 +189,9 @@ export async function obtenerSemanaEntrenamientos(
 
   const partidosPorFecha = new Map<string, EventoSemana[]>()
   for (const p of partidos) {
-    // Mismo motivo que los puntuales (issue #454): día en Europe/Madrid, no slice(0, 10) en UTC.
-    const fecha = fechaHoyEnZonaClub(new Date(p.fecha_hora)).fechaISO
-    const inicio = new Date(p.fecha_hora).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Madrid' })
+    // Mismo motivo que los puntuales (issue #454): día en la zona del club, no slice(0, 10) en UTC.
+    const fecha = fechaHoyEnZonaClub(zona, new Date(p.fecha_hora)).fechaISO
+    const inicio = horaEnZona(p.fecha_hora, zona)
     const duracionMin = p.duracion_minutos ?? DURACION_PARTIDO_MINUTOS_POR_DEFECTO
     const colorLiga = coloresTipoLiga(p.equipo_tipo_liga ?? null)
     partidosPorFecha.set(fecha, [

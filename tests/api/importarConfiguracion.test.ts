@@ -73,6 +73,7 @@ beforeEach(async () => {
     red_youtube: null,
     paleta: null,
     duracion_entrenamiento_minutos: 90,
+    zona_horaria: 'Europe/Madrid',
     escudo_url: ESCUDO_ACTUAL,
     login_imagen_url: LOGIN_ACTUAL,
   })
@@ -116,7 +117,7 @@ async function dataUriPng(): Promise<string> {
 
 function fichero(imagenes: ConfiguracionPortable['imagenes'] = { escudo: null, login: null }): ConfiguracionPortable {
   return construirConfiguracionPortable(
-    { identidad: IDENTIDAD, paleta: PALETA, duracionEntrenamientoMinutos: 75 },
+    { identidad: IDENTIDAD, paleta: PALETA, duracionEntrenamientoMinutos: 75, zonaHoraria: 'Atlantic/Canary' },
     imagenes,
     { exportadoEn: '2026-10-10T16:00:00.000Z', versionAplicacion: '1.0.0' }
   )
@@ -159,13 +160,14 @@ describe('POST /api/club/importar-configuracion', () => {
         { seccion: 'Identidad', campo: 'Teléfono', antes: '600000000', despues: null },
         { seccion: 'Apariencia', campo: 'Color primario', antes: '#0F5A2A', despues: '#0B4A22' },
         { seccion: 'General', campo: 'Duración por defecto de entrenamiento', antes: '90 min', despues: '75 min' },
+        { seccion: 'General', campo: 'Zona horaria', antes: 'Europe/Madrid', despues: 'Atlantic/Canary' },
       ])
     )
     expect((await leerClub()).nombre).toBe('Club Voleibol Antes Importar')
     expect(storageUpload).not.toHaveBeenCalled()
   })
 
-  it('aplicar guarda identidad, paleta y duración; con imágenes null conserva las actuales', async () => {
+  it('aplicar guarda identidad, paleta, duración y zona horaria; con imágenes null conserva las actuales', async () => {
     const { status, cuerpo } = await importar('aplicar', fichero())
 
     expect(status).toBe(200)
@@ -177,6 +179,7 @@ describe('POST /api/club/importar-configuracion', () => {
     expect(club.web).toBe('https://www.importado.es')
     expect(club.paleta).toEqual(PALETA)
     expect(club.duracion_entrenamiento_minutos).toBe(75)
+    expect(club.zona_horaria).toBe('Atlantic/Canary')
     expect(club.escudo_url).toBe(ESCUDO_ACTUAL)
     expect(club.login_imagen_url).toBe(LOGIN_ACTUAL)
     expect(storageRemove).not.toHaveBeenCalled()

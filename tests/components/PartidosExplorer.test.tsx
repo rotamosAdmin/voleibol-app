@@ -4,8 +4,11 @@ import PartidosExplorer from '@/components/partidos/PartidosExplorer'
 import { actualizarResultadoPartidoAction } from '@/app/admin/temporadas/competicionesActions'
 import type { PartidoAdmin } from '@/lib/partidos/obtenerPartidosAdmin'
 import type { ClasificacionDeEquipo, FilaClasificacion } from '@/lib/competiciones/obtenerClasificaciones'
-import { construirFechaHora, construirFechaHoraDeHoy, fechaHoyEnZonaClub } from '@/lib/zonaHoraria'
+import { construirFechaHora, construirFechaHoraDeHoy, fechaHoyEnZonaClub, ZONA_HORARIA_POR_DEFECTO } from '@/lib/zonaHoraria'
 import { resolverIntervaloPartidos, textoIntervaloPartidos, type IntervaloResuelto } from '@/lib/partidos/intervaloPartidos'
+
+// Zona del club de prueba (la que tiene `clubes.zona_horaria` por defecto).
+const zona = ZONA_HORARIA_POR_DEFECTO
 
 // Módulo Partidos: Admin (feature #632) y Entrenador (feature #704, mockup
 // docs/mockups/matches/Partidos_Entrenador_Desktop.png) — vista general con
@@ -34,7 +37,7 @@ function partido(extra: Partial<PartidoAdmin> = {}): PartidoAdmin {
     eventoId: 'e1',
     rival: 'Leganés',
     esLocal: true,
-    fechaHora: construirFechaHora('2031-10-08', '18:00'),
+    fechaHora: construirFechaHora(zona, '2031-10-08', '18:00'),
     duracionMinutos: 90,
     estado: 'confirmado',
     equipoId: 'eq-cadete',
@@ -72,7 +75,7 @@ const INFANTIL = partido({
   equipoId: 'eq-infantil',
   equipoNombre: 'Infantil Verde',
   rival: 'Alcorcón',
-  fechaHora: construirFechaHora('2031-10-06', '10:00'),
+  fechaHora: construirFechaHora(zona, '2031-10-06', '10:00'),
   jornada: '4',
   esLocal: false,
   lugar: 'Pabellón de Alcorcón',
@@ -87,7 +90,7 @@ const ALEVIN_FINALIZADO = partido({
   equipoId: 'eq-alevin',
   equipoNombre: 'Alevín Blanco',
   rival: 'Getafe',
-  fechaHora: construirFechaHora('2031-10-10', '12:00'),
+  fechaHora: construirFechaHora(zona, '2031-10-10', '12:00'),
   estado: 'finalizado',
   esLocal: false,
   jornada: '3',
@@ -127,7 +130,7 @@ const CLASIFICACIONES: ClasificacionDeEquipo[] = [
 /** Con los partidos jugados a la vista (feature #807: al entrar se ocultan), como antes de esa feature. */
 const SIN_FILTROS = { equipo: 'todos', jornada: 'todos', sede: 'todos', entrenador: 'todos', jugados: 'mostrar' } as const
 
-const MES_ACTUAL = resolverIntervaloPartidos('mes', undefined, fechaHoyEnZonaClub().fechaISO) as Extract<IntervaloResuelto, { inicio: string }>
+const MES_ACTUAL = resolverIntervaloPartidos('mes', undefined, fechaHoyEnZonaClub(zona).fechaISO) as Extract<IntervaloResuelto, { inicio: string }>
 
 /** Props del intervalo por defecto (feature #758): el mes de hoy. */
 const EN_MES_ACTUAL = {
@@ -198,7 +201,7 @@ describe('PartidosExplorer', () => {
   })
 
   it('un partido que la federación aún no ha programado muestra la fecha de su jornada y "Fecha y hora por confirmar" (features #689 y #743)', () => {
-    const sinProgramar = partido({ id: 'p4', rival: 'Móstoles', fechaHora: construirFechaHora('2031-10-12', '00:00'), fechaPorConfirmar: true, estado: 'pendiente_programacion' })
+    const sinProgramar = partido({ id: 'p4', rival: 'Móstoles', fechaHora: construirFechaHora(zona, '2031-10-12', '00:00'), fechaPorConfirmar: true, estado: 'pendiente_programacion' })
     renderizar({ partidos: [sinProgramar] })
 
     expect(screen.getAllByText('Fecha y hora por confirmar').length).toBeGreaterThan(0)
@@ -306,7 +309,7 @@ describe('PartidosExplorer', () => {
   })
 
   it('muestra 30 filas y "Mostrar más" añade el resto', () => {
-    const muchos = Array.from({ length: 35 }, (_, i) => partido({ id: `m${i}`, fechaHora: construirFechaHora('2031-10-08', `${String(8 + Math.floor(i / 4)).padStart(2, '0')}:${String((i % 4) * 15).padStart(2, '0')}`) }))
+    const muchos = Array.from({ length: 35 }, (_, i) => partido({ id: `m${i}`, fechaHora: construirFechaHora(zona, '2031-10-08', `${String(8 + Math.floor(i / 4)).padStart(2, '0')}:${String((i % 4) * 15).padStart(2, '0')}`) }))
     const { container } = renderizar({ partidos: muchos })
 
     // `querySelectorAll` y `getByText`, no `getAllByRole`: calcular los roles
@@ -515,7 +518,7 @@ describe('PartidosExplorer', () => {
   })
 
   describe('web pública (feature #728, modo "publico")', () => {
-    const EN_JUEGO = partido({ id: 'en-juego', fechaHora: construirFechaHoraDeHoy('00:00'), resultadoSincronizable: true })
+    const EN_JUEGO = partido({ id: 'en-juego', fechaHora: construirFechaHoraDeHoy(zona, '00:00'), resultadoSincronizable: true })
 
     function renderizarPublico(props: Partial<Parameters<typeof PartidosExplorer>[0]> = {}) {
       return renderizar({ modo: 'publico', actualizarResultado: undefined, ruta: '/cv-collado-villalba/', entrenadores: [], ...props })
@@ -548,10 +551,10 @@ describe('PartidosExplorer', () => {
   })
 
   describe('Actualizar resultado (Admin, mismo criterio que "Hoy en el club", issue #620)', () => {
-    const EN_JUEGO = partido({ id: 'en-juego', fechaHora: construirFechaHoraDeHoy('00:00'), resultadoSincronizable: true })
+    const EN_JUEGO = partido({ id: 'en-juego', fechaHora: construirFechaHoraDeHoy(zona, '00:00'), resultadoSincronizable: true })
 
     it('solo en un partido ya empezado, no finalizado y sincronizable, y nunca al entrenador', () => {
-      const { unmount } = renderizar({ partidos: [EN_JUEGO, CADETE, partido({ id: 'no-sinc', fechaHora: construirFechaHoraDeHoy('00:00') })] })
+      const { unmount } = renderizar({ partidos: [EN_JUEGO, CADETE, partido({ id: 'no-sinc', fechaHora: construirFechaHoraDeHoy(zona, '00:00') })] })
       expect(screen.getAllByRole('button', { name: 'Actualizar resultado' })).toHaveLength(1)
       unmount()
 
@@ -682,7 +685,7 @@ describe('PartidosExplorer', () => {
   describe('información adicional del partido (feature #799)', () => {
     const JUGADO = partido({
       id: 'jugado',
-      fechaHora: construirFechaHora('2026-10-03', '18:00'),
+      fechaHora: construirFechaHora(zona, '2026-10-03', '18:00'),
       estado: 'finalizado',
       origen: 'sincronizado',
       competicionId: 'c-cadete',
@@ -751,7 +754,7 @@ describe('PartidosExplorer', () => {
       })
 
       it('valida los sets con los de la competición antes de guardar', () => {
-        const modal = abrirGestion(partido({ fechaHora: construirFechaHora('2026-10-03', '18:00'), edicion: EDICION }))
+        const modal = abrirGestion(partido({ fechaHora: construirFechaHora(zona, '2026-10-03', '18:00'), edicion: EDICION }))
         fireEvent.change(within(modal).getByLabelText('Sets de Cadete Negro'), { target: { value: '2' } })
         fireEvent.change(within(modal).getByLabelText('Sets de Leganés'), { target: { value: '1' } })
         fireEvent.click(within(modal).getByRole('button', { name: 'Guardar resultado' }))
@@ -761,7 +764,7 @@ describe('PartidosExplorer', () => {
 
       it('guarda sets y parciales y recarga', async () => {
         guardarResultado.mockResolvedValue({ ok: true })
-        const modal = abrirGestion(partido({ fechaHora: construirFechaHora('2026-10-03', '18:00'), edicion: EDICION }))
+        const modal = abrirGestion(partido({ fechaHora: construirFechaHora(zona, '2026-10-03', '18:00'), edicion: EDICION }))
         fireEvent.change(within(modal).getByLabelText('Sets de Cadete Negro'), { target: { value: '3' } })
         fireEvent.change(within(modal).getByLabelText('Sets de Leganés'), { target: { value: '0' } })
         for (const set of [1, 2, 3]) {

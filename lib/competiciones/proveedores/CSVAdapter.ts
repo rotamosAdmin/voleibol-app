@@ -72,11 +72,12 @@ type FilaPartidoCSV = {
 export class CSVAdapter implements CompetitionProvider {
   private readonly filas: FilaPartidoCSV[]
 
-  constructor(contenidoCSV: string) {
-    this.filas = CSVAdapter.parsear(contenidoCSV)
+  /** `zona`: la del club; fecha y hora del CSV son hora de pared del club. */
+  constructor(contenidoCSV: string, zona: string) {
+    this.filas = CSVAdapter.parsear(contenidoCSV, zona)
   }
 
-  private static parsear(contenidoCSV: string): FilaPartidoCSV[] {
+  private static parsear(contenidoCSV: string, zona: string): FilaPartidoCSV[] {
     const textoLimpio = contenidoCSV.replace(/^﻿/, '')
     const separador = detectarSeparador(textoLimpio)
     const filas = parsearCSV(textoLimpio, separador)
@@ -126,7 +127,7 @@ export class CSVAdapter implements CompetitionProvider {
       return {
         externalId,
         rival,
-        fechaHoraISO: construirFechaHora(fecha, hora),
+        fechaHoraISO: construirFechaHora(zona, fecha, hora),
         esLocal,
         jornada: valor('jornada') || null,
         // Feature #634: opcional de local, pero si viene se conserva.

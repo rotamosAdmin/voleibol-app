@@ -17,6 +17,8 @@ import { corregirActaIrregular, crearAlertasActaIrregular, esActaIrregular } fro
 import { guardarActas, obtenerActasPendientes } from './actasPartidos'
 import { guardarPartidosCompeticion } from './partidosCompeticion'
 import { competicionTerminada, errorCompeticionTerminada, type SetsPorPartido } from './reglasCompeticion'
+import { obtenerZonaClub } from '@/lib/club'
+import { fechaHoyEnZonaClub } from '@/lib/zonaHoraria'
 import { buscarFilaEquipo, hayJornadasDisputadas } from './filaRivalClasificacion'
 
 // Feature #583: la sincronización corre en nombre del admin que la lanza o,
@@ -248,7 +250,7 @@ export class CompetitionService {
     // sincroniza por ninguna vía (cron, temporada, «Sincronizar ahora»,
     // «Actualizar resultado», edición del enlace). No es un fallo de
     // sincronización: no toca `estado_sync` ni el historial.
-    if (competicionTerminada(competicion.fecha_fin)) {
+    if (competicionTerminada(competicion.fecha_fin, fechaHoyEnZonaClub(await obtenerZonaClub()).fechaISO)) {
       return { ok: false, error: errorCompeticionTerminada(competicion.fecha_fin!) }
     }
 

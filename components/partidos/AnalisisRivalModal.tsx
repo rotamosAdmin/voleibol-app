@@ -17,6 +17,8 @@ import { textoPosicion } from '@/lib/partidos/posicionEquipo'
 import { ETIQUETA_RESULTADO_MANUAL } from '@/lib/partidos/resultadoManual'
 import type { CargarAnalisisRival } from './ProveedorAnalisisRival'
 import ResultadosRival from './ResultadosRival'
+import { fechaCorta } from '@/lib/formatoFecha'
+import { useZonaClub } from '@/components/ProveedorZonaClub'
 
 type AnalisisRivalModalProps = {
   partidoId: string
@@ -63,10 +65,6 @@ const CONTUNDENCIA: Fila[] = [
   { etiqueta: 'Derrotas 0-3 / 1-3', valor: (c) => (c.perdidos0 == null ? null : String(c.perdidos0)) },
 ]
 
-function fechaCorta(iso: string): string {
-  return new Intl.DateTimeFormat('es-ES', { timeZone: 'Europe/Madrid', day: '2-digit', month: '2-digit', year: 'numeric' }).format(new Date(iso))
-}
-
 /**
  * Feature #799: análisis del rival de un partido, abierto al pulsar el
  * rival en el detalle del partido (`EquipoDetallePartido`), encima de él.
@@ -84,6 +82,7 @@ export default function AnalisisRivalModal({
   cargar,
   onCerrar,
 }: AnalisisRivalModalProps) {
+  const zona = useZonaClub()
   const [analisis, setAnalisis] = useState<AnalisisRival | null>(null)
   const [estado, setEstado] = useState<'cargando' | 'listo' | 'error'>('cargando')
 
@@ -169,7 +168,7 @@ export default function AnalisisRivalModal({
                 const parciales = formatearDetalleSets(e.detalleSets)
                 return (
                   <li key={e.partidoId} className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-line py-2 last:border-b-0">
-                    <span className="font-body text-sm text-ink">{fechaCorta(e.fechaHora)}</span>
+                    <span className="font-body text-sm text-ink">{fechaCorta(e.fechaHora, zona)}</span>
                     <span className="font-body text-xs text-text-secondary">{e.esLocal ? 'Local' : 'Visitante'}</span>
                     <span className={`font-display text-base font-bold ${gano ? 'text-club' : 'text-danger'}`}>
                       {e.setsFavor} - {e.setsContra}

@@ -5,7 +5,6 @@
 // puede llamarla saltándose el formulario (mismo criterio que el bugfix
 // #652). Sin dependencias de servidor: acaba en el bundle del navegador.
 
-import { fechaHoyEnZonaClub } from './zonaHoraria'
 
 export type DatosIdentidadClub = {
   nombre: string
@@ -188,9 +187,10 @@ export type ResultadoValidacionIdentidad =
 /**
  * Valida y normaliza los datos de Identidad. Solo lee los campos conocidos:
  * cualquier otra clave de la entrada (p. ej. un `escudo_url` o un `id` en un
- * payload manipulado) se ignora (#679).
+ * payload manipulado) se ignora (#679). `hoyISO`: hoy en la zona del club,
+ * para rechazar una fecha de constitución futura.
  */
-export function validarIdentidadClub(entrada: unknown): ResultadoValidacionIdentidad {
+export function validarIdentidadClub(entrada: unknown, hoyISO: string): ResultadoValidacionIdentidad {
   const origen = (typeof entrada === 'object' && entrada !== null ? entrada : {}) as Record<string, unknown>
   const errores: Partial<Record<CampoIdentidadClub, string>> = {}
   const datos = {} as DatosIdentidadClub
@@ -199,7 +199,7 @@ export function validarIdentidadClub(entrada: unknown): ResultadoValidacionIdent
     if (campo === 'fechaConstitucion') {
       const valor = texto(origen[campo])
       if (valor && !esFechaValida(valor)) errores[campo] = 'Fecha no válida.'
-      else if (valor && valor > fechaHoyEnZonaClub().fechaISO) errores[campo] = 'La fecha no puede ser futura.'
+      else if (valor && valor > hoyISO) errores[campo] = 'La fecha no puede ser futura.'
       datos[campo] = valor
       continue
     }

@@ -1,4 +1,3 @@
-import { fechaHoyEnZonaClub } from '@/lib/zonaHoraria'
 
 /**
  * Feature #764: modalidad, sets por partido y fecha de fin de una
@@ -59,7 +58,7 @@ export function errorReglasCompeticion(reglas: ReglasCompeticion): string | null
  * La fecha de fin es inclusiva: ese día todavía se sincroniza, desde el
  * siguiente (hora del club) ya no.
  */
-export function competicionTerminada(fechaFin: string | null, hoyISO: string = fechaHoyEnZonaClub().fechaISO): boolean {
+export function competicionTerminada(fechaFin: string | null, hoyISO: string): boolean {
   return fechaFin !== null && fechaFin < hoyISO
 }
 
@@ -68,7 +67,7 @@ export function competicionTerminada(fechaFin: string | null, hoyISO: string = f
  * `competiciones` indicado — para las consultas que eligen qué sincronizar.
  */
 export function sqlCompeticionVigente(alias: string): string {
-  return `(${alias}.fecha_fin is null or ${alias}.fecha_fin >= (now() at time zone 'Europe/Madrid')::date)`
+  return `(${alias}.fecha_fin is null or ${alias}.fecha_fin >= fecha_hoy_club())`
 }
 
 /** `YYYY-MM-DD` → `DD/MM/AAAA`. */

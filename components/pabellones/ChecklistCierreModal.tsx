@@ -6,7 +6,7 @@ import Modal from '@/components/ui/Modal'
 import PrimaryButton from '@/components/ui/PrimaryButton'
 import SecondaryButton from '@/components/ui/SecondaryButton'
 import { FORMATOS_FOTO_ADMITIDOS, FORMATOS_FOTO_ETIQUETA, TAMANO_MAXIMO_FOTO_MB, motivoFotoNoValida } from '@/lib/formatoFotoIncidencia'
-import { formatearHoraFoto, itemsSinCompletar, type MarcaChecklist } from '@/lib/pabellones/checklist'
+import { itemsSinCompletar, type MarcaChecklist } from '@/lib/pabellones/checklist'
 import {
   cargarChecklistCierre,
   completarChecklistCierre,
@@ -15,6 +15,8 @@ import {
   type DatosChecklistCierre,
   type ObjetivoCierre,
 } from '@/app/entrenador/cierre-pabellon/actions'
+import { formatoFecha } from '@/lib/formatoFecha'
+import { useZonaClub } from '@/components/ProveedorZonaClub'
 
 type Props = {
   objetivo: ObjetivoCierre
@@ -36,6 +38,7 @@ type FotoElegida = { ruta: string; subidaEn: string }
  * entrenador del último turno.
  */
 export default function ChecklistCierreModal({ objetivo, onCerrar, onCompletado, onReasignado }: Props) {
+  const zona = useZonaClub()
   const [datos, setDatos] = useState<DatosChecklistCierre | null>(null)
   const [errorCarga, setErrorCarga] = useState<string | null>(null)
   const [marcados, setMarcados] = useState<Record<string, boolean>>({})
@@ -206,7 +209,7 @@ export default function ChecklistCierreModal({ objetivo, onCerrar, onCompletado,
                         {foto ? (
                           <p className="flex items-center gap-2 font-body text-xs text-text-secondary">
                             <CircleCheck size={16} className="shrink-0 text-club" aria-hidden="true" />
-                            Foto subida · {formatearHoraFoto(new Date(foto.subidaEn))}
+                            Foto subida · {formatoFecha(foto.subidaEn, zona)}
                             <button
                               type="button"
                               onClick={() => setFotos((f) => ({ ...f, [item.id]: undefined }))}

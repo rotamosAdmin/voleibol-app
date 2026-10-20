@@ -37,6 +37,8 @@ import { textoLugarPartido } from '@/lib/partidos/lugarPartido'
 import { entrenamientoTerminado } from '@/lib/entrenamientoTerminado'
 import { textoEnfrentamiento } from '@/lib/partidos/posicionEquipo'
 import { canchaConPareja } from '@/lib/comparticionHorarios'
+import { horaEnZona, fechaLargaDeDia } from '@/lib/formatoFecha'
+import { obtenerZonaClub } from '@/lib/club'
 
 const BADGE_ESTADO: Record<string, { texto: string; tono: 'exito' | 'advertencia' | 'error' | 'neutral' }> = {
   pendiente: { texto: 'Pendiente', tono: 'advertencia' },
@@ -127,7 +129,8 @@ export default async function PaginaEntrenador({
   const hayFinalizadosOcultos = !mostrarTodas && sesiones.length > visiblesPorDefecto.length
   const listaAMostrar = mostrarTodas ? sesiones : visiblesPorDefecto
 
-  const { fechaISO } = fechaHoyEnZonaClub()
+  const zona = await obtenerZonaClub()
+  const { fechaISO } = fechaHoyEnZonaClub(zona)
 
   // Issue #347 (Fase 5 del análisis #239): los partidos de hoy del
   // entrenador se mezclan en la misma línea de tiempo que sus
@@ -135,14 +138,7 @@ export default async function PaginaEntrenador({
   // ya aplica visiblesPorDefecto arriba.
   const partidosHoy = mostrarTodas ? partidosHoyRaw : partidosHoyRaw.filter((p) => p.estado !== 'finalizado')
   const hayOcultosHoy = hayFinalizadosOcultos || (!mostrarTodas && partidosHoyRaw.length > partidosHoy.length)
-  const fechaLarga = new Date(`${fechaISO}T12:00:00`).toLocaleDateString('es-ES', {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-    timeZone: 'Europe/Madrid',
-  })
-  const fechaCapitalizada = fechaLarga.charAt(0).toUpperCase() + fechaLarga.slice(1)
+  const fechaCapitalizada = fechaLargaDeDia(fechaISO)
 
   const sesionesComoSegundo = mostrarTodas
     ? sesionesComoSegundoSinFiltrar
@@ -167,7 +163,7 @@ export default async function PaginaEntrenador({
   }
 
   function horaMadrid(fecha: Date) {
-    return fecha.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Madrid' })
+    return horaEnZona(fecha, zona)
   }
 
   function entradaSesion(sesion: SesionHoy, esComoSegundo = false): EntradaHoyEntrenador {

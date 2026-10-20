@@ -25,6 +25,8 @@ import { formatoFecha } from '@/lib/formatoFecha'
 import { EDAD_MINIMA_CUENTA_PROPIA, calcularEdad, formatearFechaNacimiento, puedeTenerCuentaPropia } from '@/lib/fechaNacimiento'
 import { CATEGORIAS, etiquetaDe } from '@/lib/clasificacionEquipos'
 import { POSICIONES } from '@/lib/posicionesDeportista'
+import { useZonaClub } from '@/components/ProveedorZonaClub'
+import { fechaHoyEnZonaClub } from '@/lib/zonaHoraria'
 
 export type DatosFichaDeportista = {
   deportista: {
@@ -101,10 +103,10 @@ function combinarPosiciones(posiciones: { posicion: string; esPrincipal: boolean
 }
 
 /** Con solo el año (feature #579) se muestra "2012", sin edad: el 31/12 es una suposición. */
-function formatoFechaNacimiento(fechaISO: string | null, soloAnio: boolean): string {
+function formatoFechaNacimiento(fechaISO: string | null, soloAnio: boolean, hoyISO: string): string {
   if (!fechaISO) return '—'
   const fechaTexto = formatearFechaNacimiento(fechaISO, soloAnio)
-  return soloAnio ? fechaTexto : `${fechaTexto} (${calcularEdad(fechaISO)} años)`
+  return soloAnio ? fechaTexto : `${fechaTexto} (${calcularEdad(fechaISO, hoyISO)} años)`
 }
 
 /**
@@ -126,6 +128,8 @@ export default function FichaDeportista({
   puedeSuprimir?: boolean
   gestionarEquipo?: boolean
 }) {
+  const zona = useZonaClub()
+  const hoy = fechaHoyEnZonaClub(zona).fechaISO
   const router = useRouter()
   const { deportista, equipoActual, equiposTemporadaActiva, equiposActivos, historial, tutores, hermanos, invitacionEnviadaEn } = datos
   const [editando, setEditando] = useState(false)
@@ -161,7 +165,7 @@ export default function FichaDeportista({
     trasGuardarEquipo()
   }
   const tieneCuenta = deportista.usuarioId !== null
-  const admiteCuenta = puedeTenerCuentaPropia(deportista.fecha_nacimiento, deportista.mayor_de_14_sin_fecha)
+  const admiteCuenta = puedeTenerCuentaPropia(deportista.fecha_nacimiento, deportista.mayor_de_14_sin_fecha, hoy)
   const estado = deportista.fecha_baja
     ? { label: 'De baja', tono: 'neutral' as const }
     : !tieneCuenta
@@ -173,7 +177,7 @@ export default function FichaDeportista({
 
   const posicionActual = equipoActual ? combinarPosiciones(equipoActual.posiciones) : null
   const fechaNacimientoTexto = deportista.fecha_nacimiento
-    ? formatoFechaNacimiento(deportista.fecha_nacimiento, deportista.fecha_nacimiento_solo_anio)
+    ? formatoFechaNacimiento(deportista.fecha_nacimiento, deportista.fecha_nacimiento_solo_anio, hoy)
     : null
 
   const columnasHistorial: DataTableColumna<DatosFichaDeportista['historial'][number]>[] = [
@@ -241,7 +245,7 @@ export default function FichaDeportista({
             <InfoBlockCampo icono={<User size={16} aria-hidden="true" />} etiqueta="Fecha de nacimiento">
               {deportista.mayor_de_14_sin_fecha
                 ? `Sin fecha (ha cumplido ${EDAD_MINIMA_CUENTA_PROPIA} años)`
-                : formatoFechaNacimiento(deportista.fecha_nacimiento, deportista.fecha_nacimiento_solo_anio)}
+                : formatoFechaNacimiento(deportista.fecha_nacimiento, deportista.fecha_nacimiento_solo_anio, hoy)}
             </InfoBlockCampo>
             <InfoBlockCampo icono={<User size={16} aria-hidden="true" />} etiqueta="Teléfono">
               {deportista.telefono ?? '—'}
@@ -353,7 +357,7 @@ export default function FichaDeportista({
             </InfoBlockCampo>
             {tieneCuenta ? (
               <InfoBlockCampo icono={<ShieldCheck size={16} aria-hidden="true" />} etiqueta="Invitación">
-                {invitacionEnviadaEn ? `Enviada el ${formatoFecha(invitacionEnviadaEn)}` : '—'}
+                {invitacionEnviadaEn ? `Enviada el ${formatoFecha(invitacionEnviadaEn, zona)}` : '—'}
               </InfoBlockCampo>
             ) : (
               <InfoBlockCampo icono={<ShieldCheck size={16} aria-hidden="true" />} etiqueta="Cuenta">

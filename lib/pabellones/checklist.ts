@@ -49,15 +49,3 @@ export function horaSubidaDeRutaFotoCierre(ruta: string, pabellonId: string, fec
   const coincide = /^(\d{10,15})-[0-9a-f-]{36}\.[a-z0-9]{2,5}$/.exec(ruta.slice(prefijo.length))
   return coincide ? new Date(Number(coincide[1])) : null
 }
-
-/** «18/10/2026, 22:41» en la zona del club, para mostrar el timestamp de una foto. */
-export function formatearHoraFoto(fecha: Date): string {
-  return fecha.toLocaleString('es-ES', {
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-    timeZone: 'Europe/Madrid',
-  })
-}

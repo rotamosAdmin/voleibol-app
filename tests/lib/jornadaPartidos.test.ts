@@ -1,5 +1,9 @@
 import { describe, it, expect } from 'vitest'
 import { jornadaActual, jornadasDePartidos, jornadasVecinas } from '@/lib/partidos/jornadaPartidos'
+import { ZONA_HORARIA_POR_DEFECTO } from '@/lib/zonaHoraria'
+
+// Zona del club de prueba (la que tiene `clubes.zona_horaria` por defecto).
+const zona = ZONA_HORARIA_POR_DEFECTO
 
 const HOY = '2026-10-14'
 
@@ -21,7 +25,7 @@ describe('jornadas del periodo Jornada (feature #807)', () => {
         partido('4', '2026-10-18T10:00:00Z'),
         partido('2', '2026-10-19T10:00:00Z'),
       ]
-      expect(jornadaActual(partidos, HOY)).toBe('4')
+      expect(jornadaActual(partidos, HOY, zona)).toBe('4')
     })
 
     it('cuenta un partido de hoy de madrugada (Europe/Madrid), y no los finalizados ni cancelados', () => {
@@ -30,12 +34,12 @@ describe('jornadas del periodo Jornada (feature #807)', () => {
         partido('5', '2026-10-14T09:00:00Z', 'finalizado'),
         partido('4', '2026-10-14T08:00:00Z', 'cancelado'),
       ]
-      expect(jornadaActual(partidos, HOY)).toBe('6')
+      expect(jornadaActual(partidos, HOY, zona)).toBe('6')
     })
 
     it('si ya no queda ninguno pendiente, la última; sin jornadas, null', () => {
-      expect(jornadaActual([partido('9', '2026-05-01T10:00:00Z', 'finalizado'), partido('10', '2026-05-08T10:00:00Z', 'finalizado')], HOY)).toBe('10')
-      expect(jornadaActual([partido(null, '2026-11-01T10:00:00Z')], HOY)).toBeNull()
+      expect(jornadaActual([partido('9', '2026-05-01T10:00:00Z', 'finalizado'), partido('10', '2026-05-08T10:00:00Z', 'finalizado')], HOY, zona)).toBe('10')
+      expect(jornadaActual([partido(null, '2026-11-01T10:00:00Z')], HOY, zona)).toBeNull()
     })
   })
 

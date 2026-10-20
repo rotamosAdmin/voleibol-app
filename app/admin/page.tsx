@@ -17,6 +17,8 @@ import BloqueProximosPartidos from '@/components/resumen/BloqueProximosPartidos'
 import BloqueResumenSemanal from '@/components/resumen/BloqueResumenSemanal'
 import BloqueAccesosRapidos from '@/components/resumen/BloqueAccesosRapidos'
 import { exigirPermiso, puede } from '@/lib/auth/permisos'
+import { obtenerZonaClub } from '@/lib/club'
+import { fechaLarga } from '@/lib/formatoFecha'
 
 // Icono ya renderizado por franja (mismo criterio que AdminSidebar/BottomNav:
 // evita pasar la referencia al componente Lucide de un lado a otro).
@@ -24,33 +26,6 @@ const ICONO_POR_FRANJA: Record<FranjaHoraria, ReactNode> = {
   dia: <Sunrise size={28} strokeWidth={1.75} className="text-club" />,
   tarde: <Sun size={28} strokeWidth={1.75} className="text-club" />,
   noche: <Moon size={28} strokeWidth={1.75} className="text-club" />,
-}
-
-// Mismo patrón (toLocaleDateString + capitalización manual) que ya usan
-// app/entrenador/page.tsx, app/entrenador/partido/page.tsx y
-// FichaDeportista.tsx — no se extrae aquí un helper compartido porque
-// tocaría esos sitios, fuera del alcance de la issue #378.
-function fechaHoyLarga(): string {
-  const texto = new Date().toLocaleDateString('es-ES', {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-    timeZone: 'Europe/Madrid',
-  })
-  return texto.charAt(0).toUpperCase() + texto.slice(1)
-}
-
-// Mismo formato corto que usa BloqueHoyEnElClub en app/design-system
-// ("Lunes, 22 de septiembre", sin año).
-function fechaHoyCorta(): string {
-  const texto = new Date().toLocaleDateString('es-ES', {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long',
-    timeZone: 'Europe/Madrid',
-  })
-  return texto.charAt(0).toUpperCase() + texto.slice(1)
 }
 
 // Desglose de la tarjeta "Actividad hoy" (bugfix #730): "3 entrenamientos ·
@@ -80,7 +55,8 @@ export default async function PaginaResumen() {
   const usuarioId = await obtenerUsuarioActual()
   const identidad = usuarioId ? await obtenerIdentidad(usuarioId) : null
 
-  const { texto: saludo, franja } = saludoPorHora(horaAhoraEnZonaClub())
+  const zona = await obtenerZonaClub()
+  const { texto: saludo, franja } = saludoPorHora(horaAhoraEnZonaClub(zona))
 
   const [{ entradas }, { conteo }, { partidos }, { resumen }, { total: equiposActivos }] = await Promise.all([
     obtenerAgendaHoy(usuarioId ?? undefined),
@@ -114,7 +90,7 @@ export default async function PaginaResumen() {
         </div>
         <div className="flex items-center gap-2 font-body text-sm font-medium text-ink">
           <CalendarDays size={20} strokeWidth={1.75} className="text-club" />
-          {fechaHoyLarga()}
+          {fechaLarga(new Date(), zona)}
         </div>
       </div>
 
@@ -162,7 +138,7 @@ export default async function PaginaResumen() {
         viven en `ResumenGridPrincipal` — ver ahí el porqué (issue #427).
       */}
       <ResumenGridPrincipal
-        fechaLarga={fechaHoyCorta()}
+        fechaLarga={fechaLarga(new Date(), zona, { conAnio: false })}
         hrefCuadrante="/admin/cuadrante"
         entradas={entradas}
         operacionesPendientes={<BloqueOperacionesPendientes hrefOperaciones="/admin/operaciones" conteo={conteo} />}

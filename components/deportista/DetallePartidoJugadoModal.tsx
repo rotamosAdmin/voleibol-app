@@ -14,6 +14,8 @@ import EquipoDetallePartido from '@/components/partidos/EquipoDetallePartido'
 import EnlaceActa from '@/components/partidos/EnlaceActa'
 import EnlaceResultadosJornada from '@/components/partidos/EnlaceResultadosJornada'
 import { ETIQUETA_RESULTADO_MANUAL } from '@/lib/partidos/resultadoManual'
+import { horaEnZona, partesFechaCaja } from '@/lib/formatoFecha'
+import { useZonaClub } from '@/components/ProveedorZonaClub'
 
 type DetallePartidoJugadoModalProps = {
   partido: PartidoCalendarioDeportista
@@ -45,12 +47,11 @@ type DetallePartidoJugadoModalProps = {
  * muestran su `tipoCompeticion` real (mismo criterio que la fila de origen).
  */
 export default function DetallePartidoJugadoModal({ partido, onCerrar, pie }: DetallePartidoJugadoModalProps) {
+  const zona = useZonaClub()
   const descansa = esEquipoDescanso(partido.rival)
   const fecha = new Date(partido.fechaHora)
-  const hora = fecha.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Madrid' })
-  const diaSemana = fecha.toLocaleDateString('es-ES', { weekday: 'short', timeZone: 'Europe/Madrid' }).slice(0, 3).toUpperCase()
-  const dia = fecha.toLocaleDateString('es-ES', { day: '2-digit', timeZone: 'Europe/Madrid' })
-  const mes = fecha.toLocaleDateString('es-ES', { month: 'short', timeZone: 'Europe/Madrid' }).slice(0, 3).toUpperCase()
+  const hora = horaEnZona(fecha, zona)
+  const { diaSemana, dia, mes } = partesFechaCaja(fecha, zona)
 
   const lugar = textoLugarPartido(partido)
   const etiquetaTipo = etiquetaTipoPartido(partido)

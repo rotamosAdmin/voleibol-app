@@ -1,6 +1,7 @@
 import { conTransaccion } from '@/lib/db/conTransaccion'
 import { asegurarSesionesDeHoy } from '@/lib/generarSesiones'
 import { fechaHoyEnZonaClub, construirFechaHora, sumarDias } from '@/lib/zonaHoraria'
+import { obtenerZonaClub } from '@/lib/club'
 import { obtenerPartidosCalendarioPorIds, type PartidoCalendarioDeportista } from '@/lib/deportista/obtenerCalendarioPartidosDeportista'
 
 export type PartidoHoyEntrenador = {
@@ -107,9 +108,10 @@ const JOINS_PARTIDO_HOY = `
  */
 export async function obtenerEventosHoyEntrenador(usuarioId: string): Promise<EventosHoyEntrenador> {
   const sesiones = await asegurarSesionesDeHoy(usuarioId)
-  const { fechaISO } = fechaHoyEnZonaClub()
-  const inicioHoy = construirFechaHora(fechaISO, '00:00')
-  const inicioManana = construirFechaHora(sumarDias(fechaISO, 1), '00:00')
+  const zona = await obtenerZonaClub()
+  const { fechaISO } = fechaHoyEnZonaClub(zona)
+  const inicioHoy = construirFechaHora(zona, fechaISO, '00:00')
+  const inicioManana = construirFechaHora(zona, sumarDias(fechaISO, 1), '00:00')
 
   const partidosHoy = await conTransaccion(async (client) => {
     // Feature #587: mismo criterio que las sesiones (asignado o real) — el

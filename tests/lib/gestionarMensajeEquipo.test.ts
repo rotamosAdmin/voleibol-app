@@ -8,9 +8,12 @@ import {
   obtenerComunicadosVigentesEntrenador,
 } from '@/lib/entrenador/gestionarMensajeEquipo'
 import { LIMITE_CONTENIDO_MENSAJE } from '@/lib/entrenador/limiteMensaje'
-import { construirFechaHora, fechaHoyEnZonaClub, sumarDias } from '@/lib/zonaHoraria'
+import { construirFechaHora, fechaHoyEnZonaClub, sumarDias, ZONA_HORARIA_POR_DEFECTO } from '@/lib/zonaHoraria'
 import { admin, crearPerfilDePrueba } from '../setup/seedUsuarios'
 import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
+
+// Zona del club de prueba (la que tiene `clubes.zona_horaria` por defecto).
+const zona = ZONA_HORARIA_POR_DEFECTO
 
 const limpieza = registroDeLimpieza()
 afterAll(() => limpieza.limpiar())
@@ -136,7 +139,7 @@ describe('guardarMensajeEquipo / obtenerMensajeVigenteEquipo', () => {
     // Siempre en el futuro respecto al reloj real: el CHECK
     // mensajes_equipo_vigencia_check exige expira_en > publicado_en (now()),
     // y una fecha fija acaba quedando en el pasado y rompe el test.
-    const expiraFecha = sumarDias(fechaHoyEnZonaClub().fechaISO, 7)
+    const expiraFecha = sumarDias(fechaHoyEnZonaClub(zona).fechaISO, 7)
 
     await guardarMensajeEquipo(entrenadorId, {
       equipoId,
@@ -147,7 +150,7 @@ describe('guardarMensajeEquipo / obtenerMensajeVigenteEquipo', () => {
 
     const vigente = await obtenerMensajeVigenteEquipo(entrenadorId, equipoId)
     expect(new Date(vigente!.expiraEn!).toISOString()).toBe(
-      new Date(construirFechaHora(sumarDias(expiraFecha, 1), '00:00')).toISOString()
+      new Date(construirFechaHora(zona, sumarDias(expiraFecha, 1), '00:00')).toISOString()
     )
   })
 

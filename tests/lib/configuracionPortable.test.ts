@@ -34,7 +34,7 @@ const CONTEXTO = { exportadoEn: '2026-10-10T16:00:00.000Z', versionAplicacion: '
 describe('construirConfiguracionPortable', () => {
   it('incluye formato, versión del esquema y los valores de las tres pestañas', () => {
     const configuracion = construirConfiguracionPortable(
-      { identidad: IDENTIDAD, paleta: PALETA_POR_DEFECTO, duracionEntrenamientoMinutos: 75 },
+      { identidad: IDENTIDAD, paleta: PALETA_POR_DEFECTO, duracionEntrenamientoMinutos: 75, zonaHoraria: 'Atlantic/Canary' },
       { escudo: null, login: { incluida: false, motivo: 'm' } },
       CONTEXTO
     )
@@ -45,7 +45,7 @@ describe('construirConfiguracionPortable', () => {
       ...CONTEXTO,
       identidad: IDENTIDAD,
       apariencia: { paleta: PALETA_POR_DEFECTO },
-      general: { duracionEntrenamientoMinutos: 75 },
+      general: { duracionEntrenamientoMinutos: 75, zonaHoraria: 'Atlantic/Canary' },
       imagenes: { escudo: null, login: { incluida: false, motivo: 'm' } },
     })
   })
@@ -60,7 +60,7 @@ describe('construirConfiguracionPortable', () => {
     } as DatosIdentidadClub
 
     const configuracion = construirConfiguracionPortable(
-      { identidad: identidadConExtras, paleta: null, duracionEntrenamientoMinutos: 90 },
+      { identidad: identidadConExtras, paleta: null, duracionEntrenamientoMinutos: 90, zonaHoraria: 'Europe/Madrid' },
       { escudo: null, login: null },
       CONTEXTO
     )

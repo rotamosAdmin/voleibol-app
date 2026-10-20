@@ -6,6 +6,7 @@ import type { ProximoEntrenamientoDeportista } from '@/lib/deportista/obtenerPro
 import { enlaceComoLlegar } from '@/lib/mapas/enlaceComoLlegar'
 import StatusBadge from '@/components/ui/StatusBadge'
 import DetalleProximoEntrenamientoModal from './DetalleProximoEntrenamientoModal'
+import { fechaLargaDeDia } from '@/lib/formatoFecha'
 
 type ProximoEntrenamientoCardProps = {
   entrenamiento: ProximoEntrenamientoDeportista
@@ -35,7 +36,7 @@ export default function ProximoEntrenamientoCard({ entrenamiento, deportistaId }
   const [detalleAbierto, setDetalleAbierto] = useState(false)
   const [estadoInicial, setEstadoInicial] = useState<'rechazado' | null>(null)
 
-  const fechaLarga = formatearFechaLarga(entrenamiento.fecha)
+  const fechaLarga = fechaLargaDeDia(entrenamiento.fecha, { conAnio: false })
   const lugar = [entrenamiento.pabellonNombre, entrenamiento.canchaNombre].filter(Boolean).join(' · ')
   const enlaceMaps = enlaceComoLlegar(entrenamiento.pabellonDireccion, entrenamiento.pabellonNombre)
 
@@ -120,13 +121,4 @@ export default function ProximoEntrenamientoCard({ entrenamiento, deportistaId }
       )}
     </>
   )
-}
-
-function formatearFechaLarga(fechaISO: string): string {
-  // Mediodía fijo para evitar que el huso horario del navegador haga caer
-  // la fecha en el día anterior (mismo criterio que `lunesDeLaSemana` en
-  // lib/calendario/construirSemanaCuadrante.ts).
-  const fecha = new Date(`${fechaISO}T12:00:00`)
-  const texto = fecha.toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' })
-  return texto.charAt(0).toUpperCase() + texto.slice(1)
 }

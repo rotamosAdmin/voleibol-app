@@ -7,7 +7,10 @@ import FilaPartidoModulo from '@/components/partidos/FilaPartidoModulo'
 import DetallePartidoJugadoModal from '@/components/deportista/DetallePartidoJugadoModal'
 import CalendarioPartidosCard from '@/components/deportista/CalendarioPartidosCard'
 import type { PartidoAdmin } from '@/lib/partidos/obtenerPartidosAdmin'
-import { construirFechaHora } from '@/lib/zonaHoraria'
+import { construirFechaHora, ZONA_HORARIA_POR_DEFECTO } from '@/lib/zonaHoraria'
+
+// Zona del club de prueba (la que tiene `clubes.zona_horaria` por defecto).
+const zona = ZONA_HORARIA_POR_DEFECTO
 
 // Feature #860: enlace al acta de un partido finalizado.
 
@@ -21,7 +24,7 @@ function partido(extra: Partial<PartidoAdmin> = {}): PartidoAdmin {
     eventoId: 'e1',
     rival: 'Leganés',
     esLocal: true,
-    fechaHora: construirFechaHora('2025-10-08', '18:00'),
+    fechaHora: construirFechaHora(zona, '2025-10-08', '18:00'),
     duracionMinutos: 90,
     estado: 'finalizado',
     equipoId: 'eq-cadete',

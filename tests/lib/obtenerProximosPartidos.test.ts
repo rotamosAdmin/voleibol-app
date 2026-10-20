@@ -1,9 +1,13 @@
 import { randomUUID } from 'node:crypto'
 import { describe, it, expect, afterEach } from 'vitest'
 import { obtenerProximosPartidos } from '@/lib/resumen/obtenerProximosPartidos'
-import { fechaHoyEnZonaClub } from '@/lib/zonaHoraria'
+import { fechaHoyEnZonaClub, ZONA_HORARIA_POR_DEFECTO } from '@/lib/zonaHoraria'
 import { admin } from '../setup/seedUsuarios'
 import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
+import { horaEnZona } from '@/lib/formatoFecha'
+
+// Zona del club de prueba (la que tiene `clubes.zona_horaria` por defecto).
+const zona = ZONA_HORARIA_POR_DEFECTO
 
 // `afterEach` (no `afterAll`): esta consulta no filtra por equipo, así que
 // un partido futuro que sobreviva de un `it` anterior compite por el mismo
@@ -100,12 +104,12 @@ describe('obtenerProximosPartidos', () => {
 
     expect(error).toBeNull()
     const partido = partidos.find((p) => p.equipoNombre === nombreEquipo)
-    const horaEsperada = new Date(fechaHoraISO).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Madrid' })
+    const horaEsperada = horaEnZona(fechaHoraISO, zona)
     expect(partido).toMatchObject({ hora: horaEsperada, rival: 'Leganés', tipoLiga: 'federado' })
     expect(partido!.instalacion).toBeTruthy()
 
     // Feature #755: el día en la zona del club, para enlazar a su semana en el módulo Partidos.
-    expect(partido!.fecha).toBe(fechaHoyEnZonaClub(new Date(fechaHoraISO)).fechaISO)
+    expect(partido!.fecha).toBe(fechaHoyEnZonaClub(zona, new Date(fechaHoraISO)).fechaISO)
   })
 
   it('un partido de visitante usa el lugar libre como instalación', async () => {

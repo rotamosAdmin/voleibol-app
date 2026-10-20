@@ -1,10 +1,13 @@
 import { randomUUID } from 'node:crypto'
 import { describe, it, expect, beforeAll, afterAll } from 'vitest'
 import { asegurarSesionesDeHoy } from '@/lib/generarSesiones'
-import { fechaHoyEnZonaClub, construirFechaHoraDeHoy } from '@/lib/zonaHoraria'
+import { fechaHoyEnZonaClub, construirFechaHoraDeHoy, ZONA_HORARIA_POR_DEFECTO } from '@/lib/zonaHoraria'
 import { admin, crearPerfilDePrueba, borrarUsuarioDePrueba } from '../setup/seedUsuarios'
 import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
 import { relacionUna } from '../setup/relacionUna'
+
+// Zona del club de prueba (la que tiene `clubes.zona_horaria` por defecto).
+const zona = ZONA_HORARIA_POR_DEFECTO
 
 const limpieza = registroDeLimpieza()
 
@@ -65,7 +68,7 @@ async function crearHorarioDePrueba(datos: {
   entrenadorHabitualId: string
   horaInicio?: string
 }): Promise<string> {
-  const { diaSemana } = fechaHoyEnZonaClub()
+  const { diaSemana } = fechaHoyEnZonaClub(zona)
   const { data, error } = await admin
     .from('horarios_planificados')
     .insert({
@@ -123,7 +126,7 @@ describe('asegurarSesionesDeHoy', () => {
     const canchaId = await crearCanchaDePrueba()
     const equipoId = await crearEquipoDePrueba(idEntrenador)
     const horarioId = await crearHorarioDePrueba({ equipoId, canchaId, entrenadorHabitualId: idEntrenador })
-    const { fechaISO } = fechaHoyEnZonaClub()
+    const { fechaISO } = fechaHoyEnZonaClub(zona)
 
     await admin
       .from('horarios_ocurrencias_canceladas')
@@ -159,7 +162,7 @@ describe('asegurarSesionesDeHoy', () => {
     // en el que se va a generar la sesión recurrente de hoy.
     // Issue #325 (Fase 3, contract): equipo_id/cancha_id/fecha_hora/
     // duracion_minutos/horario_planificado_id/conflicto_aviso viven ahora en eventos.
-    const fechaHoraChoque = construirFechaHoraDeHoy(horaInicio)
+    const fechaHoraChoque = construirFechaHoraDeHoy(zona, horaInicio)
     const { data: eventoChoque } = await admin
       .from('eventos')
       .insert({

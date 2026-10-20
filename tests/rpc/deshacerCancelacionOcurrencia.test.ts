@@ -3,7 +3,10 @@ import { describe, it, expect, afterAll } from 'vitest'
 import { admin, USUARIOS_PRUEBA } from '../setup/seedUsuarios'
 import { ejecutarComo } from '../setup/ejecutarComo'
 import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
-import { construirFechaHora, fechaHoyEnZonaClub, sumarDias } from '@/lib/zonaHoraria'
+import { construirFechaHora, fechaHoyEnZonaClub, sumarDias, ZONA_HORARIA_POR_DEFECTO } from '@/lib/zonaHoraria'
+
+// Zona del club de prueba (la que tiene `clubes.zona_horaria` por defecto).
+const zona = ZONA_HORARIA_POR_DEFECTO
 
 // --- Ayudas locales a este fichero -----------------------------------
 // (Se repiten, con pequeñas variaciones, en los otros tests de tests/rpc/
@@ -94,7 +97,7 @@ async function cancelarOcurrenciaDePrueba(horarioId: string, fecha: string): Pro
  *  futuras (relativas a hoy), no fijas. Devuelve el día de la semana
  *  `diaSemana` (0-6) de dentro de entre 1 y 2 semanas. */
 function fechaFutura(diaSemana: number): string {
-  const desde = sumarDias(fechaHoyEnZonaClub().fechaISO, 7)
+  const desde = sumarDias(fechaHoyEnZonaClub(zona).fechaISO, 7)
   const dia = new Date(`${desde}T12:00:00Z`).getUTCDay()
   return sumarDias(desde, (diaSemana - dia + 7) % 7)
 }
@@ -203,7 +206,7 @@ describe('deshacer_cancelacion_ocurrencia', () => {
         tipo: 'entrenamiento',
         equipo_id: otroEquipoId,
         cancha_id: canchaId,
-        fecha_hora: construirFechaHora(FECHA_OCURRENCIA, '10:30'),
+        fecha_hora: construirFechaHora(zona, FECHA_OCURRENCIA, '10:30'),
         duracion_minutos: 90,
       })
       .select('id')
@@ -228,7 +231,7 @@ describe('deshacer_cancelacion_ocurrencia', () => {
     const canchaId = await crearCanchaDePrueba()
     const equipoId = await crearEquipoDePrueba()
     const horarioId = await crearHorarioDePrueba({ equipoId, canchaId })
-    const fechaPasada = sumarDias(fechaHoyEnZonaClub().fechaISO, -7)
+    const fechaPasada = sumarDias(fechaHoyEnZonaClub(zona).fechaISO, -7)
     await cancelarOcurrenciaDePrueba(horarioId, fechaPasada)
 
     const { error } = await ejecutarComo(adminId, (client) =>

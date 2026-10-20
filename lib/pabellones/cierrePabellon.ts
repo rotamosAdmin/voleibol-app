@@ -1,5 +1,4 @@
 import type { PoolClient } from 'pg'
-import { fechaHoyEnZonaClub } from '../zonaHoraria'
 import type { ItemChecklist } from './checklist'
 
 // Feature #450: lógica de servidor del cierre del pabellón. Todas las
@@ -9,10 +8,13 @@ import type { ItemChecklist } from './checklist'
 
 export type ReferenciaCierre = { pabellonId: string; fecha: string }
 
-// El día de un evento es el de Madrid, no el de UTC (una sesión de las 23:30
-// locales cae en el día siguiente en UTC). Es un cast del valor del evento,
-// no un límite de rango contra `timestamptz`.
-const FECHA_LOCAL_EVENTO = "(e.fecha_hora at time zone 'Europe/Madrid')::date"
+// El día de un evento es el de la zona del club, no el de UTC (una sesión de
+// las 23:30 locales cae en el día siguiente en UTC). Para mostrar el día del
+// evento; para filtrar por un día, `EVENTO_DEL_DIA` (rango sobre
+// `fecha_hora`, que puede usar su índice).
+const FECHA_LOCAL_EVENTO = '(e.fecha_hora at time zone zona_horaria_club())::date'
+const EVENTO_DEL_DIA = `e.fecha_hora >= ($2::date::timestamp at time zone zona_horaria_club())
+            and e.fecha_hora < (($2::date + 1)::timestamp at time zone zona_horaria_club())`
 const PABELLON_DEL_EVENTO = 'coalesce(ca.pabellon_id, e.pabellon_id)'
 
 export async function referenciaDeSesion(client: PoolClient, sesionId: string): Promise<ReferenciaCierre | null> {
@@ -74,7 +76,7 @@ export async function actividadesAbiertas(
            join eventos e on e.id = s.evento_id
            left join canchas ca on ca.id = e.cancha_id
           where ${PABELLON_DEL_EVENTO} = $1
-            and ${FECHA_LOCAL_EVENTO} = $2::date
+            and ${EVENTO_DEL_DIA}
             and e.estado <> 'cancelado'
             and s.estado in ('pendiente', 'en_curso')
             and s.id <> all($3::uuid[]))
@@ -83,7 +85,7 @@ export async function actividadesAbiertas(
            join eventos e on e.id = p.evento_id
            left join canchas ca on ca.id = e.cancha_id
           where ${PABELLON_DEL_EVENTO} = $1
-            and ${FECHA_LOCAL_EVENTO} = $2::date
+            and ${EVENTO_DEL_DIA}
             and e.estado <> 'cancelado'
             and p.es_local
             and not p.fecha_por_confirmar
@@ -95,7 +97,7 @@ export async function actividadesAbiertas(
            join canchas ca on ca.id = h.cancha_id
            join equipos eq on eq.id = h.equipo_id
            join temporadas tmp on tmp.id = eq.temporada_id
-          where $2::date = $5::date
+          where $2::date = fecha_hoy_club()
             and ca.pabellon_id = $1
             and tmp.cerrada = false
             and h.dia_semana = extract(dow from $2::date)::int
@@ -105,9 +107,9 @@ export async function actividadesAbiertas(
             and not exists (
               select 1 from eventos e
                where e.horario_planificado_id = h.id
-                 and (e.fecha_hora at time zone 'Europe/Madrid')::date = $2::date))
+                 and ${EVENTO_DEL_DIA}))
       )::text as total`,
-    [ref.pabellonId, ref.fecha, excluir.sesionIds ?? [], excluir.partidoId ?? null, fechaHoyEnZonaClub().fechaISO]
+    [ref.pabellonId, ref.fecha, excluir.sesionIds ?? [], excluir.partidoId ?? null]
   )
   return Number(rows[0].total)
 }
@@ -158,14 +160,14 @@ export async function entrenadoresDelUltimoTurno(
           from sesiones s
           join eventos e on e.id = s.evento_id
           left join canchas ca on ca.id = e.cancha_id
-         where ${PABELLON_DEL_EVENTO} = $1 and ${FECHA_LOCAL_EVENTO} = $2::date and e.estado <> 'cancelado' and s.estado <> 'cancelada'
+         where ${PABELLON_DEL_EVENTO} = $1 and ${EVENTO_DEL_DIA} and e.estado <> 'cancelado' and s.estado <> 'cancelada'
         union all
         select coalesce(p.entrenador_real_id, p.entrenador_id),
                e.fecha_hora + coalesce(e.duracion_minutos, 0) * interval '1 minute'
           from partidos p
           join eventos e on e.id = p.evento_id
           left join canchas ca on ca.id = e.cancha_id
-         where ${PABELLON_DEL_EVENTO} = $1 and ${FECHA_LOCAL_EVENTO} = $2::date and e.estado <> 'cancelado'
+         where ${PABELLON_DEL_EVENTO} = $1 and ${EVENTO_DEL_DIA} and e.estado <> 'cancelado'
            and p.es_local and p.estado in ('confirmado', 'finalizado', 'solicitud_aplazamiento')
       )
       select distinct u.id, pe.nombre
@@ -318,7 +320,7 @@ export async function cierresDePabellon(client: PoolClient, pabellonId: string):
   )
   const { rows: automaticas } = await client.query<{ fecha: string; sesion_id: string; equipo: string; hora: string; entrenador: string | null }>(
     `select ${FECHA_LOCAL_EVENTO}::text as fecha, s.id as sesion_id, eq.nombre as equipo,
-            to_char(e.fecha_hora at time zone 'Europe/Madrid', 'HH24:MI') as hora, pe.nombre as entrenador
+            to_char(e.fecha_hora at time zone zona_horaria_club(), 'HH24:MI') as hora, pe.nombre as entrenador
        from historial_cierres_automaticos h
        join sesiones s on s.id = h.sesion_id
        join eventos e on e.id = s.evento_id

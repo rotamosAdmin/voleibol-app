@@ -1,6 +1,7 @@
 import { conTransaccion } from '@/lib/db/conTransaccion'
 import { comprobarPermiso } from '@/lib/auth/permisos'
 import { fechaHoyEnZonaClub, sumarDias } from '@/lib/zonaHoraria'
+import { obtenerZonaClub } from '@/lib/club'
 import { lunesDeLaSemana } from '@/lib/calendario/obtenerSemanaEntrenamientos'
 import { obtenerMiSemanaEntrenador, type EventoMiSemanaEntrenador } from '@/lib/entrenador/obtenerMiSemanaEntrenador'
 
@@ -55,7 +56,7 @@ export async function obtenerResumenSemanal(
     return { resumen: null, error: null }
   }
 
-  const { fechaISO: hoy } = fechaHoyEnZonaClub()
+  const { fechaISO: hoy } = fechaHoyEnZonaClub(await obtenerZonaClub())
   const inicio = inicioSemana ?? lunesDeLaSemana(hoy)
   const fin = sumarDias(inicio, 6)
 

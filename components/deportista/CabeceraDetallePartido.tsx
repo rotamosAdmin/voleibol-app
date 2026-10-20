@@ -10,6 +10,8 @@ import { urlEscudo } from '@/lib/competiciones/urlEscudo'
 import { esEquipoDescanso, textoContraRival } from '@/lib/partidos/descanso'
 import EquipoDetallePartido from '@/components/partidos/EquipoDetallePartido'
 import GuardarEnCalendario from '@/components/partidos/GuardarEnCalendario'
+import { horaEnZona, partesFechaCaja } from '@/lib/formatoFecha'
+import { useZonaClub } from '@/components/ProveedorZonaClub'
 
 /** Datos que necesita la cabecera — subconjunto de `ProximoPartidoDeportista`, para que la página del entrenador (feature #587) la rellene sin datos de asistencia. */
 export type PartidoCabeceraDetalle = Pick<
@@ -67,8 +69,9 @@ type CabeceraDetallePartidoProps = {
  * escudos reales (issues #460/#505/#520) y la fila "Jornada" (issue #488).
  */
 export default function CabeceraDetallePartido({ partido, estadoBadge, sinComoLlegar, huecoCerrar, conCalendario, nombreClub }: CabeceraDetallePartidoProps) {
+  const zona = useZonaClub()
   const descansa = esEquipoDescanso(partido.rival)
-  // Todo en Europe/Madrid (nunca la zona horaria del navegador) — mismo
+  // Todo en la zona del club (nunca la zona horaria del navegador) — mismo
   // criterio que lib/resumen/obtenerProximosPartidos.ts: `fechaHora` es un
   // timestamptz real, a diferencia de la fecha-sin-hora que usa
   // DetalleProximoEntrenamientoModal (esa sí puede fijar mediodía local sin
@@ -79,10 +82,8 @@ export default function CabeceraDetallePartido({ partido, estadoBadge, sinComoLl
   const porConfirmar = !!partido.fechaPorConfirmar
   const hora = porConfirmar
     ? TEXTO_FECHA_POR_CONFIRMAR
-    : fecha.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Madrid' })
-  const diaSemana = fecha.toLocaleDateString('es-ES', { weekday: 'short', timeZone: 'Europe/Madrid' }).slice(0, 3).toUpperCase()
-  const dia = fecha.toLocaleDateString('es-ES', { day: '2-digit', timeZone: 'Europe/Madrid' })
-  const mes = fecha.toLocaleDateString('es-ES', { month: 'short', timeZone: 'Europe/Madrid' }).slice(0, 3).toUpperCase()
+    : horaEnZona(fecha, zona)
+  const { diaSemana, dia, mes } = partesFechaCaja(fecha, zona)
 
   const lugar = textoLugarPartido(partido)
   const enlaceMaps = sinComoLlegar ? null : enlaceMapsPartido(partido)

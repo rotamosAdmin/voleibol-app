@@ -4,6 +4,7 @@ import { fechaHoyEnZonaClub, construirFechaHora, sumarDias, primerDiaDelMes } fr
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 import PageHeader from '@/components/ui/PageHeader'
 import ReasignacionesExplorer, { type Entrenador, type FilaHistorial } from './ReasignacionesExplorer'
+import { obtenerZonaClub } from '@/lib/club'
 
 export default async function PaginaReasignaciones({
   searchParams,
@@ -12,7 +13,8 @@ export default async function PaginaReasignaciones({
 }) {
   await exigirPermiso('gestionarDeportivo')
   const sp = await searchParams
-  const { fechaISO: hoy } = fechaHoyEnZonaClub()
+  const zona = await obtenerZonaClub()
+  const { fechaISO: hoy } = fechaHoyEnZonaClub(zona)
   const desde = sp.desde || primerDiaDelMes(hoy)
   const hasta = sp.hasta || hoy
   const entrenadorFiltro = sp.entrenador || ''
@@ -51,7 +53,7 @@ export default async function PaginaReasignaciones({
            where hr.fecha_hora >= $1 and hr.fecha_hora < $2
              and ($3::uuid is null or hr.entrenador_anterior_id = $3 or hr.entrenador_nuevo_id = $3)
            order by hr.fecha_hora desc`,
-          [construirFechaHora(desde, '00:00'), construirFechaHora(sumarDias(hasta, 1), '00:00'), entrenadorFiltro || null]
+          [construirFechaHora(zona, desde, '00:00'), construirFechaHora(zona, sumarDias(hasta, 1), '00:00'), entrenadorFiltro || null]
         )
 
         return { entrenadores: entrenadoresRows, historial: historialRows, error: null as string | null }

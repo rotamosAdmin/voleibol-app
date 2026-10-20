@@ -2,13 +2,16 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import PaginaEntrenamientoPuntual from '@/app/entrenador/puntual/page'
-import { construirFechaHora } from '@/lib/zonaHoraria'
+import { construirFechaHora, ZONA_HORARIA_POR_DEFECTO } from '@/lib/zonaHoraria'
 import {
   cargarDatosEntrenamientoPuntual,
   comprobarConflictoHorarioPuntual,
   crearEntrenamientoPuntual,
 } from '@/app/entrenador/puntual/actions'
 import { inputJuntoAEtiqueta } from './helpers/porEtiqueta'
+
+// Zona del club de prueba (la que tiene `clubes.zona_horaria` por defecto).
+const zona = ZONA_HORARIA_POR_DEFECTO
 
 // Migrado a Server Action en la techdebt #118: el componente llama a las
 // acciones de app/entrenador/puntual/actions.ts en vez de al SDK de
@@ -200,7 +203,7 @@ describe('PaginaEntrenamientoPuntual', () => {
     expect(crearEntrenamientoPuntual).toHaveBeenCalledWith({
       equipoId: EQUIPO_PROPIO.id,
       canchaId: PABELLON_UNA_CANCHA.canchas[0].id,
-      fechaHora: construirFechaHora('2099-06-15', '10:00'),
+      fechaHora: construirFechaHora(zona, '2099-06-15', '10:00'),
       duracionMinutos: 90,
       tipoBalon: 'v4000',
     })

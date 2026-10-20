@@ -3,7 +3,10 @@ import { describe, it, expect, afterAll, beforeAll } from 'vitest'
 import { obtenerProximoEntrenamientoDeportista } from '@/lib/deportista/obtenerProximoEntrenamientoDeportista'
 import { admin, crearPerfilDePrueba, personaIdDe, idDeUsuarioDePrueba } from '../setup/seedUsuarios'
 import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
-import { fechaHoyEnZonaClub, construirFechaHora, sumarDias, horaAhoraEnZonaClub } from '@/lib/zonaHoraria'
+import { fechaHoyEnZonaClub, construirFechaHora, sumarDias, horaAhoraEnZonaClub, ZONA_HORARIA_POR_DEFECTO } from '@/lib/zonaHoraria'
+
+// Zona del club de prueba (la que tiene `clubes.zona_horaria` por defecto).
+const zona = ZONA_HORARIA_POR_DEFECTO
 
 // Feature #583 (RLS real): las lecturas corren en nombre de un usuario del club.
 let usuarioPruebaId: string
@@ -52,10 +55,10 @@ function diaSemanaDe(fechaISO: string): number {
  * la #700 más abajo.)
  */
 function fechaYHoraFuturaDeHoySegura(): { fechaISO: string; horaHHMM: string } {
-  const { fechaISO: hoy } = fechaHoyEnZonaClub()
+  const { fechaISO: hoy } = fechaHoyEnZonaClub(zona)
   const candidata = new Date(Date.now() + 60 * 60 * 1000)
-  const { fechaISO: fechaCandidata } = fechaHoyEnZonaClub(candidata)
-  const horaCandidata = horaAhoraEnZonaClub(candidata)
+  const { fechaISO: fechaCandidata } = fechaHoyEnZonaClub(zona, candidata)
+  const horaCandidata = horaAhoraEnZonaClub(zona, candidata)
 
   return { fechaISO: hoy, horaHHMM: fechaCandidata === hoy ? horaCandidata : '23:59' }
 }
@@ -81,7 +84,7 @@ describe('obtenerProximoEntrenamientoDeportista', () => {
   it('encuentra el próximo horario recurrente (mañana)', async () => {
     const canchaId = await crearCanchaDePrueba()
     const equipoId = await crearEquipoDePrueba()
-    const { fechaISO: hoy } = fechaHoyEnZonaClub()
+    const { fechaISO: hoy } = fechaHoyEnZonaClub(zona)
     const manana = sumarDias(hoy, 1)
     await admin.from('horarios_planificados').insert({
       equipo_id: equipoId,
@@ -124,7 +127,7 @@ describe('obtenerProximoEntrenamientoDeportista', () => {
         horario_planificado_id: horario!.id,
         equipo_id: equipoId,
         cancha_id: canchaId,
-        fecha_hora: construirFechaHora(fecha, horaFutura),
+        fecha_hora: construirFechaHora(zona, fecha, horaFutura),
         duracion_minutos: 90,
       })
       .select('id')
@@ -140,7 +143,7 @@ describe('obtenerProximoEntrenamientoDeportista', () => {
   it('issue #700: una sesión materializada de madrugada (00:30) se empareja con su ocurrencia', async () => {
     const canchaId = await crearCanchaDePrueba()
     const equipoId = await crearEquipoDePrueba()
-    const manana = sumarDias(fechaHoyEnZonaClub().fechaISO, 1)
+    const manana = sumarDias(fechaHoyEnZonaClub(zona).fechaISO, 1)
     const { data: horario } = await admin
       .from('horarios_planificados')
       .insert({
@@ -162,7 +165,7 @@ describe('obtenerProximoEntrenamientoDeportista', () => {
         horario_planificado_id: horario!.id,
         equipo_id: equipoId,
         cancha_id: canchaId,
-        fecha_hora: construirFechaHora(manana, '00:30'),
+        fecha_hora: construirFechaHora(zona, manana, '00:30'),
         duracion_minutos: 90,
       })
       .select('id')
@@ -198,7 +201,7 @@ describe('obtenerProximoEntrenamientoDeportista', () => {
         horario_planificado_id: horario!.id,
         equipo_id: equipoId,
         cancha_id: canchaId,
-        fecha_hora: construirFechaHora(fecha, horaFutura),
+        fecha_hora: construirFechaHora(zona, fecha, horaFutura),
         duracion_minutos: 90,
       })
       .select('id')
@@ -216,7 +219,7 @@ describe('obtenerProximoEntrenamientoDeportista', () => {
   it('salta una ocurrencia cancelada y encuentra la siguiente semana', async () => {
     const canchaId = await crearCanchaDePrueba()
     const equipoId = await crearEquipoDePrueba()
-    const { fechaISO: hoy } = fechaHoyEnZonaClub()
+    const { fechaISO: hoy } = fechaHoyEnZonaClub(zona)
     const manana = sumarDias(hoy, 1)
     const semanaSiguiente = sumarDias(manana, 7)
     const { data: horario } = await admin
@@ -245,7 +248,7 @@ describe('obtenerProximoEntrenamientoDeportista', () => {
   it('un entrenamiento puntual más cercano que el recurrente gana', async () => {
     const canchaId = await crearCanchaDePrueba()
     const equipoId = await crearEquipoDePrueba()
-    const { fechaISO: hoy } = fechaHoyEnZonaClub()
+    const { fechaISO: hoy } = fechaHoyEnZonaClub(zona)
     // Día del recurrente deliberadamente distinto del de hoy/pasado mañana
     // (+4 no es múltiplo de 7 ni coincide con +2): si compartiera día de la
     // semana con "hoy" o con el puntual, la proyección semanal del horario
@@ -266,7 +269,7 @@ describe('obtenerProximoEntrenamientoDeportista', () => {
         tipo: 'entrenamiento',
         equipo_id: equipoId,
         cancha_id: canchaId,
-        fecha_hora: construirFechaHora(pasadoManana, '09:00'),
+        fecha_hora: construirFechaHora(zona, pasadoManana, '09:00'),
         duracion_minutos: 60,
       })
       .select('id')
@@ -281,7 +284,7 @@ describe('obtenerProximoEntrenamientoDeportista', () => {
   it('un entrenamiento puntual cancelado no se devuelve', async () => {
     const canchaId = await crearCanchaDePrueba()
     const equipoId = await crearEquipoDePrueba()
-    const { fechaISO: hoy } = fechaHoyEnZonaClub()
+    const { fechaISO: hoy } = fechaHoyEnZonaClub(zona)
     const pasadoManana = sumarDias(hoy, 2)
     const { data: eventoPuntual } = await admin
       .from('eventos')
@@ -289,7 +292,7 @@ describe('obtenerProximoEntrenamientoDeportista', () => {
         tipo: 'entrenamiento',
         equipo_id: equipoId,
         cancha_id: canchaId,
-        fecha_hora: construirFechaHora(pasadoManana, '09:00'),
+        fecha_hora: construirFechaHora(zona, pasadoManana, '09:00'),
         duracion_minutos: 60,
       })
       .select('id')
@@ -303,7 +306,7 @@ describe('obtenerProximoEntrenamientoDeportista', () => {
     const canchaId = await crearCanchaDePrueba()
     const equipoPropio = await crearEquipoDePrueba()
     const equipoAjeno = await crearEquipoDePrueba()
-    const { fechaISO: hoy } = fechaHoyEnZonaClub()
+    const { fechaISO: hoy } = fechaHoyEnZonaClub(zona)
     const manana = sumarDias(hoy, 1)
     await admin.from('horarios_planificados').insert({
       equipo_id: equipoAjeno,

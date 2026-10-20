@@ -4,6 +4,7 @@ import { obtenerClubActual, obtenerPaletaClub } from '@/lib/club'
 import { cssPaleta } from '@/lib/paletaClub'
 import { versionIconoClub } from '@/lib/imagenesClub'
 import { NOMBRE_PRODUCTO } from '@/lib/producto'
+import ProveedorZonaClub from '@/components/ProveedorZonaClub'
 import './globals.css'
 
 const oswald = Oswald({
@@ -44,7 +45,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   // Feature #673: la paleta de Ajustes › Apariencia redefine los tokens de
   // @theme para toda la app (login incluido), ya en el HTML del servidor —
   // sin parpadeo con los colores por defecto al cargar.
-  const { paleta, personalizada } = await obtenerPaletaClub()
+  const [{ paleta, personalizada }, club] = await Promise.all([obtenerPaletaClub(), obtenerClubActual()])
   return (
     <html lang="es" className={`${oswald.variable} ${inter.variable}`}>
       {personalizada && (
@@ -52,7 +53,9 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           <style id="paleta-club" dangerouslySetInnerHTML={{ __html: cssPaleta(paleta) }} />
         </head>
       )}
-      <body className="antialiased">{children}</body>
+      <body className="antialiased">
+        <ProveedorZonaClub zona={club.zonaHoraria}>{children}</ProveedorZonaClub>
+      </body>
     </html>
   )
 }

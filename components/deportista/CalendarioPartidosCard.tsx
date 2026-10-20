@@ -13,6 +13,8 @@ import { textoLugarPartido } from '@/lib/partidos/lugarPartido'
 import { TEXTO_FECHA_POR_CONFIRMAR } from '@/lib/partidos/fechaPorConfirmar'
 import { textoEnfrentamiento } from '@/lib/partidos/posicionEquipo'
 import EnlaceActa from '@/components/partidos/EnlaceActa'
+import { horaEnZona, partesFechaCaja } from '@/lib/formatoFecha'
+import { useZonaClub } from '@/components/ProveedorZonaClub'
 
 const ESTADOS_NO_PROXIMOS = ['cancelado', 'finalizado']
 
@@ -222,13 +224,12 @@ function esPartidoFuturo(partido: PartidoCalendarioDeportista): boolean {
 }
 
 function FilaPartido({ partido, onAbrir }: { partido: PartidoCalendarioDeportista; onAbrir: () => void }) {
+  const zona = useZonaClub()
   const fecha = new Date(partido.fechaHora)
-  const diaSemana = fecha.toLocaleDateString('es-ES', { weekday: 'short', timeZone: 'Europe/Madrid' }).slice(0, 3).toUpperCase()
-  const diaNumero = fecha.toLocaleDateString('es-ES', { day: '2-digit', timeZone: 'Europe/Madrid' })
-  const mes = fecha.toLocaleDateString('es-ES', { month: 'short', timeZone: 'Europe/Madrid' }).slice(0, 3).toUpperCase()
+  const { diaSemana, dia: diaNumero, mes } = partesFechaCaja(fecha, zona)
   const hora = partido.fechaPorConfirmar
     ? TEXTO_FECHA_POR_CONFIRMAR
-    : fecha.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Madrid' })
+    : horaEnZona(fecha, zona)
   const instalacion = textoLugarPartido(partido)
   const haySets = partido.setsFavor !== null && partido.setsContra !== null
   const gano = haySets && partido.setsFavor! > partido.setsContra!

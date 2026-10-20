@@ -212,13 +212,15 @@ export async function obtenerHorariosYEstadoReal(
     finSemana: string
     usuarioId?: string
     filtrarVisibilidadEntrenador?: boolean
+    /** Zona del club: los límites de la semana para las sesiones materializadas. */
+    zona: string
   }
 ): Promise<{
   horarios: HorarioSemana[]
   ocurrenciasCanceladas: OcurrenciaCancelada[]
   sesionesMaterializadas: SesionMaterializada[]
 }> {
-  const { equipoIds, inicioSemana, finSemana, usuarioId, filtrarVisibilidadEntrenador } = opciones
+  const { equipoIds, inicioSemana, finSemana, usuarioId, filtrarVisibilidadEntrenador, zona } = opciones
 
   const { rows: horariosRows } = await client.query<FilaHorarioPlanificado>(
     `select
@@ -269,8 +271,8 @@ export async function obtenerHorariosYEstadoReal(
        )`
     : ''
   const paramsSesiones = filtrarVisibilidadEntrenador
-    ? [horarioIds, construirFechaHora(inicioSemana, '00:00'), construirFechaHora(sumarDias(finSemana, 1), '00:00'), usuarioId]
-    : [horarioIds, construirFechaHora(inicioSemana, '00:00'), construirFechaHora(sumarDias(finSemana, 1), '00:00')]
+    ? [horarioIds, construirFechaHora(zona, inicioSemana, '00:00'), construirFechaHora(zona, sumarDias(finSemana, 1), '00:00'), usuarioId]
+    : [horarioIds, construirFechaHora(zona, inicioSemana, '00:00'), construirFechaHora(zona, sumarDias(finSemana, 1), '00:00')]
   const { rows: sesionesMaterializadas } = horarioIds.length > 0
     ? await client.query<SesionMaterializada>(
         `select s.id, s.evento_id, s.estado, e.motivo_cancelacion, e.horario_planificado_id, e.fecha_hora, s.entrenador_real_id, e.duracion_minutos
@@ -323,15 +325,16 @@ export async function mapaNombresEntrenadores(
  * Sesiones materializadas indexadas por ocurrencia (`${horarioId}_${fecha}`),
  * la clave que consulta `entradasRecurrentesDelDia()`. `fecha_hora` llega
  * como texto en UTC (lib/db/pool.ts no parsea TIMESTAMPTZ): el día se toma
- * en Europe/Madrid, no con slice(0, 10), o una sesión de 00:00-02:00 no se
+ * en la zona del club, no con slice(0, 10), o una sesión de 00:00-02:00 no se
  * emparejaría con su ocurrencia (issue #700, mismo hallazgo que la #454).
  */
 export function mapaSesionesPorOcurrencia(
-  sesionesMaterializadas: SesionMaterializada[]
+  sesionesMaterializadas: SesionMaterializada[],
+  zona: string
 ): Map<string, SesionMaterializada> {
   return new Map(
     sesionesMaterializadas.map((s) => [
-      `${s.horario_planificado_id}_${fechaHoyEnZonaClub(new Date(s.fecha_hora)).fechaISO}`,
+      `${s.horario_planificado_id}_${fechaHoyEnZonaClub(zona, new Date(s.fecha_hora)).fechaISO}`,
       s,
     ] as const)
   )
@@ -355,6 +358,8 @@ type ContextoEntradasRecurrentes = {
   huecoLibrePorSesion?: Map<string, boolean>
   huecoLibrePorOcurrencia?: Map<string, boolean>
   paraAcciones?: boolean
+  /** Zona del club; solo la usa `paraAcciones` (`fechaHoraISO`). */
+  zona?: string
 }
 
 /** Entrada de solo lectura (admin, deportista/familia). */
@@ -392,7 +397,7 @@ export type EntradaRecurrenteConAcciones = EntradaRecurrente & {
 export function entradasRecurrentesDelDia(
   fecha: string,
   horarios: HorarioSemana[],
-  contexto: ContextoEntradasRecurrentes & { paraAcciones: true }
+  contexto: ContextoEntradasRecurrentes & { paraAcciones: true; zona: string }
 ): EntradaRecurrenteConAcciones[]
 export function entradasRecurrentesDelDia(
   fecha: string,
@@ -404,7 +409,7 @@ export function entradasRecurrentesDelDia(
   horarios: HorarioSemana[],
   contexto: ContextoEntradasRecurrentes
 ): (EntradaRecurrente | EntradaRecurrenteConAcciones)[] {
-  const { sesionesPorOcurrencia, motivoOcurrenciaPorClave, nombrePorEntrenadorId, huecoLibrePorSesion, huecoLibrePorOcurrencia, paraAcciones } = contexto
+  const { sesionesPorOcurrencia, motivoOcurrenciaPorClave, nombrePorEntrenadorId, huecoLibrePorSesion, huecoLibrePorOcurrencia, paraAcciones, zona } = contexto
   const diaSemanaNum = new Date(`${fecha}T12:00:00`).getDay()
 
   return horarios
@@ -510,7 +515,7 @@ export function entradasRecurrentesDelDia(
         horarioId: h.id,
         fecha,
         duracionMinutosEmail,
-        fechaHoraISO: construirFechaHora(fecha, inicio),
+        fechaHoraISO: construirFechaHora(zona!, fecha, inicio),
         objetivoPareja,
       }
     })

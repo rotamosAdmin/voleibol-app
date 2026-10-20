@@ -116,8 +116,12 @@ columnas (`md`) separadas por bordes de 1 px, apilados en móvil. Cada
 parámetro: icono de 24 px `text-club` (Zona horaria `Clock`, Idioma
 `Globe`, Duración `CalendarDays`), título en Inter seminegrita (es la
 `label` del campo), descripción en `text-text-secondary` y el campo
-debajo; ayuda o error bajo el campo. Zona horaria e idioma: `select`
-deshabilitado (`bg-marfil`) con una única opción. Duración: número +
+debajo; ayuda o error bajo el campo. Zona horaria: `select` con todas las
+zonas y su desfase («Europe/Madrid (GMT+02:00)», como el mockup); guardar
+un cambio de zona abre antes un `Modal` «Cambiar la zona horaria» (zona
+anterior y nueva, cuántos eventos ya creados conservan su momento real;
+`SecondaryButton` Cancelar + `PrimaryButton` «Cambiar zona horaria»).
+Idioma: `select` deshabilitado (`bg-marfil`) con una única opción. Duración: número +
 unidad "minutos" dentro del mismo borde, separada por un borde
 vertical. Sin "Antelación máxima de cancelación" ni "Organizaciones de
 competición" (fuera de alcance de la #674): la duración queda sola en la

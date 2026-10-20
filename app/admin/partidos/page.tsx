@@ -5,7 +5,7 @@ import VolleyballIcon from '@/components/ui/VolleyballIcon'
 import { exigirPermiso } from '@/lib/auth/permisos'
 import { fechaHoyEnZonaClub } from '@/lib/zonaHoraria'
 import { cookies } from 'next/headers'
-import { obtenerClubActual } from '@/lib/club'
+import { obtenerClubActual, obtenerZonaClub } from '@/lib/club'
 import {
   COOKIE_INTERVALO_PARTIDOS,
   claveIntervalo,
@@ -58,7 +58,8 @@ export default async function PaginaPartidos({ searchParams }: { searchParams: P
   const { usuarioId } = await exigirPermiso('gestionarDeportivo')
   const sp = await searchParams
 
-  const { fechaISO: hoy } = fechaHoyEnZonaClub()
+  const zona = await obtenerZonaClub()
+  const { fechaISO: hoy } = fechaHoyEnZonaClub(zona)
   // Feature #807: sin `?intervalo=`, el último periodo elegido en este navegador.
   const preferido = intervaloPreferido((await cookies()).get(COOKIE_INTERVALO_PARTIDOS)?.value)
   const intervalo = resolverIntervaloPartidos(sp.intervalo ?? preferido, sp.inicio, hoy)

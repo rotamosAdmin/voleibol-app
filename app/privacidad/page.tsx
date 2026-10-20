@@ -6,10 +6,7 @@ import EmptyState from '@/components/ui/EmptyState'
 import { obtenerClubActual } from '@/lib/club'
 import { obtenerTextoLegalVigente } from '@/lib/textosLegales'
 import ContenidoTextoLegal from './ContenidoTextoLegal'
-
-function formatearFechaVersion(fecha: string): string {
-  return new Date(fecha).toLocaleDateString('es-ES', { timeZone: 'Europe/Madrid', day: 'numeric', month: 'long', year: 'numeric' })
-}
+import { fechaVersion } from '@/lib/formatoFecha'
 
 /**
  * Política de privacidad del club (feature #577, épica #572) — versión
@@ -35,7 +32,7 @@ export default async function PaginaPrivacidad() {
         <PageHeader
           titulo="Política de privacidad"
           subtitulo={
-            texto ? `Última actualización: ${formatearFechaVersion(texto.vigenteDesde)} · Versión ${texto.version}` : undefined
+            texto ? `Última actualización: ${fechaVersion(texto.vigenteDesde, club.zonaHoraria)} · Versión ${texto.version}` : undefined
           }
         />
 

@@ -21,6 +21,8 @@ import {
   interpretarFilaDeportista,
   type ColumnaImportarDeportistas,
 } from '@/lib/deportista/importarDeportistas'
+import { obtenerZonaClub } from '@/lib/club'
+import { fechaHoyEnZonaClub } from '@/lib/zonaHoraria'
 
 type EquipoFila = { id: string; nombre: string; temporada_cerrada: boolean; temporada_nombre: string }
 type ResultadoFila = { fila: number; estado: 'ok' | 'aviso' | 'error'; mensaje: string; contrasena?: string }
@@ -39,6 +41,7 @@ export async function POST(peticion: Request) {
   if (!usuarioId) {
     return NextResponse.json({ error: 'No autenticado' }, { status: 401 })
   }
+  const hoy = fechaHoyEnZonaClub(await obtenerZonaClub()).fechaISO
 
   const datosIniciales = await conTransaccion(async (client) => {
     const autorizado =
@@ -99,7 +102,7 @@ export async function POST(peticion: Request) {
     }
     const fila = lectura.fila
 
-    const validacion = validarAltaDeportista(fila)
+    const validacion = validarAltaDeportista(fila, hoy)
     if (validacion.error !== null) {
       error(validacion.error)
       continue

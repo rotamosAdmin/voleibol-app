@@ -1,5 +1,6 @@
 import type { PoolClient } from 'pg'
 import { fechaHoyEnZonaClub, sumarDias } from '@/lib/zonaHoraria'
+import { zonaClubDe } from '@/lib/club'
 import { lunesDeLaSemana } from '@/lib/calendario/obtenerSemanaEntrenamientos'
 import { alertaActiva } from '@/lib/operaciones/configuracionAlertas'
 
@@ -44,9 +45,10 @@ const AREA_RESPONSABLE = 'Dirección Técnica'
  */
 export async function detectarAlertasEntrenamientoInsuficiente(
   client: PoolClient,
-  hoy: string = fechaHoyEnZonaClub().fechaISO
+  hoyDado?: string
 ): Promise<void> {
   if (!(await alertaActiva(client, 'entrenamiento_insuficiente'))) return
+  const hoy = hoyDado ?? fechaHoyEnZonaClub(await zonaClubDe(client)).fechaISO
 
   const lunes = lunesDeLaSemana(hoy)
   const ayer = sumarDias(hoy, -1)

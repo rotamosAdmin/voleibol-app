@@ -4,7 +4,8 @@ import { Check, Clock } from 'lucide-react'
 import PrimaryButton from '@/components/ui/PrimaryButton'
 import SecondaryButton from '@/components/ui/SecondaryButton'
 import EscudoPartidoLiga from './EscudoPartidoLiga'
-import { textoHoraLiga } from './textoPartidoLiga'
+import { horaEnZona } from '@/lib/formatoFecha'
+import { useZonaClub } from '@/components/ProveedorZonaClub'
 
 type Equipo = { nombre: string; escudoUrl: string | null; sets: number }
 
@@ -34,12 +35,13 @@ export default function ResumenFinalizarPartidoLiga({
   onConfirmar: () => void
   onCancelar: () => void
 }) {
+  const zona = useZonaClub()
   const hora = (etiqueta: string, instante: string | null) => (
     <div className="flex items-center gap-3 py-2">
       <Clock size={20} strokeWidth={1.75} className="shrink-0 text-club" aria-hidden="true" />
       <div>
         <p className="font-body text-xs text-text-secondary">{etiqueta}</p>
-        <p className="font-display text-lg font-bold text-ink">{instante ? textoHoraLiga(instante) : '-'}</p>
+        <p className="font-display text-lg font-bold text-ink">{instante ? horaEnZona(instante, zona) : '-'}</p>
       </div>
     </div>
   )

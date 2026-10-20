@@ -1,9 +1,12 @@
 import { randomUUID } from 'node:crypto'
 import { describe, it, expect, afterAll } from 'vitest'
 import { obtenerAsistenciaEventoEntrenador } from '@/lib/entrenador/obtenerAsistenciaEventoEntrenador'
-import { fechaHoyEnZonaClub, construirFechaHora, horaAhoraEnZonaClub } from '@/lib/zonaHoraria'
+import { fechaHoyEnZonaClub, construirFechaHora, horaAhoraEnZonaClub, ZONA_HORARIA_POR_DEFECTO } from '@/lib/zonaHoraria'
 import { admin, crearPerfilDePrueba } from '../setup/seedUsuarios'
 import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
+
+// Zona del club de prueba (la que tiene `clubes.zona_horaria` por defecto).
+const zona = ZONA_HORARIA_POR_DEFECTO
 
 const limpieza = registroDeLimpieza()
 afterAll(() => limpieza.limpiar())
@@ -27,10 +30,10 @@ async function crearEquipoDePrueba(opciones: { entrenadorPrincipalId?: string; e
 }
 
 async function crearEventoDeHoyDePrueba(equipoId: string): Promise<string> {
-  const { fechaISO } = fechaHoyEnZonaClub()
+  const { fechaISO } = fechaHoyEnZonaClub(zona)
   const { data, error } = await admin
     .from('eventos')
-    .insert({ tipo: 'entrenamiento', equipo_id: equipoId, fecha_hora: construirFechaHora(fechaISO, horaAhoraEnZonaClub()), estado: 'pendiente' })
+    .insert({ tipo: 'entrenamiento', equipo_id: equipoId, fecha_hora: construirFechaHora(zona, fechaISO, horaAhoraEnZonaClub(zona)), estado: 'pendiente' })
     .select('id')
     .single()
   if (error || !data) throw new Error(`No se pudo crear el evento de prueba: ${error?.message}`)

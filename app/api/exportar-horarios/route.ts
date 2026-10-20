@@ -4,6 +4,7 @@ import { comprobarPermiso } from '@/lib/auth/permisos'
 import { fechaHoyEnZonaClub } from '@/lib/zonaHoraria'
 import { nombreDia } from '@/lib/diasSemana'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
+import { obtenerZonaClub } from '@/lib/club'
 
 function minutosAHora(totalMinutos: number): string {
   const minutosEnDia = ((totalMinutos % 1440) + 1440) % 1440
@@ -65,7 +66,8 @@ export async function GET() {
     return NextResponse.json({ error: 'Solo un administrador puede exportar' }, { status: 403 })
   }
 
-  const { fechaISO: hoy } = fechaHoyEnZonaClub()
+  const zona = await obtenerZonaClub()
+  const { fechaISO: hoy } = fechaHoyEnZonaClub(zona)
 
   const activos = resultado.horarios.filter(
     (h) => h.vigente_desde <= hoy && (!h.vigente_hasta || h.vigente_hasta >= hoy)

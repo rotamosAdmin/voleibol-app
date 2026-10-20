@@ -2,9 +2,12 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import FormularioPartido from '@/components/partidos/FormularioPartido'
-import { construirFechaHora } from '@/lib/zonaHoraria'
+import { construirFechaHora, ZONA_HORARIA_POR_DEFECTO } from '@/lib/zonaHoraria'
 import { DURACION_PARTIDO_MINUTOS_POR_DEFECTO } from '@/lib/duracionPartido'
 import { crearPartido, comprobarConflictoHorarioPartido } from '@/app/admin/temporadas/actions'
+
+// Zona del club de prueba (la que tiene `clubes.zona_horaria` por defecto).
+const zona = ZONA_HORARIA_POR_DEFECTO
 
 // Issue #348: comprobación de conflicto de cancha al dar de alta un partido
 // local — mismo patrón de test que PaginaEntrenamientoPuntual.test.tsx
@@ -90,7 +93,7 @@ describe('FormularioPartido (issue #348 — conflicto de horario)', () => {
     await waitFor(() => expect(onCreado).toHaveBeenCalled())
     expect(comprobarConflictoHorarioPartido).toHaveBeenCalledWith(
       ['cancha-1'],
-      construirFechaHora('2099-06-15', '18:00'),
+      construirFechaHora(zona, '2099-06-15', '18:00'),
       DURACION_PARTIDO_MINUTOS_POR_DEFECTO,
       EQUIPO.id
     )

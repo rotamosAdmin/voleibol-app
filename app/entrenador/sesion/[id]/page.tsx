@@ -3,6 +3,8 @@ import { conTransaccion } from '@/lib/db/conTransaccion'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 import PantallaSesion from './PantallaSesion'
 import { entrenamientoTerminado } from '@/lib/entrenamientoTerminado'
+import { fechaHoyEnZonaClub, construirFechaHora, sumarDias } from '@/lib/zonaHoraria'
+import { zonaClubDe } from '@/lib/club'
 
 // fecha_hora (timestamptz) llega como texto — lib/db/pool.ts.
 type FilaSesion = {
@@ -99,6 +101,8 @@ export default async function PaginaSesion({ params }: { params: Promise<{ id: s
       // trata como una sesión normal, sin fusión visible.
       let filaPareja: FilaSesionPareja | null = null
       if (fila.horario_fusionado_con_id) {
+        const zona = await zonaClubDe(client)
+        const dia = fechaHoyEnZonaClub(zona, new Date(fila.fecha_hora)).fechaISO
         const { rows: filasPareja } = await client.query<FilaSesionPareja>(
           `select s.id, s.balones_recibidos, s.balones_recibidos_confirmado, s.balones_perdidos,
                   s.estado, e.cancha_id, s.tipo_balon, ca.nombre as cancha_nombre
@@ -106,8 +110,8 @@ export default async function PaginaSesion({ params }: { params: Promise<{ id: s
              join eventos e on e.id = s.evento_id
              left join canchas ca on ca.id = e.cancha_id
             where e.horario_planificado_id = $1
-              and (e.fecha_hora at time zone 'Europe/Madrid')::date = ($2::timestamptz at time zone 'Europe/Madrid')::date`,
-          [fila.horario_fusionado_con_id, fila.fecha_hora]
+              and e.fecha_hora >= $2 and e.fecha_hora < $3`,
+          [fila.horario_fusionado_con_id, construirFechaHora(zona, dia, '00:00'), construirFechaHora(zona, sumarDias(dia, 1), '00:00')]
         )
         filaPareja = filasPareja[0] ?? null
       }

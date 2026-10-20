@@ -22,16 +22,17 @@ import {
   type EntrenadorOpcion,
   type PabellonOpcion,
 } from '@/lib/partidos/gestionPartidos'
+import { useZonaClub } from '@/components/ProveedorZonaClub'
 
 const SIN_ENTRENADOR = ''
 
 // `partido.fechaHora` llega como texto plano de `pg` (techdebt #173, p. ej.
 // "2030-11-15 17:30:00+00", en UTC) — no se puede recortar el texto
 // directamente para obtener la fecha/hora local del club: cerca de
-// medianoche el día en Europe/Madrid puede no coincidir con el de UTC.
-function fechaHoraLocal(iso: string) {
+// medianoche el día en la zona del club puede no coincidir con el de UTC.
+function fechaHoraLocal(iso: string, zona: string) {
   const fecha = new Date(iso)
-  return { fecha: fechaHoyEnZonaClub(fecha).fechaISO, hora: horaAhoraEnZonaClub(fecha) }
+  return { fecha: fechaHoyEnZonaClub(zona, fecha).fechaISO, hora: horaAhoraEnZonaClub(zona, fecha) }
 }
 
 type ModalPartidoProps = {
@@ -56,7 +57,8 @@ type ModalPartidoProps = {
  * empezados.
  */
 export default function ModalPartido({ partido, acciones, equipos, entrenadores, pabellones, onCerrar, onGuardado }: ModalPartidoProps) {
-  const inicial = fechaHoraLocal(partido.fechaHora)
+  const zona = useZonaClub()
+  const inicial = fechaHoraLocal(partido.fechaHora, zona)
 
   const [equipoId, setEquipoId] = useState(partido.equipoId)
   const [rival, setRival] = useState(partido.rival)
@@ -110,7 +112,7 @@ export default function ModalPartido({ partido, acciones, equipos, entrenadores,
     if (esLocal) {
       const resultadoConflicto = await acciones.comprobarConflicto(
         seleccionOcupacion.canchasAComprobar(),
-        construirFechaHora(fecha, hora),
+        construirFechaHora(zona, fecha, hora),
         DURACION_PARTIDO_MINUTOS_POR_DEFECTO,
         equipoId
       )
@@ -143,7 +145,7 @@ export default function ModalPartido({ partido, acciones, equipos, entrenadores,
     const datos: DatosPartido = {
       equipoId,
       rival: rival.trim(),
-      fechaHoraISO: construirFechaHora(fecha, hora),
+      fechaHoraISO: construirFechaHora(zona, fecha, hora),
       esLocal,
       ocupacion,
       lugar: esLocal ? null : lugar.trim(),
@@ -181,7 +183,7 @@ export default function ModalPartido({ partido, acciones, equipos, entrenadores,
       <div className="flex max-h-[75vh] flex-col gap-4 overflow-y-auto pr-1">
         <div className="flex flex-wrap items-center gap-2">
           <StatusBadge label={ETIQUETA_ESTADO_PARTIDO[partido.estado] ?? partido.estado} tono={TONO_ESTADO_PARTIDO[partido.estado] ?? 'neutral'} />
-          <span className="font-body text-sm text-text-secondary">{textoFechaPartido(partido)}</span>
+          <span className="font-body text-sm text-text-secondary">{textoFechaPartido(partido, zona)}</span>
         </div>
 
         <div className="flex flex-col gap-3 border-b border-line pb-4">

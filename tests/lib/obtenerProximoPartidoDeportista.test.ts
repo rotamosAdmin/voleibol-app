@@ -3,7 +3,10 @@ import { describe, it, expect, afterAll, beforeAll } from 'vitest'
 import { obtenerProximoPartidoDeportista } from '@/lib/deportista/obtenerProximoPartidoDeportista'
 import { admin, crearPerfilDePrueba, personaIdDe, idDeUsuarioDePrueba } from '../setup/seedUsuarios'
 import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
-import { fechaHoyEnZonaClub, construirFechaHora, sumarDias } from '@/lib/zonaHoraria'
+import { fechaHoyEnZonaClub, construirFechaHora, sumarDias, ZONA_HORARIA_POR_DEFECTO } from '@/lib/zonaHoraria'
+
+// Zona del club de prueba (la que tiene `clubes.zona_horaria` por defecto).
+const zona = ZONA_HORARIA_POR_DEFECTO
 
 // Feature #583 (RLS real): las lecturas corren en nombre de un usuario del club.
 let usuarioPruebaId: string
@@ -116,11 +119,11 @@ describe('obtenerProximoPartidoDeportista', () => {
   it('devuelve el próximo partido local no cancelado, con instalación propia', async () => {
     const canchaId = await crearCanchaDePrueba()
     const equipoId = await crearEquipoDePrueba()
-    const { fechaISO: hoy } = fechaHoyEnZonaClub()
+    const { fechaISO: hoy } = fechaHoyEnZonaClub(zona)
     await crearPartidoDePrueba({
       equipoId,
       canchaId,
-      fechaHoraISO: construirFechaHora(sumarDias(hoy, 1), '18:00'),
+      fechaHoraISO: construirFechaHora(zona, sumarDias(hoy, 1), '18:00'),
       rival: 'Leganés',
       esLocal: true,
     })
@@ -134,10 +137,10 @@ describe('obtenerProximoPartidoDeportista', () => {
 
   it('un partido de visitante no rellena pabellón/cancha propios', async () => {
     const equipoId = await crearEquipoDePrueba()
-    const { fechaISO: hoy } = fechaHoyEnZonaClub()
+    const { fechaISO: hoy } = fechaHoyEnZonaClub(zona)
     await crearPartidoDePrueba({
       equipoId,
-      fechaHoraISO: construirFechaHora(sumarDias(hoy, 1), '18:00'),
+      fechaHoraISO: construirFechaHora(zona, sumarDias(hoy, 1), '18:00'),
       rival: 'Torrejón',
       esLocal: false,
       lugar: 'Polideportivo de Torrejón',
@@ -150,10 +153,10 @@ describe('obtenerProximoPartidoDeportista', () => {
 
   it('issue #438: un partido de visitante devuelve su dirección si se conoce', async () => {
     const equipoId = await crearEquipoDePrueba()
-    const { fechaISO: hoy } = fechaHoyEnZonaClub()
+    const { fechaISO: hoy } = fechaHoyEnZonaClub(zona)
     await crearPartidoDePrueba({
       equipoId,
-      fechaHoraISO: construirFechaHora(sumarDias(hoy, 1), '18:00'),
+      fechaHoraISO: construirFechaHora(zona, sumarDias(hoy, 1), '18:00'),
       rival: 'Torrejón',
       esLocal: false,
       lugar: 'Polideportivo de Torrejón',
@@ -167,10 +170,10 @@ describe('obtenerProximoPartidoDeportista', () => {
 
   it('issue #438: un partido de visitante sin dirección conocida la devuelve null', async () => {
     const equipoId = await crearEquipoDePrueba()
-    const { fechaISO: hoy } = fechaHoyEnZonaClub()
+    const { fechaISO: hoy } = fechaHoyEnZonaClub(zona)
     await crearPartidoDePrueba({
       equipoId,
-      fechaHoraISO: construirFechaHora(sumarDias(hoy, 1), '18:00'),
+      fechaHoraISO: construirFechaHora(zona, sumarDias(hoy, 1), '18:00'),
       esLocal: false,
       lugar: 'Polideportivo sin dirección conocida',
     })
@@ -182,24 +185,24 @@ describe('obtenerProximoPartidoDeportista', () => {
 
   it('un partido pasado no se devuelve', async () => {
     const equipoId = await crearEquipoDePrueba()
-    const { fechaISO: hoy } = fechaHoyEnZonaClub()
-    await crearPartidoDePrueba({ equipoId, fechaHoraISO: construirFechaHora(sumarDias(hoy, -1), '10:00') })
+    const { fechaISO: hoy } = fechaHoyEnZonaClub(zona)
+    await crearPartidoDePrueba({ equipoId, fechaHoraISO: construirFechaHora(zona, sumarDias(hoy, -1), '10:00') })
 
     expect(await obtenerProximoPartidoDeportista([equipoId], usuarioPruebaId)).toBeNull()
   })
 
   it('un partido cancelado se salta a favor del siguiente no cancelado', async () => {
     const equipoId = await crearEquipoDePrueba()
-    const { fechaISO: hoy } = fechaHoyEnZonaClub()
+    const { fechaISO: hoy } = fechaHoyEnZonaClub(zona)
     await crearPartidoDePrueba({
       equipoId,
-      fechaHoraISO: construirFechaHora(sumarDias(hoy, 1), '10:00'),
+      fechaHoraISO: construirFechaHora(zona, sumarDias(hoy, 1), '10:00'),
       estado: 'cancelado',
       rival: 'Cancelado',
     })
     await crearPartidoDePrueba({
       equipoId,
-      fechaHoraISO: construirFechaHora(sumarDias(hoy, 2), '10:00'),
+      fechaHoraISO: construirFechaHora(zona, sumarDias(hoy, 2), '10:00'),
       rival: 'Siguiente',
     })
 
@@ -211,16 +214,16 @@ describe('obtenerProximoPartidoDeportista', () => {
   it('un partido de otro equipo no aparece', async () => {
     const equipoPropio = await crearEquipoDePrueba()
     const equipoAjeno = await crearEquipoDePrueba()
-    const { fechaISO: hoy } = fechaHoyEnZonaClub()
-    await crearPartidoDePrueba({ equipoId: equipoAjeno, fechaHoraISO: construirFechaHora(sumarDias(hoy, 1), '10:00'), rival: 'Ajeno' })
+    const { fechaISO: hoy } = fechaHoyEnZonaClub(zona)
+    await crearPartidoDePrueba({ equipoId: equipoAjeno, fechaHoraISO: construirFechaHora(zona, sumarDias(hoy, 1), '10:00'), rival: 'Ajeno' })
 
     expect(await obtenerProximoPartidoDeportista([equipoPropio], usuarioPruebaId)).toBeNull()
   })
 
   it('incluye el eventoId, siempre presente (a diferencia del próximo entrenamiento)', async () => {
     const equipoId = await crearEquipoDePrueba()
-    const { fechaISO: hoy } = fechaHoyEnZonaClub()
-    await crearPartidoDePrueba({ equipoId, fechaHoraISO: construirFechaHora(sumarDias(hoy, 1), '10:00') })
+    const { fechaISO: hoy } = fechaHoyEnZonaClub(zona)
+    await crearPartidoDePrueba({ equipoId, fechaHoraISO: construirFechaHora(zona, sumarDias(hoy, 1), '10:00') })
 
     const proximo = await obtenerProximoPartidoDeportista([equipoId], usuarioPruebaId)
 
@@ -231,8 +234,8 @@ describe('obtenerProximoPartidoDeportista', () => {
   it('issue #437: si el deportista ya respondió, devuelve esa respuesta', async () => {
     const equipoId = await crearEquipoDePrueba()
     const usuarioId = await crearDeportistaDePrueba(equipoId)
-    const { fechaISO: hoy } = fechaHoyEnZonaClub()
-    const eventoId = await crearPartidoDePrueba({ equipoId, fechaHoraISO: construirFechaHora(sumarDias(hoy, 1), '10:00') })
+    const { fechaISO: hoy } = fechaHoyEnZonaClub(zona)
+    const eventoId = await crearPartidoDePrueba({ equipoId, fechaHoraISO: construirFechaHora(zona, sumarDias(hoy, 1), '10:00') })
     await admin
       .from('asistencias_evento')
       .insert({ evento_id: eventoId, deportista_id: await personaIdDe(usuarioId), estado: 'rechazado', motivo: 'Lesión', respondido_en: new Date().toISOString() })
@@ -247,8 +250,8 @@ describe('obtenerProximoPartidoDeportista', () => {
     const tutorId = await crearPerfilDePrueba(`tutor-580-${randomUUID()}@test.local`, { rol: 'tutor' })
     limpieza.usuario(tutorId)
     const hijoUsuarioId = await crearDeportistaDePrueba(equipoId)
-    const { fechaISO: hoy } = fechaHoyEnZonaClub()
-    const eventoId = await crearPartidoDePrueba({ equipoId, fechaHoraISO: construirFechaHora(sumarDias(hoy, 1), '10:00') })
+    const { fechaISO: hoy } = fechaHoyEnZonaClub(zona)
+    const eventoId = await crearPartidoDePrueba({ equipoId, fechaHoraISO: construirFechaHora(zona, sumarDias(hoy, 1), '10:00') })
     await admin.from('asistencias_evento').insert({
       evento_id: eventoId,
       deportista_id: await personaIdDe(hijoUsuarioId),
@@ -266,8 +269,8 @@ describe('obtenerProximoPartidoDeportista', () => {
 
   it('incluye el tipo de liga y la categoría del equipo (issue #436)', async () => {
     const equipoId = await crearEquipoDePrueba({ tipoLiga: 'federado', categoria: 'cadete' })
-    const { fechaISO: hoy } = fechaHoyEnZonaClub()
-    await crearPartidoDePrueba({ equipoId, fechaHoraISO: construirFechaHora(sumarDias(hoy, 1), '10:00') })
+    const { fechaISO: hoy } = fechaHoyEnZonaClub(zona)
+    await crearPartidoDePrueba({ equipoId, fechaHoraISO: construirFechaHora(zona, sumarDias(hoy, 1), '10:00') })
 
     const proximo = await obtenerProximoPartidoDeportista([equipoId], usuarioPruebaId)
 
@@ -276,8 +279,8 @@ describe('obtenerProximoPartidoDeportista', () => {
 
   it('sin competición enlazada, competicionGrupo es null', async () => {
     const equipoId = await crearEquipoDePrueba()
-    const { fechaISO: hoy } = fechaHoyEnZonaClub()
-    await crearPartidoDePrueba({ equipoId, fechaHoraISO: construirFechaHora(sumarDias(hoy, 1), '10:00') })
+    const { fechaISO: hoy } = fechaHoyEnZonaClub(zona)
+    await crearPartidoDePrueba({ equipoId, fechaHoraISO: construirFechaHora(zona, sumarDias(hoy, 1), '10:00') })
 
     const proximo = await obtenerProximoPartidoDeportista([equipoId], usuarioPruebaId)
 
@@ -287,8 +290,8 @@ describe('obtenerProximoPartidoDeportista', () => {
   it('con competición sincronizada enlazada, devuelve su grupo', async () => {
     const equipoId = await crearEquipoDePrueba()
     const competicionId = await crearCompeticionDePrueba(equipoId, 'Grupo A')
-    const { fechaISO: hoy } = fechaHoyEnZonaClub()
-    await crearPartidoDePrueba({ equipoId, competicionId, fechaHoraISO: construirFechaHora(sumarDias(hoy, 1), '10:00') })
+    const { fechaISO: hoy } = fechaHoyEnZonaClub(zona)
+    await crearPartidoDePrueba({ equipoId, competicionId, fechaHoraISO: construirFechaHora(zona, sumarDias(hoy, 1), '10:00') })
 
     const proximo = await obtenerProximoPartidoDeportista([equipoId], usuarioPruebaId)
 
@@ -301,15 +304,15 @@ describe('obtenerProximoPartidoDeportista', () => {
   it('proveedorCode viaja con la competición enlazada; sin competición, es null', async () => {
     const equipoId = await crearEquipoDePrueba()
     const competicionId = await crearCompeticionDePrueba(equipoId, 'Grupo A')
-    const { fechaISO: hoy } = fechaHoyEnZonaClub()
-    await crearPartidoDePrueba({ equipoId, competicionId, fechaHoraISO: construirFechaHora(sumarDias(hoy, 1), '10:00') })
+    const { fechaISO: hoy } = fechaHoyEnZonaClub(zona)
+    await crearPartidoDePrueba({ equipoId, competicionId, fechaHoraISO: construirFechaHora(zona, sumarDias(hoy, 1), '10:00') })
 
     const proximo = await obtenerProximoPartidoDeportista([equipoId], usuarioPruebaId)
 
     expect(proximo!.proveedorCode).toBe('manual')
 
     const equipoSinCompeticion = await crearEquipoDePrueba()
-    await crearPartidoDePrueba({ equipoId: equipoSinCompeticion, fechaHoraISO: construirFechaHora(sumarDias(hoy, 1), '10:00') })
+    await crearPartidoDePrueba({ equipoId: equipoSinCompeticion, fechaHoraISO: construirFechaHora(zona, sumarDias(hoy, 1), '10:00') })
 
     const sinCompeticion = await obtenerProximoPartidoDeportista([equipoSinCompeticion], usuarioPruebaId)
 
@@ -318,8 +321,8 @@ describe('obtenerProximoPartidoDeportista', () => {
 
   it('issue #538: sin competición enlazada, tipoCompeticion es null', async () => {
     const equipoId = await crearEquipoDePrueba()
-    const { fechaISO: hoy } = fechaHoyEnZonaClub()
-    await crearPartidoDePrueba({ equipoId, fechaHoraISO: construirFechaHora(sumarDias(hoy, 1), '10:00') })
+    const { fechaISO: hoy } = fechaHoyEnZonaClub(zona)
+    await crearPartidoDePrueba({ equipoId, fechaHoraISO: construirFechaHora(zona, sumarDias(hoy, 1), '10:00') })
 
     const proximo = await obtenerProximoPartidoDeportista([equipoId], usuarioPruebaId)
 
@@ -329,8 +332,8 @@ describe('obtenerProximoPartidoDeportista', () => {
   it('issue #538: con competición sincronizada enlazada, devuelve su tipo de competición', async () => {
     const equipoId = await crearEquipoDePrueba()
     const competicionId = await crearCompeticionDePrueba(equipoId, 'Grupo A', { tipoCompeticion: 'Copa CAM' })
-    const { fechaISO: hoy } = fechaHoyEnZonaClub()
-    await crearPartidoDePrueba({ equipoId, competicionId, fechaHoraISO: construirFechaHora(sumarDias(hoy, 1), '10:00') })
+    const { fechaISO: hoy } = fechaHoyEnZonaClub(zona)
+    await crearPartidoDePrueba({ equipoId, competicionId, fechaHoraISO: construirFechaHora(zona, sumarDias(hoy, 1), '10:00') })
 
     const proximo = await obtenerProximoPartidoDeportista([equipoId], usuarioPruebaId)
 

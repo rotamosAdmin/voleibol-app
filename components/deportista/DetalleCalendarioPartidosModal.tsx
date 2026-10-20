@@ -15,6 +15,8 @@ import { textoLugarPartido } from '@/lib/partidos/lugarPartido'
 import { TEXTO_FECHA_POR_CONFIRMAR } from '@/lib/partidos/fechaPorConfirmar'
 import { textoEnfrentamiento } from '@/lib/partidos/posicionEquipo'
 import EnlaceActa from '@/components/partidos/EnlaceActa'
+import { horaEnZona, formatearEnZona, formatearDiaCalendario } from '@/lib/formatoFecha'
+import { useZonaClub } from '@/components/ProveedorZonaClub'
 
 const ESTADOS_NO_PROXIMOS = ['cancelado', 'finalizado']
 
@@ -84,7 +86,8 @@ export default function DetalleCalendarioPartidosModal({
   deportistaId,
   pieDetalleProximo,
 }: DetalleCalendarioPartidosModalProps) {
-  const { fechaISO } = fechaHoyEnZonaClub()
+  const zona = useZonaClub()
+  const { fechaISO } = fechaHoyEnZonaClub(zona)
   const [mesActivo, setMesActivo] = useState(fechaISO.slice(0, 7))
   const [pestanaActiva, setPestanaActiva] = useState('todos')
   const [partidoAbierto, setPartidoAbierto] = useState<PartidoCalendarioDeportista | null>(null)
@@ -98,7 +101,7 @@ export default function DetalleCalendarioPartidosModal({
   const pestanas = [{ id: 'todos', etiqueta: 'Todos' }, ...Array.from(gruposPresentes, ([id, etiqueta]) => ({ id, etiqueta }))]
 
   const partidosDelMes = partidosBase
-    .filter((p) => mesDe(p.fechaHora) === mesActivo)
+    .filter((p) => mesDe(p.fechaHora, zona) === mesActivo)
     .filter((p) => pestanaActiva === 'todos' || claveTipoPartido(p) === pestanaActiva)
 
   return (
@@ -165,12 +168,8 @@ function esPartidoFuturo(partido: PartidoCalendarioDeportista): boolean {
 }
 
 /** "YYYY-MM" de una fecha/hora ISO, en la zona del club. */
-function mesDe(fechaHoraISO: string): string {
-  const partes = new Intl.DateTimeFormat('en-CA', { year: 'numeric', month: '2-digit', timeZone: 'Europe/Madrid' }).formatToParts(
-    new Date(fechaHoraISO)
-  )
-  const obtener = (tipo: string) => partes.find((p) => p.type === tipo)?.value ?? ''
-  return `${obtener('year')}-${obtener('month')}`
+function mesDe(fechaHoraISO: string, zona: string): string {
+  return fechaHoyEnZonaClub(zona, new Date(fechaHoraISO)).fechaISO.slice(0, 7)
 }
 
 function sumarMeses(mesISO: string, n: number): string {
@@ -180,20 +179,20 @@ function sumarMeses(mesISO: string, n: number): string {
 }
 
 function formatearMesAnio(mesISO: string): string {
-  const fecha = new Date(`${mesISO}-01T12:00:00`)
-  const mes = fecha.toLocaleDateString('es-ES', { month: 'long', timeZone: 'Europe/Madrid' })
-  const anio = fecha.toLocaleDateString('es-ES', { year: 'numeric', timeZone: 'Europe/Madrid' })
+  const mes = formatearDiaCalendario(`${mesISO}-01`, { month: 'long' })
+  const anio = mesISO.slice(0, 4)
   return `${mes.charAt(0).toUpperCase()}${mes.slice(1)} ${anio}`
 }
 
 function FilaCalendario({ partido, onAbrir }: { partido: PartidoCalendarioDeportista; onAbrir: () => void }) {
+  const zona = useZonaClub()
   const cancelado = partido.estado === 'cancelado'
   const fecha = new Date(partido.fechaHora)
-  const diaSemana = fecha.toLocaleDateString('es-ES', { weekday: 'short', timeZone: 'Europe/Madrid' }).slice(0, 3)
-  const diaNumero = fecha.toLocaleDateString('es-ES', { day: 'numeric', timeZone: 'Europe/Madrid' })
+  const diaSemana = formatearEnZona(fecha, zona, { weekday: 'short' }).slice(0, 3)
+  const diaNumero = formatearEnZona(fecha, zona, { day: 'numeric' })
   const hora = partido.fechaPorConfirmar
     ? TEXTO_FECHA_POR_CONFIRMAR
-    : fecha.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Madrid' })
+    : horaEnZona(fecha, zona)
   const instalacion = textoLugarPartido(partido)
   const haySets = partido.setsFavor !== null && partido.setsContra !== null
   const gano = haySets && partido.setsFavor! > partido.setsContra!

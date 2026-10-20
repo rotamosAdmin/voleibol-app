@@ -5,8 +5,9 @@ import { Camera, CircleCheck, ClipboardCheck, TriangleAlert } from 'lucide-react
 import EmptyState from '@/components/ui/EmptyState'
 import Modal from '@/components/ui/Modal'
 import StatusBadge from '@/components/ui/StatusBadge'
-import { formatearHoraFoto } from '@/lib/pabellones/checklist'
 import { cargarCierresPabellon, type DiaCierresConFotos } from './checklistActions'
+import { formatoFecha, formatearDiaCalendario } from '@/lib/formatoFecha'
+import { useZonaClub } from '@/components/ProveedorZonaClub'
 
 type Props = {
   pabellonId: string
@@ -15,13 +16,7 @@ type Props = {
 }
 
 function etiquetaFecha(fechaISO: string): string {
-  return new Date(`${fechaISO}T12:00:00Z`).toLocaleDateString('es-ES', {
-    weekday: 'long',
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric',
-    timeZone: 'UTC',
-  })
+  return formatearDiaCalendario(fechaISO, { weekday: 'long', day: '2-digit', month: '2-digit', year: 'numeric' })
 }
 
 function EstadoDia({ dia }: { dia: DiaCierresConFotos }) {
@@ -38,6 +33,7 @@ function EstadoDia({ dia }: { dia: DiaCierresConFotos }) {
  * es un día en que nadie cerró el pabellón.
  */
 export default function CierresPabellonModal({ pabellonId, pabellonNombre, onCerrar }: Props) {
+  const zona = useZonaClub()
   const [dias, setDias] = useState<DiaCierresConFotos[] | null>(null)
   const [error, setError] = useState<string | null>(null)
   // Foto abierta en una modal pequeña (no en otra pestaña).
@@ -81,7 +77,7 @@ export default function CierresPabellonModal({ pabellonId, pabellonNombre, onCer
             {dia.cierre?.estado === 'completado' && (
               <p className="mt-1 font-body text-xs text-text-secondary">
                 Completada por {dia.cierre.completadoPorNombre ?? '—'}
-                {dia.cierre.completadoEn && ` · ${formatearHoraFoto(new Date(dia.cierre.completadoEn))}`}
+                {dia.cierre.completadoEn && ` · ${formatoFecha(dia.cierre.completadoEn, zona)}`}
               </p>
             )}
             {dia.cierre?.estado === 'pendiente' && (
@@ -103,7 +99,7 @@ export default function CierresPabellonModal({ pabellonId, pabellonNombre, onCer
                           className="flex shrink-0 items-center gap-1 font-body text-xs font-medium text-club underline"
                         >
                           <Camera size={14} aria-hidden="true" />
-                          Foto{item.fotoEn && ` · ${formatearHoraFoto(new Date(item.fotoEn))}`}
+                          Foto{item.fotoEn && ` · ${formatoFecha(item.fotoEn, zona)}`}
                         </button>
                       ) : (
                         <span className="flex shrink-0 items-center gap-1 font-body text-xs text-text-secondary">

@@ -13,6 +13,7 @@ import ModalEditarDatosPersonales from '../../ModalEditarDatosPersonales'
 import BloqueProteccionDatos from '../../BloqueProteccionDatos'
 import BotonRestablecerContrasena from '../../BotonRestablecerContrasena'
 import { formatoFecha } from '@/lib/formatoFecha'
+import { useZonaClub } from '@/components/ProveedorZonaClub'
 
 export type DatosFichaEntrenador = {
   entrenador: {
@@ -64,6 +65,7 @@ export default function FichaEntrenador({
   enlazarEquipos?: boolean
   puedeSuprimir?: boolean
 }) {
+  const zona = useZonaClub()
   const router = useRouter()
   const { entrenador, equipos, historial, invitacionEnviadaEn } = datos
   const [editando, setEditando] = useState(false)
@@ -174,7 +176,7 @@ export default function FichaEntrenador({
               {historial.map((h) => (
                 <div key={h.id} className="flex flex-col gap-1 py-2">
                   <p className="font-body text-xs text-text-secondary">
-                    {formatoFecha(h.fechaHora)}
+                    {formatoFecha(h.fechaHora, zona)}
                     {h.equipoNombre && ` · ${h.equipoNombre}`}
                     {h.esPartido && ' · Partido'}
                   </p>
@@ -195,13 +197,13 @@ export default function FichaEntrenador({
           <StatusBadge label={estadoLabel} tono={entrenador.activo ? 'exito' : 'neutral'} />
         </InfoBlockCampo>
         <InfoBlockCampo icono={<ShieldCheck size={16} aria-hidden="true" />} etiqueta="Invitación">
-          {invitacionEnviadaEn ? `Enviada el ${formatoFecha(invitacionEnviadaEn)}` : '—'}
+          {invitacionEnviadaEn ? `Enviada el ${formatoFecha(invitacionEnviadaEn, zona)}` : '—'}
         </InfoBlockCampo>
         <InfoBlockCampo icono={<ShieldCheck size={16} aria-hidden="true" />} etiqueta="Acceso a la aplicación">
           <StatusBadge label={entrenador.activo ? 'Sí' : 'No'} tono={entrenador.activo ? 'exito' : 'neutral'} />
         </InfoBlockCampo>
         <InfoBlockCampo icono={<ShieldCheck size={16} aria-hidden="true" />} etiqueta="Última actividad">
-          {formatoFecha(entrenador.ultimo_login_en)}
+          {formatoFecha(entrenador.ultimo_login_en, zona)}
         </InfoBlockCampo>
       </InfoBlock>
 

@@ -1,5 +1,15 @@
 import { describe, it, expect } from 'vitest'
-import { sumarDias, primerDiaDelMes } from '@/lib/zonaHoraria'
+import {
+  construirFechaHora,
+  construirFechaHoraDeHoy,
+  esZonaHorariaValida,
+  etiquetaZonaClub,
+  fechaHoyEnZonaClub,
+  horaAhoraEnZonaClub,
+  opcionesZonaHoraria,
+  primerDiaDelMes,
+  sumarDias,
+} from '@/lib/zonaHoraria'
 
 // Regresión del techdebt #410 (auditoría #402, Fase 2): sumarDias/primerDiaDelMes
 // estaban duplicadas byte-idénticas en 8 archivos sin ninguna versión canónica.
@@ -44,5 +54,53 @@ describe('primerDiaDelMes', () => {
 
   it('funciona en el último día del año', () => {
     expect(primerDiaDelMes('2026-12-31')).toBe('2026-12-01')
+  })
+})
+
+// Feature #720: la zona del club es configurable. Las funciones reciben la
+// zona y no dependen de la del proceso (la suite corre con TZ=UTC).
+describe('zona horaria del club', () => {
+  it('construirFechaHora usa el desfase de la zona en esa fecha (verano e invierno)', () => {
+    expect(construirFechaHora('Europe/Madrid', '2026-07-15', '18:00')).toBe('2026-07-15T18:00:00+02:00')
+    expect(construirFechaHora('Europe/Madrid', '2026-12-15', '18:00')).toBe('2026-12-15T18:00:00+01:00')
+    expect(construirFechaHora('Atlantic/Canary', '2026-07-15', '18:00')).toBe('2026-07-15T18:00:00+01:00')
+    expect(construirFechaHora('Atlantic/Canary', '2026-12-15', '18:00')).toBe('2026-12-15T18:00:00+00:00')
+    expect(construirFechaHora('America/Argentina/Buenos_Aires', '2026-07-15', '18:00')).toBe('2026-07-15T18:00:00-03:00')
+    expect(construirFechaHora('Asia/Kolkata', '2026-07-15', '18:00')).toBe('2026-07-15T18:00:00+05:30')
+  })
+
+  it('fechaHoyEnZonaClub da el día de calendario de la zona, no el de UTC', () => {
+    const instante = new Date('2026-07-15T23:30:00Z')
+    expect(fechaHoyEnZonaClub('Europe/Madrid', instante)).toEqual({ fechaISO: '2026-07-16', diaSemana: 4 })
+    expect(fechaHoyEnZonaClub('Atlantic/Canary', instante)).toEqual({ fechaISO: '2026-07-16', diaSemana: 4 })
+    expect(fechaHoyEnZonaClub('America/Argentina/Buenos_Aires', instante)).toEqual({ fechaISO: '2026-07-15', diaSemana: 3 })
+  })
+
+  it('horaAhoraEnZonaClub y construirFechaHoraDeHoy, en la zona dada', () => {
+    const instante = new Date('2026-07-15T16:05:00Z')
+    expect(horaAhoraEnZonaClub('Europe/Madrid', instante)).toBe('18:05')
+    expect(horaAhoraEnZonaClub('Atlantic/Canary', instante)).toBe('17:05')
+    expect(construirFechaHoraDeHoy('Atlantic/Canary', '09:00', instante)).toBe('2026-07-15T09:00:00+01:00')
+  })
+
+  it('etiquetaZonaClub muestra la zona con su desfase del momento', () => {
+    expect(etiquetaZonaClub('Atlantic/Canary', new Date('2026-07-15T12:00:00Z'))).toBe('Atlantic/Canary (GMT+01:00)')
+    expect(etiquetaZonaClub('Atlantic/Canary', new Date('2026-12-15T12:00:00Z'))).toBe('Atlantic/Canary (GMT+00:00)')
+  })
+
+  it('esZonaHorariaValida solo admite identificadores que entiende Intl', () => {
+    expect(esZonaHorariaValida('Atlantic/Canary')).toBe(true)
+    expect(esZonaHorariaValida('UTC')).toBe(true)
+    expect(esZonaHorariaValida('Marte/Olimpo')).toBe(false)
+    expect(esZonaHorariaValida('')).toBe(false)
+    expect(esZonaHorariaValida(' Europe/Madrid')).toBe(false)
+  })
+
+  it('opcionesZonaHoraria lista las zonas con su etiqueta e incluye la actual aunque Intl no la liste', () => {
+    const referencia = new Date('2026-07-15T12:00:00Z')
+    const opciones = opcionesZonaHoraria('Europe/Madrid', referencia)
+    expect(opciones).toContainEqual({ valor: 'Atlantic/Canary', etiqueta: 'Atlantic/Canary (GMT+01:00)' })
+    expect(opciones.filter((o) => o.valor === 'Europe/Madrid')).toHaveLength(1)
+    expect(opcionesZonaHoraria('Etc/GMT-3', referencia)[0]).toEqual({ valor: 'Etc/GMT-3', etiqueta: 'Etc/GMT-3 (GMT+03:00)' })
   })
 })

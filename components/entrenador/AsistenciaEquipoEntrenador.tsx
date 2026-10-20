@@ -10,6 +10,8 @@ import type { EquipoConDetalleEntrenador } from '@/lib/entrenador/obtenerMisEqui
 import type { AsistenciaEventoHoy, ResumenAsistenciaEntrenador } from '@/lib/entrenador/obtenerResumenAsistenciaEntrenador'
 import type { AsistenciaJugadora } from '@/lib/entrenador/obtenerAsistenciaEventoEntrenador'
 import type { EstadoAsistenciaDeportista } from '@/lib/deportista/registrarRespuestaAsistenciaDeportista'
+import { horaEnZona } from '@/lib/formatoFecha'
+import { useZonaClub } from '@/components/ProveedorZonaClub'
 
 type AsistenciaEquipoEntrenadorProps = {
   /** `obtenerResumenAsistenciaEntrenador` de todos los equipos del entrenador — el filtro se aplica aquí. */
@@ -30,10 +32,6 @@ function totalesDe(eventos: AsistenciaEventoHoy[]): Totales {
     (t, e) => ({ confirmadas: t.confirmadas + e.confirmados, noAsisten: t.noAsisten + e.noAsisten, pendientes: t.pendientes + e.pendientes }),
     { confirmadas: 0, noAsisten: 0, pendientes: 0 }
   )
-}
-
-function horaDe(fechaHora: string): string {
-  return new Date(fechaHora).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Madrid' })
 }
 
 function tipoDe(tipo: string): string {
@@ -63,6 +61,7 @@ export default function AsistenciaEquipoEntrenador({
   onSeleccionar,
   onCargarAsistenciaEvento,
 }: AsistenciaEquipoEntrenadorProps) {
+  const zona = useZonaClub()
   const [detalleAbierto, setDetalleAbierto] = useState(false)
   const [desplegadoId, setDesplegadoId] = useState<string | null>(null)
   // Listas ya cargadas en este detalle; se vacían al cerrarlo para no enseñar respuestas viejas al reabrirlo.
@@ -145,14 +144,14 @@ export default function AsistenciaEquipoEntrenador({
                   <button
                     type="button"
                     onClick={() => abrirDetalle(evento.eventoId)}
-                    aria-label={`Ver asistencia de ${evento.equipoNombre} a las ${horaDe(evento.fechaHora)}`}
+                    aria-label={`Ver asistencia de ${evento.equipoNombre} a las ${horaEnZona(evento.fechaHora, zona)}`}
                     className="flex min-h-11 w-full items-center gap-3 px-3 py-2 text-left hover:bg-marfil"
                   >
                     <span
                       className={`h-2.5 w-2.5 shrink-0 rounded-full ${coloresTipoLiga(tipoLigaPorEquipo.get(evento.equipoId) ?? null).solido}`}
                       aria-hidden="true"
                     />
-                    <span className="shrink-0 font-body text-sm tabular-nums text-ink">{horaDe(evento.fechaHora)}</span>
+                    <span className="shrink-0 font-body text-sm tabular-nums text-ink">{horaEnZona(evento.fechaHora, zona)}</span>
                     <span className="min-w-0 flex-1 truncate font-body text-sm text-ink">
                       {evento.equipoNombre}
                       <span className="text-text-secondary"> · {tipoDe(evento.tipo)}</span>
@@ -239,6 +238,7 @@ function DetalleAsistencia({
   cargas: Record<string, CargaAsistencia>
   onAlternar: (eventoId: string) => void
 }) {
+  const zona = useZonaClub()
   const [sesionesAbiertas, setSesionesAbiertas] = useState(true)
 
   return (
@@ -281,7 +281,7 @@ function DetalleAsistencia({
                       aria-expanded={desplegado}
                       className="flex min-h-11 w-full items-center gap-3 px-3 py-2 text-left"
                     >
-                      <span className="shrink-0 font-body text-sm font-bold tabular-nums text-ink">{horaDe(evento.fechaHora)}</span>
+                      <span className="shrink-0 font-body text-sm font-bold tabular-nums text-ink">{horaEnZona(evento.fechaHora, zona)}</span>
                       <span className="min-w-0 flex-1 truncate font-body text-sm font-bold text-ink">
                         {evento.equipoNombre}
                         <span className="font-normal text-text-secondary"> · {tipoDe(evento.tipo)}</span>

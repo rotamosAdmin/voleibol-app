@@ -18,22 +18,10 @@ import { obtenerCalendarioPartidosDeportista } from '@/lib/deportista/obtenerCal
 import { obtenerNombreTemporadaActiva } from '@/lib/temporadaActiva'
 import { saludoPorHora } from '@/lib/saludoPorHora'
 import { fechaHoyEnZonaClub, horaAhoraEnZonaClub, sumarDias } from '@/lib/zonaHoraria'
+import { obtenerZonaClub } from '@/lib/club'
+import { fechaLarga, rangoSemana } from '@/lib/formatoFecha'
 
 const PARTIDOS_VISIBLES_TARJETA = 2
-
-// Mismo patrón (toLocaleDateString + capitalización manual) que ya usan
-// app/admin/page.tsx / app/entrenador/page.tsx — no se extrae un helper
-// compartido aquí, fuera del alcance de esta issue.
-function fechaHoyLarga(): string {
-  const texto = new Date().toLocaleDateString('es-ES', {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-    timeZone: 'Europe/Madrid',
-  })
-  return texto.charAt(0).toUpperCase() + texto.slice(1)
-}
 
 /**
  * Nuevo layout del Dashboard del Jugador (issue #433, épica #430) — integra
@@ -81,15 +69,15 @@ export default async function PaginaDeportista({
 
   const equipoIds = ficha.equipos.map((e) => e.id)
 
-  const { fechaISO: hoy } = fechaHoyEnZonaClub()
+  const zona = await obtenerZonaClub()
+  const { fechaISO: hoy } = fechaHoyEnZonaClub(zona)
   const inicioSemana = sp.semana || lunesDeLaSemana(hoy)
   const finSemana = sumarDias(inicioSemana, 6)
   const hrefSemana = (inicio: string) => `/deportista?semana=${inicio}`
   const rangoTexto =
-    `${new Date(`${inicioSemana}T12:00:00`).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' })}` +
-    ` – ${new Date(`${finSemana}T12:00:00`).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' })}`
+    rangoSemana(inicioSemana, finSemana)
 
-  const { texto: saludo } = saludoPorHora(horaAhoraEnZonaClub())
+  const { texto: saludo } = saludoPorHora(horaAhoraEnZonaClub(zona))
 
   const [dashboard, { dias: diasMiSemana }, partidosCalendario, temporadaNombre] = await Promise.all([
     obtenerDashboardDeportista(usuarioId, identidad.personaId),
@@ -118,7 +106,7 @@ export default async function PaginaDeportista({
         <div className="text-right">
           <div className="flex items-center gap-2 font-body text-sm font-medium text-ink">
             <CalendarDays size={20} strokeWidth={1.75} className="text-club" />
-            {fechaHoyLarga()}
+            {fechaLarga(new Date(), zona)}
           </div>
           {temporadaNombre && <p className="mt-1 font-body text-xs text-text-secondary">Temporada {temporadaNombre}</p>}
         </div>

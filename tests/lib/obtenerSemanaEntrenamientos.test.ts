@@ -3,8 +3,11 @@ import { describe, it, expect, afterAll, beforeAll } from 'vitest'
 import { obtenerSemanaEntrenamientos, lunesDeLaSemana } from '@/lib/calendario/obtenerSemanaEntrenamientos'
 import { admin, idDeUsuarioDePrueba } from '../setup/seedUsuarios'
 import { contieneTexto } from '../setup/contieneTexto'
-import { fechaHoyEnZonaClub, construirFechaHora, sumarDias } from '@/lib/zonaHoraria'
+import { fechaHoyEnZonaClub, construirFechaHora, sumarDias, ZONA_HORARIA_POR_DEFECTO } from '@/lib/zonaHoraria'
 import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
+
+// Zona del club de prueba (la que tiene `clubes.zona_horaria` por defecto).
+const zona = ZONA_HORARIA_POR_DEFECTO
 
 // Feature #583 (RLS real): las lecturas corren en nombre de un usuario del club.
 let usuarioPruebaId: string
@@ -31,7 +34,7 @@ async function crearCanchaDePrueba(): Promise<string> {
 }
 
 function inicioDeEstaSemana(): string {
-  const { fechaISO: hoy } = fechaHoyEnZonaClub()
+  const { fechaISO: hoy } = fechaHoyEnZonaClub(zona)
   return lunesDeLaSemana(hoy)
 }
 
@@ -108,7 +111,7 @@ describe('obtenerSemanaEntrenamientos', () => {
         horario_planificado_id: horarioId,
         equipo_id: equipoId,
         cancha_id: canchaId,
-        fecha_hora: construirFechaHora(inicioSemana, '10:00'),
+        fecha_hora: construirFechaHora(zona, inicioSemana, '10:00'),
         duracion_minutos: 90,
         estado: 'cancelado',
         // Motivo poco frecuente a propósito (ver paginaCuadranteEntrenador.test.ts):
@@ -158,7 +161,7 @@ describe('obtenerSemanaEntrenamientos', () => {
         horario_planificado_id: horarioId,
         equipo_id: equipoId,
         cancha_id: canchaId,
-        fecha_hora: construirFechaHora(miercoles, '00:30'),
+        fecha_hora: construirFechaHora(zona, miercoles, '00:30'),
         duracion_minutos: 90,
         estado: 'cancelado',
         motivo_cancelacion: 'material_insuficiente',
@@ -197,7 +200,7 @@ describe('obtenerSemanaEntrenamientos', () => {
         tipo: 'entrenamiento',
         equipo_id: equipoId,
         cancha_id: canchaId,
-        fecha_hora: construirFechaHora(inicioSemana, '18:00'),
+        fecha_hora: construirFechaHora(zona, inicioSemana, '18:00'),
         duracion_minutos: 60,
       })
       .select('id')
@@ -228,7 +231,7 @@ describe('obtenerSemanaEntrenamientos', () => {
         tipo: 'entrenamiento',
         equipo_id: equipoId,
         cancha_id: canchaId,
-        fecha_hora: construirFechaHora(inicioSemana, '00:30'),
+        fecha_hora: construirFechaHora(zona, inicioSemana, '00:30'),
         duracion_minutos: 60,
       })
       .select('id')
@@ -292,7 +295,7 @@ describe('obtenerSemanaEntrenamientos — partidos (feature #694)', () => {
     const inicioSemana = inicioDeEstaSemana()
     const sabado = sumarDias(inicioSemana, 5)
     const rival = `Rival ${randomUUID()}`
-    await crearPartidoDePrueba({ equipoId: equipo.id, canchaId, fechaHoraISO: construirFechaHora(sabado, '18:00'), rival })
+    await crearPartidoDePrueba({ equipoId: equipo.id, canchaId, fechaHoraISO: construirFechaHora(zona, sabado, '18:00'), rival })
 
     const { dias } = await obtenerSemanaEntrenamientos([equipo.id], inicioSemana, usuarioPruebaId)
     const partido = eventosDeLaSemana(dias).find((e) => e.equipoNombre === `${equipo.nombre} vs ${rival}`)
@@ -311,7 +314,7 @@ describe('obtenerSemanaEntrenamientos — partidos (feature #694)', () => {
     const rival = `Rival ${randomUUID()}`
     await crearPartidoDePrueba({
       equipoId: equipo.id,
-      fechaHoraISO: construirFechaHora(sumarDias(inicioSemana, 6), '12:00'),
+      fechaHoraISO: construirFechaHora(zona, sumarDias(inicioSemana, 6), '12:00'),
       rival,
       esLocal: false,
       lugar: 'Pabellón del rival',
@@ -327,7 +330,7 @@ describe('obtenerSemanaEntrenamientos — partidos (feature #694)', () => {
     const equipo = await crearEquipoDePrueba()
     const inicioSemana = inicioDeEstaSemana()
     const rival = `Rival ${randomUUID()}`
-    await crearPartidoDePrueba({ equipoId: equipo.id, fechaHoraISO: construirFechaHora(inicioSemana, '19:00'), rival, estado: 'cancelado' })
+    await crearPartidoDePrueba({ equipoId: equipo.id, fechaHoraISO: construirFechaHora(zona, inicioSemana, '19:00'), rival, estado: 'cancelado' })
 
     const { dias } = await obtenerSemanaEntrenamientos([equipo.id], inicioSemana, usuarioPruebaId)
 
@@ -339,7 +342,7 @@ describe('obtenerSemanaEntrenamientos — partidos (feature #694)', () => {
     const ajeno = await crearEquipoDePrueba()
     const inicioSemana = inicioDeEstaSemana()
     const rival = `Rival ${randomUUID()}`
-    await crearPartidoDePrueba({ equipoId: ajeno.id, fechaHoraISO: construirFechaHora(inicioSemana, '19:00'), rival })
+    await crearPartidoDePrueba({ equipoId: ajeno.id, fechaHoraISO: construirFechaHora(zona, inicioSemana, '19:00'), rival })
 
     const { dias } = await obtenerSemanaEntrenamientos([propio.id], inicioSemana, usuarioPruebaId)
 
@@ -352,7 +355,7 @@ describe('obtenerSemanaEntrenamientos — partidos (feature #694)', () => {
     const rival = `Rival ${randomUUID()}`
     await crearPartidoDePrueba({
       equipoId: equipo.id,
-      fechaHoraISO: construirFechaHora(sumarDias(inicioSemana, 6), '00:00'),
+      fechaHoraISO: construirFechaHora(zona, sumarDias(inicioSemana, 6), '00:00'),
       rival,
       fechaPorConfirmar: true,
     })
@@ -367,7 +370,7 @@ describe('obtenerSemanaEntrenamientos — partidos (feature #694)', () => {
     const otro = await crearEquipoDePrueba()
     const inicioSemana = inicioDeEstaSemana()
     const rival = `Rival ${randomUUID()}`
-    const partidoId = await crearPartidoDePrueba({ equipoId: otro.id, fechaHoraISO: construirFechaHora(inicioSemana, '20:00'), rival })
+    const partidoId = await crearPartidoDePrueba({ equipoId: otro.id, fechaHoraISO: construirFechaHora(zona, inicioSemana, '20:00'), rival })
     const { data: persona } = await admin
       .from('personas')
       .insert({ primer_apellido: '', nombre_pila: `Convocada de prueba ${randomUUID()}` })

@@ -30,6 +30,7 @@ import PanelClasificacionPartidos from './PanelClasificacionPartidos'
 import FiltrosPartidosMovil from './FiltrosPartidosMovil'
 import ModalPartido from './ModalPartido'
 import GuardarEnCalendario from './GuardarEnCalendario'
+import { useZonaClub } from '@/components/ProveedorZonaClub'
 
 const TODOS = 'todos'
 
@@ -154,6 +155,7 @@ export default function PartidosExplorer({
   filtrosIniciales,
   nombreClub,
 }: PartidosExplorerProps) {
+  const zona = useZonaClub()
   const router = useRouter()
   const [filtros, setFiltros] = useState<Record<string, string>>(filtrosIniciales)
   const [partidoAbierto, setPartidoAbierto] = useState<PartidoAdmin | null>(null)
@@ -295,10 +297,10 @@ export default function PartidosExplorer({
     if (!enJornada) return null
     const base = partidos.filter((p) => coincideFiltros(p, { ...filtros, jornada: TODOS }))
     const lista = jornadasDePartidos(base)
-    const actual = jornadaActual(base, fechaHoyEnZonaClub().fechaISO)
+    const actual = jornadaActual(base, fechaHoyEnZonaClub(zona).fechaISO, zona)
     const vista = filtros.jornada === TODOS ? actual : filtros.jornada
     return { lista, actual, vista, ...jornadasVecinas(lista, vista) }
-  }, [enJornada, partidos, filtros])
+  }, [enJornada, partidos, filtros, zona])
 
   const opcionesEquipo = useMemo(() => {
     const lista = [...equipos]

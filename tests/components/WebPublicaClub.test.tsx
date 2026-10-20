@@ -4,8 +4,11 @@ import WebPublicaClub from '@/components/webPublica/WebPublicaClub'
 import { VERSION_FORMATO_WEB_PUBLICA, type DatosWebPublica } from '@/lib/webPublica/formato'
 import { claveSeleccionEquipos, leerSeleccionEquipos } from '@/lib/webPublica/seleccionEquipos'
 import { prefijoWebPublica } from '@/lib/competiciones/urlEscudo'
-import { construirFechaHoraDeHoy } from '@/lib/zonaHoraria'
+import { construirFechaHoraDeHoy, ZONA_HORARIA_POR_DEFECTO } from '@/lib/zonaHoraria'
 import type { PartidoAdmin } from '@/lib/partidos/obtenerPartidosAdmin'
+
+// Zona del club de prueba (la que tiene `clubes.zona_horaria` por defecto).
+const zona = ZONA_HORARIA_POR_DEFECTO
 
 // Feature #728: web pública de partidos (rotamos.github.io/<slug>/) — carga
 // `datos.json`, pregunta "todo el club o unos equipos" la primera vez y lo
@@ -25,7 +28,7 @@ function partido(id: string, equipoId: string, equipoNombre: string): PartidoAdm
     eventoId: `e-${id}`,
     rival: `Rival de ${equipoNombre}`,
     esLocal: false,
-    fechaHora: new Date(construirFechaHoraDeHoy('18:00')).toISOString(),
+    fechaHora: new Date(construirFechaHoraDeHoy(zona, '18:00')).toISOString(),
     fechaPorConfirmar: false,
     duracionMinutos: 90,
     estado: 'confirmado',

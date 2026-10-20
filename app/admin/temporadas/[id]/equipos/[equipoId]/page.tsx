@@ -13,6 +13,8 @@ import { ordenarPabellonesConCanchas } from '@/lib/ordenarCanchas'
 import { obtenerDuracionEntrenamientoClub } from '@/lib/club'
 import type { Capitania } from '@/lib/capitaniaEquipo'
 import type { Deportista, PersonaDeportista } from './DeportistasEquipo'
+import { fechaCorta, horaEnZona } from '@/lib/formatoFecha'
+import { obtenerZonaClub } from '@/lib/club'
 
 function aMinutos(horaHHMM: string): number {
   const [h, m] = horaHHMM.split(':').map(Number)
@@ -108,6 +110,7 @@ export default async function PaginaDetalleEquipo({ params }: { params: Promise<
   const { id: temporadaId, equipoId: id } = await params
   const usuarioId = await obtenerUsuarioActual()
   if (!usuarioId) notFound()
+  const zona = await obtenerZonaClub()
 
   const { equipo, horarios, puntuales, pabellones, entrenadores, deportistas, deportistasDisponibles } = await conTransaccion(async (client) => {
     if (!(await comprobarPermiso(client, 'gestionarDeportivo'))) {
@@ -371,12 +374,12 @@ export default async function PaginaDetalleEquipo({ params }: { params: Promise<
         {puntuales?.map((s) => {
           const etiqueta = ETIQUETA_ESTADO[s.estado] ?? { texto: s.estado, clase: 'bg-line/40 text-text-secondary' }
           const fechaHora = new Date(s.fecha_hora)
-          const horaInicioTexto = fechaHora.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Madrid' })
+          const horaInicioTexto = horaEnZona(fechaHora, zona)
           const horaFinTexto = s.duracion_minutos
             ? minutosAHora(aMinutos(horaInicioTexto) + s.duracion_minutos)
             : null
           const fechaHoraTexto =
-            fechaHora.toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'Europe/Madrid' }) +
+            fechaCorta(fechaHora, zona) +
             ` ${horaInicioTexto}${horaFinTexto ? `–${horaFinTexto}` : ''}`
           const nombreUbicacion = `${s.canchas?.pabellones?.nombre ?? ''}${s.canchas?.nombre ? ` · ${s.canchas.nombre}` : ''}`
           const incidenciasAbiertas = (s.incidencias ?? []).filter((i) => i.estado === 'abierta').length

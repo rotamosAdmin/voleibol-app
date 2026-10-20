@@ -32,19 +32,20 @@ export type AltaDeportistaValidada = {
  * solo cuenta sin fecha (feature #622), y un menor de 14 sin cuenta.
  */
 export function validarAltaDeportista(
-  datos: DatosAltaDeportista
+  datos: DatosAltaDeportista,
+  hoyISO: string
 ): { error: string; datos: null } | { error: null; datos: AltaDeportistaValidada } {
   const validacionNombre = validarNombrePersona(datos)
   if (validacionNombre.error !== null) return { error: validacionNombre.error, datos: null }
   const nombre = validacionNombre.nombre
 
-  const interpretada = interpretarFechaNacimiento(datos.fechaNacimiento ?? '')
+  const interpretada = interpretarFechaNacimiento(datos.fechaNacimiento ?? '', hoyISO)
   if (interpretada.error) return { error: interpretada.error, datos: null }
   const fecha = interpretada.fecha
 
   const conCuenta = datos.crearCuenta === true
   const mayorDe14 = !fecha && datos.mayorDe14SinFecha === true
-  if (conCuenta && !puedeTenerCuentaPropia(fecha?.fechaISO ?? null, mayorDe14)) {
+  if (conCuenta && !puedeTenerCuentaPropia(fecha?.fechaISO ?? null, mayorDe14, hoyISO)) {
     return { error: ERROR_MENOR_DE_14, datos: null }
   }
 

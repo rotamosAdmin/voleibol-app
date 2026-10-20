@@ -11,6 +11,7 @@ import { fijarContrasenaTemporal } from '@/lib/auth/restablecerAcceso'
 import { olvidarFallosLogin } from '@/lib/auth/limiteIntentos'
 import { interpretarFechaNacimiento, type FechaNacimiento } from '@/lib/fechaNacimiento'
 import { validarNombrePersona } from '@/lib/personas/nombrePersona'
+import { obtenerZonaClub } from '@/lib/club'
 
 export type ResultadoPersonas = { ok: true } | { ok: false; error: string }
 
@@ -63,7 +64,7 @@ export async function actualizarDatosPersona(
 
   let fecha: FechaNacimiento | null = null
   if (datos.fechaNacimiento !== undefined) {
-    const interpretada = interpretarFechaNacimiento(datos.fechaNacimiento)
+    const interpretada = interpretarFechaNacimiento(datos.fechaNacimiento, fechaHoyEnZonaClub(await obtenerZonaClub()).fechaISO)
     if (interpretada.error) return { ok: false, error: interpretada.error }
     fecha = interpretada.fecha
   }
@@ -228,7 +229,8 @@ export async function alternarActivoFamilia(familiaId: string, activo: boolean):
 export async function darDeBajaPersona(personaId: string): Promise<ResultadoPersonas> {
   const usuarioId = await obtenerUsuarioActual()
   if (!usuarioId) return { ok: false, error: 'No autenticado' }
-  const hoy = fechaHoyEnZonaClub().fechaISO
+  const zona = await obtenerZonaClub()
+  const hoy = fechaHoyEnZonaClub(zona).fechaISO
 
   try {
     const resultado = await conTransaccion(async (client): Promise<ResultadoPersonas> => {
@@ -326,7 +328,7 @@ export async function exportarDatosPersona(
     }, usuarioId)
 
     if (!datos) return { ok: false, error: ERROR_NO_ADMIN }
-    const fecha = fechaHoyEnZonaClub().fechaISO
+    const fecha = fechaHoyEnZonaClub(await obtenerZonaClub()).fechaISO
     return {
       ok: true,
       nombreArchivo: `datos-personales-${personaId}-${fecha}.json`,

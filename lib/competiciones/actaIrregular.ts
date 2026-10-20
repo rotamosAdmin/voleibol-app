@@ -54,7 +54,7 @@ export async function crearAlertasActaIrregular(
      select 'alerta', $1,
             $2 || ': '
               || case when p.es_local then eq.nombre || ' - ' || p.rival else p.rival || ' - ' || eq.nombre end || ', '
-              || to_char(e.fecha_hora at time zone 'Europe/Madrid', 'DD/MM/YYYY HH24:MI'),
+              || to_char(e.fecha_hora at time zone zona_horaria_club(), 'DD/MM/YYYY HH24:MI'),
             e.equipo_id, p.id
        from partidos p
        join eventos e on e.id = p.evento_id

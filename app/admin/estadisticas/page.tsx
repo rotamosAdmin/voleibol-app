@@ -4,6 +4,7 @@ import { fechaHoyEnZonaClub, construirFechaHora, sumarDias, primerDiaDelMes } fr
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 import PageHeader from '@/components/ui/PageHeader'
 import EstadisticasExplorer, { type FilaEstadistica } from './EstadisticasExplorer'
+import { obtenerZonaClub } from '@/lib/club'
 
 export default async function PaginaEstadisticas({
   searchParams,
@@ -13,7 +14,8 @@ export default async function PaginaEstadisticas({
   // Feature #604: `verEstadisticas`, también el responsable de material.
   await exigirPermiso('verEstadisticas')
   const sp = await searchParams
-  const { fechaISO: hoy } = fechaHoyEnZonaClub()
+  const zona = await obtenerZonaClub()
+  const { fechaISO: hoy } = fechaHoyEnZonaClub(zona)
   const desde = sp.desde || primerDiaDelMes(hoy)
   const hasta = sp.hasta || hoy
   const tipoLiga = sp.tipo_liga || ''
@@ -53,7 +55,7 @@ export default async function PaginaEstadisticas({
            join eventos e on e.id = s.evento_id
            join equipos eq on eq.id = e.equipo_id
            where e.fecha_hora >= $1 and e.fecha_hora < $2`,
-          [construirFechaHora(desde, '00:00'), construirFechaHora(sumarDias(hasta, 1), '00:00')]
+          [construirFechaHora(zona, desde, '00:00'), construirFechaHora(zona, sumarDias(hasta, 1), '00:00')]
         )
         const partidos = await client.query<{ balones_no_devueltos: number; tipo_liga: string | null }>(
           `select p.balones_no_devueltos, eq.tipo_liga
@@ -61,7 +63,7 @@ export default async function PaginaEstadisticas({
            join eventos e on e.id = p.evento_id
            join equipos eq on eq.id = e.equipo_id
            where e.fecha_hora >= $1 and e.fecha_hora < $2`,
-          [construirFechaHora(desde, '00:00'), construirFechaHora(sumarDias(hasta, 1), '00:00')]
+          [construirFechaHora(zona, desde, '00:00'), construirFechaHora(zona, sumarDias(hasta, 1), '00:00')]
         )
 
         return {

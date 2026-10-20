@@ -17,6 +17,7 @@ import { useDecisionComparticion } from '@/lib/decisionComparticionHorarios'
 import { canchaConPareja, parejaCompartible } from '@/lib/comparticionHorarios'
 import SelectorPabellonCancha from '@/components/ui/SelectorPabellonCancha'
 import { comprobarSolapamientoHorarios, guardarHorarioEquipo, borrarHorarioEquipo, dividirHorarioEquipo } from './actions'
+import { useZonaClub } from '@/components/ProveedorZonaClub'
 
 type Entrenador = { id: string; nombre: string }
 
@@ -95,6 +96,7 @@ export default function FilaHorarioEquipo({
   /** Feature #75: fin de la temporada del equipo (YYYY-MM-DD): fecha de fin por defecto y tope. */
   finTemporada: string
 }) {
+  const zona = useZonaClub()
   const [editando, setEditando] = useState(false)
   const [vigenteDesde, setVigenteDesde] = useState(horario.vigente_desde)
   const [vigenteHasta, setVigenteHasta] = useState(horario.vigente_hasta ?? finTemporada)
@@ -152,7 +154,7 @@ export default function FilaHorarioEquipo({
     setError(null)
     setProcesando(true)
 
-    const { fechaISO: hoy } = fechaHoyEnZonaClub()
+    const { fechaISO: hoy } = fechaHoyEnZonaClub(zona)
     const diaSemanaNum = Number(diaSemana)
 
     // Un horario que cruza la medianoche puede solaparse con otro del día

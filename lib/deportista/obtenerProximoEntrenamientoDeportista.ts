@@ -1,10 +1,12 @@
 import { conTransaccion } from '@/lib/db/conTransaccion'
 import { fechaHoyEnZonaClub, construirFechaHora, sumarDias } from '@/lib/zonaHoraria'
+import { obtenerZonaClub } from '@/lib/club'
 import {
   obtenerHorariosYEstadoReal,
   entradasRecurrentesDelDia,
   mapaSesionesPorOcurrencia,
 } from '@/lib/calendario/construirSemanaCuadrante'
+import { horaEnZona } from '@/lib/formatoFecha'
 
 export type ProximoEntrenamientoDeportista = {
   fecha: string
@@ -92,16 +94,18 @@ export async function obtenerProximoEntrenamientoDeportista(
 ): Promise<ProximoEntrenamientoDeportista | null> {
   if (equipoIds.length === 0) return null
 
-  const { fechaISO: hoy } = fechaHoyEnZonaClub()
+  const zona = await obtenerZonaClub()
+  const { fechaISO: hoy } = fechaHoyEnZonaClub(zona)
   const finVentana = sumarDias(hoy, SEMANAS_VENTANA * 7)
-  const inicioVentanaHora = construirFechaHora(hoy, '00:00')
-  const finVentanaHora = construirFechaHora(sumarDias(finVentana, 1), '00:00')
+  const inicioVentanaHora = construirFechaHora(zona, hoy, '00:00')
+  const finVentanaHora = construirFechaHora(zona, sumarDias(finVentana, 1), '00:00')
 
   const { horarios, ocurrenciasCanceladas, sesionesMaterializadas, puntuales } = await conTransaccion(async (client) => {
     const { horarios, ocurrenciasCanceladas, sesionesMaterializadas } = await obtenerHorariosYEstadoReal(client, {
       equipoIds,
       inicioSemana: hoy,
       finSemana: finVentana,
+      zona,
     })
 
     const { rows: puntuales } = await client.query<FilaSesionPuntual>(
@@ -126,7 +130,7 @@ export async function obtenerProximoEntrenamientoDeportista(
   const motivoOcurrenciaPorClave = new Map(
     ocurrenciasCanceladas.map((o) => [`${o.horario_planificado_id}_${o.fecha}`, o.motivo] as const)
   )
-  const sesionesPorOcurrencia = mapaSesionesPorOcurrencia(sesionesMaterializadas)
+  const sesionesPorOcurrencia = mapaSesionesPorOcurrencia(sesionesMaterializadas, zona)
 
   const diasDeLaVentana = Array.from({ length: SEMANAS_VENTANA * 7 }, (_, i) => sumarDias(hoy, i))
 
@@ -140,7 +144,7 @@ export async function obtenerProximoEntrenamientoDeportista(
       .map((e) => {
         const [horaInicio, horaFin] = e.hora.split('–')
         return {
-          fechaHoraISO: construirFechaHora(fecha, horaInicio),
+          fechaHoraISO: construirFechaHora(zona, fecha, horaInicio),
           fecha,
           horaInicio,
           horaFin,
@@ -160,13 +164,13 @@ export async function obtenerProximoEntrenamientoDeportista(
   const candidatosPuntuales = puntuales
     .filter((s) => s.estado !== 'cancelada')
     .map((s) => {
-      const horaInicio = new Date(s.fecha_hora).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Madrid' })
+      const horaInicio = horaEnZona(s.fecha_hora, zona)
       const duracionMin = s.duracion_minutos ?? 90
       const finMinutos = duracionMin + Number(horaInicio.slice(0, 2)) * 60 + Number(horaInicio.slice(3, 5))
       const horaFin = `${String(Math.floor((finMinutos % 1440) / 60)).padStart(2, '0')}:${String((finMinutos % 1440) % 60).padStart(2, '0')}`
       return {
         fechaHoraISO: s.fecha_hora,
-        fecha: fechaHoyEnZonaClub(new Date(s.fecha_hora)).fechaISO,
+        fecha: fechaHoyEnZonaClub(zona, new Date(s.fecha_hora)).fechaISO,
         horaInicio,
         horaFin,
         equipoId: s.equipo_id,

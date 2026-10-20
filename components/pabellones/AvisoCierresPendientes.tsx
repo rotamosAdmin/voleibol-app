@@ -6,6 +6,7 @@ import { ClipboardCheck } from 'lucide-react'
 import PrimaryButton from '@/components/ui/PrimaryButton'
 import ChecklistCierreModal from '@/components/pabellones/ChecklistCierreModal'
 import type { CierrePendienteUsuario } from '@/lib/pabellones/cierrePabellon'
+import { formatearDiaCalendario } from '@/lib/formatoFecha'
 
 /**
  * Feature #450: aviso en el dashboard del Entrenador de las checklists de
@@ -32,7 +33,7 @@ export default function AvisoCierresPendientes({ cierres }: { cierres: CierrePen
           <div className="min-w-0 flex-1">
             <p className="font-body text-sm font-semibold text-ink">Checklist de cierre pendiente</p>
             <p className="font-body text-xs text-text-secondary">
-              {cierre.pabellonNombre} · {new Date(`${cierre.fecha}T12:00:00Z`).toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit', timeZone: 'UTC' })}
+              {cierre.pabellonNombre} · {formatearDiaCalendario(cierre.fecha, { day: '2-digit', month: '2-digit' })}
             </p>
           </div>
           <PrimaryButton type="button" onClick={() => setAbierto(cierre.id)} className="h-9 px-3 text-sm">

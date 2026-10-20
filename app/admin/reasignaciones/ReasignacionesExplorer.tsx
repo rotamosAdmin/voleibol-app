@@ -6,6 +6,7 @@ import DataTable, { type DataTableColumna } from '@/components/ui/DataTable'
 import EmptyState from '@/components/ui/EmptyState'
 import { formatoFecha } from '@/lib/formatoFecha'
 import FiltrosReasignaciones from './FiltrosReasignaciones'
+import { useZonaClub } from '@/components/ProveedorZonaClub'
 
 export type Entrenador = { id: string; nombre: string }
 export type FilaHistorial = {
@@ -42,6 +43,7 @@ export default function ReasignacionesExplorer({
   historial,
   error,
 }: ReasignacionesExplorerProps) {
+  const zona = useZonaClub()
   // Ranking: quién cede entrenamientos o partidos con más frecuencia (aparece como
   // "anterior", es decir, se lo han quitado a él/ella)
   const conteoPorEntrenador = new Map<string, { nombre: string; total: number }>()
@@ -55,7 +57,7 @@ export default function ReasignacionesExplorer({
   const maxRanking = ranking[0]?.total ?? 1
 
   const columnasHistorial: DataTableColumna<FilaHistorial>[] = [
-    { id: 'fecha', etiqueta: 'Fecha', ordenable: true, valorOrden: (f) => f.fecha_hora, render: (f) => formatoFecha(f.fecha_hora) },
+    { id: 'fecha', etiqueta: 'Fecha', ordenable: true, valorOrden: (f) => f.fecha_hora, render: (f) => formatoFecha(f.fecha_hora, zona) },
     { id: 'equipo', etiqueta: 'Equipo', ordenable: true, valorOrden: (f) => f.equipo_nombre ?? '', render: (f) => f.equipo_nombre ?? '—' },
     {
       id: 'tipo',

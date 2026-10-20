@@ -3,7 +3,10 @@ import { describe, it, expect, afterEach } from 'vitest'
 import { obtenerResumenSemanal } from '@/lib/resumen/obtenerResumenSemanal'
 import { admin } from '../setup/seedUsuarios'
 import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
-import { construirFechaHora } from '@/lib/zonaHoraria'
+import { construirFechaHora, ZONA_HORARIA_POR_DEFECTO } from '@/lib/zonaHoraria'
+
+// Zona del club de prueba (la que tiene `clubes.zona_horaria` por defecto).
+const zona = ZONA_HORARIA_POR_DEFECTO
 
 // Semana histórica fija (lunes 2024-01-08 a domingo 2024-01-14), ajena a
 // "esta semana" real: evita que el total semanal (sin filtro por equipo,
@@ -127,7 +130,7 @@ describe('obtenerResumenSemanal', () => {
         horario_planificado_id: horario!.id,
         equipo_id: equipoId,
         cancha_id: canchaId,
-        fecha_hora: construirFechaHora(LUNES, '10:00'),
+        fecha_hora: construirFechaHora(zona, LUNES, '10:00'),
         duracion_minutos: 90,
         estado: 'cancelado',
         motivo_cancelacion: 'otros',
@@ -158,7 +161,7 @@ describe('obtenerResumenSemanal', () => {
         tipo: 'entrenamiento',
         equipo_id: equipoId,
         cancha_id: canchaId,
-        fecha_hora: construirFechaHora(MIERCOLES, '18:00'),
+        fecha_hora: construirFechaHora(zona, MIERCOLES, '18:00'),
         duracion_minutos: 90,
       })
       .select('id')
@@ -186,7 +189,7 @@ describe('obtenerResumenSemanal', () => {
         tipo: 'entrenamiento',
         equipo_id: equipoId,
         cancha_id: canchaId,
-        fecha_hora: construirFechaHora(MIERCOLES, '18:00'),
+        fecha_hora: construirFechaHora(zona, MIERCOLES, '18:00'),
         duracion_minutos: 90,
       })
       .select('id')
@@ -216,7 +219,7 @@ describe('obtenerResumenSemanal', () => {
         tipo: 'partido',
         equipo_id: equipoId,
         cancha_id: canchaId,
-        fecha_hora: construirFechaHora(LUNES, '18:00'),
+        fecha_hora: construirFechaHora(zona, LUNES, '18:00'),
         duracion_minutos: 90,
       })
       .select('id')
@@ -229,7 +232,7 @@ describe('obtenerResumenSemanal', () => {
         tipo: 'partido',
         equipo_id: equipoId,
         cancha_id: canchaId,
-        fecha_hora: construirFechaHora(MIERCOLES, '18:00'),
+        fecha_hora: construirFechaHora(zona, MIERCOLES, '18:00'),
         duracion_minutos: 90,
       })
       .select('id')
@@ -272,7 +275,7 @@ describe('obtenerResumenSemanal', () => {
         tipo: 'entrenamiento',
         equipo_id: equipoId,
         cancha_id: canchaId,
-        fecha_hora: construirFechaHora(MIERCOLES, '00:30'),
+        fecha_hora: construirFechaHora(zona, MIERCOLES, '00:30'),
         duracion_minutos: 60,
       })
       .select('id')

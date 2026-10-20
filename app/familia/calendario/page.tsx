@@ -12,6 +12,8 @@ import { obtenerIdentidad } from '@/lib/auth/roles'
 import { obtenerHijosFamilia } from '@/lib/familia/obtenerHijosFamilia'
 import { obtenerSemanaEntrenamientos, lunesDeLaSemana } from '@/lib/calendario/obtenerSemanaEntrenamientos'
 import { fechaHoyEnZonaClub, sumarDias } from '@/lib/zonaHoraria'
+import { obtenerZonaClub } from '@/lib/club'
+import { rangoSemana } from '@/lib/formatoFecha'
 
 export default async function PaginaCalendarioFamilia({
   searchParams,
@@ -30,13 +32,13 @@ export default async function PaginaCalendarioFamilia({
   // entrenamiento, no dos tarjetas iguales.
   const equipoIds = [...new Set(hijos.flatMap((h) => h.equipos.map((e) => e.id)))]
 
-  const { fechaISO: hoy } = fechaHoyEnZonaClub()
+  const zona = await obtenerZonaClub()
+  const { fechaISO: hoy } = fechaHoyEnZonaClub(zona)
   const inicioSemana = sp.inicio || lunesDeLaSemana(hoy)
   const finSemana = sumarDias(inicioSemana, 6)
   const hrefSemana = (inicio: string) => `/familia/calendario?inicio=${inicio}`
   const rangoTexto =
-    `${new Date(`${inicioSemana}T12:00:00`).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' })}` +
-    ` – ${new Date(`${finSemana}T12:00:00`).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' })}`
+    rangoSemana(inicioSemana, finSemana)
 
   const { dias: diasDatos, error } = await obtenerSemanaEntrenamientos(
     equipoIds,

@@ -20,6 +20,7 @@ import ModalNuevaTarea from './ModalNuevaTarea'
 import ModalCriteriosAlerta from './ModalCriteriosAlerta'
 import ModalConfigurarAlertas from './ModalConfigurarAlertas'
 import type { ConfiguracionAlerta } from '@/lib/operaciones/configuracionAlertas'
+import { useZonaClub } from '@/components/ProveedorZonaClub'
 
 export type OperacionRow = {
   id: string
@@ -146,6 +147,7 @@ export default function OperacionesExplorer({
   configuracionAlertas = [],
   puedeAdministrar = true,
 }: OperacionesExplorerProps) {
+  const zona = useZonaClub()
   const router = useRouter()
   const [tipo, setTipo] = useState<string>(tipoInicial && tipoInicial in TIPO_INFO ? tipoInicial : TODOS)
   // Abiertas por defecto (issue #333, mismo criterio que tenía la antigua
@@ -250,7 +252,7 @@ export default function OperacionesExplorer({
       valorOrden: (o) => (o.estado === 'abierta' ? 0 : 1),
       render: (o) => <StatusBadge label={o.estado === 'abierta' ? 'Abierta' : 'Resuelta'} tono={o.estado === 'abierta' ? 'advertencia' : 'exito'} />,
     },
-    { id: 'fecha', etiqueta: 'Fecha', ordenable: true, valorOrden: (o) => o.fechaHora, render: (o) => formatoFecha(o.fechaHora) },
+    { id: 'fecha', etiqueta: 'Fecha', ordenable: true, valorOrden: (o) => o.fechaHora, render: (o) => formatoFecha(o.fechaHora, zona) },
   ]
 
   function accionesFila(op: OperacionRow) {
