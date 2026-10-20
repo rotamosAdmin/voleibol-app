@@ -5,12 +5,12 @@ import { conTransaccion } from '@/lib/db/conTransaccion'
 import { comprobarPermiso } from '@/lib/auth/permisos'
 import { mensajeErrorBorrado } from '@/lib/erroresSupabase'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
-import { nombreDia } from '@/lib/diasSemana'
 import { obtenerPabellonesDelProveedor } from '@/lib/competiciones/proveedores/construirAdaptador'
 import type { PabellonExternoDTO } from '@/lib/competiciones/proveedores/CompetitionProvider'
 import { contextoDeTemporada, enlaceSiFaltanDatos } from '@/lib/competiciones/contextoOrganizador'
 import { borrarImagenesClub, procesarImagenClub, subirImagenClub } from '@/lib/imagenesClub'
 import { validarBalonesAGuardar, type BalonesAGuardar, type TipoBalonId } from '@/lib/pabellones/tiposBalon'
+import { construirResumenAfectados, type FilaAfectado } from '@/lib/pabellones/resumenAfectados'
 import { esTipoPabellon, validarDescripcionPabellon, validarNombrePabellon, type TipoPabellon } from '@/lib/pabellones/tipos'
 
 export type ResultadoPabellones = { ok: true } | { ok: false; error: string }
@@ -41,35 +41,7 @@ async function guardarBalones(client: ClienteBd, canchaId: string, balones: Arra
   }
 }
 
-type FilaAfectado = {
-  equipo_id: string
-  equipo_nombre: string
-  cancha_id: string
-  cancha_nombre: string
-  origen: 'planificado' | 'puntual'
-  dia_semana: number | null
-  hora_inicio: string | null
-  sesion_id: string | null
-  fecha_hora: string | null
-}
-
 const ERROR_NO_ADMIN = 'Solo un administrador puede hacer esto.'
-
-// Snapshot de texto en el momento del cierre (issue #258): el admin necesita
-// una foto de a quién avisar ya mismo, no una lista que se recalcule sola si
-// el horario cambia mientras el cierre sigue abierto.
-function construirResumenAfectados(filas: FilaAfectado[]): string {
-  if (filas.length === 0) return 'No hay equipos con entrenamientos futuros en este recurso.'
-
-  const equipos = [...new Set(filas.map((f) => f.equipo_nombre))]
-  const lineas = filas.map((f) =>
-    f.origen === 'planificado'
-      ? `- ${f.equipo_nombre} — ${nombreDia(f.dia_semana!)} ${f.hora_inicio!.slice(0, 5)} (${f.cancha_nombre}, horario planificado)`
-      : `- ${f.equipo_nombre} — ${new Date(f.fecha_hora!).toLocaleString('es-ES', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })} (${f.cancha_nombre}, entrenamiento puntual)`
-  )
-
-  return `Equipos afectados (${equipos.length}): ${equipos.join(', ')}.\n${lineas.join('\n')}`
-}
 
 /** `id` (feature #843): el del pabellón creado, para subirle la imagen elegida en el alta. */
 export type ResultadoCrearPabellon = { ok: true; id: string } | { ok: false; error: string }
