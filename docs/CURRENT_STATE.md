@@ -413,7 +413,8 @@ Los nombres técnicos (paquete, Supabase, formato de configuración portable y r
   queda como "Persona suprimida · <8 primeros caracteres del id>"
   (`personas.nombre` es único), sin contacto, DNI, cuenta, roles ni
   vínculos familiares; su histórico de equipos y asistencias se conserva
-  (sin motivos). Los datos originales se guardan en una copia bloqueada
+  (sin motivos), y los cierres de pabellón y cambios de balones que hizo,
+  sin autor («persona suprimida» en «Ver cierres»). Los datos originales se guardan en una copia bloqueada
   (`datos_bloqueados_persona`) inaccesible para la app, que se borra a los
   5 años de la baja. No se puede suprimir a un admin ni al único tutor de
   una familia con hijos de alta. En la ficha de familia, un bloque por tutor.

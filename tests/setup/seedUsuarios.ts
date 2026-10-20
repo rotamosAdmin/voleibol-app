@@ -66,8 +66,7 @@ export async function borrarUsuarioDePrueba(id: string): Promise<void> {
  * llegaban a borrarse quedaban huérfanos en la base local.
  *
  * Nunca borra a los usuarios base de `USUARIOS_PRUEBA` aunque se le pasen.
- * Si el lote choca con una FK (`historial_balones.cambiado_por` es la única
- * sin cascada hacia `usuarios`), repite uno a uno para que ese usuario no
+ * Si el lote choca con una FK, repite uno a uno para que ese usuario no
  * impida borrar los demás, y relanza el primer error al terminar.
  */
 export async function borrarUsuariosDePrueba(ids: string[]): Promise<void> {

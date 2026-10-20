@@ -2666,11 +2666,6 @@ BEGIN
     );
   END IF;
 
-  -- Única FK a `usuarios` sin ON DELETE: hay que soltarla antes de borrar
-  -- la cuenta.
-  UPDATE historial_balones SET cambiado_por = NULL
-   WHERE cambiado_por IN (SELECT u.id FROM usuarios u WHERE u.persona_id = p_persona_id);
-
   UPDATE asistencias_evento SET motivo = NULL
    WHERE deportista_id = p_persona_id AND motivo IS NOT NULL;
 
@@ -2684,6 +2679,7 @@ BEGIN
   DELETE FROM familia_tutores WHERE persona_id = p_persona_id;
   DELETE FROM familiares_deportista WHERE persona_deportista_id = p_persona_id;
   DELETE FROM persona_roles WHERE persona_id = p_persona_id;
+  -- Todas las FK a `usuarios` tienen ON DELETE (CASCADE o SET NULL).
   DELETE FROM usuarios WHERE persona_id = p_persona_id;
 
   UPDATE personas
@@ -2938,7 +2934,7 @@ CREATE TABLE IF NOT EXISTS "public"."cierres_pabellon" (
     "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
     "pabellon_id" "uuid" NOT NULL,
     "fecha" "date" NOT NULL,
-    "asignado_a" "uuid" NOT NULL,
+    "asignado_a" "uuid",
     "estado" "text" DEFAULT 'pendiente'::"text" NOT NULL,
     "completado_en" timestamp with time zone,
     "completado_por" "uuid",
@@ -5188,12 +5184,12 @@ ALTER TABLE ONLY "public"."catalogo_competiciones_proveedor"
 
 
 ALTER TABLE ONLY "public"."cierres_pabellon"
-    ADD CONSTRAINT "cierres_pabellon_asignado_a_fkey" FOREIGN KEY ("asignado_a") REFERENCES "public"."usuarios"("id");
+    ADD CONSTRAINT "cierres_pabellon_asignado_a_fkey" FOREIGN KEY ("asignado_a") REFERENCES "public"."usuarios"("id") ON DELETE SET NULL;
 
 
 
 ALTER TABLE ONLY "public"."cierres_pabellon"
-    ADD CONSTRAINT "cierres_pabellon_completado_por_fkey" FOREIGN KEY ("completado_por") REFERENCES "public"."usuarios"("id");
+    ADD CONSTRAINT "cierres_pabellon_completado_por_fkey" FOREIGN KEY ("completado_por") REFERENCES "public"."usuarios"("id") ON DELETE SET NULL;
 
 
 
@@ -5358,7 +5354,7 @@ ALTER TABLE ONLY "public"."familias"
 
 
 ALTER TABLE ONLY "public"."historial_balones"
-    ADD CONSTRAINT "historial_balones_cambiado_por_fkey" FOREIGN KEY ("cambiado_por") REFERENCES "public"."usuarios"("id");
+    ADD CONSTRAINT "historial_balones_cambiado_por_fkey" FOREIGN KEY ("cambiado_por") REFERENCES "public"."usuarios"("id") ON DELETE SET NULL;
 
 
 

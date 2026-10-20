@@ -114,10 +114,11 @@ export async function actividadesAbiertas(
   return Number(rows[0].total)
 }
 
-export type EstadoCierreDia = { id: string; estado: 'pendiente' | 'completado'; asignadoA: string }
+// `asignadoA` es null si la cuenta se suprimió.
+export type EstadoCierreDia = { id: string; estado: 'pendiente' | 'completado'; asignadoA: string | null }
 
 export async function cierreDelDia(client: PoolClient, ref: ReferenciaCierre): Promise<EstadoCierreDia | null> {
-  const { rows } = await client.query<{ id: string; estado: 'pendiente' | 'completado'; asignado_a: string }>(
+  const { rows } = await client.query<{ id: string; estado: 'pendiente' | 'completado'; asignado_a: string | null }>(
     'select id, estado, asignado_a from cierres_pabellon where pabellon_id = $1 and fecha = $2::date',
     [ref.pabellonId, ref.fecha]
   )

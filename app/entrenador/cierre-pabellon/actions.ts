@@ -72,7 +72,7 @@ async function resolverObjetivo(client: PoolClient, objetivo: ObjetivoCierre, us
     return ref ? { ref, sesionIds: [], partidoId: objetivo.id } : null
   }
 
-  const { rows } = await client.query<{ pabellon_id: string; fecha: string; asignado_a: string; es_admin: boolean }>(
+  const { rows } = await client.query<{ pabellon_id: string; fecha: string; asignado_a: string | null; es_admin: boolean }>(
     `select pabellon_id, fecha::text, asignado_a, es_admin() as es_admin
        from cierres_pabellon where id = $1 and estado = 'pendiente'`,
     [objetivo.id]

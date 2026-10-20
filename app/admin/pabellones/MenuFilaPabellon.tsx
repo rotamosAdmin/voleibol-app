@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
-import { Lock, LockOpen, MoreVertical, Pencil, Trash2 } from 'lucide-react'
+import { Lock, LockOpen, MoreVertical, Pencil, Trash2, X } from 'lucide-react'
 import type { PabellonPantalla } from './modelo'
 import { useAccionesPabellon } from './useAccionesPabellon'
 
@@ -42,6 +42,23 @@ export default function MenuFilaPabellon({
       document.removeEventListener('keydown', alTecla)
     }
   }, [abierto])
+
+  // El error (p. ej. no se puede borrar un pabellón con actividades) flota
+  // sobre las filas de debajo: se cierra con su X, con cualquier clic —dentro
+  // o fuera— o con Escape.
+  const { error, limpiarError } = acciones
+  useEffect(() => {
+    if (!error) return
+    function alTecla(evento: KeyboardEvent) {
+      if (evento.key === 'Escape') limpiarError()
+    }
+    document.addEventListener('mousedown', limpiarError)
+    document.addEventListener('keydown', alTecla)
+    return () => {
+      document.removeEventListener('mousedown', limpiarError)
+      document.removeEventListener('keydown', alTecla)
+    }
+  }, [error, limpiarError])
 
   function elegir(accion: () => void) {
     setAbierto(false)
@@ -100,10 +117,21 @@ export default function MenuFilaPabellon({
         </div>
       )}
 
-      {acciones.error && (
-        <p role="alert" className="absolute right-0 top-10 z-30 w-56 rounded-lg border border-danger/40 bg-surface p-2 text-xs font-body text-danger">
-          {acciones.error}
-        </p>
+      {error && (
+        <div
+          role="alert"
+          className="absolute right-0 top-10 z-30 flex w-56 items-start gap-1 rounded-lg border border-danger/40 bg-surface p-2 shadow-md"
+        >
+          <p className="flex-1 font-body text-xs text-danger">{error}</p>
+          <button
+            type="button"
+            onClick={limpiarError}
+            aria-label="Cerrar aviso"
+            className="-m-1 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-text-secondary hover:bg-marfil"
+          >
+            <X size={16} aria-hidden="true" />
+          </button>
+        </div>
       )}
       {acciones.modalCierre}
     </div>
