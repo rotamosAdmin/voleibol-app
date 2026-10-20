@@ -191,6 +191,8 @@ jobs:
     runs-on: ubuntu-latest
 
     env:
+      # El type check de Next llegó al límite de heap por defecto (~2 GB).
+      NODE_OPTIONS: --max-old-space-size=4096
       DATABASE_URL_APP: postgresql://ficticio:ficticio@127.0.0.1:1/ficticio
       NEXT_PUBLIC_SUPABASE_URL: https://ficticio.supabase.co
       SUPABASE_SERVICE_ROLE_KEY: ficticia
@@ -221,16 +223,19 @@ jobs:
         if: steps.cache-modulos.outputs.cache-hit != 'true'
         run: npm ci
 
+      - name: Compilar la app
+        # Primero: `next build` genera next-env.d.ts (ignorado por git), que
+        # trae los tipos de las imágenes (`import logo from '…png'`). Sin él,
+        # `tsc` falla con TS2307 en un checkout limpio.
+        run: npm run build
+
       - name: Comprobar tipos de la app
+        if: ${{ !cancelled() }}
         run: npx tsc --noEmit
 
       - name: Comprobar tipos de la web pública
         if: ${{ !cancelled() }}
         run: npx tsc --noEmit -p tsconfig.web-publica.json
-
-      - name: Compilar la app
-        if: ${{ !cancelled() }}
-        run: npm run build
 
       - name: Compilar la web pública
         if: ${{ !cancelled() }}

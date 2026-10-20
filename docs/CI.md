@@ -452,10 +452,13 @@ aparecería después del merge.
   avisos (la mayoría, salidas de build de la web pública:
   `.next-web-publica/` y `dist-web-publica/` están en los `globalIgnores`
   de `eslint.config.mjs`).
-- **Tipos y compilación** (techdebt #902): `npx tsc --noEmit`,
-  `tsc -p tsconfig.web-publica.json`, `npm run build` y
+- **Tipos y compilación** (techdebt #902): `npm run build`,
+  `npx tsc --noEmit`, `tsc -p tsconfig.web-publica.json` y
   `npm run build:web-publica`, cada uno aunque falle el anterior
-  (`!cancelled()`). Sin base de datos y con variables ficticias: el layout
+  (`!cancelled()`). El build va primero porque genera `next-env.d.ts`
+  (ignorado por git), con los tipos de las imágenes: sin él, `tsc` falla con
+  TS2307 en un checkout limpio. El job sube el heap de Node a 4 GB: el type
+  check de Next agotó los ~2 GB por defecto. Sin base de datos y con variables ficticias: el layout
   raíz es `force-dynamic` (docs/ARCHITECTURE.md, «Variables de entorno»), así
   que ni el build prerenderiza páginas con datos ni nada se conecta. Vitest
   transpila con esbuild y ESLint no hace un `tsc` completo: antes un error de
