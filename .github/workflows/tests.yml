@@ -178,15 +178,23 @@ jobs:
   # ============================================================
   # Tests de integración
   #
-  # Hablan con PostgreSQL real: la imagen `supabase/postgres` como
-  # servicio, sin el resto del stack de Supabase (techdebt #912). Los
+  # Hablan con PostgreSQL real: la imagen `supabase/postgres`, sin el
+  # resto del stack de Supabase (techdebt #912). Los
   # tests siembran y comprueban por `pg` (tests/setup/tablasPropietario.ts)
   # y simulan Storage; la app solo usa Postgres. La imagen trae los roles
   # (anon, authenticated, service_role) y los esquemas `auth` y `storage`
   # que esperan las migraciones.
   #
-  # Debe ser la misma versión que levanta `npx supabase start` en local
-  # con la CLI de package.json (`docker ps`): al subir la CLI, revisarla.
+  # La imagen no va como `services:`: el runner la descarga de un único
+  # registro, y los runners comparten IPs y agotan sus límites
+  # ("toomanyrequests" de ghcr.io, "Data limit exceeded" de
+  # public.ecr.aws). tests/setup/ci/arrancarPostgres.sh prueba los tres
+  # registros con reintentos, en segundo plano mientras se instalan las
+  # dependencias.
+  #
+  # POSTGRES_VERSION debe ser la misma versión que levanta
+  # `npx supabase start` en local con la CLI de package.json (`docker ps`):
+  # al subir la CLI, revisarla.
   # ============================================================
   integracion:
     name: Tests de integración
@@ -194,28 +202,25 @@ jobs:
     if: ${{ !cancelled() && (github.event_name == 'pull_request' || needs.decidir.outputs.ejecutar == 'true') }}
     runs-on: ubuntu-latest
 
-    services:
-      postgres:
-        image: public.ecr.aws/supabase/postgres:17.6.1.166
-        env:
-          POSTGRES_PASSWORD: postgres
-        ports:
-          - 54322:5432
-        # Por TCP (`-h 127.0.0.1`): durante la inicialización la imagen solo
-        # escucha por socket, y un pg_isready por socket daría "listo" antes
-        # de tiempo.
-        options: >-
-          --health-cmd "pg_isready -h 127.0.0.1 -U postgres"
-          --health-interval 2s
-          --health-timeout 5s
-          --health-retries 60
-
     env:
+      POSTGRES_VERSION: 17.6.1.166
       DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
 
     steps:
       - name: Descargar el código
         uses: actions/checkout@v7
+
+      - name: Autenticar contra ghcr.io
+        # Primer registro que prueba arrancarPostgres.sh: autenticado, con la
+        # cuota del token del run en vez de la anónima compartida.
+        run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+
+      - name: Arrancar Postgres en segundo plano
+        # Sigue descargando mientras se instalan las dependencias; "Esperar a
+        # Postgres" recoge el resultado.
+        run: |
+          ( bash tests/setup/ci/arrancarPostgres.sh "$POSTGRES_VERSION"; echo $? > "$RUNNER_TEMP/postgres.codigo" ) \
+            > "$RUNNER_TEMP/postgres.log" 2>&1 &
 
       - name: Instalar Node
         uses: actions/setup-node@v7
@@ -233,12 +238,29 @@ jobs:
         if: steps.cache-modulos.outputs.cache-hit != 'true'
         run: npm ci
 
+      - name: Esperar a Postgres
+        # Primero a que termine el arranque (descarga incluida, hasta 10 min)
+        # y después a que acepte conexiones. Por TCP (`-h 127.0.0.1`): durante
+        # la inicialización la imagen solo escucha por socket, y un pg_isready
+        # por socket daría "listo" antes de tiempo.
+        run: |
+          for _ in $(seq 300); do [ -f "$RUNNER_TEMP/postgres.codigo" ] && break; sleep 2; done
+          cat "$RUNNER_TEMP/postgres.log"
+          [ "$(cat "$RUNNER_TEMP/postgres.codigo" 2>/dev/null)" = 0 ] || { echo "::error::No se pudo arrancar Postgres."; exit 1; }
+          for _ in $(seq 60); do
+            docker exec postgres pg_isready -h 127.0.0.1 -U postgres -q && exit 0
+            sleep 2
+          done
+          docker logs postgres
+          echo "::error::Postgres no acepta conexiones."
+          exit 1
+
       - name: Completar los servicios de Supabase que no se levantan
         # Lo que crean GoTrue/Storage al arrancar y las migraciones dan por
         # hecho (columnas de storage.buckets, RLS de storage). Como
         # supabase_admin, por el socket del contenedor: las tablas de
         # `storage` no son de `postgres`.
-        run: docker exec -i ${{ job.services.postgres.id }} psql -U supabase_admin -d postgres -v ON_ERROR_STOP=1 -q < tests/setup/ci/serviciosSupabase.sql
+        run: docker exec -i postgres psql -U supabase_admin -d postgres -v ON_ERROR_STOP=1 -q < tests/setup/ci/serviciosSupabase.sql
 
       - name: Aplicar supabase/migrations y la semilla
         # Lo mismo que hacía `supabase start`: el historial congelado de

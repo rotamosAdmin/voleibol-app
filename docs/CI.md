@@ -385,10 +385,11 @@ npx serve dist-web-publica
 ## Versión de Postgres en CI
 
 GitHub Actions no usa la CLI de Supabase: el job de integración levanta la
-imagen `public.ecr.aws/supabase/postgres:<versión>` como servicio. Debe ser la
-misma que arranca `npx supabase start` en local con la CLI de `package.json`
-(`docker ps`, imagen `supabase/postgres`). Al subir la CLI, comprobar esa
-versión y actualizar `image:` en `.github/workflows/tests.yml`.
+imagen `supabase/postgres:<versión>` (`POSTGRES_VERSION` en
+`.github/workflows/tests.yml`). Debe ser la misma que arranca
+`npx supabase start` en local con la CLI de `package.json` (`docker ps`,
+imagen `supabase/postgres`). Al subir la CLI, comprobar esa versión y
+actualizar `POSTGRES_VERSION`.
 
 ---
 
@@ -460,10 +461,17 @@ por `pg`, los tests siembran y comprueban por `pg`
 (`tests/setup/tablasPropietario.ts`, ver `docs/TESTING.md`) y Storage se
 simula. El job no arranca Kong, PostgREST, GoTrue ni Storage:
 
-1. **Servicio `postgres`**: la imagen `supabase/postgres` (ver «Versión de
+1. **Contenedor `postgres`**: la imagen `supabase/postgres` (ver «Versión de
    Postgres en CI»), que ya trae los roles `anon`, `authenticated`,
-   `service_role` y `supabase_admin` y los esquemas `auth` y `storage`.
-   Arranca mientras se descarga el código y se instalan las dependencias.
+   `service_role` y `supabase_admin` y los esquemas `auth` y `storage`. La
+   arranca `tests/setup/ci/arrancarPostgres.sh` en segundo plano mientras se
+   instalan las dependencias, y un paso posterior espera a que acepte
+   conexiones. No va como `services:` del job: el runner la descargaría de un
+   único registro, y los runners de GitHub comparten IPs y agotan sus límites
+   (`toomanyrequests` de ghcr.io, `Data limit exceeded` de public.ecr.aws para
+   descargas anónimas, visto en la primera ejecución de la #912). El script
+   prueba ghcr.io (autenticado con el `GITHUB_TOKEN`), Docker Hub y
+   public.ecr.aws, con reintentos.
 2. **`tests/setup/ci/serviciosSupabase.sql`**, como `supabase_admin`
    (`docker exec` al contenedor): lo que en un Supabase real crean las
    migraciones propias de Storage al arrancar el servicio y que las del

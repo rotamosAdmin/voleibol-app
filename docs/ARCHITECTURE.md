@@ -351,7 +351,7 @@ paralelo sobre **Node 24** (`actions/setup-node@v7`; con Node 20 o inferior,
 
 - **Tests de componentes y lint** (`npm run test:ui` y `npm run lint`).
 - **Tests de integración** (`npm run test:db`) contra la imagen
-  `supabase/postgres` como servicio, sin el resto del stack de Supabase
+  `supabase/postgres` en un contenedor, sin el resto del stack de Supabase
   (techdebt #912): esquema con `supabase/migrations/*`, la semilla y
   `node-pg-migrate`.
 
