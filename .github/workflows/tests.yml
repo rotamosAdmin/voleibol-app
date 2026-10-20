@@ -359,5 +359,11 @@ jobs:
         # (contraseña de desarrollo de tests/setup/config.ts).
         run: psql "$DATABASE_URL" -c "ALTER ROLE web_publica WITH LOGIN PASSWORD 'web_publica'"
 
+      - name: Comprobar que docs/schema.sql coincide con las migraciones
+        # Techdebt #898: docs/schema.sql se regenera a mano (docs/CI.md, paso 6);
+        # aquí se vuelca la base recién migrada y se compara. Si falla,
+        # regenerarlo y quitar los objetos de pgmigrations.
+        run: bash tests/setup/ci/comprobarEsquema.sh
+
       - name: Correr los tests de integración
         run: npm run test:db

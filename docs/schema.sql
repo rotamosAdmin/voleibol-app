@@ -1803,39 +1803,6 @@ $$;
 ALTER FUNCTION "public"."partido_en_conflicto_entrenador"("p_partido_id" "uuid") OWNER TO "postgres";
 
 
-CREATE OR REPLACE FUNCTION "public"."partir_nombre_completo"("p_nombre" "text", OUT "nombre_pila" "text", OUT "primer_apellido" "text", OUT "segundo_apellido" "text") RETURNS "record"
-    LANGUAGE "plpgsql" IMMUTABLE
-    SET "search_path" TO 'public'
-    AS $$
-DECLARE
-  v_palabras text[] := regexp_split_to_array(btrim(p_nombre), '\s+');
-  v_fin int := array_length(v_palabras, 1);
-  v_inicio int;
-  v_apellidos text[] := ARRAY[]::text[];
-BEGIN
-  -- Hasta dos apellidos desde el final, dejando siempre al menos una
-  -- palabra para el nombre de pila.
-  WHILE array_length(v_apellidos, 1) IS DISTINCT FROM 2 AND v_fin > 1 LOOP
-    v_inicio := v_fin;
-    IF v_inicio > 3 AND lower(v_palabras[v_inicio - 1]) IN ('la', 'las', 'los') AND lower(v_palabras[v_inicio - 2]) = 'de' THEN
-      v_inicio := v_inicio - 2;
-    ELSIF v_inicio > 2 AND lower(v_palabras[v_inicio - 1]) IN ('de', 'del') THEN
-      v_inicio := v_inicio - 1;
-    END IF;
-    v_apellidos := array_to_string(v_palabras[v_inicio:v_fin], ' ') || v_apellidos;
-    v_fin := v_inicio - 1;
-  END LOOP;
-
-  nombre_pila := array_to_string(v_palabras[1:v_fin], ' ');
-  primer_apellido := coalesce(v_apellidos[1], '');
-  segundo_apellido := v_apellidos[2];
-END
-$$;
-
-
-ALTER FUNCTION "public"."partir_nombre_completo"("p_nombre" "text", OUT "nombre_pila" "text", OUT "primer_apellido" "text", OUT "segundo_apellido" "text") OWNER TO "postgres";
-
-
 CREATE OR REPLACE FUNCTION "public"."persona_es_de_mi_club"("p_persona_id" "uuid") RETURNS boolean
     LANGUAGE "sql" STABLE SECURITY DEFINER
     SET "search_path" TO 'public'
@@ -7065,12 +7032,6 @@ GRANT ALL ON FUNCTION "public"."nombres_usuarios"("p_ids" "uuid"[]) TO "app_vole
 REVOKE ALL ON FUNCTION "public"."partido_en_conflicto_entrenador"("p_partido_id" "uuid") FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."partido_en_conflicto_entrenador"("p_partido_id" "uuid") TO "service_role";
 GRANT ALL ON FUNCTION "public"."partido_en_conflicto_entrenador"("p_partido_id" "uuid") TO "app_voleibol";
-
-
-
-REVOKE ALL ON FUNCTION "public"."partir_nombre_completo"("p_nombre" "text", OUT "nombre_pila" "text", OUT "primer_apellido" "text", OUT "segundo_apellido" "text") FROM PUBLIC;
-GRANT ALL ON FUNCTION "public"."partir_nombre_completo"("p_nombre" "text", OUT "nombre_pila" "text", OUT "primer_apellido" "text", OUT "segundo_apellido" "text") TO "service_role";
-GRANT ALL ON FUNCTION "public"."partir_nombre_completo"("p_nombre" "text", OUT "nombre_pila" "text", OUT "primer_apellido" "text", OUT "segundo_apellido" "text") TO "app_voleibol";
 
 
 

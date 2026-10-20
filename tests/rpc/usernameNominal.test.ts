@@ -37,25 +37,6 @@ async function crearCuenta(personaId: string, email: string | null = null): Prom
   return rows[0]
 }
 
-describe('partir_nombre_completo (migración de los nombres existentes)', () => {
-  it.each([
-    ['María Pérez Gómez', 'María', 'Pérez', 'Gómez'],
-    ['José Luis García Rodríguez', 'José Luis', 'García', 'Rodríguez'],
-    ['Ana de la Fuente García', 'Ana', 'de la Fuente', 'García'],
-    ['Ana García de la Fuente', 'Ana', 'García', 'de la Fuente'],
-    ['Pedro del Río de Castro', 'Pedro', 'del Río', 'de Castro'],
-    ['Juan de las Heras De Los Santos', 'Juan', 'de las Heras', 'De Los Santos'],
-    ['  María   Pérez  Gómez ', 'María', 'Pérez', 'Gómez'],
-    ['Ana García', 'Ana', 'García', null],
-    ['Persona suprimida · 1234abcd', 'Persona suprimida', '·', '1234abcd'],
-  ])('"%s" → %s / %s / %s', async (completo, nombrePila, primerApellido, segundoApellido) => {
-    const { rows } = await conTransaccionPropietario((client) =>
-      client.query('select * from partir_nombre_completo($1)', [completo])
-    )
-    expect(rows[0]).toEqual({ nombre_pila: nombrePila, primer_apellido: primerApellido, segundo_apellido: segundoApellido })
-  })
-})
-
 describe('username_nominal_base', () => {
   it.each([
     ['María', 'Pérez', 'Gómez', 'maria.pergom'],
