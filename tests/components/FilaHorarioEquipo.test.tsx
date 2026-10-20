@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, within, waitFor } from '@testing-library/react'
+import { render, screen, within, waitFor, fireEvent } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import FilaHorarioEquipo from '@/app/admin/temporadas/[id]/equipos/[equipoId]/FilaHorarioEquipo'
 import {
@@ -58,6 +58,8 @@ const HORARIO = {
   entrenador_habitual_id: 'ent-actual',
   fusionado_con_id: null,
   compartido_con_id: null,
+  vigente_desde: '2026-09-01',
+  vigente_hasta: '2027-06-30',
 }
 
 const EQUIPO = { entrenador_principal_id: 'ent-actual', entrenador_secundario_id: null }
@@ -73,6 +75,7 @@ function renderFila(props: Partial<Parameters<typeof FilaHorarioEquipo>[0]> = {}
       nombreCancha="Pista 1"
       nombrePabellon="Benlliure"
       nombreEntrenador="Marta Ruiz"
+      finTemporada="2027-06-30"
       {...props}
     />
   )
@@ -95,6 +98,49 @@ function botonDelModalFusion(nombre: string): HTMLElement {
   const cabecera = screen.getByText('Coincide con otro horario del equipo')
   return within(cabecera.parentElement as HTMLElement).getByRole('button', { name: nombre })
 }
+
+describe('FilaHorarioEquipo — vigencia (feature #75)', () => {
+  beforeEach(() => {
+    routerRefresh.mockClear()
+    vi.mocked(comprobarSolapamientoHorarios).mockReset().mockResolvedValue({ ok: true, existentes: [] })
+    vi.mocked(guardarHorarioEquipo).mockReset().mockResolvedValue({ ok: true })
+  })
+
+  it('muestra la vigencia de la fila, y avisa si el horario no tiene fecha de fin', () => {
+    const { unmount } = renderFila()
+    expect(screen.getByText('Del 01/09/2026 al 30/06/2027')).toBeInTheDocument()
+    unmount()
+
+    renderFila({ horario: { ...HORARIO, vigente_hasta: null } })
+    expect(screen.getByText('Desde 01/09/2026 · Sin fecha de fin')).toBeInTheDocument()
+  })
+
+  it('un horario sin fecha de fin propone la de la temporada al editarlo y la guarda', async () => {
+    const usuario = userEvent.setup()
+    renderFila({ horario: { ...HORARIO, vigente_hasta: null } })
+    await usuario.click(screen.getByRole('button', { name: 'Editar' }))
+
+    expect(screen.getByTitle('Hasta')).toHaveValue('2027-06-30')
+    await usuario.click(screen.getByRole('button', { name: 'Guardar' }))
+
+    await waitFor(() => expect(routerRefresh).toHaveBeenCalled())
+    expect(guardarHorarioEquipo).toHaveBeenCalledWith(
+      'horario-1',
+      expect.objectContaining({ vigenteDesde: '2026-09-01', vigenteHasta: '2027-06-30' })
+    )
+  })
+
+  it('no guarda una fecha de fin posterior al final de la temporada', async () => {
+    const usuario = userEvent.setup()
+    renderFila()
+    await usuario.click(screen.getByRole('button', { name: 'Editar' }))
+    fireEvent.change(screen.getByTitle('Hasta'), { target: { value: '2027-07-15' } })
+    await usuario.click(screen.getByRole('button', { name: 'Guardar' }))
+
+    expect(await screen.findByText(/final de la temporada/i)).toBeInTheDocument()
+    expect(guardarHorarioEquipo).not.toHaveBeenCalled()
+  })
+})
 
 describe('FilaHorarioEquipo — cambio de entrenador habitual', () => {
   beforeEach(() => {
@@ -151,6 +197,8 @@ describe('FilaHorarioEquipo — cambio de entrenador habitual', () => {
       duracionMinutos: 90,
       canchaId: 'cancha-1',
       entrenadorId: 'ent-nuevo',
+      vigenteDesde: '2026-09-01',
+      vigenteHasta: '2027-06-30',
       fusionarConId: null,
       compartirConId: null,
     })

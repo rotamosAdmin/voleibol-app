@@ -71,8 +71,13 @@ describe('POST /api/importar-horarios', () => {
       expect(cuerpo).toMatchObject({ total: 1, ok: 1, errores: 0 })
 
       const { data: horarios } = await admin
-        .from('horarios_planificados').select('id').eq('equipo_id', datos.equipoId)
+        .from('horarios_planificados').select('id, vigente_hasta').eq('equipo_id', datos.equipoId)
       expect(horarios).toHaveLength(1)
+
+      // Feature #75: el horario importado vence al acabar la temporada de su equipo.
+      const { data: equipo } = await admin.from('equipos').select('temporada_id').eq('id', datos.equipoId).single()
+      const { data: temporada } = await admin.from('temporadas').select('fecha_fin').eq('id', equipo!.temporada_id).single()
+      expect(horarios![0].vigente_hasta).toBe(temporada!.fecha_fin)
     } finally {
       await limpiarDatosDeImportacion(datos)
     }

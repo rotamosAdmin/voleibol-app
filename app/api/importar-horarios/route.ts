@@ -306,8 +306,9 @@ export async function POST(peticion: Request) {
     try {
       nuevoId = await conTransaccion(async (client) => {
         const { rows } = await client.query<{ id: string }>(
-          `insert into horarios_planificados (equipo_id, cancha_id, dia_semana, hora_inicio, duracion_minutos, entrenador_habitual_id)
-           values ($1, $2, $3, $4, $5, $6)
+          // Feature #75: el horario importado vence al acabar la temporada de su equipo.
+          `insert into horarios_planificados (equipo_id, cancha_id, dia_semana, hora_inicio, duracion_minutos, entrenador_habitual_id, vigente_hasta)
+           values ($1, $2, $3, $4, $5, $6, (select t.fecha_fin from equipos e join temporadas t on t.id = e.temporada_id where e.id = $1))
            returning id`,
           [equipo.id, cancha.id, diaSemana, horaInicio, duracionMin, entrenador.id]
         )
