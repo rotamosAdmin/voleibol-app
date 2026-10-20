@@ -1236,8 +1236,8 @@ PNG de 128 px como máximo por club de federación,
 crea la migración `1791675254585_738-escudos-clubes` (`ON CONFLICT DO
 NOTHING`). Sin policy de `SELECT`. Solo la app sube, con la service role
 (`lib/competiciones/escudosGuardados.ts`, `upsert`). A diferencia de `club`,
-`tests/lib/escudosGuardados.test.ts` y `tests/api/escudos.test.ts` suben de
-verdad al bucket local y borran lo que suben.
+`tests/lib/escudosGuardados.test.ts` y `tests/api/escudos.test.ts` simulan
+Storage (la integración no lo levanta, techdebt #912).
 
 **Bucket `personas` retirado (techdebt #574):** sin la foto de persona ya
 no se usa. Borrado **a mano** en Producción desde el dashboard el

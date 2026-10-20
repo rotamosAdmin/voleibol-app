@@ -1,8 +1,7 @@
 import { randomUUID } from 'node:crypto'
-import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import { describe, it, expect, afterAll } from 'vitest'
-import { admin, borrarUsuarioDePrueba, USUARIOS_PRUEBA } from '../setup/seedUsuarios'
-import { SUPABASE_LOCAL_URL, SUPABASE_LOCAL_ANON_KEY } from '../setup/config'
+import { admin, USUARIOS_PRUEBA } from '../setup/seedUsuarios'
+import { tablasComoRol } from '../setup/tablasPropietario'
 import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
 
 // Regresión de la techdebt #157 (cierre de la #119): estas policies usan
@@ -30,43 +29,22 @@ import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
 const PABELLON_SEED_ID = '00000000-0000-0000-0000-000000000001'
 const CANCHA_SEED_ID = '00000000-0000-0000-0000-000000000002'
 
+// PostgREST atiende a un cliente sin sesión con el rol `anon` y a uno con
+// sesión de Supabase Auth con `authenticated`: lo que esos roles pueden leer
+// o invocar es exactamente lo que expondría la Data API. Se prueba con
+// `set local role` sobre Postgres (techdebt #912), sin PostgREST ni GoTrue
+// — el contrato no depende de quién sea el usuario autenticado, solo del rol.
 function clienteAnonimo() {
-  return createClient(SUPABASE_LOCAL_URL, SUPABASE_LOCAL_ANON_KEY)
+  return tablasComoRol('anon')
 }
 
-// Estas policies se comprueban vía un JWT real de Supabase Auth, no vía la
-// sesión propia de la app (sesiones_autenticacion, issue #177/#178) — lo
-// único que importa es que PostgREST vea "alguien autenticado" (auth.role()
-// = 'authenticated'), sin que ese alguien tenga que ser uno de los usuarios
-// de prueba de la app (USUARIOS_PRUEBA, que desde la 120.2 ya no tienen
-// cuenta en Supabase Auth). Se crea un usuario Auth desechable propio de
-// este fichero, memoizado para no crear uno nuevo por cada `it`.
-let clienteAutenticadoAjenoPromesa: Promise<SupabaseClient> | null = null
-let idUsuarioAdHoc: string | null = null
+async function clienteAutenticadoAjeno() {
+  return tablasComoRol('authenticated')
+}
 
 const limpieza = registroDeLimpieza()
 
-function clienteAutenticadoAjeno(): Promise<SupabaseClient> {
-  if (!clienteAutenticadoAjenoPromesa) {
-    clienteAutenticadoAjenoPromesa = (async () => {
-      const email = `postgrest-${randomUUID()}@test.local`
-      const password = 'Test1234!'
-      const { data, error: errorCrear } = await admin.auth.admin.createUser({ email, password, email_confirm: true })
-      if (errorCrear || !data.user) throw new Error(`No se pudo crear el usuario ad-hoc de PostgREST: ${errorCrear?.message}`)
-      idUsuarioAdHoc = data.user.id
-
-      const cliente = createClient(SUPABASE_LOCAL_URL, SUPABASE_LOCAL_ANON_KEY)
-      const { error: errorLogin } = await cliente.auth.signInWithPassword({ email, password })
-      if (errorLogin) throw new Error(`No se pudo iniciar sesión con el usuario ad-hoc de PostgREST: ${errorLogin.message}`)
-
-      return cliente
-    })()
-  }
-  return clienteAutenticadoAjenoPromesa
-}
-
 afterAll(async () => {
-  if (idUsuarioAdHoc) await borrarUsuarioDePrueba(idUsuarioAdHoc)
   await limpieza.limpiar()
 })
 

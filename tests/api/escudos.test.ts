@@ -3,8 +3,7 @@ import sharp from 'sharp'
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { GET } from '@/app/api/escudos/[proveedor]/[clubIdExterno]/route'
 import { obtenerEscudoDelProveedor } from '@/lib/competiciones/proveedores/construirAdaptador'
-import { BUCKET_ESCUDOS, rutaEscudoGuardado } from '@/lib/competiciones/escudosGuardados'
-import { crearClienteSupabaseAdmin } from '@/lib/supabaseAdmin'
+import { BUCKET_ESCUDOS } from '@/lib/competiciones/escudosGuardados'
 import { peticionComo, peticionSinSesion } from '../setup/peticionComo'
 import { conTransaccionPropietario } from '../setup/conTransaccionPropietario'
 
@@ -20,6 +19,19 @@ vi.mock('@/lib/competiciones/proveedores/construirAdaptador', async (original) =
 }))
 const descargar = vi.mocked(obtenerEscudoDelProveedor)
 
+// Storage simulado (techdebt #912: la integración no levanta Storage).
+const URL_STORAGE = 'http://127.0.0.1:54321/storage/v1/object/public/'
+vi.mock('@/lib/supabaseAdmin', () => ({
+  crearClienteSupabaseAdmin: () => ({
+    storage: {
+      from: (bucket: string) => ({
+        upload: async () => ({ error: null }),
+        getPublicUrl: (ruta: string) => ({ data: { publicUrl: `${URL_STORAGE}${bucket}/${ruta}` } }),
+      }),
+    },
+  }),
+}))
+
 const creados: string[] = []
 function idClub(): string {
   const id = `t738-${randomUUID().slice(0, 8)}`
@@ -29,9 +41,6 @@ function idClub(): string {
 
 afterAll(async () => {
   if (creados.length === 0) return
-  await crearClienteSupabaseAdmin()
-    .storage.from(BUCKET_ESCUDOS)
-    .remove(creados.flatMap((id) => [rutaEscudoGuardado('fmvb', id), rutaEscudoGuardado('rfevb', id)]))
   await conTransaccionPropietario((client) =>
     client.query('delete from escudos_clubes where club_id_externo = any($1::text[])', [creados])
   )

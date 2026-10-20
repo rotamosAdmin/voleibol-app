@@ -48,7 +48,7 @@ de cabecera; los componentes, en `docs/COMPONENTES.md`.
 | `tests/` | Proyecto `integracion` (`lib/`, `rpc/`, `api/`, contra Supabase local) y proyecto `componentes` (`components/`, jsdom); utilidades en `setup/`. Ver `docs/TESTING.md`. |
 | `compliance/` | Documentación RGPD (registro de actividades, política, contratos, conservación). |
 | `docs/` | Documentación del proyecto; mapa en `docs/README.md`. |
-| `.github/workflows/` | CI (`tests.yml`), crons que llaman a `/api/*` (cierre de sesiones, competiciones, partidos jugados, purga), publicación de la web pública, caché de imágenes de Supabase y limpieza de Actions. Ver `docs/CI.md`. |
+| `.github/workflows/` | CI (`tests.yml`), crons que llaman a `/api/*` (cierre de sesiones, competiciones, partidos jugados, purga), publicación de la web pública, caché de `node_modules` y limpieza de Actions. Ver `docs/CI.md`. |
 
 ### Patrones
 
@@ -229,7 +229,7 @@ Solo lectura, JSON, sin autenticación (`/api/ligas/` en `RUTAS_PUBLICAS` de `pr
 | `next` | 16.4.0 | Framework (App Router) |
 | `react` / `react-dom` | 19.2.8 | UI |
 | `@supabase/ssr` | ^0.12.5 | Sin uso: ningún fichero lo importa (se retira en #902) |
-| `@supabase/supabase-js` | ^2.112.4 | Solo Storage, con service role (`lib/supabaseAdmin.ts`), y siembra de datos en los tests |
+| `@supabase/supabase-js` | ^2.112.4 | Solo Storage, con service role (`lib/supabaseAdmin.ts`) |
 | `sharp` | ^0.35.5 | Procesar en el servidor el escudo, los logotipos y el favicon del club |
 | `nodemailer` | ^10.0.16 | Envío de email vía SMTP propio (recuperación, invitación de entrenadores, incidencias) |
 | `pg` | ^8.23.0 | Driver Postgres directo (techdebt #149) — `lib/db/pool.ts`/`conTransaccion.ts`, con llamadores reales desde la techdebt #151 (auth y gestión de entrenadores), la #152 (equipos y horarios), la #153 (pabellones y canchas), la #154 (horarios planificados vista plana + CSV), la #155 (cuadrante), la #156 (incidencias, estadísticas y reasignaciones), la #171 (sesión, entrenamiento puntual y generación diaria) y la #173 (todas las lecturas de `page.tsx`/`layout.tsx`/`proxy.ts` que quedaban en Supabase SDK). `pool.ts` desactiva el parseo automático de `date`/`timestamp`/`timestamptz` a `Date` (`types.setTypeParser`) para que `pg` devuelva el mismo formato de texto ISO que PostgREST — el código de la app asume ese formato. Un `timestamptz` llega en UTC: su día de calendario se saca con `fechaHoyEnZonaClub(new Date(...))` (`lib/zonaHoraria.ts`), nunca con `slice(0, 10)` (issues #454 y #700) |
@@ -344,35 +344,20 @@ criterio de cuándo usar cada uno.
 `pull_request` contra `main` y en cada `push` a `main` que no repita
 exactamente lo ya probado en el PR (techdebt #734: job `decidir` y artefacto
 `arbol-probado`; ningún disparo si el cambio solo toca documentación — ver
-`docs/CI.md` §"Cuándo se ejecuta la suite en GitHub Actions"): descarga el código
-(`actions/checkout@v7`), instala **Node 24** (`actions/setup-node@v7`
-— imprescindible: con Node 20 o inferior, `createClient()` de
-`@supabase/supabase-js` falla con "Node.js detected but native WebSocket not
-found" al inicializar el `RealtimeClient`, que exige el `WebSocket` nativo
-de Node 22+; ningún test llega a ejecutarse), instala dependencias
-(`npm ci`), instala la CLI de Supabase (`supabase/setup-cli@v3`, versión
-fijada a `2.117.0` — la misma que `devDependencies` en `package.json` —
-en vez de dejar que la action la resuelva sola (por defecto usa "latest" o
-la detecta del lockfile; se fijó originalmente porque la versión de la
-action entonces vigente, `v1`, sí dependía para eso de la API de GitHub,
-sujeta a un límite de peticiones sin autenticar — issue #66, crónica
-completa en `docs/historico/TODO.md`, no versionado), levanta
-Supabase local (`npx supabase start`) y corre la suite completa
-(`npm run test`, alias de `vitest run`). Necesita los secrets de repositorio
-`SUPABASE_LOCAL_ANON_KEY` y `SUPABASE_LOCAL_SERVICE_ROLE_KEY`, que
-`tests/setup/config.ts` exige por variable de entorno (mismas variables que
-se usan en local al ejecutar `npx vitest run` a mano). Es el primer y único
-workflow de CI/CD del repositorio — el despliegue en Vercel no está
-automatizado desde aquí (despliegue: #571).
+`docs/CI.md` §"Cuándo se ejecuta la suite en GitHub Actions"), dos jobs en
+paralelo sobre **Node 24** (`actions/setup-node@v7`; con Node 20 o inferior,
+`createClient()` de `@supabase/supabase-js` falla al no encontrar el
+`WebSocket` nativo de Node 22+):
 
-Versiones de las 3 acciones actualizadas en la deuda técnica #132: GitHub
-dejó de soportar Node 20 en los runners y forzaba `actions/checkout@v4`/
-`actions/setup-node@v4`/`supabase/setup-cli@v1` (que declaraban ese runtime
-en su `action.yml`) a ejecutarse igualmente sobre Node 24, con un aviso de
-que esas versiones estaban anticuadas — sin ningún test en rojo, era solo
-cuestión de tiempo antes de que dejaran de forzarse. Las tres versiones
-nuevas ya declaran `node24` (`supabase/setup-cli@v3` pasó además a
-`using: composite`, sin runtime Node propio para la propia acción).
+- **Tests de componentes y lint** (`npm run test:ui` y `npm run lint`).
+- **Tests de integración** (`npm run test:db`) contra la imagen
+  `supabase/postgres` en un contenedor, sin el resto del stack de Supabase
+  (techdebt #912): esquema con `supabase/migrations/*`, la semilla y
+  `node-pg-migrate`.
+
+`node_modules` sale de una caché que crea `cache-dependencias.yml` en
+`main`. Detalle de cada paso: `docs/CI.md`. El despliegue en Vercel no está
+automatizado desde aquí (despliegue: #571).
 
 El check en rojo/verde se ve en la pestaña Actions y en la propia PR, pero
 todavía no bloquea la fusión: eso requiere activar "Require status checks
@@ -612,10 +597,7 @@ retiró en la 120.2, y el trigger `al_crear_usuario`/`gestionar_nuevo_usuario()`
 120.5 (issue #181, cierre de la épica), una vez confirmado que ningún camino
 de producción lo disparaba ya. `auth.users` en sí sigue existiendo (es
 infraestructura de la plataforma Supabase, no algo que la app pueda retirar)
-pero sin ningún hook propio colgando de ella; solo lo sigue usando algún
-test que necesita ese mecanismo concreto de Supabase Auth por otro motivo
-(p. ej. `tests/rpc/politicasLecturaAutenticados.test.ts`, que comprueba que
-un JWT real de Supabase ya no da ninguna identidad especial vía PostgREST).
+pero sin ningún hook propio colgando de ella, y ningún test la usa.
 Desde la techdebt #118, login/recuperación/restablecimiento/cierre de
 sesión/invitación se ejecutan vía Server Actions o Route Handlers sobre
 `lib/db/` (`lib/actions/auth.ts`, `app/api/entrenadores/route.ts`) en vez de

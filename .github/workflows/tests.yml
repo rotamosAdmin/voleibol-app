@@ -109,46 +109,18 @@ jobs:
           ejecutar "El árbol $arbol_actual no coincide con ninguno probado en el PR #$pr (main cambió entre sus tests y el merge)"
 
   # ============================================================
-  # Lint (techdebt #760)
+  # Tests de componentes y lint
   #
-  # `npm run lint` sin errores ni avisos (`--max-warnings 0`): antes
-  # ningún workflow lo ejecutaba y llegó a acumular más de cien errores.
-  # Job propio, en paralelo con los tests, para que un fallo de lint no
-  # impida ver el resultado de la suite.
-  # ============================================================
-  lint:
-    name: Lint
-    needs: decidir
-    if: ${{ !cancelled() && (github.event_name == 'pull_request' || needs.decidir.outputs.ejecutar == 'true') }}
-    runs-on: ubuntu-latest
-
-    steps:
-      - name: Descargar el código
-        uses: actions/checkout@v7
-
-      - name: Instalar Node
-        uses: actions/setup-node@v7
-        with:
-          node-version: '24'
-          cache: 'npm'
-
-      - name: Instalar dependencias
-        run: npm ci
-
-      - name: Correr el lint
-        run: npm run lint -- --max-warnings 0
-
-  # ============================================================
-  # Tests de componentes
+  # Los tests de componentes utilizan React + jsdom y mockean Supabase:
+  # no necesitan base de datos y van en paralelo con los de integración.
   #
-  # Estos tests utilizan React + jsdom y mockean Supabase.
-  # No necesitan levantar Supabase ni PostgreSQL.
-  #
-  # Al estar en un job independiente pueden ejecutarse al mismo
-  # tiempo que los tests de integración.
+  # El lint (techdebt #760: `npm run lint` sin errores ni avisos, con
+  # `--max-warnings 0`) va en este mismo job para no pagar otro arranque
+  # ni otra instalación (techdebt #912). Corre aunque fallen los tests
+  # (`!cancelled()`): un fallo no impide ver el resultado del otro.
   # ============================================================
   componentes:
-    name: Tests de componentes
+    name: Tests de componentes y lint
     needs: decidir
     # `decidir` solo corre en push: en un PR queda "skipped" y hay que
     # ejecutar igual (`!cancelled()` evita que el skip arrastre a este job).
@@ -181,21 +153,48 @@ jobs:
         uses: actions/setup-node@v7
         with:
           node-version: '24'
-          cache: 'npm'
+
+      - name: Restaurar node_modules
+        # Misma clave que cache-dependencias.yml, que la crea en `main`
+        # (las cachés de un PR solo las lee ese PR). Solo restaura.
+        id: cache-modulos
+        uses: actions/cache/restore@v4
+        with:
+          path: node_modules
+          key: node-modules-${{ runner.os }}-node24-${{ hashFiles('package-lock.json') }}
 
       - name: Instalar dependencias
+        if: steps.cache-modulos.outputs.cache-hit != 'true'
         run: npm ci
 
       - name: Correr los tests de componentes
         run: npm run test:ui
 
+      - name: Correr el lint
+        if: ${{ !cancelled() }}
+        run: npm run lint -- --max-warnings 0
+
 
   # ============================================================
   # Tests de integración
   #
-  # Estos tests hablan con Supabase local / PostgreSQL real.
-  # Se mantiene exactamente la infraestructura que utiliza el
-  # workflow actual.
+  # Hablan con PostgreSQL real: la imagen `supabase/postgres`, sin el
+  # resto del stack de Supabase (techdebt #912). Los
+  # tests siembran y comprueban por `pg` (tests/setup/tablasPropietario.ts)
+  # y simulan Storage; la app solo usa Postgres. La imagen trae los roles
+  # (anon, authenticated, service_role) y los esquemas `auth` y `storage`
+  # que esperan las migraciones.
+  #
+  # La imagen no va como `services:`: el runner la descarga de un único
+  # registro, y los runners comparten IPs y agotan sus límites
+  # ("toomanyrequests" de ghcr.io, "Data limit exceeded" de
+  # public.ecr.aws). tests/setup/ci/arrancarPostgres.sh prueba los tres
+  # registros con reintentos, en segundo plano mientras se instalan las
+  # dependencias.
+  #
+  # POSTGRES_VERSION debe ser la misma versión que levanta
+  # `npx supabase start` en local con la CLI de package.json (`docker ps`):
+  # al subir la CLI, revisarla.
   # ============================================================
   integracion:
     name: Tests de integración
@@ -203,116 +202,93 @@ jobs:
     if: ${{ !cancelled() && (github.event_name == 'pull_request' || needs.decidir.outputs.ejecutar == 'true') }}
     runs-on: ubuntu-latest
 
+    env:
+      POSTGRES_VERSION: 17.6.1.166
+      DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
+
     steps:
       - name: Descargar el código
         uses: actions/checkout@v7
+
+      - name: Autenticar contra ghcr.io
+        # Primer registro que prueba arrancarPostgres.sh: autenticado, con la
+        # cuota del token del run en vez de la anónima compartida.
+        run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+
+      - name: Arrancar Postgres en segundo plano
+        # Sigue descargando mientras se instalan las dependencias; "Esperar a
+        # Postgres" recoge el resultado.
+        run: |
+          ( bash tests/setup/ci/arrancarPostgres.sh "$POSTGRES_VERSION"; echo $? > "$RUNNER_TEMP/postgres.codigo" ) \
+            > "$RUNNER_TEMP/postgres.log" 2>&1 &
 
       - name: Instalar Node
         uses: actions/setup-node@v7
         with:
           node-version: '24'
-          cache: 'npm'
 
-      - name: Instalar dependencias
-        run: npm ci
-
-      - name: Instalar la CLI de Supabase
-        uses: supabase/setup-cli@v3
-        with:
-          # Fijada a propósito. Debe coincidir con la versión de
-          # Supabase declarada en package.json.
-          version: '2.117.0'
-
-      - name: Autenticar contra ghcr.io
-        # `supabase start` descarga ~9 imágenes de ghcr.io/supabase/* sin
-        # autenticar. Los runners de GitHub Actions comparten rangos de IP
-        # entre miles de jobs simultáneos, así que el límite anónimo de
-        # ghcr.io ("toomanyrequests") salta de forma intermitente aunque
-        # este job en concreto no haga tantas peticiones. Autenticar con el
-        # GITHUB_TOKEN (de solo lectura, ya generado por el propio run) usa
-        # la cuota asociada al token en vez de la cuota anónima compartida.
-        run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
-
-      - name: Versión de Supabase para la caché de imágenes
-        # `npx supabase` usa la versión de package.json (no la de
-        # setup-cli): la clave de la caché sigue a esa.
-        id: version-supabase
-        run: echo "version=$(npx supabase --version)" >> "$GITHUB_OUTPUT"
-
-      - name: Restaurar las imágenes de Supabase
-        # Evita descargar ~9 imágenes en cada ejecución (2m25s de arranque
-        # y los "toomanyrequests" de ghcr.io). Solo restaura (techdebt #873):
-        # la caché la crea cache-supabase.yml en `main`, que es la que leen
-        # todos los PR. Si no existe (versión de la CLI nueva, caché
-        # expulsada), se descargan las imágenes como siempre y este job no
-        # paga guardarlas.
-        id: cache-imagenes
+      - name: Restaurar node_modules
+        id: cache-modulos
         uses: actions/cache/restore@v4
         with:
-          path: ~/supabase-imagenes.tar
-          key: supabase-imagenes-${{ steps.version-supabase.outputs.version }}-${{ runner.os }}
+          path: node_modules
+          key: node-modules-${{ runner.os }}-node24-${{ hashFiles('package-lock.json') }}
 
-      - name: Cargar las imágenes en Docker
-        if: steps.cache-imagenes.outputs.cache-hit == 'true'
-        run: docker load -i ~/supabase-imagenes.tar
+      - name: Instalar dependencias
+        if: steps.cache-modulos.outputs.cache-hit != 'true'
+        run: npm ci
 
-      - name: Levantar Supabase local
-        # Excluye servicios que la suite de tests no ejercita.
-        #
-        # Storage (storage-api) NO se excluye:
-        # tests/rpc/bucketsPublicosStorage.test.ts sube objetos reales
-        # contra Storage local.
-        #
-        # Mailpit tampoco se excluye: GoTrue lo necesita como relay
-        # SMTP para auth.admin.inviteUserByEmail.
-        #
-        # Reintenta con backoff: `docker login` (paso anterior) no evita el
-        # "toomanyrequests" de ghcr.io — persiste igual autenticado, así que
-        # no es un límite por cuota de cuenta sino throttling del backend de
-        # ghcr.io ante ráfagas de pulls concurrentes (~9 imágenes a la vez).
-        # Confirmado sin incidente abierto en githubstatus.com: es
-        # intermitente, no una caída — reintentar tras una pausa basta.
+      - name: Esperar a Postgres
+        # Primero a que termine el arranque (descarga incluida, hasta 10 min)
+        # y después a que acepte conexiones. Por TCP (`-h 127.0.0.1`): durante
+        # la inicialización la imagen solo escucha por socket, y un pg_isready
+        # por socket daría "listo" antes de tiempo.
         run: |
-          for intento in 1 2 3 4 5; do
-            if npx supabase start -x realtime,imgproxy,studio,edge-runtime,logflare,vector,postgres-meta; then
-              exit 0
-            fi
-            echo "Intento $intento/5 falló al levantar Supabase (probable throttling de ghcr.io)."
-            npx supabase stop 2>/dev/null || true
-            sleep $((intento * 30))
+          for _ in $(seq 300); do [ -f "$RUNNER_TEMP/postgres.codigo" ] && break; sleep 2; done
+          cat "$RUNNER_TEMP/postgres.log"
+          [ "$(cat "$RUNNER_TEMP/postgres.codigo" 2>/dev/null)" = 0 ] || { echo "::error::No se pudo arrancar Postgres."; exit 1; }
+          for _ in $(seq 60); do
+            docker exec postgres pg_isready -h 127.0.0.1 -U postgres -q && exit 0
+            sleep 2
           done
-          echo "::error::No se pudo levantar Supabase local tras 5 intentos."
+          docker logs postgres
+          echo "::error::Postgres no acepta conexiones."
           exit 1
 
+      - name: Completar los servicios de Supabase que no se levantan
+        # Lo que crean GoTrue/Storage al arrancar y las migraciones dan por
+        # hecho (columnas de storage.buckets, RLS de storage). Como
+        # supabase_admin, por el socket del contenedor: las tablas de
+        # `storage` no son de `postgres`.
+        run: docker exec -i postgres psql -U supabase_admin -d postgres -v ON_ERROR_STOP=1 -q < tests/setup/ci/serviciosSupabase.sql
+
+      - name: Aplicar supabase/migrations y la semilla
+        # Lo mismo que hacía `supabase start`: el historial congelado de
+        # supabase/migrations/ (techdebt #157) y supabase/seed.sql.
+        run: |
+          for fichero in supabase/migrations/*.sql supabase/seed.sql; do
+            echo "→ $fichero"
+            psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -q -f "$fichero"
+          done
+
       - name: Aplicar migraciones de node-pg-migrate
-        # supabase start solo reproduce supabase/migrations/*.
-        # La baseline se marca como aplicada sin ejecutarla y después
-        # se ejecutan las migraciones posteriores.
+        # La baseline se marca como aplicada sin ejecutarla (ya la cubre
+        # supabase/migrations/) y después se ejecutan las posteriores.
         run: |
           npx node-pg-migrate up 1788816471901_baseline-esquema-actual --fake
           npx node-pg-migrate up
-        env:
-          DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
 
       - name: Activar el rol de la app (app_voleibol)
         # Feature #583: la migración crea el rol sin LOGIN ni contraseña (nunca
         # van en una migración). En esta base efímera de CI se le da la misma
         # contraseña de desarrollo que en local (tests/setup/config.ts).
-        run: psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -c "ALTER ROLE app_voleibol WITH LOGIN PASSWORD 'app_voleibol'"
+        run: psql "$DATABASE_URL" -c "ALTER ROLE app_voleibol WITH LOGIN PASSWORD 'app_voleibol'"
 
       - name: Activar el rol de la web pública (web_publica)
         # Feature #728: mismo criterio que app_voleibol — la migración lo crea
         # sin LOGIN; tests/lib/obtenerDatosWebPublica.test.ts conecta con él
         # (contraseña de desarrollo de tests/setup/config.ts).
-        run: psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -c "ALTER ROLE web_publica WITH LOGIN PASSWORD 'web_publica'"
+        run: psql "$DATABASE_URL" -c "ALTER ROLE web_publica WITH LOGIN PASSWORD 'web_publica'"
 
       - name: Correr los tests de integración
         run: npm run test:db
-        env:
-          SUPABASE_LOCAL_ANON_KEY: ${{ secrets.SUPABASE_LOCAL_ANON_KEY }}
-          SUPABASE_LOCAL_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_LOCAL_SERVICE_ROLE_KEY }}
-          DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
-
-      - name: Parar Supabase
-        if: always()
-        run: npx supabase stop

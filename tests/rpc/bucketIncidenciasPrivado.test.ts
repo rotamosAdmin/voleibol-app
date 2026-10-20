@@ -1,71 +1,44 @@
-import { randomUUID } from 'node:crypto'
-import { createClient } from '@supabase/supabase-js'
-import { describe, it, expect, afterAll } from 'vitest'
-import { admin } from '../setup/seedUsuarios'
-import { SUPABASE_LOCAL_URL, SUPABASE_LOCAL_ANON_KEY } from '../setup/config'
+import { describe, it, expect } from 'vitest'
+import { conTransaccionPropietario } from '../setup/conTransaccionPropietario'
 
 // Techdebt #590 (épica #572, Compliance RGPD, riesgo R5): el bucket
-// `incidencias` pasa a privado (migración
-// 1790965899771_590-bucket-incidencias-privado). Sustituye a la regresión
-// de la issue #308, que daba por hecho un bucket público: lo que se
-// protege ahora es que (a) la URL pública ya no sirve el objeto, (b) una
-// URL firmada por el service role sí, y (c) un cliente anónimo no puede ni
-// listar ni descargar — la policy de listado que retiró la #308 sigue sin
-// existir.
-
-function clienteAnonimo() {
-  return createClient(SUPABASE_LOCAL_URL, SUPABASE_LOCAL_ANON_KEY)
-}
+// `incidencias` es privado (migración 1790965899771_590-bucket-incidencias-privado)
+// y la app solo accede a él con la service role. Se comprueba la
+// configuración en la base, que es lo que decide Storage: (a) el bucket no es
+// público, así que la URL pública no sirve el objeto; (b) ninguna policy deja
+// a anon/authenticated leer ni listar sus objetos — la de listado que retiró
+// la #308 sigue sin existir; (c) storage.objects tiene RLS, sin la cual las
+// policies no se aplicarían. Techdebt #912: sin el servicio de Storage en la
+// integración, ya no se sube un objeto real.
 
 const BUCKET = 'incidencias'
-const CARPETA_PRUEBA = 'test-590'
-const CONTENIDO = 'contenido de prueba 590'
-const rutasSubidas: string[] = []
-
-afterAll(async () => {
-  if (rutasSubidas.length > 0) await admin.storage.from(BUCKET).remove(rutasSubidas)
-})
-
-async function subirObjetoDePrueba(): Promise<{ nombre: string; ruta: string }> {
-  const nombre = `${randomUUID()}.txt`
-  const ruta = `${CARPETA_PRUEBA}/${nombre}`
-  const { error } = await admin.storage.from(BUCKET).upload(ruta, new Blob([CONTENIDO]))
-  expect(error).toBeNull()
-  rutasSubidas.push(ruta)
-  return { nombre, ruta }
-}
 
 describe('bucket privado "incidencias" (techdebt #590)', () => {
-  it('la URL pública ya no sirve el objeto', async () => {
-    const { ruta } = await subirObjetoDePrueba()
-
-    const { data } = admin.storage.from(BUCKET).getPublicUrl(ruta)
-    const respuesta = await fetch(data.publicUrl)
-    expect(respuesta.ok).toBe(false)
+  it('el bucket no es público', async () => {
+    const { rows } = await conTransaccionPropietario((client) =>
+      client.query<{ public: boolean }>('select public from storage.buckets where id = $1', [BUCKET])
+    )
+    expect(rows).toEqual([{ public: false }])
   })
 
-  it('una URL firmada por el service role sí lo sirve', async () => {
-    const { ruta } = await subirObjetoDePrueba()
-
-    const { data, error } = await admin.storage.from(BUCKET).createSignedUrl(ruta, 60)
-    expect(error).toBeNull()
-    const respuesta = await fetch(data!.signedUrl)
-    expect(respuesta.status).toBe(200)
-    expect(await respuesta.text()).toBe(CONTENIDO)
+  it('ninguna policy de lectura de storage.objects alcanza el bucket (issue #308)', async () => {
+    const { rows } = await conTransaccionPropietario((client) =>
+      client.query<{ policyname: string }>(
+        `select policyname from pg_policies
+          where schemaname = 'storage' and tablename = 'objects'
+            and cmd in ('SELECT', 'ALL')
+            -- Una policy sin condición de bucket vale para todos, también este.
+            and (qual is null or qual not like '%bucket_id%' or qual like '%' || $1 || '%')`,
+        [BUCKET]
+      )
+    )
+    expect(rows).toEqual([])
   })
 
-  it('un cliente anónimo no puede descargar el objeto', async () => {
-    const { ruta } = await subirObjetoDePrueba()
-
-    const { data } = await clienteAnonimo().storage.from(BUCKET).download(ruta)
-    expect(data).toBeNull()
-  })
-
-  it('un cliente anónimo no puede listar los objetos del bucket (issue #308)', async () => {
-    const { nombre } = await subirObjetoDePrueba()
-
-    const { data } = await clienteAnonimo().storage.from(BUCKET).list(CARPETA_PRUEBA)
-    const nombresVisibles = (data ?? []).map((objeto) => objeto.name)
-    expect(nombresVisibles).not.toContain(nombre)
+  it('storage.objects tiene RLS activado', async () => {
+    const { rows } = await conTransaccionPropietario((client) =>
+      client.query<{ relrowsecurity: boolean }>(`select relrowsecurity from pg_class where oid = 'storage.objects'::regclass`)
+    )
+    expect(rows).toEqual([{ relrowsecurity: true }])
   })
 })

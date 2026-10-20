@@ -279,8 +279,8 @@ cada entorno (lo ejecuta el usuario, no Claude Code):
   app no usa PostgREST. En un club nuevo es el paso 5 de
   `docs/INSTALACION_CLUB.md`.
 
-En local la Data API sigue activa: los tests siembran con el cliente
-`service_role` (`admin.from(...)`).
+En local la Data API sigue activa, pero ningún test la usa: siembran por
+`pg` (`docs/TESTING.md`).
 
 ### Rol de la web pública `web_publica` (feature #728)
 
@@ -382,21 +382,14 @@ npx serve dist-web-publica
 
 ---
 
-## CLI de Supabase
+## Versión de Postgres en CI
 
-La versión utilizada por GitHub Actions debe coincidir con la dependencia del proyecto.
-
-Al actualizar:
-
-package.json
-
-actualizar también:
-
-.github/workflows/tests.yml
-
-campo:
-
-version:
+GitHub Actions no usa la CLI de Supabase: el job de integración levanta la
+imagen `supabase/postgres:<versión>` (`POSTGRES_VERSION` en
+`.github/workflows/tests.yml`). Debe ser la misma que arranca
+`npx supabase start` en local con la CLI de `package.json` (`docker ps`,
+imagen `supabase/postgres`). Al subir la CLI, comprobar esa versión y
+actualizar `POSTGRES_VERSION`.
 
 ---
 
@@ -443,67 +436,89 @@ comprobó con los 5 últimos PR antes de la #734 (`git merge-tree
 No se usa la regla de protección "Require branches to be up to date
 before merging": no está disponible en repos privados con GitHub Free.
 
-### Lint (techdebt #760)
+La PR sigue ejecutando siempre la suite completa: en la techdebt #912 se
+descartó ejecutar en la PR solo la integración «afectada» (`vitest list
+--changed`) y la completa en `main`, porque con la integración ya reducida
+el ahorro era pequeño y un fallo no detectado por el análisis de imports
+aparecería después del merge.
 
-`tests.yml` tiene un job `lint` (`npm run lint -- --max-warnings 0`) en
-paralelo con los de componentes e integración y con la misma condición
-(`decidir`): sin errores ni avisos. Antes ningún workflow ejecutaba el lint
-y llegó a acumular 144 errores y ~3.800 avisos (la mayoría, salidas de build
-de la web pública analizadas: `.next-web-publica/` y `dist-web-publica/`
-están ahora en los `globalIgnores` de `eslint.config.mjs`).
+### Jobs (techdebt #760, #912)
 
----
+- **Tests de componentes y lint**: `npm run test:ui` y después
+  `npm run lint -- --max-warnings 0` (sin errores ni avisos), este último
+  aunque fallen los tests (`!cancelled()`), para ver ambos resultados. Van
+  juntos para no pagar otro arranque de job ni otra instalación. Antes
+  ningún workflow ejecutaba el lint y llegó a acumular 144 errores y ~3.800
+  avisos (la mayoría, salidas de build de la web pública:
+  `.next-web-publica/` y `dist-web-publica/` están en los `globalIgnores`
+  de `eslint.config.mjs`).
+- **Tests de integración**: en paralelo, ver la sección siguiente.
 
-## Descarga de imágenes de ghcr.io ("toomanyrequests" intermitente)
+### Tests de integración: solo Postgres (techdebt #912)
 
-`supabase start` descarga ~9 imágenes (`ghcr.io/supabase/*`) a la vez, y el
-paso "Levantar Supabase local" puede fallar con
-`Error response from daemon: toomanyrequests: retry-after: ...` — no es un
-fallo de este proyecto ni de sus tests.
+Los tests de integración solo necesitan Postgres: la app habla con la base
+por `pg`, los tests siembran y comprueban por `pg`
+(`tests/setup/tablasPropietario.ts`, ver `docs/TESTING.md`) y Storage se
+simula. El job no arranca Kong, PostgREST, GoTrue ni Storage:
 
-Confirmado en la práctica (2026-09-23) que **no es un límite de cuota por
-cuenta**: autenticar con `docker login ghcr.io` (paso "Autenticar contra
-ghcr.io", con el `GITHUB_TOKEN` del propio run) no evita el error, aparece
-igual autenticado. Tampoco hay incidente abierto en githubstatus.com
-cuando ocurre — es throttling intermitente del backend de ghcr.io ante
-ráfagas de pulls concurrentes, no una caída del servicio. El propio paso
-reintenta levantar Supabase varias veces con una pausa creciente antes de
-darse por vencido; se mantiene el `docker login` porque no hace daño y
-podría ayudar en otros escenarios de cuota, pero no es la mitigación
-real de este error.
+1. **Contenedor `postgres`**: la imagen `supabase/postgres` (ver «Versión de
+   Postgres en CI»), que ya trae los roles `anon`, `authenticated`,
+   `service_role` y `supabase_admin` y los esquemas `auth` y `storage`. La
+   arranca `tests/setup/ci/arrancarPostgres.sh` en segundo plano mientras se
+   instalan las dependencias, y un paso posterior espera a que acepte
+   conexiones. No va como `services:` del job: el runner la descargaría de un
+   único registro, y los runners de GitHub comparten IPs y agotan sus límites
+   (`toomanyrequests` de ghcr.io, `Data limit exceeded` de public.ecr.aws para
+   descargas anónimas, visto en la primera ejecución de la #912). El script
+   prueba ghcr.io (autenticado con el `GITHUB_TOKEN`), Docker Hub y
+   public.ecr.aws, con reintentos.
+2. **`tests/setup/ci/serviciosSupabase.sql`**, como `supabase_admin`
+   (`docker exec` al contenedor). La imagen trae el esquema `auth` completo
+   para lo que usan las migraciones, pero de `storage` solo el esquema vacío:
+   sus tablas las crea el servicio de Storage al arrancar. El script crea
+   `storage.buckets` y `storage.objects` con la definición de Storage
+   (columnas, claves, dueño `supabase_storage_admin`, permisos y RLS), sin
+   sus triggers ni funciones internas; las migraciones del proyecto insertan
+   buckets y crean policies sobre ellas. Si una migración nueva usa otra
+   tabla o columna de `storage`, hay que añadirla aquí (definición: `pg_dump
+   --schema-only -t storage.<tabla>` sobre el Supabase local). Solo para CI.
+3. `supabase/migrations/*.sql` y `supabase/seed.sql` con `psql`, lo que
+   antes hacía `supabase start`.
+4. La baseline con `--fake`, `node-pg-migrate up` y los `ALTER ROLE` de
+   `app_voleibol` y `web_publica`, como en «La migración baseline en una
+   base nueva».
 
-### Caché de las imágenes (techdebt #865, #873)
+En local los tests siguen usando el Supabase local completo (`supabase
+start`), que también sirve para probar la app a mano; la Data API local ya
+no la usa ningún test.
 
-Para no descargarlas en cada ejecución (~2m25s de arranque, y con ello el
-throttling de arriba), las imágenes `supabase/*` se guardan con
-`actions/cache` (`docker save` → `~/supabase-imagenes.tar`) y el job de
-integración las restaura con `docker load` antes de `supabase start`. La clave
-es `supabase-imagenes-<versión de npx supabase>-<SO>`: `npx supabase` usa la
-versión de `package.json`, no la de `supabase/setup-cli`. `postgres-meta` se
-excluye también (`-x`): solo lo usa Studio.
+**Tiempos** (de la PR a verde; el camino crítico es la integración):
 
-**Quién la crea (#873).** Las cachés de Actions se aíslan por rama: una creada
-en un PR solo la lee ese PR, y la de `main` la leen todos. Con la #865 el propio
-job de integración la guardaba, pero en `main` ese job casi nunca corre
-(`decidir` salta la suite si el PR ya probó ese árbol), así que `main` no la
-creaba: cada PR descargaba todo y encima pagaba `docker save` y la subida
-(~1 min más, sin beneficio). Ahora:
+| | Integración | PR |
+|---|---|---|
+| Antes (PR del 17 al 20-10-2026: caché de imágenes, `docker load`, `supabase start`) | 315–346 s | ≈ 5,5 min |
+| Después (PR de la #912, ejecución 39447611749, sin acierto en la caché de `node_modules`) | 164 s (Postgres listo 8 s después de `npm ci`; tests, 98 s) | 2 min 49 s |
 
-- `.github/workflows/cache-supabase.yml` la crea en `main`: al mergear cambios
-  en `package.json`, `package-lock.json` o el propio workflow, los lunes y
-  jueves (una caché sin leer 7 días se expulsa; los PR la renuevan al leerla) y
-  a mano (`workflow_dispatch`). Si la clave ya existe no hace nada.
-- El job de integración de `tests.yml` solo la **restaura**
-  (`actions/cache/restore`); nunca guarda. Si no existe (versión de la CLI
-  nueva y el workflow aún no ha corrido, o caché expulsada), descarga las
-  imágenes como siempre.
+Con la integración reducida, el camino crítico pasa a estar empatado con
+«Tests de componentes y lint» (165 s: tests 90 s, lint 35 s). En esa
+ejecución ningún job acertó en la caché de `node_modules` (`npm ci`, ~28 s
+en cada uno), porque `cache-dependencias.yml` aún no había corrido en
+`main`.
 
-Al subir la CLI de Supabase, la clave cambia: los PR descargan hasta que
-`cache-supabase.yml` corre en `main` (se lanza solo al mergear el cambio de
-`package.json`/`package-lock.json`). Las exclusiones (`-x`) y el reintento de
-"Levantar Supabase local" deben mantenerse iguales en ambos workflows: deben
-descargar el mismo conjunto de imágenes. Comprobación: en un PR, "Restaurar las
-imágenes de Supabase" debe terminar con `cache-hit: true`.
+### Caché de `node_modules` (techdebt #912)
+
+Los dos jobs restauran `node_modules` de una caché con clave
+`node-modules-<SO>-node24-<hash de package-lock.json>` y solo ejecutan
+`npm ci` si no acierta. Las cachés de Actions se aíslan por rama (una creada
+en un PR solo la lee ese PR; la de `main`, todos) y en `main` los jobs de
+tests casi nunca corren (`decidir`), así que la crea
+`.github/workflows/cache-dependencias.yml` en `main`: al mergear cambios en
+`package-lock.json` o en el propio workflow, los lunes y jueves (una caché
+sin leer 7 días se expulsa) y a mano. Si la clave ya existe no hace nada.
+Los jobs solo la restauran. Al cambiar `package-lock.json` en una PR, esa PR
+no acierta (instala con `npm ci`) hasta que el cambio llega a `main`. La
+versión de Node (`24`) va en la clave: si cambia en un workflow, cambiarla
+en los tres sitios.
 
 ---
 
