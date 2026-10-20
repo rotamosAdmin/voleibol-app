@@ -109,13 +109,14 @@ describe('exportarConfiguracionClub', () => {
     expect(contenido).not.toMatch(/password|contrasena|token|secret|hash|usuario/i)
   })
 
-  it('incrusta las imágenes recodificadas: la inicial de public/ y la del bucket', async () => {
+  it('incrusta las imágenes del bucket recodificadas', async () => {
     const enBucket = await sharp({ create: { width: 2000, height: 1000, channels: 3, background: '#0F5A2A' } }).png().toBuffer()
     storageDownload.mockResolvedValue({ data: new Blob([new Uint8Array(enBucket)]), error: null })
-    await fijarClub({ escudo_url: '/escudo.png', login_imagen_url: `${URL_BUCKET}login-abc.png` })
+    await fijarClub({ escudo_url: `${URL_BUCKET}escudo-abc.png`, login_imagen_url: `${URL_BUCKET}login-abc.png` })
 
     const { escudo, login } = (await exportarComoAdmin()).imagenes
 
+    expect(storageDownload).toHaveBeenCalledWith('escudo-abc.png')
     expect(storageDownload).toHaveBeenCalledWith('login-abc.png')
     expect(escudo).toMatchObject({ incluida: true, tipo: 'image/png' })
     expect(login).toMatchObject({ incluida: true, tipo: 'image/jpeg' })

@@ -6,7 +6,7 @@ import MenuTemporada from './MenuTemporada'
 
 /**
  * Cabecera de Temporadas (feature #749, mockup
- * `public/Mocks/seasons/Temporadas_Desktop.png`): `PageHeader` con
+ * `docs/mockups/seasons/Temporadas_Desktop.png`): `PageHeader` con
  * `CalendarDays`, título y subtítulo, y a la derecha el selector de
  * temporada y el menú `⋮`. No usa `AdminPageHeader`, que siempre lleva
  * buscador: el mockup no lo tiene.

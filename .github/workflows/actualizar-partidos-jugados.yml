@@ -11,7 +11,7 @@ name: Actualizar partidos jugados
 # herramienta de cron más puntual no requiere tocar ningún fichero de la app.
 #
 # El trigger "schedule" está retirado a propósito hasta el despliegue a
-# Producción (ver "Desplegar la aplicación en producción" en docs/TODO.md),
+# Producción (ver el despliegue, issue #571),
 # mismo motivo que .github/workflows/cerrar-sesiones-vencidas.yml (issue
 # #32): sin vars.APP_URL configurado, dispararía contra una URL inexistente.
 # Al activarlo, cada 10 minutos (en UTC; en el minuto 3, no en el 0, por la

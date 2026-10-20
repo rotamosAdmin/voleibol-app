@@ -55,7 +55,7 @@ const ENLACES: Enlace[] = [
 ]
 
 // Bloque "Administración" al pie del sidebar (feature #670, mockup
-// public/Mocks/adjustments/Identidad_Desktop.png): configuración de la
+// docs/mockups/adjustments/Identidad_Desktop.png): configuración de la
 // instalación, solo para el admin (`gestionarClub`). En móvil, en "Más".
 const ENLACES_ADMINISTRACION: Enlace[] = [
   { href: '/admin/ajustes', label: 'Ajustes', icon: <Settings size={20} strokeWidth={1.75} />, permiso: 'gestionarClub' },

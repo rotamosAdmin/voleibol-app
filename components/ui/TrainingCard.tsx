@@ -115,8 +115,8 @@ type TrainingCardProps = {
  *
  * `disposicion="agenda"`: fila compacta de una sola línea de alto para el
  * bloque "Entrenamientos y partidos de hoy" del nuevo dashboard de
- * Entrenador (issue #526, mockup `public/components/staffHoy.png` y
- * `public/Mocks/Staff/VentanaEntrenador_Desktop.png`) — ver
+ * Entrenador (issue #526, mockup `docs/mockups/components/staffHoy.png` y
+ * `docs/mockups/Staff/VentanaEntrenador_Desktop.png`) — ver
  * docs/DESIGN.md §7 "BloqueHoyEntrenador". Mismo contrato de props que
  * `"lista"` (misma barra lateral por tipo de liga, mismo `entrenadorEtiqueta`
  * + `contenidoExtra` para las etiquetas de reasignación, mismo `acciones`

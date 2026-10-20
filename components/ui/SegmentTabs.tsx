@@ -27,7 +27,7 @@ type SegmentTabsProps = {
    * `detalleMiEquipo.png`, `MiEquipoCard`/`DetalleMiEquipoModal`), no
    * navegación por `href`.
    *
-   * `'bloque'` (feature #672, mockups de `public/Mocks/adjustments/`):
+   * `'bloque'` (feature #672, mockups de `docs/mockups/adjustments/`):
    * todas las pestañas seguidas, sin huecos ni relleno, sobre un mismo
    * fondo verde claro (`bg-club/5`, radio 8 px, sin borde) de su misma
    * altura. La activa, bloque `bg-club` con texto blanco que ocupa su celda

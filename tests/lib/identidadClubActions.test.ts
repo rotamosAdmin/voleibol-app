@@ -16,12 +16,14 @@ import { conTransaccionPropietario } from '../setup/conTransaccionPropietario'
 const URL_BUCKET = 'http://127.0.0.1:54321/storage/v1/object/public/club/'
 const storageUpload = vi.fn()
 const storageRemove = vi.fn()
+const storageDownload = vi.fn()
 vi.mock('@/lib/supabaseAdmin', () => ({
   crearClienteSupabaseAdmin: () => ({
     storage: {
       from: () => ({
         upload: storageUpload,
         remove: storageRemove,
+        download: storageDownload,
         getPublicUrl: (ruta: string) => ({ data: { publicUrl: `${URL_BUCKET}${ruta}` } }),
       }),
     },
@@ -52,6 +54,7 @@ afterAll(async () => {
 beforeEach(() => {
   storageUpload.mockReset().mockResolvedValue({ error: null })
   storageRemove.mockReset().mockResolvedValue({ error: null })
+  storageDownload.mockReset()
 })
 
 const DATOS = {
@@ -213,11 +216,13 @@ describe('guardarIdentidadClub', () => {
 
 // Favicon derivado del escudo (app/api/club/icono).
 describe('GET /api/club/icono', () => {
-  it('genera el icono cuadrado a partir del escudo de public/', async () => {
-    await conTransaccionPropietario((client) => client.query(`update clubes set escudo_url = '/escudo.png'`))
+  it('genera el icono cuadrado a partir del escudo del bucket', async () => {
+    storageDownload.mockResolvedValue({ data: await png(), error: null })
+    await conTransaccionPropietario((client) => client.query('update clubes set escudo_url = $1', [`${URL_BUCKET}escudo-icono.png`]))
 
     const respuesta = await iconoClub(new Request('http://localhost/api/club/icono?tam=180'))
 
+    expect(storageDownload).toHaveBeenCalledWith('escudo-icono.png')
     expect(respuesta.status).toBe(200)
     expect(respuesta.headers.get('Content-Type')).toBe('image/png')
     const meta = await sharp(Buffer.from(await respuesta.arrayBuffer())).metadata()

@@ -3,7 +3,7 @@ import { render, screen, fireEvent, waitFor, within } from '@testing-library/rea
 import PestanaAdministrador from '@/app/admin/ajustes/administrador/PestanaAdministrador'
 import type { DatosAjustesAdministrador, PersonaAdministracion } from '@/app/admin/ajustes/administrador/datos'
 
-// Feature #675 (mockup public/Mocks/adjustments/Administrador_Desktop.png):
+// Feature #675 (mockup docs/mockups/adjustments/Administrador_Desktop.png):
 // cuenta propia con nombre editable, correo con cambio verificado, métodos
 // de acceso reales e informativos, "Cambiar contraseña" solo con contraseña
 // local; equipo de administración con su resumen y privilegios.

@@ -12,7 +12,7 @@ afterAll(() => limpieza.limpiar())
 
 // La subida de la foto (issue #181) usa crearClienteSupabaseAdmin() —
 // Storage local no tiene el bucket "incidencias" configurado (a diferencia
-// de Producción, ver docs/TODO.md), así que se mockea aquí en vez de subir
+// de Producción, ver issue #912), así que se mockea aquí en vez de subir
 // de verdad; lo que cubren estos tests es la lógica propia de
 // crearIncidencia() (qué guarda en foto_ruta/foto_error según lo que
 // devuelva Storage), no el comportamiento de Storage en sí.

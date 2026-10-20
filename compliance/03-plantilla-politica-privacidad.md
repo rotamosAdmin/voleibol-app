@@ -47,7 +47,7 @@
 >   **Excepción consciente en la versión 1 (#577):** se publicó la plantilla
 >   tal cual, con #579 y #581 todavía abiertas y los DPA sin aceptar, por
 >   decisión de la usuaria, asumiendo que no habrá datos reales hasta que
->   estén cerradas. Ver `docs/TODO.md`. **La versión 2 (#675) la mantiene**
+>   estén cerradas. Ver la issue #923. **La versión 2 (#675) la mantiene**
 >   solo para los DPA (§5): #579 y #581 ya están cerradas. **La versión 3
 >   (#733) también.**
 

@@ -30,7 +30,7 @@ type PersonHeaderProps = {
 /**
  * Cabecera de ficha de persona (deportista, entrenador, etc.) — componente
  * contractual, ver docs/DESIGN.md §20.14, mockup
- * `public/Mocks/users/components/F055_PersonHeader.png`. Solo la pestaña
+ * `docs/mockups/users/components/F055_PersonHeader.png`. Solo la pestaña
  * "Datos personales" (issue #282): las pestañas Rendimiento/Entrenamientos/
  * Material/Documentación del mockup no tienen Feature que las respalde en
  * la épica #24 y no se renderizan, ni como placeholder.

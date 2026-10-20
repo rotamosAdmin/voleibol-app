@@ -110,7 +110,7 @@ function coincideFiltros(p: PartidoAdmin, filtros: Record<string, string>): bool
 
 /**
  * Módulo Partidos (feature #632 en Admin; feature #704, épica #703, en
- * Entrenador · mockup `public/Mocks/matches/Partidos_Entrenador_Desktop.png`):
+ * Entrenador · mockup `docs/mockups/matches/Partidos_Entrenador_Desktop.png`):
  * una vista general con todos los partidos del intervalo, disputados y
  * pendientes juntos, por fecha ascendente, y la clasificación a la derecha.
  *

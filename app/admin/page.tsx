@@ -73,7 +73,7 @@ function subtituloActividad(entrenamientos: number, partidos: number): string {
  * ocupa todo el ancho — así lo muestra el mockup). En móvil se apila en una
  * sola columna, en el orden del DOM: Hoy en el club, Operaciones
  * pendientes, Próximos partidos, Esta semana, Accesos rápidos. Ver
- * docs/DESIGN.md §"Resumen (épica #377)" para el detalle de cada bloque.
+ * docs/pantallas/resumen.md para el detalle de cada bloque.
  */
 export default async function PaginaResumen() {
   await exigirPermiso('gestionarDeportivo')

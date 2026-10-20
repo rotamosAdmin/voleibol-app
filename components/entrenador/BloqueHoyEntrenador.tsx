@@ -73,8 +73,8 @@ type BloqueHoyEntrenadorProps = {
 /**
  * Bloque "Entrenamientos y partidos de hoy" del nuevo dashboard de
  * Entrenador — componente contractual, ver docs/DESIGN.md §7
- * "BloqueHoyEntrenador", mockup `public/components/staffHoy.png` y
- * `public/Mocks/Staff/VentanaEntrenador_Desktop.png` (issue #526).
+ * "BloqueHoyEntrenador", mockup `docs/mockups/components/staffHoy.png` y
+ * `docs/mockups/Staff/VentanaEntrenador_Desktop.png` (issue #526).
  *
  * Montado en `app/entrenador/page.tsx` por la issue #525 (antes, entrega
  * aislada en /design-system). El título grande "Hoy" y la fecha

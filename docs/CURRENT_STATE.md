@@ -6,9 +6,59 @@
 > No incluye historia de bugs, cronología de implementación ni decisiones descartadas.
 > Para el contexto histórico consultar `docs/PROJECT_HISTORY.md`.
 
-**Última sincronización:** 2026-10-03
+**Última revisión de estructura:** 2026-10-20 (techdebt #916). Cada sección se actualiza en la rama que cambia su funcionalidad.
 
-**Versión del proyecto:** 0.1.0
+**Versión de la aplicación:** la de `package.json` (`version`).
+
+---
+
+## Índice
+
+- **[Estado funcional](#estado-funcional)**
+  - [Autenticación](#autenticación)
+  - [Instalación de un club nuevo (feature #786, análisis #777)](#instalación-de-un-club-nuevo-feature-786-análisis-777)
+  - [Publicación de la web pública por club (feature #793)](#publicación-de-la-web-pública-por-club-feature-793)
+  - [Privacidad (feature #577, épica #572)](#privacidad-feature-577-épica-572)
+  - [Roles y permisos (feature #581, épica #572)](#roles-y-permisos-feature-581-épica-572)
+  - [Seguridad a nivel de fila (feature #583, épica #572)](#seguridad-a-nivel-de-fila-feature-583-épica-572)
+  - [Auditoría de datos personales (feature #584, épica #572)](#auditoría-de-datos-personales-feature-584-épica-572)
+  - [Baja, supresión, purga y exportación (feature #585, épica #572)](#baja-supresión-purga-y-exportación-feature-585-épica-572)
+  - [Rol deportista](#rol-deportista)
+  - [Rol tutor](#rol-tutor)
+  - [Gestión de entrenamientos](#gestión-de-entrenamientos)
+  - [Dashboard del Entrenador (issue #525, épica #506)](#dashboard-del-entrenador-issue-525-épica-506)
+  - [Cancelación de entrenamientos](#cancelación-de-entrenamientos)
+  - [Cierre automático de sesiones](#cierre-automático-de-sesiones)
+  - [Reasignación de entrenadores](#reasignación-de-entrenadores)
+  - [Gestión de balones](#gestión-de-balones)
+  - [Incidencias](#incidencias)
+  - [Cuadrante semanal](#cuadrante-semanal)
+- **[Administración](#administración)**
+  - [Navegación](#navegación)
+  - [Resumen](#resumen)
+  - [Página 404](#página-404)
+  - [Equipos](#equipos)
+  - [Temporadas](#temporadas)
+  - [Partidos (administración)](#partidos-administración)
+  - [Competiciones (administración)](#competiciones-administración)
+  - [Clasificación (Entrenador/Deportista/Familia)](#clasificación-entrenadordeportistafamilia)
+  - [Partidos (entrenador)](#partidos-entrenador)
+  - [Web pública de partidos (feature #728)](#web-pública-de-partidos-feature-728)
+  - [Personas](#personas)
+  - [Operaciones](#operaciones)
+  - [Pabellones y canchas](#pabellones-y-canchas)
+  - [Estadísticas](#estadísticas)
+  - [Torneos y Ligas (feature #828)](#torneos-y-ligas-feature-828)
+  - [Ajustes](#ajustes)
+  - [Mi cuenta (feature #723)](#mi-cuenta-feature-723)
+- **[Arquitectura técnica](#arquitectura-técnica)**
+  - [Stack](#stack)
+  - [Persistencia](#persistencia)
+- **[Integración continua](#integración-continua)**
+- **[Funcionalidades pendientes](#funcionalidades-pendientes)**
+- **[Criterio editorial](#criterio-editorial)**
+
+Cada sección describe primero cómo funciona hoy y después los detalles. Al tocar una sección, mantener ese orden y quitar la historia que no explique el presente (`docs/WORKFLOW.md` §«Estilo de la documentación»).
 
 ---
 
@@ -171,7 +221,7 @@ Los nombres técnicos (paquete, Supabase, formato de configuración portable y r
   `vigente_desde`, y con los datos del club ya rellenos. Versión 1 de la
   política de privacidad publicada por migración para el club piloto, con
   la plantilla de `compliance/03` tal cual (decisión de la usuaria, ver
-  `docs/TODO.md`). Versión 2 (feature #675): añade al §3 la confirmación
+  issue #923). Versión 2 (feature #675): añade al §3 la confirmación
   de un cambio de email de la cuenta; vuelve a pedir el acuse a todos y
   mantiene la excepción de los DPA pendientes. Versión 3 (feature #733):
   el §1 nombra la aplicación, Rotamos; igual que la 2, vuelve a pedir el
@@ -305,7 +355,7 @@ Los nombres técnicos (paquete, Supabase, formato de configuración portable y r
   lo ven la propia persona y admin/secretaría. Detalle en
   `docs/DATABASE.md`, "Row Level Security".
 - El resto de tablas, con una política permisiva (pendiente en
-  `docs/TODO.md`). Data API de Supabase desactivada en Producción.
+  issue #571). Data API de Supabase desactivada en Producción.
 
 ### Archivos principales
 
@@ -373,7 +423,7 @@ Los nombres técnicos (paquete, Supabase, formato de configuración portable y r
 - **Purga** de los plazos de `compliance/09` (`purgar_datos_vencidos()` +
   fotos de incidencias en Storage), por `POST /api/purgar-datos-vencidos`
   con `CRON_SECRET`; el workflow solo tiene `workflow_dispatch` hasta el
-  despliegue (docs/TODO.md).
+  despliegue (#571).
 - **Alerta "Invitación no aceptada"** en Operaciones (área Administración):
   una por persona con cuenta de hace 30 días o más que nunca ha entrado;
   no borra nada. Activable y desactivable como el resto.
@@ -450,7 +500,7 @@ Los nombres técnicos (paquete, Supabase, formato de configuración portable y r
 ### En marcha — épica #430 (rediseño del dashboard del deportista)
 
 Rediseño completo de `/deportista` sobre un mockup propio (`VistaDeportista_Desktop.png`/
-`VistaDeportista_Mobile.png` en `public/Mocks/Player`). La issue #432
+`VistaDeportista_Mobile.png` en `docs/mockups/Player`). La issue #432
 construyó la capa de datos (`lib/deportista/`): próximo entrenamiento/partido,
 calendario de partidos, mensaje vigente del entrenador (primer consumo real
 de `mensajes_equipo`, issue #431) y alta/actualización de la respuesta de
@@ -511,8 +561,7 @@ toggle/motivo con ella para poder modificarla antes del evento — sin esto,
 "modificar la respuesta" solo existía a nivel de `upsert` en
 `registrarRespuestaAsistenciaDeportista` (issue #432), sin ningún punto de
 entrada real en la interfaz. "El entrenador recibe la incidencia en
-Operaciones" queda fuera de esta issue (épica de notificaciones aparte, ver
-`docs/TODO.md`); `respondido_en` ya guarda la fecha/hora de cada respuesta
+Operaciones" queda fuera de esta issue (notificaciones: análisis #691); `respondido_en` ya guarda la fecha/hora de cada respuesta
 para cuando esa comunicación se implemente. Bugfix #686: "Guardar" con
 éxito cierra el modal y refresca la página (`router.refresh()`), así que la
 tarjeta muestra al momento el `StatusBadge` de la respuesta nueva y el
@@ -548,7 +597,7 @@ pulsar un día — en su lugar reutiliza los mismos helpers que
 `obtenerProximoEntrenamientoDeportista` (`obtenerHorariosYEstadoReal` +
 `entradasRecurrentesDelDia` para recurrentes, `sesiones`/`eventos` directo
 para puntuales). Decisiones explícitas del usuario no cubiertas por el
-mockup `public/components/miSemana.png`: el día "hoy" lleva un borde
+mockup `docs/mockups/components/miSemana.png`: el día "hoy" lleva un borde
 `border-club` (el mockup, confirmado contra `VistaJugador_Desktop.png`, no
 lo muestra — se añade a propósito, aparte); un día con entrenamiento y
 partido a la vez divide la franja de estado en dos mitades apiladas, cada
@@ -595,7 +644,7 @@ que "Próximo partido"; añade pestañas propias en estado local (Jugadores/
 Cuerpo técnico/Información) que no abren el modal al cambiarlas. Sin mockup
 para el contenido de "Cuerpo técnico"/"Información" (solo "Jugadores"
 aparece activa en los dos mockups) — decisiones explícitas del usuario, ver
-`docs/DESIGN.md` §"Deportista (épica #430)". `SegmentTabs`
+`docs/pantallas/deportista-familia.md`. `SegmentTabs`
 (`components/ui/SegmentTabs.tsx`) ganó una prop `variante`
 (`pildora`/`subrayado`, issue #441) para esta pestañas en estado local —
 sin cambios en el uso existente de `/admin/personas`.
@@ -623,8 +672,8 @@ La issue #467 añadió esa pestaña "Resultados": `SegmentTabs`
 construida a mano sin mockup propio de contenido) lista los partidos ya
 jugados (rival, fecha, marcador en sets) de `lib/competiciones/obtenerResultados.ts`
 (nueva, mismo patrón que `obtenerClasificaciones.ts`). Requirió adelantar
-una porción mínima de "resultado, marcador" del análisis #291 (docs/TODO.md,
-decisión explícita del usuario): `partidos.sets_favor`/`sets_contra`
+una porción mínima de "resultado, marcador" del análisis #291 (decisión
+explícita de la usuaria; el dorsal de juego sigue pendiente en #932): `partidos.sets_favor`/`sets_contra`
 (`integer`, `NULL`), sincronizados desde `FMVBAdapter.getResults()` (la API
 de FMVB sí distingue el marcador en sets, aunque no lo hacía el DTO
 original de la #391) — `CompetitionService` los persiste por partido en
@@ -1239,7 +1288,7 @@ rechaza. «← nombre de la temporada» vuelve a ella.
 
 `/admin/temporadas` — administra la tabla `temporadas` (existente desde
 #248/#249, sin pantalla propia hasta esta issue). Desde la feature #749
-(épica #500, mockup `public/Mocks/seasons/Temporadas_Desktop.png`) ya no
+(épica #500, mockup `docs/mockups/seasons/Temporadas_Desktop.png`) ya no
 hay listado:
 
 - Entrar en `/admin/temporadas` lleva a la temporada activa
@@ -1401,7 +1450,7 @@ de "Próximos partidos" del Resumen. Desde la feature #755 también se crean,
 editan y cambian de estado los partidos (ver "Partidos (administración)").
 
 Desde la feature #704 es la misma vista que la del entrenador (ver "Módulo
-Partidos" en docs/DESIGN.md), con todos los equipos del club. Tiene
+Partidos" en docs/pantallas/partidos.md), con todos los equipos del club. Tiene
 pestañas Partidos / Clasificación. La pestaña Clasificación
 (`/admin/partidos/clasificacion`) muestra las clasificaciones completas de
 los equipos de la temporada activa, y se pueden marcar varios equipos a la
@@ -1831,7 +1880,7 @@ organizador que no se puede deshabilitar (`?organizador=`):
   solo. Si tras el intento de los 180 minutos sigue sin finalizar, alerta
   "Partido sin resultado" en Operaciones (ver "Operaciones"). El workflow
   `.github/workflows/actualizar-partidos-jugados.yml` solo tiene
-  `workflow_dispatch` hasta el despliegue (docs/TODO.md); cada ~10 minutos
+  `workflow_dispatch` hasta el despliegue (#571); cada ~10 minutos
   al activarlo
 - Temporada completa desde el principio (feature #689): FMVB publica todas
   las jornadas pero deja sin hora (`0:00`) ni pabellón las que faltan más de
@@ -1986,7 +2035,7 @@ por cada hijo cuando la familia tiene varios.
   con quién lo lleva, agrupados por fecha, ocultando por defecto los
   `finalizado`/`cancelado` ("Ver todos" los reincorpora)
 - Feature #704 (épica #703, mockup
-  `public/Mocks/matches/Partidos_Entrenador_Desktop.png`): la pantalla se
+  `docs/mockups/matches/Partidos_Entrenador_Desktop.png`): la pantalla se
   rehace y sustituye al listado anterior. Es la misma vista general que
   Admin › Partidos (`PartidosExplorer`):
   - Semana / Mes / Temporada y `‹ Hoy ›`, con filtros Equipo, Jornada y
@@ -2600,6 +2649,12 @@ total, sin necesitar agrupación).
 
 ---
 
+- **Pabellones y canchas — listado y panel lateral (feature #843).** `/admin/pabellones` reproduce el mockup `docs/mockups/venues/gestionPabellones_Desktop.png`: cabecera con icono, buscador (nombre, dirección o localidad, sin distinguir acentos), filtros Estado (Todos/Activos/Inactivos/Requieren atención) y Tipo (Todos/Pabellón/Exterior) y «Nuevo pabellón» en una sola barra; franja de cuatro indicadores (Total, Activos, Inactivos, Requieren atención, siempre sobre todos los pabellones); y tabla con miniatura + nombre, Tipo, Dirección, Estado (Activo/Inactivo y, si procede, «N cancha(s)» de faltantes de balones) y Acciones (lápiz y menú ⋮: abrir, marcar no disponible/reabrir, eliminar); pie «Mostrando 1 - n de n pabellones». En móvil, tarjetas (las de atención en rojo, con la cancha y los balones). El lápiz, una tarjeta o «Nuevo pabellón» abren un **panel lateral derecho** (`Modal posicion="lateral"`, el listado sigue visible) con alerta de atención y «Ver detalles» (cancha y tipo de balón afectados), imagen con «Cambiar imagen», Nombre, Tipo, Dirección (con «Importar de federación»), Estado, Descripción (máx. 500), Sede de partidos, «Canchas del pabellón (n)» con estado de cada una (Correcto / Necesita revisión / Cerrada / Sin comprobar) y «Añadir cancha», y «Eliminar» / «Guardar cambios» fijos al pie. Una cancha abre su detalle (balones, cerrar, borrar). Nuevos datos de `pabellones`: `tipo`, `descripcion` e `imagen_url` (migración `1792220000000`); la imagen se sube al bucket `club` y se aplica al guardar. Un pabellón *requiere atención* si alguna cancha tiene menos balones disponibles que asignados (`lib/pabellones/faltantes.ts`); sin datos de balones no se muestra ningún aviso (las canchas salen «Sin comprobar»). Director técnico y responsable de material siguen en solo lectura (el de material edita los balones de cada cancha).
+
+- **Incidencia de material cuando faltan balones y mejoras de Pabellones (feature #267).** Se abre una incidencia de tipo `material` (visible en Operaciones para el administrador y el responsable de material, con aviso por email) en tres momentos: **al iniciar** un entrenamiento, si el entrenador cuenta menos balones que los debidos (los disponibles de la cancha y tipo, `balones_debidos_sesion()`; se actualiza o se retira si corrige el contador); **al finalizar** un entrenamiento (con o sin checklist de cierre), si hay balones perdidos; y **al cerrar el material de un partido local** («Finalizar partido»), si hay balones no devueltos (una corrección posterior la actualiza). Una incidencia por sesión y momento y por partido; en un entrenamiento fusionado se suman las dos pistas y cuelga de la principal. Los 12–14 balones de un partido (≈16 en Nacional) no son umbral. El cierre automático (#32) no las genera: no verifica balones. **Inventario:** lo que faltaba al iniciar resta de los disponibles de la cancha mientras la incidencia está abierta; lo perdido al terminar o en un partido ya se restaba y se devuelve al **resolver** la incidencia (reabrirla lo vuelve a restar). **Pabellones:** el triángulo de advertencia del listado es un botón que abre el pabellón con el aviso desplegado, las incidencias abiertas (con la cancha) y un enlace «Resolver en Operaciones» si se puede entrar ahí; pulsar la fila entera abre el detalle; «Editar pabellón» es ahora un modal centrado, ancho, con solo scroll vertical (y acciones fijas abajo); el interruptor «Sede de partidos» va en la misma fila que «Importar de federación», justo a su izquierda; y en «Ver cierres» la foto de un elemento se abre en una modal pequeña (no en otra pestaña). Migración `1793000000000_267-incidencia-balones-faltantes` (columnas en `incidencias`, `balones_disponibles_cancha()` y tres funciones nuevas). Limitaciones: en un entrenamiento fusionado los balones se atribuyen a la cancha de la pista principal; el contador de recibidos de la pista secundaria no se edita por separado.
+
+---
+
 ## Estadísticas
 
 **Estado:** Implementado
@@ -2887,7 +2942,7 @@ con permiso `gestionarDeportivo` (admin y director técnico; el entrenador no).
 * **Sin adaptador todavía:** `construirAdaptador('liga')` rechaza el adaptador
   hasta `LigaAdapter` (#833), así que no se pueden enlazar competiciones de la
   liga a equipos.
-* Fuera de este alcance (anotado en `docs/TODO.md`): la liga no viaja en
+* Fuera de este alcance (issue #925): la liga no viaja en
   «Exportar/Importar configuración» ni en la web pública.
 
   * **Liga integrada en competiciones** (feature #833, sub-issue 7/8 de la
@@ -3197,11 +3252,7 @@ La estrategia completa está documentada en `docs/TESTING.md`.
 
 # Funcionalidades pendientes
 
-Este documento **no mantiene backlog**.
-
-Consultar siempre:
-
-- `docs/TODO.md`
+Este documento **no mantiene backlog**: el trabajo pendiente son las issues de GitHub (proyecto «Voleibol App»). Ver `docs/TODO.md` para orientarse.
 
 ---
 
@@ -3220,7 +3271,3 @@ No añadir aquí:
 - Cronología de desarrollo
 - Explicaciones de migraciones
 - Narrativa de issues
-
-- **Pabellones y canchas — listado y panel lateral (feature #843).** `/admin/pabellones` reproduce el mockup `public/Mocks/venues/gestionPabellones_Desktop.png`: cabecera con icono, buscador (nombre, dirección o localidad, sin distinguir acentos), filtros Estado (Todos/Activos/Inactivos/Requieren atención) y Tipo (Todos/Pabellón/Exterior) y «Nuevo pabellón» en una sola barra; franja de cuatro indicadores (Total, Activos, Inactivos, Requieren atención, siempre sobre todos los pabellones); y tabla con miniatura + nombre, Tipo, Dirección, Estado (Activo/Inactivo y, si procede, «N cancha(s)» de faltantes de balones) y Acciones (lápiz y menú ⋮: abrir, marcar no disponible/reabrir, eliminar); pie «Mostrando 1 - n de n pabellones». En móvil, tarjetas (las de atención en rojo, con la cancha y los balones). El lápiz, una tarjeta o «Nuevo pabellón» abren un **panel lateral derecho** (`Modal posicion="lateral"`, el listado sigue visible) con alerta de atención y «Ver detalles» (cancha y tipo de balón afectados), imagen con «Cambiar imagen», Nombre, Tipo, Dirección (con «Importar de federación»), Estado, Descripción (máx. 500), Sede de partidos, «Canchas del pabellón (n)» con estado de cada una (Correcto / Necesita revisión / Cerrada / Sin comprobar) y «Añadir cancha», y «Eliminar» / «Guardar cambios» fijos al pie. Una cancha abre su detalle (balones, cerrar, borrar). Nuevos datos de `pabellones`: `tipo`, `descripcion` e `imagen_url` (migración `1792220000000`); la imagen se sube al bucket `club` y se aplica al guardar. Un pabellón *requiere atención* si alguna cancha tiene menos balones disponibles que asignados (`lib/pabellones/faltantes.ts`); sin datos de balones no se muestra ningún aviso (las canchas salen «Sin comprobar»). Director técnico y responsable de material siguen en solo lectura (el de material edita los balones de cada cancha).
-
-- **Incidencia de material cuando faltan balones y mejoras de Pabellones (feature #267).** Se abre una incidencia de tipo `material` (visible en Operaciones para el administrador y el responsable de material, con aviso por email) en tres momentos: **al iniciar** un entrenamiento, si el entrenador cuenta menos balones que los debidos (los disponibles de la cancha y tipo, `balones_debidos_sesion()`; se actualiza o se retira si corrige el contador); **al finalizar** un entrenamiento (con o sin checklist de cierre), si hay balones perdidos; y **al cerrar el material de un partido local** («Finalizar partido»), si hay balones no devueltos (una corrección posterior la actualiza). Una incidencia por sesión y momento y por partido; en un entrenamiento fusionado se suman las dos pistas y cuelga de la principal. Los 12–14 balones de un partido (≈16 en Nacional) no son umbral. El cierre automático (#32) no las genera: no verifica balones. **Inventario:** lo que faltaba al iniciar resta de los disponibles de la cancha mientras la incidencia está abierta; lo perdido al terminar o en un partido ya se restaba y se devuelve al **resolver** la incidencia (reabrirla lo vuelve a restar). **Pabellones:** el triángulo de advertencia del listado es un botón que abre el pabellón con el aviso desplegado, las incidencias abiertas (con la cancha) y un enlace «Resolver en Operaciones» si se puede entrar ahí; pulsar la fila entera abre el detalle; «Editar pabellón» es ahora un modal centrado, ancho, con solo scroll vertical (y acciones fijas abajo); el interruptor «Sede de partidos» va en la misma fila que «Importar de federación», justo a su izquierda; y en «Ver cierres» la foto de un elemento se abre en una modal pequeña (no en otra pestaña). Migración `1793000000000_267-incidencia-balones-faltantes` (columnas en `incidencias`, `balones_disponibles_cancha()` y tres funciones nuevas). Limitaciones: en un entrenamiento fusionado los balones se atribuyen a la cancha de la pista principal; el contador de recibidos de la pista secundaria no se edita por separado.

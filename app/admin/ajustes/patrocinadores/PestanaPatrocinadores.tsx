@@ -24,7 +24,7 @@ type Mensaje = { ok: boolean; texto: string }
 
 /**
  * Ajustes › Patrocinadores (feature #812 · mockup
- * `public/Mocks/ads/Ajustes_Patrocinadores_Desktop.png`): cabecera con
+ * `docs/mockups/ads/Ajustes_Patrocinadores_Desktop.png`): cabecera con
  * «Añadir patrocinador» y una fila por patrocinador en su orden — logotipo,
  * nombre, descripción y datos de contacto; a la derecha «Activo», el lápiz
  * (`ModalPatrocinador`) y `⋮` (`MenuPatrocinador`: subir, bajar, eliminar).

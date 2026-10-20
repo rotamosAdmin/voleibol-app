@@ -6,7 +6,7 @@ const TONO_ESTADO = { Activa: 'exito', Inactiva: 'neutral', Cerrada: 'neutral' }
 
 /**
  * Franja de la temporada consultada (feature #749, mockup
- * `public/Mocks/seasons/Temporadas_Desktop.png`): nombre, estado (con
+ * `docs/mockups/seasons/Temporadas_Desktop.png`): nombre, estado (con
  * texto, no solo color), fechas y la ayuda; a la derecha, separada por un
  * borde, la indicación de que se cambia de temporada en el selector.
  */

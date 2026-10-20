@@ -24,8 +24,8 @@ const FILAS: { clave: AccesoRapidoClave; titulo: string; descripcion: string; ic
 
 /**
  * Bloque "Accesos rápidos" del Resumen de Administración — componente
- * contractual, ver docs/DESIGN.md §"Resumen (épica #377)", mockup
- * `public/components/accesosRapidos.png` (issue #384). Cabecera propia (no
+ * contractual, ver docs/pantallas/resumen.md, mockup
+ * `docs/mockups/components/accesosRapidos.png` (issue #384). Cabecera propia (no
  * `InfoBlock`), mismo criterio ligero que el resto de bloques de esta épica
  * (Inter sin mayúsculas). El mockup usa `Zap` en la cabecera, pero ese icono
  * está reservado en CLAUDE.md para "Entrenamiento puntual" — por decisión

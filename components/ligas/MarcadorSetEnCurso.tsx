@@ -12,7 +12,7 @@ type Equipo = { nombre: string; escudoUrl: string | null }
 
 /**
  * Marcador del set en curso (feature #876, mockup
- * `public/Mocks/league/Referee_Match_Detail_Mobile.png`). Una columna por
+ * `docs/mockups/league/Referee_Match_Detail_Mobile.png`). Una columna por
  * equipo, con todo en el mismo eje: escudo, nombre, sets ganados y, debajo,
  * los puntos del set elegido con − y + a los lados y editables a mano en el
  * centro. En medio, el set elegido; debajo, el selector de set (1-5).

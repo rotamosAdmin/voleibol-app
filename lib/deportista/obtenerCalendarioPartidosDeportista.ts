@@ -42,8 +42,7 @@ export type PartidoCalendarioDeportista = ProximoPartidoDeportista & {
  * sobre el `tipoLiga` genérico del equipo cuando el partido está enlazado a
  * una competición sincronizada con tipo propio — antes, un equipo en dos
  * competiciones distintas mostraba la misma etiqueta en ambas (ver
- * `lib/clasificacionEquipos.ts#etiquetaTipoPartido`, docs/DESIGN.md
- * §"Deportista (épica #430)").
+ * `lib/clasificacionEquipos.ts#etiquetaTipoPartido`, docs/pantallas/deportista-familia.md).
  *
  * Feature #580: `personaDeportistaId`, mismo criterio que en
  * `obtenerProximoEntrenamientoDeportista`.

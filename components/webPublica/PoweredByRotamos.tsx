@@ -10,8 +10,8 @@ const SRC_LOGO = typeof logoRotamos === 'string' ? logoRotamos : logoRotamos.src
 
 /**
  * Logo de Rotamos (feature #743): última línea del pie de la web pública,
- * bajo "Actualizado el …" (`public/rotamos/Rotamos_logo.png`, reducido a
- * `Rotamos_logo_pie.png`), con enlace de correo a Rotamos. Solo el logo,
+ * bajo "Actualizado el …" (`public/rotamos/Rotamos_logo_pie.png`, versión
+ * reducida del logo original), con enlace de correo a Rotamos. Solo el logo,
  * sin "Powered by" (decisión de la usuaria).
  */
 export default function PoweredByRotamos() {

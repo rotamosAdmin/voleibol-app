@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import PestanaGeneral from '@/app/admin/ajustes/general/PestanaGeneral'
 
-// Feature #674 (mockup public/Mocks/adjustments/General_Desktop.png): zona
+// Feature #674 (mockup docs/mockups/adjustments/General_Desktop.png): zona
 // horaria e idioma solo informativos; duración por defecto editable con
 // validación, "Cambios sin guardar" y "Guardar cambios".
 

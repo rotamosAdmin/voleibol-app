@@ -12,7 +12,7 @@ type StatusBadgeProps = {
   solido?: boolean
   /**
    * Feature #843 (estado de un pabellón, mockup
-   * `public/Mocks/venues/gestionPabellones_Desktop.png`): punto del color del
+   * `docs/mockups/venues/gestionPabellones_Desktop.png`): punto del color del
    * tono antes del texto en la variante suave («● Activo»). El estado nunca
    * depende solo del punto: el texto sigue ahí.
    */

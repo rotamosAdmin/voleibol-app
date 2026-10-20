@@ -44,8 +44,8 @@ const BARRA_TIPO: Record<AgendaHoyTipo, string> = {
 
 /**
  * Bloque "Hoy en el club" del Resumen de Administración — componente
- * contractual, ver docs/DESIGN.md §"Resumen (épica #377)", mockup
- * `public/components/hoyEnElClub.png` (issue #380). Cabecera propia (no
+ * contractual, ver docs/pantallas/resumen.md, mockup
+ * `docs/mockups/components/hoyEnElClub.png` (issue #380). Cabecera propia (no
  * `InfoBlock`): el título va en Inter, sin mayúsculas — a diferencia del
  * resto de cabeceras del sistema (Oswald/mayúsculas), así lo pide el
  * mockup y el resto de bloques de Resumen sigue el mismo criterio más

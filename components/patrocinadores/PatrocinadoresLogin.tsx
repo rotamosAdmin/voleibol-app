@@ -5,7 +5,7 @@ import CarruselPatrocinadores from './CarruselPatrocinadores'
 
 /**
  * Patrocinadores activos bajo el formulario de login (feature #813, mockup
- * `public/Mocks/ads/Patrocinadores_Login.png`). La página lo monta en su
+ * `docs/mockups/ads/Patrocinadores_Login.png`). La página lo monta en su
  * propio `<Suspense fallback={null}>`: el formulario no espera a esta
  * consulta. Sin patrocinadores activos no pinta nada, y un error al
  * cargarlos tampoco (se registra y el login sigue funcionando).

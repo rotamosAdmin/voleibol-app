@@ -26,7 +26,7 @@ const DIAS_CORTOS = ['DOM', 'LUN', 'MAR', 'MIÉ', 'JUE', 'VIE', 'SÁB']
 
 /**
  * Modal de detalle de "Próximo entrenamiento" — componente contractual, ver
- * mockup `public/components/detalleProximoEntrenamiento.png` (issue #435,
+ * mockup `docs/mockups/components/detalleProximoEntrenamiento.png` (issue #435,
  * épica #430). El recuadro embebe un mapa real (issue #438,
  * `lib/mapas/enlaceEmbedMapa`, sin API key) cuando hay dirección o nombre de
  * pabellón; si no hay ninguno de los dos, se mantiene el marcador de

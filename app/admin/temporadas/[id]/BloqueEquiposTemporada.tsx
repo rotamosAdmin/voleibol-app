@@ -23,7 +23,7 @@ export const MAX_EQUIPOS_DESTACADOS = 8
 
 /**
  * Columna «Equipos de la temporada» (feature #753, mockup
- * `public/Mocks/seasons/Temporadas_Desktop.png`): cabecera de tarjeta como
+ * `docs/mockups/seasons/Temporadas_Desktop.png`): cabecera de tarjeta como
  * `ConfiguracionTemporada` con «Gestionar equipos», tres `KpiCard`
  * compactas (totales / con competición / sin competición, esta en
  * `danger` y enlazada al listado filtrado solo si hay alguno) y «Equipos

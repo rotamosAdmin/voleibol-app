@@ -10,7 +10,7 @@ type Equipo = { nombre: string; escudoUrl: string | null; sets: number }
 
 /**
  * «¿Finalizar partido?» (feature #876, mockup
- * `public/Mocks/league/Referee_Match_Detail_Mobile.png`): resumen con la hora
+ * `docs/mockups/league/Referee_Match_Detail_Mobile.png`): resumen con la hora
  * de inicio y de fin y los sets de cada equipo antes de confirmar. La hora de
  * fin que se muestra es la de ahora; la que queda en el acta la pone el
  * servidor al confirmar.

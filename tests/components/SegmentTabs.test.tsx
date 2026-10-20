@@ -58,7 +58,7 @@ describe('SegmentTabs', () => {
     expect(screen.getByRole('link', { name: 'Identidad' })).not.toHaveAttribute('aria-current')
   })
 
-  // Feature #672 (mockup public/Mocks/adjustments): pestañas seguidas sobre
+  // Feature #672 (mockup docs/mockups/adjustments): pestañas seguidas sobre
   // un mismo fondo verde claro, sin borde; la activa, bloque verde (no píldora).
   it('variante bloque: fondo verde claro común, activa en bloque verde, sin bordes', () => {
     const opcionesEnlace = [

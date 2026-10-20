@@ -21,7 +21,7 @@ type EmptyStateProps = {
 
 /**
  * Estado vacío reutilizable — componente contractual, ver docs/DESIGN.md
- * §10 "EmptyState", mockup `public/Mocks/users/components/F055_EmptyState.png`
+ * §10 "EmptyState", mockup `docs/mockups/users/components/F055_EmptyState.png`
  * (issue #284, épica #24 F-005.5). Único componente permitido para
  * secciones sin datos (CLAUDE.md "EMPTY STATES") — nunca diseñar un estado
  * vacío específico para una pantalla.

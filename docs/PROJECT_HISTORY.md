@@ -665,3 +665,198 @@ explícitas por campo y un botón "Editar" visible.
   entregado al usuario — su contenido actual fuera de esta conversación no se
   puede verificar; la sección 5 de este documento reconstruye su último
   estado conocido dentro del historial.
+
+---
+
+## 10. Historia de la suite de tests
+
+Relatos de incidentes de la suite, movidos desde `docs/TESTING.md` (techdebt #916) para que allí queden solo las reglas vigentes. Algunas cifras y valores son los de entonces: por ejemplo, la integración pasó después de `maxWorkers: 3` a `maxWorkers: 1`.
+
+### Timeouts intermitentes (bugfix #264)
+
+`npm run test` sufría timeouts intermitentes en 4 tests sin relación
+aparente entre sí (login, restablecer contraseña, pantalla de sesión,
+`generarSesiones`). La primera hipótesis (coste "en frío" del primer await
+de cada archivo) quedó descartada al reproducirse el mismo timeout en
+`generarSesiones.test.ts` corriendo la suite completa, incluso con el
+margen de timeout ya ampliado a 25000ms.
+
+**Causa raíz confirmada: contención real de paralelismo, no un coste
+puntual.** Con `isolate: true` (default de Vitest), cada archivo de test
+crea su propio registro de módulos — y los archivos que importan
+`lib/db/pool.ts` (directa o indirectamente vía `conTransaccion`) creaban
+así, cada uno, su propio `Pool` de `pg` sin límite de conexiones. Con hasta
+8 hilos en paralelo (uno por CPU) ejecutando esos archivos a la vez contra
+el Postgres local (sin pooler en local, a diferencia de Producción), las
+conexiones se multiplicaban hasta acercarse al límite de `max_connections`
+del servidor — confirmado con una consulta de diagnóstico: ya había 42
+conexiones abiertas en reposo (servicios propios de Supabase local) antes
+de arrancar ningún test. Esa misma saturación de las 8 CPUs por el proyecto
+`integracion` dejaba sin CPU al proyecto `componentes` (que no toca red,
+pero sí necesita CPU para el render de React/jsdom), explicando por qué los
+3 tests de componentes también eran intermitentes sin tocar la BD.
+
+**Solución adoptada:**
+
+- `lib/db/pool.ts`: `max: 5` en el `Pool` — corrección pensada sobre todo
+  para Producción (cada instancia serverless de Vercel es un proceso con
+  su propio `Pool`; sin techo, se multiplican con el número de instancias
+  concurrentes), que de paso reduce el techo de conexiones en los tests.
+- `vitest.config.mts`: `maxWorkers: 3` en el proyecto `integracion` —
+  limita cuántos archivos que hablan con la BD real corren a la vez.
+  Vitest 5 exige `sequence.groupOrder` distinto entre proyectos con
+  `maxWorkers` distinto, así que además `integracion` y `componentes` ya
+  no corren a la vez (antes competían por las 8 CPUs; ahora uno después
+  del otro), lo que también corrige la intermitencia de los 3 tests de
+  componentes.
+- El margen de timeout ampliado (`componentes`: 5000 → 10000ms;
+  `integracion`: 15000 → 20000ms) se mantiene como colchón adicional.
+
+**Resultado real, no solo teórico:** estas dos mejoras son correctas y
+reducen la contención de verdad, pero **no eliminan el fallo del todo** en
+esta máquina de desarrollo — se repitió `npm run test` varias veces tras
+aplicarlas y `generarSesiones.test.ts` volvió a agotar el timeout una vez
+más, justo al límite. Comprobado con `docker stats` y la carga de CPU de
+Windows: el problema de fondo es que **Docker Desktop, sosteniendo los 11
+contenedores del stack local de Supabase, ya consume una parte notable de
+CPU en reposo** (varios contenedores al 20-30% cada uno sin ningún test
+corriendo) en una máquina que además ya estaba al 78% de CPU global — algo
+que ninguna configuración de Vitest puede corregir por sí sola.
+
+**Mitigación pragmática final:** `retry: 1` en ese test concreto
+(`tests/lib/generarSesiones.test.ts`), documentado en el propio test como
+lo que es — un colchón ante contención de la máquina, no una corrección de
+un bug de lógica.
+
+Si estos timeouts intermitentes vuelven a aparecer con más frecuencia de
+la que el `retry` puede absorber, no asumir que esto ya está resuelto —
+hay que repasar el diagnóstico desde cero, probablemente mirando la carga
+general de la máquina de desarrollo en ese momento, no solo el código.
+
+---
+
+### Coste de recrear jsdom por archivo (techdebt #270)
+
+El proyecto `componentes` de `vitest.config.mts` recreaba jsdom una vez por
+cada archivo de test (`isolate: true`, default de Vitest) — con 62 archivos
+en `tests/components/**/*.test.tsx`, esa recreación era el 44% del tiempo
+total de ese proyecto (120s de duración total, según el propio aviso de
+Vitest).
+
+**Solución adoptada:** `pool: 'vmThreads'` en el proyecto `componentes` —
+crea jsdom una vez por *worker* en vez de una vez por archivo, manteniendo
+el aislamiento por archivo (a diferencia de `isolate: false`, que además
+comparte el registro de módulos entre archivos de un mismo worker). Se
+descartó `isolate: false` por el riesgo de contaminación de estado entre
+archivos que señalaba la propia issue — `tests/components/setup/setupTests.ts`
+no guarda nada a nivel de módulo (solo hooks `beforeEach`/`afterEach`), así
+que ese riesgo concreto no aplica aquí, pero `vmThreads` ya da la mayor
+parte de la ganancia sin asumirlo.
+
+No se tocó `pool` en el proyecto `integracion`: ese proyecto habla con
+Supabase local por red (`environment: 'node'`, sin jsdom) y ya tiene su
+propia historia de contención de conexiones (ver la sección de arriba,
+bugfix #264) — mezclar un cambio de pool ahí habría sido una variable sin
+evaluar, sin relación con el problema que resuelve esta issue.
+
+**Resultado medido** (misma máquina, sin cambios en los tests): 120s → ~35s
+en el proyecto `componentes` solo. Verificado sin contaminación entre
+archivos con varias ejecuciones, incluida `--sequence.shuffle` con
+distintas semillas — los 375 tests de `componentes` (893 de la suite
+completa) pasan igual en cualquier orden.
+
+### Acumulación de datos de prueba (techdebt #296, #368, #727 y feature #637)
+
+- Al escribir o revisar un test que escriba en la base de datos, comprobar
+  que no deja nada: contar las filas de las tablas afectadas antes y
+  después de ejecutar ese fichero (feature #637 — así se encontraron miles
+  de `personas`, `familias` y filas de auditoría acumuladas por 13
+  ficheros que no las borraban, y 7 filas de auditoría por fichero que
+  dejaba `crearUsuariosDePrueba()` al reescribir sin necesidad el hash de
+  las contraseñas de los usuarios base).
+
+Para limpiar lo que ya se acumuló en local antes de la feature #637:
+`scripts/limpieza-datos-prueba-637.sql` (personas, familias, auditoría) y
+`scripts/limpieza-datos-prueba-637-b.sql` (sesiones, intentos de acceso,
+cancelaciones, equipos/temporadas/proveedores de prueba, historial de
+sincronización, mensajes y alertas). Para los usuarios de prueba que dejaba
+la limpieza cortada por el timeout antes de la techdebt #727:
+`scripts/limpieza-datos-prueba-727.sql`. Los ejecuta la persona usuaria a
+mano, nunca Claude Code — ver `CLAUDE.md`.
+
+Desde la techdebt #727, `limpiar()` borra cada tipo **en lote** (un
+`delete ... where id = any($1)` por tabla, en una transacción por tipo) en
+vez de fila a fila, y solo llama a GoTrue (`admin.auth.admin.deleteUser`)
+para los usuarios que siguen en `auth.users`. Antes, en serie, un fichero
+con ~70 usuarios tardaba ~5 s solo en borrarlos; en la suite completa el
+`afterAll` se pasaba del `hookTimeout` por defecto (10 s), el fichero salía
+como fallido con todos sus tests en verde y los usuarios restantes quedaban
+huérfanos. Ahora la limpieza del fichero más cargado tarda ~0,3 s, así que
+no se sube el `hookTimeout`. Al añadir un tipo nuevo a `registroDeLimpieza()`,
+borrarlo también en lote. `borrarUsuariosDePrueba()` nunca borra a los
+usuarios base de `USUARIOS_PRUEBA`, aunque se le pasen.
+
+Desde la #296, los tests de `tests/lib`, `tests/rpc` y `tests/api` borran al
+terminar (`afterAll`) los `equipos`/`pabellones`/`incidencias` que crean —
+antes se acumulaban para siempre en la base local, hasta hacerla ilegible
+(más de 6000 equipos, más de 5000 pabellones, casi 1000 incidencias). Ver
+`tests/setup/limpiezaDatosPrueba.ts` (`borrarEquipoDePrueba`,
+`borrarPabellonDePrueba`, `registroDeLimpieza`).
+
+Desde la feature #584, cada alta y baja de una persona (o de sus datos
+personales) deja filas en `auditoria_datos_personales`.
+`borrarUsuarioDePrueba` y `limpieza.persona()` las borran también, por
+`persona_id`, con `borrarAuditoriaDePrueba()` (`tests/setup/seedUsuarios.ts`).
+Un fichero que borre personas por su cuenta (sin esos helpers) debe llamar
+a ese helper, o borrar la auditoría de su club de prueba (ver
+`tests/rpc/rlsReal.test.ts`).
+
+#### Por qué se registra la limpieza antes de cualquier `expect()` (techdebt #368)
+
+Un dato de prueba (`crearPerfilDePrueba`, `crearEquipoDePrueba`,
+`crearPabellonDePrueba`, `crearOperacionDePrueba`, ...) debe quedar marcado
+para su borrado **en el mismo momento en que se crea**, nunca como última
+línea del `it`. Si la limpieza se escribe al final del cuerpo del test y
+CUALQUIER `expect()` intermedio falla, esa línea de limpieza no llega a
+ejecutarse nunca y la fila queda huérfana en la base local para siempre —
+exactamente así se acumularon, sin que ningún fichero incumpliera a
+propósito la regla de la #296: 248 `operaciones`, 186 `equipos`, 164
+`pabellones` y 30 `personas`/`usuarios` de prueba (issue #368).
+
+Ese borrado, ahora real, expone una carrera que antes era imposible: varios
+ficheros crean `horarios_planificados` con `entrenador_habitual_id =
+principal@test.local` (el entrenador de pruebas compartido) y `dia_semana`
+igual al día real de hoy — `asegurarSesionesDeHoy()`
+(`lib/generarSesiones.ts`), que se apoya en `entrenador_habitual_id` sin
+acotar por equipo, puede leer el horario de OTRO fichero en su `SELECT` y
+fallar al `INSERT` la sesión si ese fichero borra su propia cancha/equipo
+justo en medio (`maxWorkers: 3` del proyecto `integracion`, arriba). En
+producción esto no puede ocurrir: `ON DELETE RESTRICT` bloquea borrar una
+cancha/equipo mientras tenga un horario vigente — solo la limpieza de test
+lo hace, a propósito, saltándose ese RESTRICT en su propio orden de borrado.
+
+Por eso la corrección vive en el lado de test, no en `generarSesiones.ts`:
+`borrarEquipoDePrueba`/`borrarPabellonDePrueba` reintentan ante un 23503
+(foreign_key_violation), y `tests/lib/generarSesiones.test.ts` — el fichero
+que de verdad ejercita el barrido, llamando a `asegurarSesionesDeHoy()`
+directamente — usa un entrenador de usar-y-tirar propio
+(`crearPerfilDePrueba`/`borrarUsuarioDePrueba` de `seedUsuarios.ts`, mismo
+patrón que ya usaba `politicasLecturaAutenticados.test.ts`) en vez de
+`principal@test.local`, así que ningún otro fichero puede crearle horarios
+que ese barrido recoja: la carrera queda eliminada de raíz para ese
+fichero, no solo mitigada.
+
+`tests/lib/paginaEntrenadorHome.test.ts` sigue expuesta en un test
+concreto ("las dos sesiones de hoy de un par fusionado"): necesita cargar
+`PaginaEntrenador` autenticada como `entrenadorPrincipal` de verdad
+(`accionComo`, que solo soporta los 4 usuarios fijos de
+`USUARIOS_PRUEBA`), así que no puede aislarse con un entrenador propio sin
+tocar también `accionComo`/`clienteComo` — fuera de alcance de la #296. Ese
+`it` lleva `{ retry: 1 }` con el mismo criterio pragmático que el bugfix
+#264. Si vuelve a fallar con más frecuencia de la que el retry absorbe, la
+solución de fondo es la misma: dejar de compartir `principal@test.local`
+como `entrenador_habitual_id` entre ficheros no relacionados.
+
+### Fallos que parecían intermitentes y eran un error real (bugfix #394)
+
+El 2026-09-23, `tests/lib/paginaEntrenadorHome.test.ts` fallaba de forma determinista entre la medianoche y las 2:00 de Madrid. La causa eran consultas de rango de fecha con límites sin desfase horario, interpretados por Postgres como UTC. De ahí la regla de `CLAUDE.md` §«Rangos de fecha en consultas SQL» y el aviso de `docs/TESTING.md` de mirar la hora antes de llamar intermitente a un fallo.

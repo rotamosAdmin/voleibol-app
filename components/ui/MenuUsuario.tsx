@@ -8,8 +8,8 @@ import type { UsuarioCabecera } from '@/lib/cuentaPropia'
 
 /**
  * Perfil de `AppHeader` (feature #723, mockups
- * `public/Mocks/Player/VistaJugador_Desktop.png` y
- * `public/Mocks/users/responsive/F056_Admin_Mobile_More.png`): círculo con
+ * `docs/mockups/Player/VistaJugador_Desktop.png` y
+ * `docs/mockups/users/responsive/F056_Admin_Mobile_More.png`): círculo con
  * las iniciales, nombre, rol y `ChevronDown` (en móvil, solo el círculo:
  * feature #814); abre un menú con "Mi cuenta"
  * y "Cerrar sesión". Se cierra con Escape (devolviendo el foco al botón),

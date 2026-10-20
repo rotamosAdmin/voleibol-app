@@ -33,14 +33,14 @@ type DetalleCalendarioPartidosModalProps = {
 
 /**
  * Modal "Ver todos" de `CalendarioPartidosCard` — componente contractual,
- * ver mockup `public/components/detalleCalendarioPartidos.png` (issue #444,
+ * ver mockup `docs/mockups/components/detalleCalendarioPartidos.png` (issue #444,
  * épica #430). Reutiliza `Modal` sin su `titulo` estándar, mismo criterio
  * que el resto de modales de detalle de la épica.
  *
  * Pestañas "Todos"/tipo de liga: el mockup las rotula "Todos"/"Liga"/
  * "Amistoso", distinción que no existe en `partidos` — mismo criterio que el
- * badge de cada fila (decisión explícita del usuario, ver docs/DESIGN.md
- * §"Deportista (épica #430)"): "Todos" + un tab por cada `tipoLiga` presente
+ * badge de cada fila (decisión explícita del usuario, ver
+ * docs/pantallas/deportista-familia.md): "Todos" + un tab por cada `tipoLiga` presente
  * entre los partidos del deportista (`SegmentTabs` variante `pildora`, ya
  * usada así en el propio mockup con "Todos" resaltado en verde). Issue #538:
  * la clave/etiqueta de cada tab (y el filtro) pasan por

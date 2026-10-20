@@ -8,7 +8,7 @@ type WeekSelectorProps = {
   /**
    * `completa` (por defecto): flechas con borde + rango + botón "Hoy" — usada
    * por Cuadrante (`SelectorSemanaCuadrante`). `compacta` (issue #439, mockup
-   * `public/components/miSemana.png`): rango + flechas sin borde, sin botón
+   * `docs/mockups/components/miSemana.png`): rango + flechas sin borde, sin botón
    * "Hoy" — cabecera de `MiSemanaCard`, donde no cabe la variante completa en
    * una tarjeta estrecha. Prop nueva en vez de un componente aparte (mismo
    * criterio que `SelectorPabellonCancha`, issue #198): no se cambia nada

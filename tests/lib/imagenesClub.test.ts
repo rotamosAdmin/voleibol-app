@@ -1,6 +1,9 @@
 import { describe, it, expect, vi } from 'vitest'
+import { randomUUID } from 'node:crypto'
+import { rm, writeFile } from 'node:fs/promises'
+import path from 'node:path'
 import sharp from 'sharp'
-import { procesarImagenClub, rutaEnBucketClub, versionIconoClub } from '@/lib/imagenesClub'
+import { leerContenidoImagenClub, procesarImagenClub, rutaEnBucketClub, versionIconoClub } from '@/lib/imagenesClub'
 
 // Feature #672: validación del contenido real de las imágenes del club
 // (`sharp`, no el `type` que manda el cliente) y su recodificación.
@@ -68,5 +71,22 @@ describe('versionIconoClub', () => {
   it('cambia con el escudo', () => {
     expect(versionIconoClub('/escudo.png')).not.toBe(versionIconoClub('/otro.png'))
     expect(versionIconoClub('/escudo.png')).toBe(versionIconoClub('/escudo.png'))
+  })
+})
+
+// Una imagen guardada como ruta de public/ (`/<fichero>`) se lee del disco. No queda
+// ninguna imagen de club en public/, así que se crea una temporal y se borra siempre.
+describe('leerContenidoImagenClub con una ruta de public/', () => {
+  it('lee el fichero de public/ y devuelve null si no existe', async () => {
+    const nombre = `prueba-imagen-${randomUUID()}.png`
+    const ruta = path.join(process.cwd(), 'public', nombre)
+    const contenido = Buffer.from(await (await imagen('png', 8)).arrayBuffer())
+    await writeFile(ruta, contenido)
+    try {
+      expect(await leerContenidoImagenClub(`/${nombre}`)).toEqual(contenido)
+    } finally {
+      await rm(ruta, { force: true })
+    }
+    expect(await leerContenidoImagenClub(`/${nombre}`)).toBeNull()
   })
 })

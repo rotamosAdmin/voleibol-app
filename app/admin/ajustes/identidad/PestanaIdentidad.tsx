@@ -73,7 +73,7 @@ type PestanaIdentidadProps = {
 
 /**
  * Ajustes › Identidad (feature #672, épica #669 · mockup
- * `public/Mocks/adjustments/Identidad_Desktop.png`): imágenes a la
+ * `docs/mockups/adjustments/Identidad_Desktop.png`): imágenes a la
  * izquierda, datos del club en solo lectura en el centro (con "Editar", que
  * abre `ModalDatosClub`) y la versión de la aplicación a la derecha; debajo,
  * "Exportar configuración" (feature #677) e "Importar configuración" (issue

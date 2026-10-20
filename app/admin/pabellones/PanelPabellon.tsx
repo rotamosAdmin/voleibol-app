@@ -89,7 +89,7 @@ function EstadoCancha({ cancha, avisosBalones }: { cancha: CanchaPabellon; aviso
 
 /**
  * Modal «Editar pabellón» / «Nuevo pabellón» (feature #843, mockup
- * `public/Mocks/venues/gestionPabellones_Desktop.png`). Feature #267: se abre
+ * `docs/mockups/venues/gestionPabellones_Desktop.png`). Feature #267: se abre
  * centrado, como el resto de modales de la aplicación, y solo hace scroll
  * vertical (antes era un panel lateral de 396 px). Contiene lo que tenía
  * `FilaPabellon` y `FormularioPabellon` — nombre, dirección (con «Importar de

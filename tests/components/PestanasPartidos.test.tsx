@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import PestanasPartidos from '@/components/partidos/PestanasPartidos'
 
-// Feature #704 (mockup public/Mocks/matches/Partidos_Entrenador_Desktop.png):
+// Feature #704 (mockup docs/mockups/matches/Partidos_Entrenador_Desktop.png):
 // pestañas Partidos / Clasificación del módulo, cada una en su ruta.
 
 let pathname = '/entrenador/partido'

@@ -36,7 +36,7 @@ function combinarPosiciones(posiciones: MiEquipoDeportista['jugadores'][number][
 
 /**
  * Modal de detalle de "Mi equipo" — componente contractual, ver mockup
- * `public/components/detalleMiEquipo.png` (issue #441, épica #430).
+ * `docs/mockups/components/detalleMiEquipo.png` (issue #441, épica #430).
  * Reutiliza `Modal` (issue #203) sin su `titulo` estándar, mismo criterio
  * que `DetalleProximoPartidoModal`/`DetalleProximoEntrenamientoModal`.
  *

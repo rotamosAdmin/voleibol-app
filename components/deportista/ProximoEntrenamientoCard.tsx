@@ -15,7 +15,7 @@ type ProximoEntrenamientoCardProps = {
 
 /**
  * Tarjeta "Próximo entrenamiento" del Dashboard del Jugador — componente
- * contractual, ver mockup `public/components/proximoEntrenamiento.png`
+ * contractual, ver mockup `docs/mockups/components/proximoEntrenamiento.png`
  * (issue #435, épica #430). Vive en `components/deportista/` (no en
  * `components/ui/`): no es de uso genérico en el resto de la app, mismo
  * criterio que `components/resumen/` (issue #380).

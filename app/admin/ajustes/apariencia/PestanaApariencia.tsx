@@ -44,7 +44,7 @@ type PestanaAparienciaProps = {
 
 /**
  * Ajustes › Apariencia (feature #673, épica #669 · mockup
- * `public/Mocks/adjustments/Apariencia_Desktop.png`): los colores editables
+ * `docs/mockups/adjustments/Apariencia_Desktop.png`): los colores editables
  * a la izquierda, con la vista previa de los componentes reales usando los
  * colores pendientes; a la derecha, la paleta guardada y ejemplos de uso.
  * Nada se aplica hasta "Guardar cambios"; "Restaurar paleta de colores"

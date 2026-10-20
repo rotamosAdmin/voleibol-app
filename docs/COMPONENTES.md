@@ -1,0 +1,163 @@
+# Catálogo de componentes
+
+Qué existe ya y dónde, para **reutilizar antes de crear**. Antes de
+crear un componente o una variante, buscar aquí y en `docs/DESIGN.md` (la
+anatomía de los componentes canónicos). Un componente existente se amplía
+con props; no se crean variantes visuales nuevas si una existente puede
+adaptarse.
+
+Al crear o ampliar un componente reutilizable, se añade o actualiza su
+fila en este catálogo.
+
+Convenciones de ubicación:
+
+- `components/ui/`: componentes genéricos, usados en toda la app.
+- `components/<dominio>/` (`resumen`, `entrenador`, `deportista`,
+  `partidos`, `ligas`, `pabellones`, `patrocinadores`, `cuenta`,
+  `competiciones`, `cuadrante`, `webPublica`): componentes de un dominio,
+  usados desde varias áreas.
+- `app/<área>/<módulo>/`: componentes de una sola pantalla o módulo.
+- `layout/`: `AppLayout` y `AuthLayout`.
+
+---
+
+## Base (`components/ui/` y `layout/`)
+
+| Componente | Uso y reglas | Origen |
+|---|---|---|
+| `AppLayout` (`layout/`) | Estructura de las cinco áreas: cabecera, navegación, contenido. Props: `club`, `usuario` (perfil de la cabecera), `acciones` (a la izquierda del perfil, p. ej. patrocinadores, en su propio `Suspense`), `patrocinadores` (franja al final del contenido), `pie` (línea final para lo que no cabe en una navegación sin «Más»), `sidebar`, `tabsMobile`. | #72, #577, #723, #814, #815 |
+| `AuthLayout` (`layout/`) | Pantallas sin sesión (login, recuperar, restablecer, invitación). Recibe `club`; lleva `EnlacePrivacidad` al pie. | #241, #672 |
+| `AppHeader` | Cabecera verde institucional. Recibe `club` (con `EscudoClub`) y `usuario` (`MenuUsuario`). | #72, #672, #723 |
+| `MenuUsuario` | Perfil de la cabecera: iniciales, nombre, rol y menú «Mi cuenta» / «Cerrar sesión». En móvil, solo iniciales. | #723 |
+| `AdminSidebar` | Navegación lateral de Admin y Entrenador en desktop/tablet. Prop `seccion` (bloque «Administración» al pie, con rótulo); items con `modal: "privacidad"` abren la política. | #321, #565, #670, #863 |
+| `BottomNav` | Navegación móvil de Admin y Entrenador, con pantalla «Más». Items con `modal: "privacidad"`. | #321, #863 |
+| `TopTabs` | Pestañas con línea inferior verde, solo en Deportista y Familia. | #72 |
+| `PageHeader` | Cabecera de página (título Oswald, icono, acciones). | #72 |
+| `AdminPageHeader` | Cabecera de listados de Administración. Prop `accionSecundaria` (p. ej. «Importar CSV» junto al alta). | #276, #637 |
+| `PrimaryButton`, `SecondaryButton` | Botones. No se hacen botones a mano. | #72 |
+| `StatusBadge` | Insignias de estado. Prop `punto`. No se hacen insignias a mano. | #72, #843 |
+| `FormField` | Rótulo + campo + error (`error` junto al campo). Prop `tonoEtiqueta`. | #72, #843, #844 |
+| `FilterBar` | Barra de filtros de los listados. Props `inicio` (controles a la izquierda de los filtros, p. ej. intervalo y `‹ Hoy ›`) y `fin`; `CLASE_SELECT_FILTRO_BLOQUE` para selects en bloque. Anatomía de referencia para cualquier control de periodo (ver `docs/WORKFLOW.md`). | #276, #636, #741, #843 |
+| `BarraFiltrosMovil`, `PanelFiltrosMovil` (`PanelFiltrosMovil.tsx`) | Barra plegada «Filtros (n)» y panel con «Aplicar» en móvil. | #741, #743 |
+| `SegmentTabs` | Pestañas segmentadas de estado local. Opciones con `href` cuando cada pestaña es una ruta (Ajustes); `variante="bloque"` (pestañas de Ajustes) y `"subrayado"`. | #276, #670, #672 |
+| `DataTable` | Tablas de datos. Props `ordenExterno`, `cabecera="texto"` (rótulos sin mayúsculas en `text-ink`, para tablas pequeñas dentro de una tarjeta), `unidades`, `alPulsarFila`, `estadoVacio` (con `EmptyState`). | #276, #640, #753, #843, #267 |
+| `Modal` | Diálogos (en portal sobre `document.body`). Props: `ancho` (`sm`…`2xl`; `xl` para contenido ancho; Escape cierra solo el modal de arriba), `posicion` (`centro`, `superior`, `lateral`: panel derecho fijo bajo la cabecera, sin fondo oscurecido), `cabecera`, `conCerrar` (`X` en la esquina, en los detalles de partido), `pie` (acciones fijas abajo, también en `centro`). Para selectores que no caben en una tarjeta estrecha. Única superficie con sombra, junto a los menús. | #203, #687, #741, #742, #843, #267 |
+| `EmptyState` | **Todo** estado sin datos (icono, título, descripción, botón primario y secundario opcionales). Mockup: `docs/mockups/users/components/F055_EmptyState.png`. | CLAUDE.md |
+| `KpiCard` | Tarjeta de indicador. Props `compacta` (rótulo + cifra sin icono ni caja, como celda de una franja con divisores) y `resaltada`. | #379, #753, #843 |
+| `RankingBar` | Fila de ranking: etiqueta + valor + barra de progreso. | #408 |
+| `TrainingCard` | Tarjeta de entrenamiento o partido. `disposicion="agenda"` para filas de agenda. Popover propio (estilo de referencia de `TextoRecortado`). | #72, #526 |
+| `WeekSelector` | Selector `‹ periodo ›`. Props `fluido` (campo que encoge en media columna), `unidad="Jornada"`, `sinAnterior`, `sinSiguiente`. | #72, #741, #807 |
+| `WeekGrid`, `WeekGridDesktop`, `WeekGridMobile` | Rejilla semanal del cuadrante (en documentos antiguos aparece como «GridCalendar»). | #72 |
+| `SelectorPabellonCancha` | Pabellón → cancha en cascada. `variante` (`formulario`, `con-etiqueta`, `sin-etiqueta`), `ocultarCanchaSiUnica`, `disposicion="en-fila"`. En partidos se usa `SelectorOcupacionPartido`. | #198 |
+| `DetalleDiaSemanaModal` | Detalle de un día de la semana (entrenamientos y partidos). | #618 |
+| `ResultadoImportacionCSV` | Recuento y detalle fila a fila de una importación CSV; campo opcional `contrasena` por fila. | #637, #647 |
+| `DistintivoCapitania` | «C»/«SC» junto al nombre de un deportista. | #640 |
+| `TextoRecortado` | Texto con «…» que, solo si no cabe, se lee entero en un popover (ratón o toque). | #797 |
+| `Interruptor` | `role="switch"`; actúa al momento (p. ej. «Activo» de un patrocinador). | #812 |
+| `EscudoClub` | Escudo de `clubes.escudo_url` o `Shield` si no hay. | #672 |
+| `LogoGoogle` | Logo «G» de Google (colores de marca de Google, única excepción a los tokens). | #675 |
+| `EnlacePrivacidad`, `BotonPrivacidad`, `ModalPrivacidad`, `FilaPrivacidadMas` | La política se abre en un `Modal` `xl` con `X`; el texto lo carga `GET /api/privacidad` (no una Server Action: la web pública estática no las admite). | #577, #863 |
+| `CounterField`, `DataCard`, `InfoBlock`, `PersonHeader`, `ActionRow`, `IncidentForm`, `TrainingSessionHeader`, `DiaColumnaCuadrante`, `VolleyballIcon` | Ver su sección en `docs/DESIGN.md`. En la cabecera de una ficha (`PersonHeader`) la llave de contraseña es `BotonRestablecerContrasena` con `enCabecera`. | — |
+
+## Resumen (`components/resumen/`)
+
+| Componente | Uso y reglas | Origen |
+|---|---|---|
+| `BloqueHoyEnElClub` | Agenda resumida del día. | #380 |
+| `ResumenGridPrincipal` | Rejilla del Resumen. Cada columna es **una única caja independiente** (nunca dos columnas de un mismo grid compartiendo filas por `row-start`/`row-span`: deja huecos) y sincroniza con `ResizeObserver` la altura de «Hoy en el club» con la columna derecha. Ver `docs/pantallas/resumen.md`. | #427 |
+| `BloqueResumenSemanal` | «Esta semana»; el detalle del día reutiliza `DetalleDiaSemanaModal`. | #618 |
+
+## Entrenador (`components/entrenador/`)
+
+| Componente | Uso y reglas | Origen |
+|---|---|---|
+| `BloqueHoyEntrenador` | «Entrenamientos y partidos de hoy». Prop `pie` (finalizados / segundo entrenador). Filas con `TrainingCard disposicion="agenda"`; marcador con `MarcadorPartido`. | #526, #525, #599 |
+| `MensajeEntrenadorEditable` | «Mensaje del entrenador»: solo el comunicado vigente; se edita en un `Modal`, no inline. | #527 |
+| `BloqueOperacionesAvisos` | Accesos rápidos a los 4 tipos de operaciones, cada uno a su pestaña (`?tipo=`). | #528 |
+| `BloqueEquiposEntrenador` | Zona «Mis equipos» + «Clasificación» \| «Asistencia». **Dueño del filtro de equipo compartido** por los tres. | #525 |
+| `MisEquiposEntrenador` | Tarjeta = filtro de equipo compartido (lo guarda quien lo monta); `›` = detalle con `DetalleMiEquipoModal`. | #529 |
+| `AsistenciaEquipoEntrenador` | Su selector es el mismo filtro compartido; detalle por sesión en un `Modal`. | #530 |
+| `ClasificacionEntrenador` | Reutiliza la tabla y el detalle de Deportista. | #531 |
+| `SelectorEquipoEntrenador` | Selector del filtro compartido. | #531 |
+| `ProximosPartidosEntrenador` | Envoltorio de `CalendarioPartidosCard` con los partidos de todos los equipos, sin selector; detalle sin «¿Asistirás?» (`sinAsistencia`). | #532 |
+| `UltimosResultadosEntrenador` | Envoltorio de `CalendarioPartidosCard` con `soloResultados`. | #547 |
+| `MiSemanaEntrenador` | «Mi semana»: detalle del día en un `Modal`; `‹`/`›` cambian de semana con una Server Action, sin recargar. | #533 |
+| `ConvocatoriaPartidoEntrenador` | Bloque «Convocatoria» del detalle de un próximo partido, como `pie` de `DetalleProximoPartidoModal` (llega por `pieDetalleProximo` de `CalendarioPartidosCard`). | #546 |
+| `AccionesPartidoEntrenador` | Reasignar / Aplazamiento / Incidencia de un partido (también en el detalle de un visitante de `BloqueHoyEntrenador`). | #599 |
+
+## Deportista y detalles de partido (`components/deportista/`)
+
+| Componente | Uso y reglas | Origen |
+|---|---|---|
+| `CalendarioPartidosCard` | Calendario de partidos. Props `soloResultados`, `pieDetalleProximo`. | #532, #547 |
+| `DetalleProximoPartidoModal` | Detalle de un partido pendiente. Props `pie`, `sinAsistencia`, `conCalendario`. | #546, #587, #807 |
+| `DetallePartidoJugadoModal` | Detalle de un partido jugado. Prop `pie` («Gestionar partido»). | #755 |
+| `CabeceraDetallePartido` | Cabecera del detalle (fecha, escudos, Maps, «Información del partido»). Prop `conCalendario`. | #587, #807 |
+| `MarcadorPartido` | Marcador en sets en una fila de agenda. | #599 |
+| `DetalleMiEquipoModal` | Detalle de un equipo (plantilla, capitanía, contacto del tutor solo para el entrenador). | #529, #605, #640 |
+| `ClasificacionCard` | Exporta `TablaClasificacionCompacta` (prop `expandida`: todas las columnas, Pos y Equipo fijos al hacer scroll y «Leyenda», donde hay sitio; compacta en dashboards y columna derecha de Partidos; prop `significados` por columna) y `EscudoEquipo` (prop `grande`). | #704, #742, #832 |
+
+## Partidos (`components/partidos/`)
+
+| Componente | Uso y reglas | Origen |
+|---|---|---|
+| `PartidosExplorer` | Vista general de partidos. Prop `modo` (`admin`, `entrenador`, `publico`); `actualizarResultado` y `gestion` por props (la Server Action no se importa dentro: impediría la exportación estática). | #704, #728, #755 |
+| `FilaPartidoModulo` | Fila de partido del módulo. Prop `conPosicion`; rival «DESCANSA…» (`esEquipoDescanso`, `lib/partidos/descanso.ts`). | #704, #799, #870 |
+| `PanelClasificacionPartidos` | Clasificación de un equipo, columna derecha. | #704 |
+| `CabeceraPartidos`, `PestanasPartidos` | Cabecera (con `NuevoPartido` por la prop `acciones`) y pestañas (solo Admin). | #704, #755 |
+| `FiltrosPartidosMovil` | Filtros en móvil (en lugar de `FilterBar` por debajo de `md`). Prop `periodo` (selector de periodo como rótulo y navegación, fuera del panel). | #741, #810 |
+| `FormularioPartido`, `ModalPartido`, `NuevoPartido` | Alta y edición de partidos manuales; Server Actions por la prop `acciones`. **Comparten mucho código: unificar en #908.** | #755 |
+| `BloqueResultadoManual` | Bloque «Resultado» de `ModalPartido`. | #799 |
+| `SelectorOcupacionPartido` | Pabellón + «Pabellón completo» / «Solo algunas canchas» de un partido local. | #841 |
+| `EquipoDetallePartido` | Escudo + nombre + «3º en la tabla» de cada equipo en los detalles; el rival abre `AnalisisRivalModal`. | #799 |
+| `ProveedorAnalisisRival` | Origen del análisis del rival: Server Action en la app (`cargar` y `cargarJornada`), `datos.json` en la web pública (`ProveedorAnalisisRivalWebPublica`). | #799, #868 |
+| `AnalisisRivalModal`, `ResultadosRival` | Análisis del rival; desplegable «Resultados del rival (N)». | #799, #868 |
+| `EnlaceResultadosJornada`, `ResultadosJornadaModal` | «Resultados de la jornada» bajo «Ver acta». | #868 |
+| `EnlaceActa` | «Acta» / «Ver acta» en una pestaña nueva; con `actaLiga`, abre el acta de liga en un `Modal`. **Va al lado del botón de una fila, nunca dentro.** | #860, #877 |
+| `GuardarEnCalendario` | Google Calendar / Outlook / Apple `.ics`. `variante` `boton` / `icono`. | #807 |
+
+## Ligas (`components/ligas/`)
+
+| Componente | Uso y reglas | Origen |
+|---|---|---|
+| `PartidosLigaExplorer` | Partidos de las ligas. Prop `soloAsignados` (aviso «Sin partidos asignados»). | #831, #875 |
+| `FilaPartidoLiga`, `EscudoPartidoLiga` | Fila (anatomía de `FilaPartidoModulo`) y escudo de un equipo de liga. | #831, #875 |
+| `ModalResultadoPartidoLiga` | Flujo del árbitro: detalle, set en curso, «¿Finalizar partido?» (mockup `docs/mockups/league/Referee_Match_Detail_Mobile.png`). «No presentado» solo para el organizador. | #831, #876 |
+| `MarcadorSetEnCurso`, `ResumenFinalizarPartidoLiga`, `TablaSetsLiga`, `AvisoPuntosIrregulares` | Pasos del flujo del árbitro. | #876 |
+| `ModalActaPartidoLiga`, `ContenidoActaPartidoLiga`, `SetDelActa` | Acta del partido de liga (sets desplegables con la evolución de los puntos). `ContenidoActaPartidoLiga` no usa Server Actions: sirve en la web pública. | #876, #877 |
+
+## Pabellones, patrocinadores, cuenta y otros dominios
+
+| Componente | Uso y reglas | Origen |
+|---|---|---|
+| `ChecklistCierreModal`, `AvisoCierresPendientes` (`components/pabellones/`) | Checklist de cierre de la última actividad del día en un pabellón; aviso de pendientes en el dashboard del entrenador. | #450 |
+| `CarruselPatrocinadores` (`components/patrocinadores/`) | Logotipos activos: fila estática si caben, carrusel por grupos si no. `variante="pie"`. | #813, #815 |
+| `PatrocinadoresLogin`, `PatrocinadoresCabecera` + `BotonPatrocinadores`, `PatrocinadoresPie`, `FranjaPatrocinadores` | Puntos de visualización; cada uno en su propio `Suspense`. `FranjaPatrocinadores` también en la web pública. | #813–#815, #823 |
+| `LogoPatrocinador`, `LineasContactoPatrocinador` | Logotipo con texto si no carga; líneas de contacto (`conEnlace`). | #814, #816 |
+| `components/cuenta/` (`MiCuenta`, `PaginaMiCuenta`, `DatosCuentaPropia`, `CambiarContrasenaCuenta`, `ResumenCuenta`, `GuardarCuentaPropia`, `useCuentaPropia`) | «Mi cuenta» de las cuatro áreas. | #723 |
+| `ListaClasificaciones`, `EnlaceIrATemporada` (`components/competiciones/`) | Clasificaciones con selección múltiple; «Ir a la temporada» junto al error cuando faltan datos de un organizador. | #704, #751 |
+| `SelectorSemanaCuadrante` (`components/cuadrante/`) | Selector de semana del cuadrante; `fluido`. | #810 |
+| `components/webPublica/` (`WebPublicaClub`, `ModalElegirEquipos`, `PoweredByRotamos`, `ProveedorAnalisisRivalWebPublica`) | Web pública estática: elegir equipos (recordado en el navegador), pie «Powered by» (logo importado para que se publique en `_next/static`). | #728, #743 |
+
+## Componentes de módulo (`app/…`)
+
+| Módulo | Componentes | Origen |
+|---|---|---|
+| Personas (`app/admin/personas/`) | `PersonasExplorer`; `FormularioDeportista` (prop `onAltaCompletada`), `FormularioEntrenador` (prop `rolFijo`), `ModalAltaCompletada`; `CamposNombreApellidos` y `CampoEmailCuenta` (los 4 formularios de alta, `ModalEditarDatosPersonales` y `ModalCrearCuentaDeportista`); `BotonRestablecerContrasena` (llave `KeyRound` de lista y fichas, prop `enCabecera`; con email envía el enlace, sin él abre `ModalContrasenaTemporal`, reutilizado por `ModalOperacion`), `ContrasenaTemporalGenerada` (se muestra una vez, con «Copiar»); `ModalEquipoDeportista`; fichas `FichaDeportista`, `FichaEntrenador`, `FichaArbitro` + `ModalAsignarArbitro` | #276, #144, #646, #647, #638, #851, #875 |
+| Temporadas (`app/admin/temporadas/`) | `FormularioTemporada`, `ConfiguracionTemporada`, `SelectorOrganizadores` (prop `enlaceCompeticiones` por organizador, `onCambiarActa`) + `ModalDatosOrganizador` (campos declarados por el adaptador, `camposConfiguracion` de `CompetitionProvider`, nunca por la pantalla); `BloqueEquiposTemporada`, `EquiposExplorer` + `FormularioEquipo`; `BloqueCompeticionesTemporada`, `CompeticionesExplorer`, `ModalCompeticion` | #749, #750, #753, #754, #860 |
+| Equipo (`app/admin/temporadas/[id]/equipos/[equipoId]/`) | `CamposDorsalPosiciones` + `useDorsalPosiciones` (dorsal y posiciones de un alta, también en `ModalEquipoDeportista`); `ModalDorsalPosiciones`; horarios (`FilaHorarioEquipo`, `FormularioHorarioEquipo`: **unificar en #908**); los modales de fusión y compartición viven en `app/admin/horarios/` | #638, #827 |
+| Ajustes (`app/admin/ajustes/`) | `BloqueImagenClub` (tipos `escudo`, `login`, `patrocinador`, `liga`, `pabellon`; props `obligatorio` y `onEliminar`); `PestanaPatrocinadores`, `ModalPatrocinador`; `PestanaAdministrador`, `BloqueProteccionDatosClub` (email de protección de datos con `Modal`; guardar publica una versión nueva de la política) | #672, #812, #879 |
+| Pabellones (`app/admin/pabellones/`) | `PabellonesExplorer`, `PanelPabellon` (props `atencionInicial`, `enlaceOperaciones`), `MenuFilaPabellon`, `FilaCancha`, `FormularioCancha`, `CamposBalones` (un campo por tipo de `lib/pabellones/tiposBalon.ts`; vacío = sin configurar), `ChecklistPabellon`, `CierresPabellonModal` | #843–#847, #450, #267 |
+| Torneos y Ligas (`app/admin/ligas/`) | `LigasExplorer`, `ModalLiga`, `ModalEdicionLiga`, `EdicionLigaExplorer`, `ListaJornadasLiga`, `ModalJornadaLiga`, `ClasificacionLiga`, `ModalSorteoLiga`, `ClubsParticipantesLiga`, `ModalClubLiga`, `ModalArbitrosLiga`, `ModalQuitarLiga` (props `accion`, `mensajeHecho`: patrón de confirmación a generalizar en #904) | #828–#832, #851, #875 |
+| Entrenador (`app/entrenador/partido/[id]/`) | `PantallaPartido` | #587 |
+| Login (`app/login/`) | `FormularioLogin` | #502 |
+
+## Utilidades compartidas citadas
+
+`lib/ordenPlantilla.ts` (orden de la plantilla por dorsal / nombre / alta),
+`lib/competiciones/urlEscudo.ts` (`urlEscudo()`, nunca `/api/escudos/...` a
+mano), `lib/iconoClub.ts` (escudo → icono cuadrado), `lib/obtenerPatrocinadores.ts`
+y `lib/patrocinadores.ts` (`enlaceContactoPatrocinador`,
+`agruparPatrocinadores`, `PatrocinadorVisible`), `lib/partidos/descanso.ts`
+(`esEquipoDescanso`), `lib/partidos/actaLiga.ts` (`ActaLigaClub`),
+`lib/compliance/emailProteccionDatos.ts`.

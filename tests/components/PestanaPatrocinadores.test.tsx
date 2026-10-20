@@ -3,7 +3,7 @@ import { render, screen, fireEvent, waitFor, within } from '@testing-library/rea
 import PestanaPatrocinadores from '@/app/admin/ajustes/patrocinadores/PestanaPatrocinadores'
 import type { Patrocinador } from '@/lib/patrocinadores'
 
-// Feature #812 (mockup public/Mocks/ads/Ajustes_Patrocinadores_Desktop.png):
+// Feature #812 (mockup docs/mockups/ads/Ajustes_Patrocinadores_Desktop.png):
 // lista de patrocinadores con «Activo», lápiz (modal de alta/edición) y ⋮
 // (subir, bajar, eliminar con confirmación). Las Server Actions se simulan.
 

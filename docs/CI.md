@@ -426,7 +426,7 @@ Ahora:
   verde, artefacto caducado —se guarda 5 días, el máximo de los ajustes
   del repo— o borrado por `limpiar-actions.yml`, error de la API),
   también ejecuta la suite completa.
-- **Solo documentación** (`docs/**`, `compliance/**`, `public/Mocks/**`,
+- **Solo documentación** (`docs/**`, `compliance/**`, `docs/mockups/**`,
   `**/*.md`): ni el PR ni `main` lanzan la suite. Ningún test ni la app
   leen esos ficheros en ejecución. Si algún día la app o un test empieza a
   leer un `.md`, hay que sacarlo de la lista.

@@ -27,7 +27,7 @@ type ResumenCuentaProps = {
 }
 
 /**
- * Columna "Resumen" (mockup `public/Mocks/adjustments/Administrador_Desktop.png`):
+ * Columna "Resumen" (mockup `docs/mockups/adjustments/Administrador_Desktop.png`):
  * avatar, nombre y roles, datos de la cuenta y sus privilegios ("puede / no
  * puede", de `PERMISOS_POR_ROL`). Ajustes › Administrador (feature #675) y
  * "Mi cuenta" (feature #723).

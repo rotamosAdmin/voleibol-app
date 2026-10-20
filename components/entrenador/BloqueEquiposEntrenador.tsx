@@ -30,7 +30,7 @@ type BloqueEquiposEntrenadorProps = {
  * del dashboard lo usa (épica #506: "no existe un equipo activo global").
  *
  * Cada columna es su propia caja (nunca filas compartidas con
- * `row-span`, ver docs/DESIGN.md §"Resumen (épica #377)"). Las alturas se
+ * `row-span`, ver docs/pantallas/resumen.md). Las alturas se
  * igualan solo con CSS: el grid estira ambas columnas y el último bloque
  * de cada una ocupa el sobrante (`flex-1`).
  */

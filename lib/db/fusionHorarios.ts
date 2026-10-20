@@ -10,7 +10,7 @@ import { construirFechaHora, fechaHoyEnZonaClub, sumarDias } from '@/lib/zonaHor
  * Esto NO fusiona las canchas como recurso — cada horario conserva su propio
  * cancha_id; son dos pistas físicamente independientes que se presentan como
  * un único entrenamiento (ver comentario de la migración y
- * docs/TODO.md "Sugerir dividir canchas fusionadas...").
+ * issue #930).
  *
  * Límite conocido del MVP: si `parejaId` ya está fusionado con un tercer
  * horario distinto de `horarioId`, esta llamada no lo desengancha de él — se

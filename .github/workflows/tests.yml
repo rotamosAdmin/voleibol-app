@@ -17,7 +17,6 @@ on:
       - '**'
       - '!docs/**'
       - '!compliance/**'
-      - '!public/Mocks/**'
       - '!**/*.md'
       - 'compliance/03-plantilla-politica-privacidad.md'
   # Misma lista que en pull_request: mantener ambas iguales.
@@ -27,7 +26,6 @@ on:
       - '**'
       - '!docs/**'
       - '!compliance/**'
-      - '!public/Mocks/**'
       - '!**/*.md'
       - 'compliance/03-plantilla-politica-privacidad.md'
 

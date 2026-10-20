@@ -17,7 +17,7 @@ type ProximoPartidoCardProps = {
 
 /**
  * Tarjeta "Próximo partido" del Dashboard del Jugador — componente
- * contractual, ver mockup `public/components/proximoPartido.png` (issue
+ * contractual, ver mockup `docs/mockups/components/proximoPartido.png` (issue
  * #436, épica #430). Vive en `components/deportista/` (no en
  * `components/ui/`), mismo criterio que `ProximoEntrenamientoCard` (issue
  * #435).

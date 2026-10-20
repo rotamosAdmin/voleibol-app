@@ -40,7 +40,7 @@ type Vista = 'detalle' | 'set' | 'resumen'
 
 /**
  * Partido de liga del árbitro (features #831 y #876, mockup
- * `public/Mocks/league/Referee_Match_Detail_Mobile.png`): un flujo guiado en
+ * `docs/mockups/league/Referee_Match_Detail_Mobile.png`): un flujo guiado en
  * tres pasos. Detalle (equipos, marcador, tabla de sets, «Iniciar partido»),
  * set en curso (puntos del set, «Finalizar set» con las reglas de la edición y
  * «Terminar partido» cuando ya hay ganador) y resumen («¿Finalizar

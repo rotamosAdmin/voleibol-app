@@ -8,7 +8,7 @@ import { construirFechaHora, construirFechaHoraDeHoy, fechaHoyEnZonaClub } from 
 import { resolverIntervaloPartidos, textoIntervaloPartidos, type IntervaloResuelto } from '@/lib/partidos/intervaloPartidos'
 
 // Módulo Partidos: Admin (feature #632) y Entrenador (feature #704, mockup
-// public/Mocks/matches/Partidos_Entrenador_Desktop.png) — vista general con
+// docs/mockups/matches/Partidos_Entrenador_Desktop.png) — vista general con
 // disputados y pendientes juntos y la clasificación a la derecha.
 
 const refresh = vi.fn()

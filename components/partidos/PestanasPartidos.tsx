@@ -12,7 +12,7 @@ type PestanasPartidosProps = {
 
 /**
  * Pestañas Partidos / Clasificación del módulo Partidos (feature #704,
- * épica #703 · mockup `public/Mocks/matches/Partidos_Entrenador_Desktop.png`),
+ * épica #703 · mockup `docs/mockups/matches/Partidos_Entrenador_Desktop.png`),
  * compartidas por Entrenador y Administración. Cada pestaña es su propia
  * ruta, como las de Ajustes (feature #670): enlaces directos y "atrás" del
  * navegador. No va en un `layout.tsx` porque el detalle de un partido

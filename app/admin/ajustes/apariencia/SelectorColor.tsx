@@ -25,7 +25,7 @@ const CLASE_CAMPO =
 
 /**
  * Un color de la paleta (feature #673, mockup
- * `public/Mocks/adjustments/Apariencia_Desktop.png`): muestra del color
+ * `docs/mockups/adjustments/Apariencia_Desktop.png`): muestra del color
  * (abre el selector nativo), campo hexadecimal y `Pipette` — el
  * cuentagotas del navegador si lo tiene (EyeDropper, Chromium), si no, el
  * mismo selector nativo que la muestra.

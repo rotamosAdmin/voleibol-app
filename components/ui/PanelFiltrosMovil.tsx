@@ -7,7 +7,7 @@ import PrimaryButton from '@/components/ui/PrimaryButton'
 
 /**
  * Barra plegada de unos filtros en móvil (feature #741, mockup
- * `public/Mocks/matches/FiltroPartidos_Collapsed_Mobile.png`): embudo,
+ * `docs/mockups/matches/FiltroPartidos_Collapsed_Mobile.png`): embudo,
  * `texto` ("Filtros (n)", "Equipos (k de N)") y `ChevronDown`, a todo el
  * ancho y pulsable entera. Abre su `PanelFiltrosMovil`. Extraída de
  * `FiltrosPartidosMovil` en la feature #743 para reutilizarla en la pestaña
@@ -41,7 +41,7 @@ type PanelFiltrosMovilProps = {
 
 /**
  * Panel de unos filtros en móvil (feature #741, mockup
- * `public/Mocks/matches/FiltroPartidos_Expanded_Mobile.png`): `Modal`
+ * `docs/mockups/matches/FiltroPartidos_Expanded_Mobile.png`): `Modal`
  * anclado arriba con cabecera embudo · `titulo` · `X` y, al pie,
  * [`accionSecundaria`] y "Aplicar". Quien lo usa guarda los cambios como
  * provisionales y solo los aplica en `onAplicar`. Extraído de

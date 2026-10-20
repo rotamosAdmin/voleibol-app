@@ -44,7 +44,7 @@ type CandidatoPartido = PartidoSemana
  * justamente lo que se muestra.
  *
  * Un día con entrenamiento Y partido a la vez (decisión explícita del
- * usuario, caso no cubierto por el mockup `public/components/miSemana.png`)
+ * usuario, caso no cubierto por el mockup `docs/mockups/components/miSemana.png`)
  * no elige uno: `MiSemanaCard` divide la franja de estado del día en dos
  * mitades independientes, una por tipo.
  *

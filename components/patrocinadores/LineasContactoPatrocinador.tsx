@@ -20,7 +20,7 @@ type Linea = { Icono: LucideIcon; texto: string; etiqueta: string; accion?: Acci
 /**
  * Datos de contacto de un patrocinador, una línea con icono por dato
  * rellenado: dirección, persona de contacto, teléfono, email y web (siempre).
- * Orden de los mockups `public/Mocks/ads/Ajustes_Patrocinadores_Desktop.png`
+ * Orden de los mockups `docs/mockups/ads/Ajustes_Patrocinadores_Desktop.png`
  * y `Patrocinadores_Vista_Mobile.png`; la persona de contacto (que piden las
  * issues y los mockups no tienen), antes del teléfono. Extraído de
  * `PestanaPatrocinadores` (#812) y reutilizado tal cual en

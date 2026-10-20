@@ -4,7 +4,7 @@
  * que se publica en GitHub Pages — `_next/`, `404.html` y la carpeta de cada
  * club de `WEB_PUBLICA_SLUGS` — más `.nojekyll` (sin él, GitHub Pages
  * ignora `_next/` por empezar por `_`). Next copia también todo `public/`
- * (mockups incluidos): eso no se publica.
+ * (los logos que sirve la app): eso no se publica.
  *
  * Uso: `node scripts/web-publica/empaquetar.mjs [salida]` (por defecto
  * `dist-web-publica`). No toca `datos.json` ni los escudos que ya haya en

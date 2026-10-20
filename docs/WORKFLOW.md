@@ -1,7 +1,13 @@
 # Workflow de desarrollo
 
-Este documento define el protocolo obligatorio según el tipo de rama.
-Cuando se habla de `<id>`, se refiere al número de Issue en GitHub Projects.
+Este documento define el protocolo obligatorio de trabajo: cómo se crean
+las issues, qué se hace antes de implementar según el tipo de rama y cómo
+se cierra una rama. Cuando se habla de `<id>`, se refiere al número de la
+issue en GitHub.
+
+El backlog vive **solo en GitHub** (proyecto «Voleibol App»): toda tarea
+pendiente es una issue. `docs/TODO.md` es un índice breve, no un segundo
+backlog.
 
 ---
 
@@ -16,6 +22,39 @@ issue no aparece en el tablero y es fácil perderla de vista.
 
 Esto aplica también a las issues generadas por una rama `analysis/<id>`
 (ver más abajo), no solo a las creadas sueltas.
+
+Si una issue es parte de otra (una sub-tarea de una épica o de un
+análisis), se enlaza como **sub-issue nativa** de GitHub
+(`gh api repos/oianer/voleibol-app/issues/<padre>/sub_issues -X POST -F sub_issue_id=<id interno de la hija>`;
+el id interno es el campo `.id` de `gh api repos/oianer/voleibol-app/issues/<número>`,
+no el número visible), además de mencionarlo en el texto.
+
+Etiquetas: `bug` (bugfix), `tech` (techdebt), `feature`, `analysis`, y
+`pte refinar` mientras falte definir el alcance.
+
+### Plantilla de issue
+
+Toda issue usa este esquema, más lo que pida el protocolo de su tipo
+(abajo):
+
+```
+**Prioridad:** Alta / Media / Baja
+
+## Objetivo            (o «Problema» / «Problema técnico»)
+Qué debe conseguirse y por qué.
+
+## Archivos afectados
+- archivo1
+- archivo2
+
+## Impacto             (o «Beneficio esperado»)
+Beneficio o riesgo que resuelve.
+
+## Riesgos
+## Criterios de aceptación
+- [ ] …
+## Relación            (issues de las que depende o con las que se relaciona)
+```
 
 ---
 
@@ -53,11 +92,20 @@ Si la Historia de Usuario incluye mockups, éstos forman parte de la especificac
 Claude Code debe:
 
 - Reproducir la composición visual del mockup.
-- Reutilizar los componentes canónicos definidos en `docs/DESIGN.md`.
+- Reutilizar los componentes canónicos definidos en `docs/DESIGN.md` (catálogo en `docs/COMPONENTES.md`).
 - Ampliar componentes mediante `props`, nunca creando variantes visuales.
 - Mantener el mismo orden, jerarquía tipográfica, espaciado e iconografía del mockup.
+- No «embellecer» el mockup: no añadir cajas, bordes, fondos ni rejillas que no aparecen en él. Ante un elemento ambiguo, muestrear los colores de la imagen (p. ej. con `sharp`) antes de suponer que hay un contenedor, y elegir la opción más sobria.
+- Controles de periodo, semana, mes y similares: nunca píldoras `rounded-full` ni grupos de botones sueltos. Se usa la anatomía de `FilterBar` (rótulo encima y campo de 44 px con borde de 1 px y radio de 8 px).
 
 No está permitido reinterpretar el diseño aunque los mismos datos puedan organizarse de otra manera.
+
+Las revisiones visuales llegan en rondas muy concretas. Si una instrucción
+contradice algo confirmado en una ronda anterior de la misma tarea, se
+señala antes de implementar. Si se pide un color que no es un token de
+`app/globals.css`, se usa el token más parecido (y se dice) o, si la
+usuaria pide un token nuevo, se da de alta en `@theme`. Una imagen de
+mockup prevalece sobre la descripción en texto de la misma ronda.
 
 ### Validación antes de cerrar la Feature
 
@@ -67,6 +115,7 @@ Comprobar obligatoriamente:
 - Mobile coincide visualmente con el mockup.
 - Se reutilizan componentes existentes.
 - No se introducen colores, iconos ni estilos fuera del Design System.
+
 ---
 
 ## techdebt/<id>
@@ -95,11 +144,11 @@ Antes de proponer ninguna issue:
    quién la plantea y qué problema resuelve — no asumir nada que no esté
    escrito en ella.
 2. Relacionarla con el código y la arquitectura ya existentes (consultar
-   `docs/ARCHITECTURE.md`, `docs/CURRENT_STATE.md`, `docs/DATABASE.md` y
-   `docs/TODO.md` según aplique, y el propio código — recordando el orden de
-   fuentes de verdad de este documento). El objetivo es saber qué ya existe,
-   qué falta y qué se vería afectado.
-3. Hacer todas las preguntas necesarias al usuario hasta poder decidir sin
+   `docs/ARCHITECTURE.md`, `docs/CURRENT_STATE.md`, `docs/DATABASE.md`,
+   `docs/DECISIONES.md` y las issues abiertas según aplique, y el propio
+   código — recordando el orden de fuentes de verdad de `CLAUDE.md`). El
+   objetivo es saber qué ya existe, qué falta y qué se vería afectado.
+3. Hacer todas las preguntas necesarias a la usuaria hasta poder decidir sin
    dudas el alcance y la solución. No rellenar huecos por suposición ni
    inventar comportamiento, tablas o endpoints que no existan.
 4. No avanzar a la generación de issues mientras quede una ambigüedad
@@ -109,15 +158,91 @@ Generación de issues:
 
 5. Decidir cuántas issues o sub-issues hacen falta y clasificar cada una
    como `feature`, `bugfix` o `techdebt` según corresponda.
-6. Redactar cada issue con la "Plantilla obligatoria para nuevas tareas" de
-   `docs/TODO.md` (Objetivo, Prioridad, Archivos afectados, Impacto),
+6. Redactar cada issue con la plantilla de arriba («Plantilla de issue»),
    incluyendo además lo que el protocolo de su tipo en este documento vaya a
    necesitar (p. ej. pasos de reproducción y causa raíz aproximada para una
    `bugfix`; mockups o referencia visual para una `feature`; qué se audita y
    qué riesgos hay para una `techdebt`).
-7. Presentar el desglose propuesto al usuario y esperar su aprobación antes
+7. Presentar el desglose propuesto a la usuaria y esperar su aprobación antes
    de crear las issues en GitHub — crear issues es una acción visible para
-   terceros y no se hace sin confirmación explícita.
+   terceros y no se hace sin confirmación explícita. Si la usuaria pide en
+   ese mismo turno que se creen («crea las sub-issues»), esa petición ya es
+   la confirmación.
 8. Si las issues están relacionadas entre sí (p. ej. dependen unas de
    otras, o son sub-issues de una misma necesidad), dejar esa relación
-   explícita en su descripción.
+   explícita en su descripción y enlazarlas como sub-issues nativas.
+9. Las decisiones de alcance que tome la usuaria durante el análisis se
+   anotan en `docs/DECISIONES.md` si afectan a más de una issue.
+
+---
+
+## Durante la implementación (todas las ramas)
+
+- **Una issue cada vez.** Al terminar una issue, se para. No se crea la
+  rama de la siguiente de un desglose por iniciativa propia: la usuaria
+  abre cada rama y decide cuándo pasar a la siguiente.
+- **Cerrar la funcionalidad completa.** Si aparece un hueco cercano, un
+  fallo con la misma causa en otro fichero o un riesgo de lógica
+  duplicada, se señala y, si el arreglo es mecánico y de bajo riesgo, se
+  incluye en la misma rama. Solo se pregunta antes si es grande (varias
+  funcionalidades) o arriesgado (estado compartido o de Producción). Nada
+  de dejar «fuera de alcance» en silencio.
+- **Tests intermitentes: la causa raíz, no otro parche.** Si un test falla
+  de forma intermitente por segunda vez tras un arreglo local, se busca la
+  causa estructural (configuración del runner, datos compartidos, CI) en
+  lugar de volver a tocar el test (`docs/TESTING.md`).
+- **SQL:** nunca se ejecutan scripts ni migraciones (regla dura de
+  `CLAUDE.md`). Se preparan y se dejan para la usuaria.
+- **Decisiones ya tomadas:** antes de proponer un cambio de enfoque,
+  comprobar `docs/DECISIONES.md`. Lo que está ahí no se reabre salvo que la
+  usuaria lo pida.
+
+---
+
+## Cierre de una rama (todas)
+
+1. **Comprobación final**, en el mismo turno del commit y releyendo los
+   ficheros (no solo el `git diff`): criterios de aceptación de la issue;
+   `docs/CURRENT_STATE.md`, `docs/ARCHITECTURE.md`, `docs/DATABASE.md`,
+   `docs/DESIGN.md`/`docs/COMPONENTES.md` y `docs/DECISIONES.md` según lo
+   que haya cambiado. Si entre la implementación y el commit ha pasado más
+   trabajo (pruebas, SQL ejecutado por la usuaria, ajustes), se revisa
+   como si fuera la primera vez: un texto escrito antes puede haberse
+   quedado viejo («pendiente de ejecutar» cuando ya se ejecutó).
+2. **Tests** según `CLAUDE.md` §Tests: `git fetch` + `npm run test:cambios`,
+   o la suite completa en los casos que allí se indican. `npx tsc --noEmit`
+   y `npm run lint` sin errores.
+3. **Commit solo cuando la usuaria lo pide** en ese turno. Aprobar la
+   implementación («hazlo», «verificado», «perfecto») no autoriza el
+   commit: son dos órdenes distintas.
+4. **PR** con `gh pr create` (ruta completa del ejecutable si `gh` no se
+   resuelve). El cuerpo lleva un resumen, una línea `Closes #<id>` por cada
+   issue que cierra (la de la rama y, si nació de un análisis, también la
+   del análisis), qué se ha probado y si hay migraciones pendientes de
+   aplicar por la usuaria.
+5. **Tras el merge** (la usuaria hace *squash merge* en GitHub y avisa):
+   `git checkout main && git pull`, borrar la rama local y limpiar las
+   referencias remotas (`git fetch --prune`), sin pedir confirmación paso a
+   paso.
+
+### Definición de hecho
+
+| Tipo | Hecho cuando… |
+|---|---|
+| `bugfix` | El diagnóstico se presentó; hay test de regresión que falla sin el arreglo y pasa con él; la causa raíz (no solo el síntoma) está corregida. |
+| `feature` | Se cumplen los criterios de aceptación; desktop y móvil coinciden con el mockup; la documentación funcional (`CURRENT_STATE.md`), la especificación de la pantalla (`docs/pantallas/`) y, si aplica, `DESIGN.md`/`COMPONENTES.md` describen el nuevo estado. |
+| `techdebt` | El comportamiento funcional no cambia (los tests existentes pasan sin tocar sus aserciones); la documentación técnica refleja la nueva estructura. |
+| `analysis` | Las issues están creadas, asociadas al proyecto, enlazadas y con su relación explícita; las decisiones están en `DECISIONES.md`. |
+
+---
+
+## Estilo de la documentación
+
+- La documentación describe **el estado actual**. La historia de cómo se
+  llegó (qué issue lo cambió, qué había antes) va en la issue o en la PR.
+  Como mucho se cita una vez la issue que tomó la decisión, entre
+  paréntesis.
+- Cada tema vive en un solo documento; los demás enlazan. Mapa:
+  `docs/README.md`.
+- Los comentarios del código siguen la misma regla: explican el porqué
+  vigente, no el historial del cambio.

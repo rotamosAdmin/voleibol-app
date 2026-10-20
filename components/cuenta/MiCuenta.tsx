@@ -14,7 +14,7 @@ const AVISO_SALIR = 'Tienes cambios sin guardar en Mi cuenta. ¿Salir y descarta
 /**
  * "Mi cuenta" (feature #723), desde el avatar de la cabecera de cualquier
  * área: la misma cuenta propia que Ajustes › Administrador (feature #675,
- * mockup `public/Mocks/adjustments/Administrador_Desktop.png`) — datos
+ * mockup `docs/mockups/adjustments/Administrador_Desktop.png`) — datos
  * editables, métodos de acceso, "Cambiar contraseña" y la columna Resumen
  * con sus privilegios (lo que no puede hacer, solo si es el administrador:
  * `verNoPuede`) —, sin lo que es solo del admin ("En futuras
