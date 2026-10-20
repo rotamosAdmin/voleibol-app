@@ -139,6 +139,16 @@ comando no garantiza qué versión se ejecuta de verdad.
 **Claude Code tampoco ejecuta este comando** (aunque `db dump` sea de solo
 lectura) — lo ejecuta el usuario, igual que el resto de esta sección.
 
+**Comprobación en CI (techdebt #898).** El job «Tests de integración» vuelca
+el esquema de la base recién migrada con ese mismo comando
+(`tests/setup/ci/comprobarEsquema.sh`) y lo compara con `docs/schema.sql`
+tras normalizar los dos lados (`tests/setup/ci/normalizarEsquema.mjs`: quita
+los objetos de `pgmigrations` y las líneas en blanco repetidas). Si difieren,
+el job falla con el diff y el aviso «regenera docs/schema.sql»: un PR con una
+migración y sin el paso 6 no pasa. `supabase db dump` hace el `pg_dump` en un
+contenedor que descarga el CLI, así que el script reintenta ante los límites
+de los registros.
+
 ### La migración baseline en una base nueva
 
 `migrations/1788816471901_baseline-esquema-actual.sql` captura el esquema
@@ -231,12 +241,7 @@ retornos de carro").
 Una base **local** ya sembrada con CRLF se corrige así (lo ejecuta el usuario,
 nunca en Producción ni con `.env.local`):
 
-- **Resembrar la fila** (recomendado):
-  `docker exec -i supabase_db_voleibol-app psql -U postgres -v ON_ERROR_STOP=1 < scripts\corregir-crlf-textos-legales-664.sql`
-  — actualiza la versión 1 en sitio con el trigger de inmutabilidad
-  desactivado dentro de la transacción y recalcula `hash`; si no hay `\r`,
-  aborta sin tocar nada.
-- **O rehacer la base local desde cero** con los `.sql` ya en LF: los pasos de
+- **Rehacer la base local desde cero** con los `.sql` ya en LF: los pasos de
   "La migración baseline en una base nueva" (`up` de la baseline con
   `--fake`, `up`) y después el `ALTER ROLE app_voleibol` de la sección
   siguiente.

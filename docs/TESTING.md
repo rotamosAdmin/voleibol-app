@@ -221,10 +221,9 @@ también en lote (si no, el `afterAll` puede pasar del `hookTimeout` de
 saltándose el `ON DELETE RESTRICT` que en Producción protege canchas y
 equipos con horarios vigentes.
 
-Scripts para limpiar lo que se acumuló en local antes de estas reglas:
-`scripts/limpieza-datos-prueba-637.sql`, `scripts/limpieza-datos-prueba-637-b.sql`
-y `scripts/limpieza-datos-prueba-727.sql`. Los ejecuta la usuaria a mano,
-nunca Claude Code (`CLAUDE.md`).
+Si en local se acumulan datos de prueba (un test que no limpia), se rehace la
+base local desde cero (`docs/CI.md`, «La migración baseline en una base
+nueva»); no hay scripts SQL de limpieza en el repositorio.
 
 ### Regla obligatoria: registrar la limpieza ANTES de cualquier `expect()`
 
