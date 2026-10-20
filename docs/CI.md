@@ -497,7 +497,13 @@ no la usa ningún test.
 | | Integración | PR |
 |---|---|---|
 | Antes (PR del 17 al 20-10-2026: caché de imágenes, `docker load`, `supabase start`) | 315–346 s | ≈ 5,5 min |
-| Después | (pendiente de medir en la PR de la #912) | |
+| Después (PR de la #912, ejecución 39447611749, sin acierto en la caché de `node_modules`) | 164 s (Postgres listo 8 s después de `npm ci`; tests, 98 s) | 2 min 49 s |
+
+Con la integración reducida, el camino crítico pasa a estar empatado con
+«Tests de componentes y lint» (165 s: tests 90 s, lint 35 s). En esa
+ejecución ningún job acertó en la caché de `node_modules` (`npm ci`, ~28 s
+en cada uno), porque `cache-dependencias.yml` aún no había corrido en
+`main`.
 
 ### Caché de `node_modules` (techdebt #912)
 
