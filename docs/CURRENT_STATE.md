@@ -218,10 +218,9 @@ Los nombres técnicos (paquete, Supabase, formato de configuración portable y r
 
 ## Copias de seguridad (techdebt #903)
 
-**Estado:** Implementado (workflow y consola, sin pantalla) y configurado
-para `collado` y `dragons` (Backblaze, secretos y variables de GitHub).
-Pendiente de la primera ejecución, que GitHub solo permite con el workflow
-en `main`, y de ensayar la restauración.
+**Estado:** Implementado (workflow y consola, sin pantalla), funcionando
+para `collado` y `dragons`. Restauración ensayada el 2026-10-21 (copia de
+`dragons` en la base local); el siguiente ensayo, en un año.
 
 ### Incluye
 

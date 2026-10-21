@@ -359,75 +359,254 @@ Para deshacer la última en un club: `npm run migrate:club -- <club> down`.
 
 ## Restaurar una copia de seguridad
 
-Para recuperar un club tras una pérdida de datos (tabla borrada, migración
-mal aplicada, proyecto perdido). Se restaura siempre en un **proyecto
-nuevo y vacío**, nunca encima del dañado: el dañado se conserva hasta
-comprobar la restauración. Lo ejecuta el usuario (son comandos contra una
-base).
+Hay dos casos, con los mismos primeros pasos:
 
-**Requisitos:** la clave privada de `age` (`docs/CI.md` §"Copias de
-seguridad", paso 1), `age` y la CLI de AWS (`winget install
-FiloSottile.age Amazon.AWSCLI`) y la base local de Supabase arrancada (su
-contenedor trae `psql` 17; en Windows no hay otro).
+- **Restauración real**, para recuperar un club tras una pérdida de datos
+  (tabla borrada, migración mal aplicada, proyecto perdido). Se restaura
+  siempre en un **proyecto nuevo y vacío**, nunca encima del dañado: el
+  dañado se conserva hasta comprobar la restauración.
+- **Ensayo**, **una vez al año** y tras cambiar el formato de la copia: se
+  restaura la copia de un club en la base local (`desa`) para saber que
+  funciona antes de necesitarla.
 
-1. **Elegir y descargar la copia** desde el bucket de B2 (web de Backblaze →
-   Browse Files): la última de `<club>/base/` anterior al problema y la
-   última de `<club>/storage/`.
-2. **Descifrar** en una carpeta temporal fuera del repositorio:
+Lo ejecuta la encargada, no Claude Code: son comandos contra una base.
 
-   ```
-   mkdir base storage
-   age --decrypt -i copias-rotamos.txt <fecha>.tar.gz.age | tar -xz -C base
-   ```
+### Antes de empezar
 
-   `base/` queda con `restaurar.sql`, `version.txt` (última migración
-   aplicada al hacer la copia) y `ref.txt` (proyecto de origen). Igual con la
-   de Storage en `storage/`.
-3. **Proyecto nuevo**: pasos 1 a 5 de esta guía con un `<club>` nuevo (p. ej.
-   `collado-restaurado`). En el paso 4, el esquema tiene que quedar **en la
-   migración de `version.txt`**: si `main` tiene migraciones posteriores,
-   montarlo desde el commit que la añadió (`git log --oneline --
-   migrations/<nombre de version.txt>.sql`, `git checkout <commit>`,
-   `npm run esquema:club -- <club>`, `git checkout main`). No hacer el paso 6
-   (`club:instalar`): los datos vienen de la copia.
-4. **Apuntar las URLs de Storage al proyecto nuevo**: los escudos, logotipos
-   e imágenes del club se guardan con la URL completa del proyecto de
-   origen. En Git Bash, con los `<ref>` de origen (`ref.txt`) y de destino:
+- **Terminal: Git Bash**, en todos los pasos. Ni `cmd` ni PowerShell:
+  no tienen `head` ni `<`, y Windows PowerShell 5 guarda con `>` en
+  UTF-16, que `psql` no entiende. Git Bash se abre desde el menú Inicio, o
+  con clic derecho en una carpeta → «Open Git Bash here». El indicador
+  acaba en `MINGW64 /c/…`; en `cmd` es `C:\…>` y en PowerShell, `PS C:\…>`.
+- **Programas**: `age` y la CLI de AWS (`winget install FiloSottile.age
+  Amazon.AWSCLI`, y abrir una terminal nueva), Docker Desktop y la base
+  local de Supabase arrancada (`npx supabase start` en el repositorio): su
+  contenedor trae `psql` 17, y en Windows no hay otro.
+- **La CLI de AWS con el cliente de transferencia clásico** (una vez por
+  equipo). Con el CRT, que usa por defecto, Supabase Storage rechaza las
+  transferencias con `SignatureDoesNotMatch` (#954):
 
-   ```
-   sed -i 's#https://<ref-origen>.supabase.co/storage/#https://<ref-destino>.supabase.co/storage/#g' base/restaurar.sql
-   ```
-5. **Cargar los datos**, en una sola transacción (si algo falla, no queda
-   nada a medias):
+  ```
+  aws configure set default.s3.preferred_transfer_client classic
+  ```
+- **Carpeta de trabajo**: una carpeta nueva fuera del repositorio y fuera
+  de OneDrive, p. ej. `C:\restauracion`. Todos los comandos se ejecutan en
+  ella salvo los que dicen otra cosa; si el indicador muestra `(main)`,
+  estás en el repositorio. Cada ventana de Git Bash tiene su propia carpeta
+  y sus propias variables (`export`): si abres otra, repite el `cd` y los
+  `export`.
 
-   ```
-   docker exec -i supabase_db_voleibol-app psql "<DATABASE_URL del club nuevo>" --single-transaction -v ON_ERROR_STOP=1 -f - < base/restaurar.sql
-   ```
+### 1. Rehacer el fichero de la clave privada
 
-   `restaurar.sql` vacía las tablas que ha dejado `esquema:club` y carga las
-   de la copia, incluida `pgmigrations`, sin disparar triggers.
-6. **Subir Storage** con una clave S3 del proyecto nuevo (paso 10.2), bucket
-   a bucket (`club`, `escudos`, `incidencias`; los crea `esquema:club`):
+La clave está en el gestor de contraseñas (`docs/CI.md` §"Copias de
+seguridad", paso 1). En la carpeta de trabajo, con la línea
+`AGE-SECRET-KEY-1…` copiada del gestor y pegada entre las comillas:
 
-   ```
-   AWS_ACCESS_KEY_ID=<id> AWS_SECRET_ACCESS_KEY=<secreta> aws s3 sync storage/<bucket> s3://<bucket> --endpoint-url https://<ref-destino>.supabase.co/storage/v1/s3 --region <region>
-   ```
-7. **Supresiones posteriores a la copia**: si entre la fecha de la copia y
-   la restauración se suprimió a alguna persona, la copia la trae de vuelta.
-   Repetir esas supresiones (Personas → «Suprimir datos») antes de abrir el
-   club: constan en la auditoría de datos personales del proyecto dañado
-   (operación `SUPRIMIR`).
-8. **Comprobar y cambiar**: `npm run dev:club -- <club-nuevo>`, entrar con
-   un administrador y revisar los datos recientes, las imágenes y
-   Operaciones. Después: `migrate:club` hasta `main` si se montó desde un
-   commit anterior, la copia de seguridad (paso 10) y, si tiene, la web
-   pública (paso 9). Al desplegar, cambiar las variables del club en Vercel
-   por las del proyecto nuevo.
-9. **Borrar la carpeta temporal** con los datos descifrados.
+```
+cd /c/restauracion
+echo 'AGE-SECRET-KEY-1…' > copias-rotamos.txt
+age-keygen -y copias-rotamos.txt
+```
 
-La restauración se ensaya **una vez al año** (y tras cambiar el formato de
-la copia) con un club de prueba, para saber que funciona antes de
-necesitarla.
+`age-keygen -y` saca la clave pública a partir de la privada: tiene que ser
+**la misma `age1…`** que la variable `COPIAS_CLAVE_PUBLICA` de GitHub
+(Settings → Secrets and variables → Actions → Variables). Si da
+`unknown identity type`, la línea no empieza exactamente por
+`AGE-SECRET-KEY-1`: un espacio o unas comillas de más al pegarla, o una
+línea de texto sin `#` delante.
+
+### 2. Descargar las copias
+
+En la web de Backblaze → «Browse Files» → bucket `rotamos-copias` →
+carpeta del club:
+
+- de `<club>/base/`, la última copia **anterior al problema** (en un
+  ensayo, la última);
+- de `<club>/storage/`, la última (se hace los domingos).
+
+Moverlas a la carpeta de trabajo. Si se descargan varias a la vez,
+Backblaze las mete en una carpeta `backblaze_download_…` con la misma
+estructura (`<club>/base/<fecha>.tar.gz.age`): se puede trabajar dentro de
+ella.
+
+### 3. Descifrar
+
+Las carpetas `base` y `storage` tienen que existir antes del `tar`; si no,
+falla con `tar: could not chdir to 'base'` y `age` añade
+`The pipe has been ended`:
+
+```
+mkdir -p base storage
+age --decrypt -i copias-rotamos.txt <club>/base/<fecha>.tar.gz.age | tar -xz -C base
+age --decrypt -i copias-rotamos.txt <club>/storage/<fecha>.tar.gz.age | tar -xz -C storage
+ls base storage
+cat base/version.txt base/ref.txt
+```
+
+- `base/` tiene `restaurar.sql` (los datos), `version.txt` (la última
+  migración aplicada al hacer la copia) y `ref.txt` (el proyecto de
+  origen).
+- `storage/` tiene una carpeta por bucket (`club`, `escudos`,
+  `incidencias`…) y `ref.txt`.
+
+### 4. Preparar la base de destino
+
+**Restauración real: proyecto nuevo.** §1 a §5 de esta guía con un
+`<club>` nuevo (p. ej. `collado-restaurado`), sin el §6
+(`club:instalar`): los datos vienen de la copia. En el §4, el esquema
+tiene que quedar **en la migración de `version.txt`**. Si `main` tiene
+migraciones posteriores, montarlo desde el commit que la añadió, en el
+repositorio:
+
+```
+git log --oneline -- migrations/<nombre de version.txt>.sql
+git checkout <commit>
+npm run esquema:club -- <club>
+git checkout main
+```
+
+**Ensayo: guardar antes los datos de `desa`.** `restaurar.sql` vacía todas
+las tablas, y los tests necesitan los de `desa` (club piloto, usuarios de
+prueba). Comprobar que `desa` está en la misma migración que
+`version.txt` (`npm run migrate:club -- desa --dry-run` en el repositorio:
+sin pendientes, y `version.txt` es la última de `migrations/`). Después,
+en la carpeta de trabajo:
+
+```
+head -8 base/restaurar.sql > desa-antes.sql
+docker exec supabase_db_voleibol-app pg_dump -U postgres --schema=public --data-only >> desa-antes.sql
+ls -lh desa-antes.sql
+```
+
+La cabecera de `restaurar.sql` (vaciar las tablas, cargar sin triggers)
+sirve igual para reponer `desa` al final. El aviso de `pg_dump` sobre
+claves ajenas circulares (`horarios_planificados`) es normal: la cabecera
+ya desactiva los triggers. `desa-antes.sql` debe pesar cientos de KB o
+más, no unos pocos.
+
+### 5. Apuntar las URLs de Storage al destino
+
+Los escudos, logotipos e imágenes se guardan con la URL completa del
+proyecto de origen (`ref.txt`):
+
+```
+sed -i 's#https://<ref-origen>.supabase.co/storage/#https://<ref-destino>.supabase.co/storage/#g' base/restaurar.sql
+```
+
+En un ensayo, el destino es la base local:
+
+```
+sed -i 's#https://<ref-origen>.supabase.co/storage/#http://127.0.0.1:54321/storage/#g' base/restaurar.sql
+```
+
+### 6. Cargar los datos
+
+En una sola transacción: si algo falla, no se aplica nada.
+
+- Restauración real:
+
+  ```
+  docker exec -i supabase_db_voleibol-app psql "<DATABASE_URL del club nuevo>" --single-transaction -v ON_ERROR_STOP=1 -f - < base/restaurar.sql
+  ```
+- Ensayo:
+
+  ```
+  docker exec -i supabase_db_voleibol-app psql -U postgres -d postgres --single-transaction -v ON_ERROR_STOP=1 -f - < base/restaurar.sql
+  ```
+
+Salen muchas líneas `SET`, `TRUNCATE TABLE`, `COPY <número>` y `setval`.
+Si sale un `ERROR:`, no se ha cargado nada: no repetir sin entender antes
+el error.
+
+### 7. Subir Storage
+
+Con una clave S3 del destino:
+
+- Restauración real: §10 «Copia de seguridad», punto 2, en el proyecto nuevo. El
+  endpoint es `https://<ref-destino>.supabase.co/storage/v1/s3` y la
+  región, la del pooler de su `DATABASE_URL` (`aws-1-<region>.pooler…`).
+- Ensayo: `npx supabase status` en el repositorio, líneas «S3 Access Key» y
+  «S3 Secret Key». El endpoint es `http://127.0.0.1:54321/storage/v1/s3` y
+  la región, `local`.
+
+En la carpeta de trabajo, con los valores entre las comillas (no escribir
+`<id>` tal cual: Bash lee `<` como «leer del fichero `id`»):
+
+```
+export AWS_ACCESS_KEY_ID='…'
+export AWS_SECRET_ACCESS_KEY='…'
+ENDPOINT=<endpoint>
+REGION=<región>
+for b in $(ls storage | grep -v ref.txt); do
+  aws s3 sync storage/$b s3://$b --endpoint-url $ENDPOINT --region $REGION
+done
+```
+
+Cada fichero da una línea `upload: …`. Los buckets los crean las
+migraciones; si alguno da `NoSuchBucket`, el esquema no está en la
+migración de `version.txt`.
+
+### 8. Supresiones posteriores a la copia (solo restauración real)
+
+Si entre la fecha de la copia y la restauración se suprimió a alguna
+persona, la copia la trae de vuelta. Repetir esas supresiones (Personas →
+«Suprimir datos») antes de abrir el club: constan en la auditoría de
+datos personales del proyecto dañado (operación `SUPRIMIR`).
+
+### 9. Comprobar
+
+En el repositorio (`cd /c/Oiane/AppRober/voleibol-app`; `npm` no
+funciona en la carpeta de trabajo, no hay `package.json`):
+`npm run dev:club -- <club-nuevo>` (en un ensayo, `desa`). Entrar con un
+**administrador del club restaurado** y su contraseña real: la copia trae
+sus usuarios, y los de prueba de `desa` no funcionan hasta reponerla.
+Revisar:
+
+- los datos más recientes (entrenamientos, partidos, incidencias);
+- las imágenes: escudo y logotipo del club, escudos de los rivales y
+  alguna foto de incidencia. Si salen rotas, revisar los pasos 5 y 7;
+- que Operaciones carga sin errores.
+
+Restauración real, después: `migrate:club` hasta `main` si se montó desde
+un commit anterior, la copia de seguridad (§10) y, si tiene, la web
+pública (§9). Al desplegar, cambiar las variables del club en Vercel
+por las del proyecto nuevo.
+
+### 10. Reponer `desa` (solo ensayo)
+
+Parar la app (`Ctrl+C` en su ventana): una conexión a medias deja el
+`TRUNCATE` esperando. En la carpeta de trabajo:
+
+```
+head -8 desa-antes.sql | cut -c1-120
+docker exec -i supabase_db_voleibol-app psql -U postgres -d postgres --single-transaction -v ON_ERROR_STOP=1 -f - < desa-antes.sql
+docker exec supabase_db_voleibol-app psql -U postgres -d postgres -c "select nombre from clubes"
+docker exec supabase_db_voleibol-app psql -U postgres -d postgres -c "select name from pgmigrations order by run_on desc, id desc limit 1"
+```
+
+Las dos últimas líneas de `head` deben ser `SET session_replication_role
+= replica;` y `TRUNCATE TABLE public.…`. Al final, `clubes` debe mostrar el
+club local (no el restaurado) y `pgmigrations`, la última migración. Si la
+carga da un `ERROR:`, `desa` se queda con los datos del club restaurado:
+no repetir sin entender antes el error. Comprobar arrancando la app y
+entrando con un usuario de prueba.
+
+Los ficheros subidos al Storage local en el paso 7 se quedan, sin filas
+que apunten a ellos: no molestan.
+
+### 11. Borrar la carpeta de trabajo
+
+Tiene los datos descifrados y la clave privada. Desde fuera de ella:
+
+```
+cd /c
+rm -rf /c/restauracion
+```
+
+Si da `Device or resource busy`, alguna ventana sigue dentro: hacer `cd /c`
+en cada Git Bash (o `cd C:\` en PowerShell), cerrar el Explorador de
+archivos si la muestra y repetir. Comprobar con `ls /c/restauracion` que
+no queda nada; si sigue bloqueada, reiniciar y borrarla después.
 
 ---
 

@@ -366,12 +366,20 @@ copiar), unos 60 al mes, más los domingos con Storage.
 
 ### Configuración (una vez)
 
-1. **Clave de cifrado**, en el equipo de la encargada: `age-keygen -o
-   copias-rotamos.txt` (en Windows, `winget install FiloSottile.age`). El
-   fichero tiene la clave privada: guardarlo en el gestor de contraseñas y
-   en un segundo sitio fuera del portátil, **nunca en el repositorio ni en
-   GitHub**. Sin ella, las copias no se pueden descifrar. La línea `# public
-   key: age1…` es la pública.
+1. **Clave de cifrado**, en el equipo de la encargada y fuera de la
+   carpeta del repositorio: `age-keygen -o copias-rotamos.txt` (en Windows,
+   `winget install FiloSottile.age` y abrir una terminal nueva). La línea
+   `# public key: age1…` es la pública. La privada es la línea
+   `AGE-SECRET-KEY-1…`: guardarla en el gestor de contraseñas (en el de
+   Google, que no admite ficheros, como una entrada con sitio
+   `https://secure.backblaze.com`, usuario `copias-rotamos (clave age)`,
+   la línea como contraseña y la pública en la nota) y en un segundo sitio
+   fuera del portátil (impresa o en un USB), **nunca en el repositorio ni
+   en GitHub**. Sin ella, las copias no se pueden descifrar. Después, borrar
+   `copias-rotamos.txt` del disco: si está en una carpeta sincronizada
+   (OneDrive), acabaría en la nube. Para usarla, el fichero se rehace con
+   esa única línea (`docs/INSTALACION_CLUB.md` §"Restaurar una copia de
+   seguridad", paso 1).
 2. **Backblaze B2**: cuenta gratuita con región **EU Central** (se elige al
    crearla y no se puede cambiar), un bucket privado (p. ej.
    `rotamos-copias`) y, en «Lifecycle Settings» → «Use custom lifecycle
