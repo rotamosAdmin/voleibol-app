@@ -202,7 +202,7 @@ irán incorporando con la épica #572.
 | Trazabilidad | Historiales de reasignaciones, cancelaciones y operaciones. Auditoría de cambios en datos personales y de los accesos al DNI (#584): quién, qué, cuándo y valores anterior y nuevo, inmutable para la aplicación. |
 | Ciclo de vida | Baja lógica, supresión con anonimización y copia bloqueada fuera del alcance de la aplicación, exportación de los datos de una persona y purga automática de los plazos de conservación (#585). |
 | Desarrollo | Los tests usan una base de datos local con datos ficticios; las migraciones en Producción las ejecuta personalmente la Encargada; secretos fuera del repositorio. |
-| Copias | Copias de seguridad automáticas del proveedor de la base de datos. |
+| Copias | Copia de seguridad diaria de la base de datos y semanal de los archivos, cifrada antes de salir del entorno de copia con una clave que solo tiene la Encargada, guardada en la UE (Backblaze, Ámsterdam) durante 30 días y borrada después automáticamente. Procedimiento de restauración documentado y ensayado. |
 
 ## Anexo II · Subencargados autorizados
 

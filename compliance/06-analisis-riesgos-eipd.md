@@ -80,13 +80,16 @@ residual es el que queda **cuando se cierre** la medida prevista.
 | R9 | Menores de 14 con cuenta propia (art. 7 LOPDGDD). | Media | Medio | Deportista sin cuenta y regla de los 14 años (#579, implementado); el tutor responde por él (#580, implementado). | Implementado | Bajo |
 | R10 | No hay evidencia de que cada usuario recibió la información (art. 13 RGPD). | Alta | Medio | Textos versionados (#577) y registro de acuses con fecha, IP y versión (#578). | Implementado | Bajo |
 | R11 | Compromiso de las cuentas de la encargada en los proveedores, que dan acceso a Producción. | Baja | Alto | Contraseña única y segundo factor en cada proveedor; migraciones ejecutadas solo a mano. | A verificar | Bajo |
-| R12 | Fuga de datos reales en entornos de prueba. | Baja | Medio | Los tests usan una base de datos local o efímera con datos ficticios, nunca una copia de Producción. | Implantado | Bajo |
+| R12 | Fuga de datos reales en entornos de prueba. | Baja | Medio | Los tests usan una base de datos local o efímera con datos ficticios, nunca una copia de Producción. La carpeta local `backup/` no guarda datos reales sin cifrar (`docs/CI.md`). | Implantado | Bajo |
+| R13 | Pérdida de datos (tabla borrada, migración errónea, proyecto pausado o perdido), sin copia del proveedor en el plan gratuito. | Media | Alto | Copia diaria de la base y semanal de Storage, cifrada con `age`, en Backblaze (UE) durante 30 días; rol de solo lectura; aviso por issue si falla; restauración documentada en `docs/INSTALACION_CLUB.md` (#903). | Implementado; restauración pendiente de ensayar | Bajo |
 
 ## 4. Medidas vigentes
 
 - Base de datos en la UE (Supabase `eu-west-1`) y funciones de la app
   también en la UE (Vercel `dub1`, `vercel.json`).
 - HTTPS en todas las conexiones.
+- Copia de seguridad diaria, cifrada y fuera de Supabase, en la UE, con 30
+  días de retención (#903).
 - Cabeceras de seguridad en todas las respuestas (#891): HSTS, la app no se
   puede incrustar en otra web, sin Referer en los enlaces con token y
   política de contenido (CSP) con nonce, en modo informe hasta validarla en

@@ -83,7 +83,7 @@ npm run esquema:club -- <club>
 
 Comprobar en la cabecera que muestra que el club y el proyecto (`<ref>`)
 son los esperados. `esquema:club` se niega si la base ya tiene tablas en
-`public`; para ponerla al día se usa `migrate:club` (paso 11). Qué hace por
+`public`; para ponerla al día se usa `migrate:club` (paso 12). Qué hace por
 dentro: `docs/CI.md` §"La migración baseline en una base nueva".
 
 Al terminar, la base tiene un club genérico ("Club nuevo", sin
@@ -95,8 +95,9 @@ uso desde la feature #574: se puede borrar desde el dashboard.
 
 ## 5. Roles de la base y Data API
 
-Las migraciones crean los roles `app_voleibol` (la app) y `web_publica`
-(la web pública) **sin login ni contraseña**: nunca van en una migración.
+Las migraciones crean los roles `app_voleibol` (la app), `web_publica`
+(la web pública) y `copia_seguridad` (la copia de seguridad) **sin login ni
+contraseña**: nunca van en una migración.
 
 1. En el **SQL Editor** del proyecto:
 
@@ -121,11 +122,15 @@ Las migraciones crean los roles `app_voleibol` (la app) y `web_publica`
    `web_publica` (`ALTER ROLE web_publica WITH LOGIN PASSWORD '<secreta>'`),
    con otra contraseña distinta. Su URL va en `WEB_PUBLICA_DATABASE_URL` de
    `.env.local.<club>` (usuario `web_publica.<ref>`): ver paso 9.
-4. **Desactivar la Data API** (Project Settings → Data API): la app no usa
+4. Lo mismo con `copia_seguridad`, con otra contraseña distinta
+   (`ALTER ROLE copia_seguridad WITH LOGIN PASSWORD '<secreta>'`). Su URL va
+   en `COPIA_DATABASE_URL` (usuario `copia_seguridad.<ref>`): ver paso 10.
+5. **Desactivar la Data API** (Project Settings → Data API): la app no usa
    PostgREST.
 
-Detalles: `docs/CI.md` §"Rol de la aplicación `app_voleibol`" y §"Rol de la
-web pública `web_publica`".
+Detalles: `docs/CI.md` §"Rol de la aplicación `app_voleibol`", §"Rol de la
+web pública `web_publica`" y §"Rol de las copias de seguridad
+`copia_seguridad`".
 
 ## 6. Instalar el club
 
@@ -265,7 +270,47 @@ horas el resto de la semana. Para dar de baja la web de un club: quitar sus
 dos variables y repetir el paso 6. Detalles: `docs/CI.md` §"Web pública de
 partidos".
 
-## 10. Compliance del club
+## 10. Copia de seguridad
+
+**Obligatoria antes de meter datos reales.** El workflow «Copia de
+seguridad» copia cada noche la base de todos los clubes, y los domingos su
+Storage, cifradas y en Backblaze B2 (UE), con 30 días de retención. Lee la
+lista de clubes del secreto `COPIAS_CLUBES`, que se monta igual que el de la
+web pública: cada club guarda su parte en `.env.local.<club>`. La
+configuración común (clave de cifrado, B2, variables de GitHub) se hace una
+sola vez: `docs/CI.md` §"Copias de seguridad".
+
+1. **Rol**: `copia_seguridad` con contraseña alfanumérica (paso 5.4).
+2. **Clave S3 de Storage**: en el proyecto, Storage → Settings → S3
+   Connection → «New access key». Copiar el «Access key ID» y el «Secret
+   access key» (este solo se muestra una vez).
+3. **Variables del club** en `.env.local.<club>` (bloque «Copia de
+   seguridad» de `.env.club.example`):
+
+   ```
+   COPIA_DATABASE_URL=postgresql://copia_seguridad.<ref>:<secreta>@aws-1-<region>.pooler.supabase.com:5432/postgres
+   COPIA_S3_ACCESS_KEY_ID=<access key id>
+   COPIA_S3_SECRET_ACCESS_KEY=<secret access key>
+   ```
+4. **Comprobar** (no sube nada): `npm run copias:clubes`. Conecta con cada
+   club como lo hará el workflow y aborta si a alguno le falta una variable,
+   su URL es de otro proyecto, local o de otro usuario, o el rol no puede
+   leer todas las tablas. Como con la web pública, los clubes que ya tienen
+   copia deben tener sus tres variables en su `.env.local.<club>`, o se
+   quedarán fuera del secreto.
+5. **Subir el secreto y probar**: `npm run copias:clubes -- --subir`.
+   Reescribe `COPIAS_CLUBES` tras confirmar y ofrece lanzar la copia con
+   Storage: confirmar, y comprobar que el workflow acaba en verde y que en
+   el bucket de B2 aparecen `<club>/base/<fecha>.tar.gz.age` y
+   `<club>/storage/<fecha>.tar.gz.age`. GitHub solo lanza a mano los
+   workflows que están en `main`: si `copia-seguridad.yml` aún no lo está
+   (la primera configuración), la prueba se hace tras el merge, desde
+   GitHub → Actions → «Copia de seguridad» → «Run workflow».
+
+Si una copia programada falla, se abre una issue «[Aviso] Ha fallado
+«Copia de seguridad»» (`docs/CI.md` §"Avisos de fallos").
+
+## 11. Compliance del club
 
 Qué se repite por club (`compliance/README.md`, "Qué se repite por club"):
 
@@ -284,7 +329,7 @@ Qué se repite por club (`compliance/README.md`, "Qué se repite por club"):
 - **Confidencialidad** (10): por persona con acceso a los datos, no por
   club.
 
-## 11. Rutina para cada migración nueva
+## 12. Rutina para cada migración nueva
 
 Cada migración se aplica club a club. Orden:
 
@@ -312,6 +357,80 @@ Para deshacer la última en un club: `npm run migrate:club -- <club> down`.
 
 ---
 
+## Restaurar una copia de seguridad
+
+Para recuperar un club tras una pérdida de datos (tabla borrada, migración
+mal aplicada, proyecto perdido). Se restaura siempre en un **proyecto
+nuevo y vacío**, nunca encima del dañado: el dañado se conserva hasta
+comprobar la restauración. Lo ejecuta el usuario (son comandos contra una
+base).
+
+**Requisitos:** la clave privada de `age` (`docs/CI.md` §"Copias de
+seguridad", paso 1), `age` y la CLI de AWS (`winget install
+FiloSottile.age Amazon.AWSCLI`) y la base local de Supabase arrancada (su
+contenedor trae `psql` 17; en Windows no hay otro).
+
+1. **Elegir y descargar la copia** desde el bucket de B2 (web de Backblaze →
+   Browse Files): la última de `<club>/base/` anterior al problema y la
+   última de `<club>/storage/`.
+2. **Descifrar** en una carpeta temporal fuera del repositorio:
+
+   ```
+   mkdir base storage
+   age --decrypt -i copias-rotamos.txt <fecha>.tar.gz.age | tar -xz -C base
+   ```
+
+   `base/` queda con `restaurar.sql`, `version.txt` (última migración
+   aplicada al hacer la copia) y `ref.txt` (proyecto de origen). Igual con la
+   de Storage en `storage/`.
+3. **Proyecto nuevo**: pasos 1 a 5 de esta guía con un `<club>` nuevo (p. ej.
+   `collado-restaurado`). En el paso 4, el esquema tiene que quedar **en la
+   migración de `version.txt`**: si `main` tiene migraciones posteriores,
+   montarlo desde el commit que la añadió (`git log --oneline --
+   migrations/<nombre de version.txt>.sql`, `git checkout <commit>`,
+   `npm run esquema:club -- <club>`, `git checkout main`). No hacer el paso 6
+   (`club:instalar`): los datos vienen de la copia.
+4. **Apuntar las URLs de Storage al proyecto nuevo**: los escudos, logotipos
+   e imágenes del club se guardan con la URL completa del proyecto de
+   origen. En Git Bash, con los `<ref>` de origen (`ref.txt`) y de destino:
+
+   ```
+   sed -i 's#https://<ref-origen>.supabase.co/storage/#https://<ref-destino>.supabase.co/storage/#g' base/restaurar.sql
+   ```
+5. **Cargar los datos**, en una sola transacción (si algo falla, no queda
+   nada a medias):
+
+   ```
+   docker exec -i supabase_db_voleibol-app psql "<DATABASE_URL del club nuevo>" --single-transaction -v ON_ERROR_STOP=1 -f - < base/restaurar.sql
+   ```
+
+   `restaurar.sql` vacía las tablas que ha dejado `esquema:club` y carga las
+   de la copia, incluida `pgmigrations`, sin disparar triggers.
+6. **Subir Storage** con una clave S3 del proyecto nuevo (paso 10.2), bucket
+   a bucket (`club`, `escudos`, `incidencias`; los crea `esquema:club`):
+
+   ```
+   AWS_ACCESS_KEY_ID=<id> AWS_SECRET_ACCESS_KEY=<secreta> aws s3 sync storage/<bucket> s3://<bucket> --endpoint-url https://<ref-destino>.supabase.co/storage/v1/s3 --region <region>
+   ```
+7. **Supresiones posteriores a la copia**: si entre la fecha de la copia y
+   la restauración se suprimió a alguna persona, la copia la trae de vuelta.
+   Repetir esas supresiones (Personas → «Suprimir datos») antes de abrir el
+   club: constan en la auditoría de datos personales del proyecto dañado
+   (operación `SUPRIMIR`).
+8. **Comprobar y cambiar**: `npm run dev:club -- <club-nuevo>`, entrar con
+   un administrador y revisar los datos recientes, las imágenes y
+   Operaciones. Después: `migrate:club` hasta `main` si se montó desde un
+   commit anterior, la copia de seguridad (paso 10) y, si tiene, la web
+   pública (paso 9). Al desplegar, cambiar las variables del club en Vercel
+   por las del proyecto nuevo.
+9. **Borrar la carpeta temporal** con los datos descifrados.
+
+La restauración se ensaya **una vez al año** (y tras cambiar el formato de
+la copia) con un club de prueba, para saber que funciona antes de
+necesitarla.
+
+---
+
 ## Lista de comprobación final
 
 - [ ] `npm run migrate:club -- <club> --dry-run` no muestra nada pendiente.
@@ -329,6 +448,8 @@ Para deshacer la última en un club: `npm run migrate:club -- <club> down`.
       «Faltan datos».
 - [ ] Si tiene web pública: `npm run web-publica:clubes` en verde para
       todos los clubes y `https://rotamos.github.io/<slug>/` con sus datos.
+- [ ] `npm run copias:clubes` en verde para todos los clubes y la primera
+      copia del club (base y Storage) en el bucket de B2.
 
 ## Problemas frecuentes
 
@@ -348,5 +469,9 @@ Para deshacer la última en un club: `npm run migrate:club -- <club> down`.
 | `web-publica:clubes` no puede leer la base de un club | `web_publica` sin contraseña, o no coincide con la de `WEB_PUBLICA_DATABASE_URL` | Paso 5.3 y la URL del pooler con `web_publica.<ref>` (paso 9.3) |
 | `web-publica:clubes -- --subir`: no se encuentra `gh` o falla | GitHub CLI sin instalar o sin `gh auth login` | Instalarlo e iniciar sesión, o subir el secreto a mano (`docs/CI.md`) |
 | El workflow falla al leer la base del club | Contraseña de `web_publica` cambiada después de subir el secreto | Repetir `web-publica:clubes -- --subir` (paso 9.6) |
+| `copias:clubes`: «el rol no salta RLS» o «sin permiso de lectura» | Falta la migración #903 en el club | `npm run migrate:club -- <club>` |
+| `copias:clubes` no puede conectar con un club | `copia_seguridad` sin contraseña, o no coincide con la de `COPIA_DATABASE_URL` | Paso 5.4 y la URL del pooler con `copia_seguridad.<ref>` (paso 10.3) |
+| La copia de Storage falla con `AccessDenied` o `InvalidAccessKeyId` | Clave S3 borrada o mal copiada | Una clave nueva (paso 10.2) y repetir `copias:clubes -- --subir` |
+| Un club ha dejado de copiarse | Su `.env.local.<club>` no tenía las variables `COPIA_*` al subir el secreto | Añadírselas y repetir `copias:clubes -- --subir` |
 | No llegan los emails | SMTP sin configurar en `.env.local.<club>` | Rellenar el bloque de email (paso 3) |
 | El botón de Google no funciona | Sin credenciales, o redirección no autorizada | Opcional en local; ver el despliegue (#571) y #917 |

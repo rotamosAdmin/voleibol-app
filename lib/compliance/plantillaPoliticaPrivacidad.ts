@@ -4,7 +4,7 @@ import { join } from 'node:path'
 /**
  * Plantilla de la política de privacidad (compliance/03) rellena con los
  * datos de un club — techdebt #784. Mismo resultado que el `INSERT` de la
- * migración que publica la versión vigente (`733-politica-privacidad-v3`):
+ * migración que publica la versión vigente (`903-politica-privacidad-v4`):
  * texto desde "Información básica" hasta el final, marcadores entre
  * comillas invertidas sustituidos y, sin DPD, su línea quitada. La usa la
  * base de los tests (tests/setup/clubPiloto.ts) para publicar la política

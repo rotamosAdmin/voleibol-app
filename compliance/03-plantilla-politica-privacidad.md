@@ -10,6 +10,10 @@
 > confirmación de un cambio de email entre las comunicaciones del §3).
 > **Versión 3:** migración `733-politica-privacidad-v3` (feature #733: el
 > §1 nombra la aplicación, Rotamos).
+> **Versión 4:** migración `903-politica-privacidad-v4` (techdebt #903:
+> copias de seguridad cifradas en Backblaze y su paso por GitHub en el §5,
+> su plazo en el §6 y la medida en el §9; la primera capa ya no dice que
+> todos los proveedores estén en la UE).
 > Orientativo: revisar con un profesional de protección de datos antes de
 > publicarlo.
 >
@@ -39,7 +43,10 @@
 >   - en el §4, que los menores de 14 no tengan cuenta (#579);
 >   - en el §9, el acceso limitado por función (#581);
 >   - en el §5, que estén aceptados los DPA de Supabase, Vercel y Brevo
->     (#586, ver [05](05-proveedores-subencargados.md)).
+>     (#586) y los de Backblaze y GitHub (#903), ver
+>     [05](05-proveedores-subencargados.md);
+>   - en el §5, §6 y §9, que la copia de seguridad esté configurada y
+>     funcionando (#903, `docs/CI.md` §"Copias de seguridad").
 >
 >   Si alguna de esas issues no se ha cerrado, ajustar el texto: no se
 >   puede informar de una medida que no existe.
@@ -49,7 +56,9 @@
 >   decisión de la usuaria, asumiendo que no habrá datos reales hasta que
 >   estén cerradas. Ver la issue #923. **La versión 2 (#675) la mantiene**
 >   solo para los DPA (§5): #579 y #581 ya están cerradas. **La versión 3
->   (#733) también.**
+>   (#733) también. La versión 4 (#903) también**, y además para la copia de
+>   seguridad, que se configura después de publicarla: no hay datos reales
+>   hasta que esté funcionando.
 
 ---
 
@@ -64,7 +73,7 @@
 | **Responsable** | `{{razon_social}}` (`{{nombre}}`), CIF `{{cif}}`. |
 | **Finalidad** | Gestionar la actividad deportiva del club: equipos, entrenamientos, partidos, asistencia, licencias y comunicaciones de la actividad. |
 | **Legitimación** | Tu relación con el club (inscripción) y las obligaciones legales de la normativa deportiva. No se basa en tu consentimiento. |
-| **Destinatarios** | La federación, para las licencias. Los proveedores tecnológicos del club, con contrato y dentro de la Unión Europea. No se ceden datos con fines comerciales. |
+| **Destinatarios** | La federación, para las licencias. Los proveedores tecnológicos del club, con contrato; los datos se guardan en la Unión Europea. No se ceden datos con fines comerciales. |
 | **Derechos** | Acceder, rectificar y suprimir tus datos, y los demás derechos que se explican abajo, escribiendo a `{{email_proteccion_datos}}`. |
 | **Más información** | En esta página. |
 
@@ -128,15 +137,19 @@ No enviamos publicidad ni comunicaciones comerciales.
   club, con contrato de encargo:
   - alojamiento de la base de datos (Supabase, en Irlanda, UE);
   - alojamiento de la aplicación (Vercel, en Irlanda, UE);
-  - envío de emails (Brevo, en la UE).
+  - envío de emails (Brevo, en la UE);
+  - copias de seguridad, cifradas (Backblaze, en los Países Bajos, UE);
+  - ejecución de las copias de seguridad (GitHub, en EE. UU.): los datos
+    pasan unos minutos por sus servidores antes de cifrarse.
 - **A Google**, solo si eliges iniciar sesión con tu cuenta de Google. En
   ese caso, Google trata tus datos según su propia política de privacidad.
 - Al abrir el mapa de un pabellón, se carga Google Maps, y Google recibe tu
   dirección IP.
 
-Los datos se guardan en la Unión Europea. Si algún proveedor accediera a
-ellos desde fuera de la UE, lo haría con las garantías del capítulo V del
-RGPD (decisión de adecuación o cláusulas contractuales tipo).
+Los datos se guardan en la Unión Europea. Cuando salen de ella (la
+ejecución de las copias de seguridad, o si algún proveedor accediera a
+ellos desde fuera de la UE), es con las garantías del capítulo V del RGPD
+(decisión de adecuación o cláusulas contractuales tipo).
 
 ## 6. ¿Cuánto tiempo conservamos los datos?
 
@@ -144,6 +157,9 @@ Mientras seas parte del club. Después, los datos se bloquean: solo quedan
 a disposición de jueces, tribunales y autoridades durante los plazos en que
 pueden exigirse responsabilidades. Pasados esos plazos, se eliminan. El
 histórico deportivo (asistencias y resultados) se conserva anonimizado.
+
+Las copias de seguridad se borran solas a los 30 días: lo que se elimina de
+la app desaparece también de ellas, como mucho, en ese plazo.
 
 ## 7. ¿Qué derechos tienes?
 
@@ -182,4 +198,6 @@ Aplicamos medidas técnicas y organizativas para proteger tus datos:
 - conexión cifrada;
 - contraseñas cifradas de forma irreversible;
 - acceso limitado a lo que necesita cada función del club;
-- datos de cada club separados.
+- datos de cada club separados;
+- copias de seguridad diarias, cifradas con una clave que no tiene ningún
+  proveedor.
