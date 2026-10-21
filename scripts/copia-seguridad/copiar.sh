@@ -38,6 +38,14 @@ export AWS_RESPONSE_CHECKSUM_VALIDATION=when_required
 fecha="$(date -u +%Y-%m-%d)"
 trabajo="$(mktemp -d)"
 trap 'rm -rf "$trabajo"' EXIT
+
+# Las transferencias de `aws s3` (sync, cp) usan el cliente CRT, que firma por
+# su cuenta: Supabase Storage responde SignatureDoesNotMatch a sus GetObject
+# (#954). El clásico firma con botocore, como el resto de la CLI. No hay
+# variable de entorno para esto: solo el fichero de configuración.
+export AWS_CONFIG_FILE="$trabajo/aws-config"
+printf '[default]\ns3 =\n  preferred_transfer_client = classic\n' > "$AWS_CONFIG_FILE"
+
 fallidos=()
 
 # Ejecuta "$@" en una subshell con `set -e` y deja su estado en $ESTADO.
