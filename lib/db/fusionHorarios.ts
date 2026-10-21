@@ -146,6 +146,75 @@ export async function propagarEntrenadorASesionesFuturas(
   if (parejaId) await propagar(parejaId)
 }
 
+/** Una ocurrencia de un horario: la que cancela/deshace el cuadrante. */
+export type OcurrenciaHorario =
+  | { modo: 'sesion'; sesionId: string }
+  | { modo: 'ocurrencia'; horarioId: string; fecha: string }
+
+async function horarioYFechaDeSesion(client: PoolClient, sesionId: string): Promise<{ horarioId: string; fecha: string } | null> {
+  const { rows } = await client.query<{ horario_id: string | null; fecha: string }>(
+    `select e.horario_planificado_id as horario_id, (e.fecha_hora at time zone zona_horaria_club())::date::text as fecha
+       from sesiones s
+       join eventos e on e.id = s.evento_id
+      where s.id = $1`,
+    [sesionId]
+  )
+  const fila = rows[0]
+  return fila?.horario_id ? { horarioId: fila.horario_id, fecha: fila.fecha } : null
+}
+
+async function parejaDeHorario(client: PoolClient, horarioId: string): Promise<string | null> {
+  const { rows } = await client.query<{ fusionado_con_id: string | null }>(
+    'select fusionado_con_id from horarios_planificados where id = $1',
+    [horarioId]
+  )
+  return rows[0]?.fusionado_con_id ?? null
+}
+
+async function sesionDeOcurrencia(client: PoolClient, horarioId: string, fecha: string): Promise<string | null> {
+  const { rows } = await client.query<{ id: string }>(
+    `select s.id
+       from sesiones s
+       join eventos e on e.id = s.evento_id
+      where e.horario_planificado_id = $1
+        and e.fecha_hora >= ($2::date::timestamp at time zone zona_horaria_club())
+        and e.fecha_hora < (($2::date + 1)::timestamp at time zone zona_horaria_club())
+      limit 1`,
+    [horarioId, fecha]
+  )
+  return rows[0]?.id ?? null
+}
+
+/**
+ * Sesión de la otra pista de un entrenamiento fusionado (issue #261), el
+ * mismo día. `null` si no está fusionada o si la pareja aún no se ha
+ * materializado (entonces se trata como una sesión normal). Se calcula
+ * siempre aquí, nunca se recibe del cliente (techdebt #893).
+ */
+export async function idSesionPareja(client: PoolClient, sesionId: string): Promise<string | null> {
+  const ocurrencia = await horarioYFechaDeSesion(client, sesionId)
+  if (!ocurrencia) return null
+  const parejaId = await parejaDeHorario(client, ocurrencia.horarioId)
+  return parejaId ? sesionDeOcurrencia(client, parejaId, ocurrencia.fecha) : null
+}
+
+/**
+ * Como `idSesionPareja`, para el cuadrante: si la pareja aún no está
+ * materializada, devuelve su ocurrencia (horario + fecha), que también se
+ * cancela/deshace.
+ */
+export async function ocurrenciaPareja(client: PoolClient, objetivo: OcurrenciaHorario): Promise<OcurrenciaHorario | null> {
+  const ocurrencia =
+    objetivo.modo === 'sesion'
+      ? await horarioYFechaDeSesion(client, objetivo.sesionId)
+      : { horarioId: objetivo.horarioId, fecha: objetivo.fecha }
+  if (!ocurrencia) return null
+  const parejaId = await parejaDeHorario(client, ocurrencia.horarioId)
+  if (!parejaId) return null
+  const sesionId = await sesionDeOcurrencia(client, parejaId, ocurrencia.fecha)
+  return sesionId ? { modo: 'sesion', sesionId } : { modo: 'ocurrencia', horarioId: parejaId, fecha: ocurrencia.fecha }
+}
+
 /**
  * Issue #261: deshace una fusión (issue #259) — única forma de que dos
  * horarios que se comportaban como un único entrenamiento vuelvan a ser

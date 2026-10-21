@@ -167,6 +167,7 @@ export default async function PaginaOperaciones({ searchParams }: { searchParams
              from usuarios u
              join personas p on p.id = u.persona_id
              join persona_roles pr on pr.persona_id = p.id and pr.rol in ('admin', 'director_tecnico', 'responsable_material')
+            where u.activo = true
             order by p.nombre`
         )
 

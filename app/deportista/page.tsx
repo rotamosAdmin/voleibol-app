@@ -20,6 +20,7 @@ import { saludoPorHora } from '@/lib/saludoPorHora'
 import { fechaHoyEnZonaClub, horaAhoraEnZonaClub, sumarDias } from '@/lib/zonaHoraria'
 import { obtenerZonaClub } from '@/lib/club'
 import { fechaLarga, rangoSemana } from '@/lib/formatoFecha'
+import { exigirPermiso } from '@/lib/auth/permisos'
 
 const PARTIDOS_VISIBLES_TARJETA = 2
 
@@ -57,6 +58,7 @@ export default async function PaginaDeportista({
 }: {
   searchParams?: Promise<{ semana?: string }>
 } = {}) {
+  await exigirPermiso('accederDeportista')
   const sp = await searchParams
   const usuarioId = await obtenerUsuarioActual()
   if (!usuarioId) redirect('/login')

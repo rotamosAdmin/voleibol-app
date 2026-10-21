@@ -22,6 +22,7 @@ import { almacenCookiePeticion } from '../setup/mockNextHeaders'
 import { admin } from '../setup/seedUsuarios'
 import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
 import { notificarIncidencia } from '@/lib/notificarIncidencia'
+import { ERROR_CONTADOR_BALONES } from '@/lib/pabellones/tiposBalon'
 
 const limpieza = registroDeLimpieza()
 afterAll(() => limpieza.limpiar())
@@ -377,5 +378,90 @@ describe('cancelarEntrenamientoSesion / deshacerCancelacionSesion', () => {
 
     const { data } = await admin.from('sesiones').select('estado').eq('id', sesionId).single()
     expect(data?.estado).toBe('pendiente')
+  })
+})
+
+// Techdebt #893: lo que llega a una Server Action es lo que mande el
+// navegador, no lo que dicen sus tipos.
+describe('valores y pareja recibidos del cliente (techdebt #893)', () => {
+  async function sesionPropia(): Promise<string> {
+    const idPrincipal = await idPerfilPorEmail('principal@test.local')
+    const canchaId = await crearCanchaDePrueba()
+    const equipoId = await crearEquipoDePrueba(idPrincipal)
+    return crearSesionDePrueba({ equipoId, canchaId, entrenadorAsignadoId: idPrincipal, entrenadorRealId: idPrincipal })
+  }
+
+  it('los contadores de balones rechazan negativos, decimales, NaN y valores por encima del tope', async () => {
+    const sesionId = await sesionPropia()
+
+    for (const valor of [-5, 1.5, Number.NaN, 1000]) {
+      const recibidos = await accionComo('entrenadorPrincipal', () => actualizarBalonesRecibidos(sesionId, valor, false))
+      expect(recibidos).toEqual({ ok: false, error: ERROR_CONTADOR_BALONES })
+      const perdidos = await accionComo('entrenadorPrincipal', () => actualizarBalonesPerdidos(sesionId, valor, false))
+      expect(perdidos).toEqual({ ok: false, error: ERROR_CONTADOR_BALONES })
+    }
+
+    const { data } = await admin.from('sesiones').select('balones_recibidos, balones_perdidos').eq('id', sesionId).single()
+    expect(data?.balones_recibidos).toBeNull()
+    expect(data?.balones_perdidos ?? 0).toBe(0)
+  })
+
+  it('una «pareja» ajena enviada por el cliente se ignora al finalizar', async () => {
+    const sesionId = await sesionPropia()
+    const idAjeno = await idPerfilPorEmail('ajeno@test.local')
+    const canchaAjena = await crearCanchaDePrueba()
+    const equipoAjeno = await crearEquipoDePrueba(idAjeno)
+    const sesionAjenaId = await crearSesionDePrueba({
+      equipoId: equipoAjeno,
+      canchaId: canchaAjena,
+      entrenadorAsignadoId: idAjeno,
+      entrenadorRealId: idAjeno,
+    })
+
+    // Llamada con un argumento de más, como podría hacerla un navegador manipulado.
+    const finalizarConPareja = finalizarSesion as (...args: unknown[]) => ReturnType<typeof finalizarSesion>
+    expect(await accionComo('entrenadorPrincipal', () => finalizarConPareja(sesionId, null, sesionAjenaId))).toEqual({ ok: true })
+
+    const { data } = await admin.from('sesiones').select('estado').eq('id', sesionAjenaId).single()
+    expect(data?.estado).toBe('pendiente')
+  })
+
+  it('finalizar un entrenamiento fusionado finaliza también su pareja, calculada en el servidor', async () => {
+    const idPrincipal = await idPerfilPorEmail('principal@test.local')
+    const equipoId = await crearEquipoDePrueba(idPrincipal)
+    const fechaHora = new Date(Date.now() + 60 * 60_000)
+    // Día de la semana distinto del de hoy: así ninguna generación perezosa
+    // de sesiones (asegurarSesionesDeHoy de otros tests) toca estos horarios.
+    const diaSemana = (fechaHora.getDay() + 3) % 7
+    const horarioIds: string[] = []
+    const sesionIds: string[] = []
+    for (let i = 0; i < 2; i++) {
+      const canchaId = await crearCanchaDePrueba()
+      const { data: horario, error } = await admin
+        .from('horarios_planificados')
+        .insert({ equipo_id: equipoId, cancha_id: canchaId, dia_semana: diaSemana, hora_inicio: '10:00', entrenador_habitual_id: idPrincipal })
+        .select('id')
+        .single()
+      if (error || !horario) throw new Error(`No se pudo crear el horario de prueba: ${error?.message}`)
+      horarioIds.push(horario.id as string)
+      const { data: evento } = await admin
+        .from('eventos')
+        .insert({ tipo: 'entrenamiento', equipo_id: equipoId, cancha_id: canchaId, fecha_hora: fechaHora.toISOString(), duracion_minutos: 90, horario_planificado_id: horario.id })
+        .select('id')
+        .single()
+      const { data: sesion } = await admin
+        .from('sesiones')
+        .insert({ evento_id: evento?.id, entrenador_asignado_id: idPrincipal, entrenador_real_id: idPrincipal, estado: 'pendiente' })
+        .select('id')
+        .single()
+      sesionIds.push(sesion?.id as string)
+    }
+    await admin.from('horarios_planificados').update({ fusionado_con_id: horarioIds[1] }).eq('id', horarioIds[0])
+    await admin.from('horarios_planificados').update({ fusionado_con_id: horarioIds[0] }).eq('id', horarioIds[1])
+
+    expect(await accionComo('entrenadorPrincipal', () => finalizarSesion(sesionIds[0]))).toEqual({ ok: true })
+
+    const { data } = await admin.from('sesiones').select('estado').in('id', sesionIds)
+    expect(data?.map((s) => s.estado)).toEqual(['finalizada', 'finalizada'])
   })
 })

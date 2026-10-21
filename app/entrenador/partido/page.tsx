@@ -16,6 +16,7 @@ import {
 } from '@/lib/partidos/intervaloPartidos'
 import { obtenerPartidosEntrenador } from '@/lib/partidos/obtenerPartidosAdmin'
 import { obtenerClasificacionesPartidos } from '@/lib/partidos/obtenerClasificacionesPartidos'
+import { exigirPermiso } from '@/lib/auth/permisos'
 
 type SearchParams = { intervalo?: string; inicio?: string; equipo?: string; jornada?: string; sede?: string; jugados?: string }
 
@@ -30,6 +31,7 @@ type SearchParams = { intervalo?: string; inicio?: string; equipo?: string; jorn
  * es en casa, reasignar, aplazar, incidencia); uno disputado, su resultado.
  */
 export default async function PaginaPartidosEntrenador({ searchParams }: { searchParams: Promise<SearchParams> }) {
+  await exigirPermiso('accederEntrenador')
   const usuarioId = await obtenerUsuarioActual()
   if (!usuarioId) redirect('/login')
   const sp = await searchParams

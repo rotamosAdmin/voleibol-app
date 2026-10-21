@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import PaginaEntrenamientoPuntual from '@/app/entrenador/puntual/page'
+import PaginaEntrenamientoPuntual from '@/app/entrenador/puntual/PantallaEntrenamientoPuntual'
 import { construirFechaHora, ZONA_HORARIA_POR_DEFECTO } from '@/lib/zonaHoraria'
 import {
   cargarDatosEntrenamientoPuntual,

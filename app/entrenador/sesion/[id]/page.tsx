@@ -5,6 +5,7 @@ import PantallaSesion from './PantallaSesion'
 import { entrenamientoTerminado } from '@/lib/entrenamientoTerminado'
 import { fechaHoyEnZonaClub, construirFechaHora, sumarDias } from '@/lib/zonaHoraria'
 import { zonaClubDe } from '@/lib/club'
+import { exigirPermiso } from '@/lib/auth/permisos'
 
 // fecha_hora (timestamptz) llega como texto — lib/db/pool.ts.
 type FilaSesion = {
@@ -42,6 +43,7 @@ type FilaSesionPareja = Pick<
 >
 
 export default async function PaginaSesion({ params }: { params: Promise<{ id: string }> }) {
+  await exigirPermiso('accederEntrenador')
   const { id } = await params
 
   const usuarioId = await obtenerUsuarioActual()
@@ -153,11 +155,6 @@ export default async function PaginaSesion({ params }: { params: Promise<{ id: s
     },
     entrenador_real: filaPrincipal.entrenador_real_nombre ? { nombre: filaPrincipal.entrenador_real_nombre } : null,
     entrenador_asignado: filaPrincipal.entrenador_asignado_nombre ? { nombre: filaPrincipal.entrenador_asignado_nombre } : null,
-    // Issue #261: id de la sesión de la otra pista del entrenamiento
-    // fusionado (o null si no está fusionado, o la pareja no existe
-    // todavía) — PantallaSesion/actions.ts la usan para que cancelar,
-    // finalizar, reasignar y los balones actúen sobre las dos a la vez.
-    sesion_pareja_id: filaPareja?.id ?? null,
   }
 
   const esPrincipalDelEquipo = sesion.equipos.entrenador_principal_id === usuarioId

@@ -2106,6 +2106,10 @@ begin
     else p_nuevo_entrenador_id
   end;
 
+  if v_nuevo_real is not null and not usuario_activo_con_rol(v_nuevo_real, array['entrenador']) then
+    raise exception 'Solo se puede reasignar a un entrenador activo';
+  end if;
+
   update partidos set entrenador_real_id = v_nuevo_real where id = p_partido_id;
 
   if coalesce(v_real, v_asignado) is distinct from coalesce(v_nuevo_real, v_asignado) then
@@ -2150,6 +2154,12 @@ begin
 
   if not (puede_gestionar_deportivo() or coalesce(v_asignado = app_current_user_id(), false) or coalesce(v_real = app_current_user_id(), false) or v_es_segundo) then
     raise exception 'No tienes permiso para reasignar esta sesión';
+  end if;
+
+  if p_nuevo_entrenador_id is not null
+     and p_nuevo_entrenador_id is distinct from v_asignado
+     and not usuario_activo_con_rol(p_nuevo_entrenador_id, array['entrenador']) then
+    raise exception 'Solo se puede reasignar a un entrenador activo';
   end if;
 
   update sesiones
@@ -2821,6 +2831,149 @@ $$;
 
 
 ALTER FUNCTION "public"."username_nominal_normalizar"("p_texto" "text") OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."usuario_activo_con_rol"("p_usuario_id" "uuid", "p_roles" "text"[]) RETURNS boolean
+    LANGUAGE "sql" STABLE SECURITY DEFINER
+    SET "search_path" TO 'public'
+    AS $$
+  select exists (
+    select 1
+      from usuarios u
+      join persona_roles pr on pr.persona_id = u.persona_id
+     where u.id = p_usuario_id
+       and u.activo
+       and pr.rol = any(p_roles)
+  );
+$$;
+
+
+ALTER FUNCTION "public"."usuario_activo_con_rol"("p_usuario_id" "uuid", "p_roles" "text"[]) OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."validar_entrenador_horario"() RETURNS "trigger"
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO 'public'
+    AS $$
+begin
+  if new.entrenador_habitual_id is not null
+     and (tg_op = 'INSERT' or new.entrenador_habitual_id is distinct from old.entrenador_habitual_id)
+     and not usuario_activo_con_rol(new.entrenador_habitual_id, array['entrenador']) then
+    raise exception 'El entrenador habitual debe ser un entrenador activo' using errcode = '23514';
+  end if;
+  return new;
+end;
+$$;
+
+
+ALTER FUNCTION "public"."validar_entrenador_horario"() OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."validar_entrenadores_equipo"() RETURNS "trigger"
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO 'public'
+    AS $$
+begin
+  if new.entrenador_principal_id is not null
+     and (tg_op = 'INSERT' or new.entrenador_principal_id is distinct from old.entrenador_principal_id)
+     and not usuario_activo_con_rol(new.entrenador_principal_id, array['entrenador']) then
+    raise exception 'El entrenador principal debe ser un entrenador activo' using errcode = '23514';
+  end if;
+  if new.entrenador_secundario_id is not null
+     and (tg_op = 'INSERT' or new.entrenador_secundario_id is distinct from old.entrenador_secundario_id)
+     and not usuario_activo_con_rol(new.entrenador_secundario_id, array['entrenador']) then
+    raise exception 'El segundo entrenador debe ser un entrenador activo' using errcode = '23514';
+  end if;
+  return new;
+end;
+$$;
+
+
+ALTER FUNCTION "public"."validar_entrenadores_equipo"() OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."validar_entrenadores_partido"() RETURNS "trigger"
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO 'public'
+    AS $$
+declare
+  v_principal uuid;
+begin
+  if new.entrenador_id is not null
+     and (tg_op = 'INSERT' or new.entrenador_id is distinct from old.entrenador_id) then
+    select eq.entrenador_principal_id
+      into v_principal
+      from eventos e
+      join equipos eq on eq.id = e.equipo_id
+     where e.id = new.evento_id;
+    if new.entrenador_id is distinct from v_principal
+       and not usuario_activo_con_rol(new.entrenador_id, array['entrenador']) then
+      raise exception 'El entrenador del partido debe ser un entrenador activo' using errcode = '23514';
+    end if;
+  end if;
+  if new.entrenador_real_id is not null
+     and (tg_op = 'INSERT' or new.entrenador_real_id is distinct from old.entrenador_real_id)
+     and not usuario_activo_con_rol(new.entrenador_real_id, array['entrenador']) then
+    raise exception 'Solo se puede reasignar a un entrenador activo' using errcode = '23514';
+  end if;
+  return new;
+end;
+$$;
+
+
+ALTER FUNCTION "public"."validar_entrenadores_partido"() OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."validar_entrenadores_sesion"() RETURNS "trigger"
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO 'public'
+    AS $$
+declare
+  v_habitual uuid;
+begin
+  select h.entrenador_habitual_id
+    into v_habitual
+    from eventos e
+    join horarios_planificados h on h.id = e.horario_planificado_id
+   where e.id = new.evento_id;
+
+  if new.entrenador_asignado_id is not null
+     and new.entrenador_asignado_id is distinct from old.entrenador_asignado_id
+     and new.entrenador_asignado_id is distinct from v_habitual
+     and not usuario_activo_con_rol(new.entrenador_asignado_id, array['entrenador']) then
+    raise exception 'El entrenador asignado debe ser un entrenador activo' using errcode = '23514';
+  end if;
+  if new.entrenador_real_id is not null
+     and new.entrenador_real_id is distinct from old.entrenador_real_id
+     and new.entrenador_real_id is distinct from v_habitual
+     and new.entrenador_real_id is distinct from new.entrenador_asignado_id
+     and not usuario_activo_con_rol(new.entrenador_real_id, array['entrenador']) then
+    raise exception 'Solo se puede reasignar a un entrenador activo' using errcode = '23514';
+  end if;
+  return new;
+end;
+$$;
+
+
+ALTER FUNCTION "public"."validar_entrenadores_sesion"() OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."validar_responsable_operacion"() RETURNS "trigger"
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO 'public'
+    AS $$
+begin
+  if new.responsable_id is not null
+     and (tg_op = 'INSERT' or new.responsable_id is distinct from old.responsable_id)
+     and not usuario_activo_con_rol(new.responsable_id, array['admin', 'director_tecnico', 'responsable_material']) then
+    raise exception 'El responsable debe ser una persona activa con acceso a Operaciones' using errcode = '23514';
+  end if;
+  return new;
+end;
+$$;
+
+
+ALTER FUNCTION "public"."validar_responsable_operacion"() OWNER TO "postgres";
 
 
 CREATE OR REPLACE FUNCTION "public"."zona_horaria_club"() RETURNS "text"
@@ -5134,6 +5287,26 @@ CREATE OR REPLACE TRIGGER "textos_legales_inmutable" BEFORE DELETE OR UPDATE ON 
 
 
 
+CREATE OR REPLACE TRIGGER "validar_entrenador_horario" BEFORE INSERT OR UPDATE OF "entrenador_habitual_id" ON "public"."horarios_planificados" FOR EACH ROW EXECUTE FUNCTION "public"."validar_entrenador_horario"();
+
+
+
+CREATE OR REPLACE TRIGGER "validar_entrenadores_equipo" BEFORE INSERT OR UPDATE OF "entrenador_principal_id", "entrenador_secundario_id" ON "public"."equipos" FOR EACH ROW EXECUTE FUNCTION "public"."validar_entrenadores_equipo"();
+
+
+
+CREATE OR REPLACE TRIGGER "validar_entrenadores_partido" BEFORE INSERT OR UPDATE OF "entrenador_id", "entrenador_real_id" ON "public"."partidos" FOR EACH ROW EXECUTE FUNCTION "public"."validar_entrenadores_partido"();
+
+
+
+CREATE OR REPLACE TRIGGER "validar_entrenadores_sesion" BEFORE UPDATE OF "entrenador_asignado_id", "entrenador_real_id" ON "public"."sesiones" FOR EACH ROW EXECUTE FUNCTION "public"."validar_entrenadores_sesion"();
+
+
+
+CREATE OR REPLACE TRIGGER "validar_responsable_operacion" BEFORE INSERT OR UPDATE OF "responsable_id" ON "public"."operaciones" FOR EACH ROW EXECUTE FUNCTION "public"."validar_responsable_operacion"();
+
+
+
 ALTER TABLE ONLY "public"."aceptaciones_textos_legales"
     ADD CONSTRAINT "aceptaciones_textos_legales_club_id_fkey" FOREIGN KEY ("club_id") REFERENCES "public"."clubes"("id") ON DELETE RESTRICT;
 
@@ -7185,6 +7358,42 @@ GRANT ALL ON FUNCTION "public"."username_nominal_base"("p_nombre_pila" "text", "
 REVOKE ALL ON FUNCTION "public"."username_nominal_normalizar"("p_texto" "text") FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."username_nominal_normalizar"("p_texto" "text") TO "service_role";
 GRANT ALL ON FUNCTION "public"."username_nominal_normalizar"("p_texto" "text") TO "app_voleibol";
+
+
+
+REVOKE ALL ON FUNCTION "public"."usuario_activo_con_rol"("p_usuario_id" "uuid", "p_roles" "text"[]) FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."usuario_activo_con_rol"("p_usuario_id" "uuid", "p_roles" "text"[]) TO "service_role";
+GRANT ALL ON FUNCTION "public"."usuario_activo_con_rol"("p_usuario_id" "uuid", "p_roles" "text"[]) TO "app_voleibol";
+
+
+
+REVOKE ALL ON FUNCTION "public"."validar_entrenador_horario"() FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."validar_entrenador_horario"() TO "service_role";
+GRANT ALL ON FUNCTION "public"."validar_entrenador_horario"() TO "app_voleibol";
+
+
+
+REVOKE ALL ON FUNCTION "public"."validar_entrenadores_equipo"() FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."validar_entrenadores_equipo"() TO "service_role";
+GRANT ALL ON FUNCTION "public"."validar_entrenadores_equipo"() TO "app_voleibol";
+
+
+
+REVOKE ALL ON FUNCTION "public"."validar_entrenadores_partido"() FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."validar_entrenadores_partido"() TO "service_role";
+GRANT ALL ON FUNCTION "public"."validar_entrenadores_partido"() TO "app_voleibol";
+
+
+
+REVOKE ALL ON FUNCTION "public"."validar_entrenadores_sesion"() FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."validar_entrenadores_sesion"() TO "service_role";
+GRANT ALL ON FUNCTION "public"."validar_entrenadores_sesion"() TO "app_voleibol";
+
+
+
+REVOKE ALL ON FUNCTION "public"."validar_responsable_operacion"() FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."validar_responsable_operacion"() TO "service_role";
+GRANT ALL ON FUNCTION "public"."validar_responsable_operacion"() TO "app_voleibol";
 
 
 

@@ -20,6 +20,8 @@ import {
 import { horaSubidaDeRutaFotoCierre, itemsSinCompletar, type ItemChecklist, type MarcaChecklist } from '@/lib/pabellones/checklist'
 import { avisarIncidenciasBalones, sincronizarBalonesAlCerrar, sincronizarBalonesPartido } from '@/lib/pabellones/incidenciasBalones'
 import { borrarFotosCierre, existeFotoCierre, subirFotoCierre } from '@/lib/pabellones/fotosCierre'
+import { puedeEditarSesion } from '@/lib/entrenador/puedeEditarSesion'
+import { idSesionPareja } from '@/lib/db/fusionHorarios'
 
 // Feature #450: checklist de cierre del pabellón. Al cerrar la última
 // actividad del día en un pabellón con checklist (un entrenamiento, o un
@@ -28,7 +30,7 @@ import { borrarFotosCierre, existeFotoCierre, subirFotoCierre } from '@/lib/pabe
 // automático) que su dueño completa desde el aviso del dashboard.
 
 export type ObjetivoCierre =
-  | { tipo: 'sesion'; id: string; sesionParejaId?: string | null; comentario?: string | null }
+  | { tipo: 'sesion'; id: string; comentario?: string | null }
   | { tipo: 'partido'; id: string }
   | { tipo: 'pendiente'; id: string }
 
@@ -44,17 +46,18 @@ export type ResultadoCierre = { ok: true } | { ok: false; error: string }
 
 type Resuelto = { ref: ReferenciaCierre; sesionIds: string[]; partidoId: string | null }
 
-/** Autoriza el objetivo (mismas reglas que editar su sesión / partido) y devuelve su pabellón y día. */
+/**
+ * Autoriza el objetivo (mismas reglas que editar su sesión / partido) y
+ * devuelve su pabellón y día. La pareja de un entrenamiento fusionado se
+ * calcula aquí, nunca la manda el cliente (techdebt #893).
+ */
 async function resolverObjetivo(client: PoolClient, objetivo: ObjetivoCierre, usuarioId: string): Promise<Resuelto | null> {
   if (objetivo.tipo === 'sesion') {
-    const { rows } = await client.query<{ es_admin: boolean; entrenador_real_id: string | null }>(
-      'select es_admin() as es_admin, entrenador_real_id from sesiones where id = $1',
-      [objetivo.id]
-    )
-    if (!rows[0] || !(rows[0].es_admin || rows[0].entrenador_real_id === usuarioId)) return null
+    if (!(await puedeEditarSesion(client, objetivo.id, usuarioId))) return null
     const ref = await referenciaDeSesion(client, objetivo.id)
     if (!ref) return null
-    return { ref, sesionIds: [objetivo.id, ...(objetivo.sesionParejaId ? [objetivo.sesionParejaId] : [])], partidoId: null }
+    const parejaId = await idSesionPareja(client, objetivo.id)
+    return { ref, sesionIds: [objetivo.id, ...(parejaId ? [parejaId] : [])], partidoId: null }
   }
 
   if (objetivo.tipo === 'partido') {
@@ -65,7 +68,7 @@ async function resolverObjetivo(client: PoolClient, objetivo: ObjetivoCierre, us
       [objetivo.id]
     )
     const fila = rows[0]
-    if (!fila || !(fila.es_admin || fila.responsable_id === usuarioId)) return null
+    if (!fila || !(fila.es_admin || (fila.responsable_id === usuarioId && (await comprobarPermiso(client, 'accederEntrenador'))))) return null
     if (!fila.es_local || fila.estado === 'cancelado' || fila.estado === 'aplazado') return null
     if (await errorTemporadaCerrada(client, fila.equipo_id)) return null
     const ref = await referenciaDePartido(client, objetivo.id)
@@ -87,14 +90,13 @@ async function resolverObjetivo(client: PoolClient, objetivo: ObjetivoCierre, us
  * que falta de balones al cerrarla abre su incidencia de material; devuelve
  * los ids de las que se han creado, para avisar por email tras confirmar.
  */
-async function cerrarActividad(client: PoolClient, objetivo: ObjetivoCierre): Promise<Array<string | null>> {
+async function cerrarActividad(client: PoolClient, objetivo: ObjetivoCierre, resuelto: Resuelto): Promise<Array<string | null>> {
   if (objetivo.tipo === 'sesion') {
-    const ids = [objetivo.id, ...(objetivo.sesionParejaId ? [objetivo.sesionParejaId] : [])]
     await client.query("update sesiones set estado = 'finalizada', observaciones = $2 where id = any($1::uuid[])", [
-      ids,
+      resuelto.sesionIds,
       objetivo.comentario ?? null,
     ])
-    return sincronizarBalonesAlCerrar(client, { sesionId: objetivo.id, parejaId: objetivo.sesionParejaId })
+    return sincronizarBalonesAlCerrar(client, { sesionId: objetivo.id, parejaId: resuelto.sesionIds[1] ?? null })
   }
   if (objetivo.tipo === 'partido') {
     await client.query('update partidos set cierre_material_en = coalesce(cierre_material_en, now()) where id = $1', [objetivo.id])
@@ -206,7 +208,7 @@ export async function completarChecklistCierre(
       // Si los elementos cambiaron entre la carga y ahora, no se da por buena una marca vieja.
       if (items.length !== previo.items.length || itemsSinCompletar(items, marcas).length > 0) return 'cambio' as const
       await guardarCierreCompletado(client, resuelto.ref, usuarioId, items, fotos)
-      incidenciaIds = await cerrarActividad(client, objetivo)
+      incidenciaIds = await cerrarActividad(client, objetivo, resuelto)
       return 'ok' as const
     }, usuarioId)
 
@@ -241,7 +243,7 @@ export async function reasignarChecklistCierre(objetivo: ObjetivoCierre, nuevoUs
       if (!companeros.some((c) => c.id === nuevoUsuarioId)) {
         return { ok: false as const, error: 'Solo puedes reasignarla a un entrenador del último turno.' }
       }
-      incidenciaIds = await cerrarActividad(client, objetivo)
+      incidenciaIds = await cerrarActividad(client, objetivo, resuelto)
       await asignarCierrePendiente(client, resuelto.ref, nuevoUsuarioId)
       return { ok: true as const }
     }, usuarioId)
@@ -271,7 +273,7 @@ export async function cerrarPartidoMaterial(
       if (!resuelto) return { ok: false as const, error: 'No tienes permiso sobre este partido' }
       const { requiere } = await necesitaChecklist(client, resuelto, objetivo)
       if (requiere) return { ok: false as const, error: 'Completa la checklist del pabellón para cerrar el partido.', requiereChecklist: true as const }
-      incidenciaIds = await cerrarActividad(client, objetivo)
+      incidenciaIds = await cerrarActividad(client, objetivo, resuelto)
       return { ok: true as const }
     }, usuarioId)
     avisarIncidenciasBalones(incidenciaIds)

@@ -829,7 +829,7 @@ permisiva, que se suma (OR) a estas: siguen sin limitar a la app.
 | crear_entrenamiento_puntual | Crear sesión puntual (solo admin o entrenador — bugfix #652) |
 | cancelar_entrenamiento | Cancelar sesión (no si ya ha terminado — bugfix #146) |
 | deshacer_cancelacion_entrenamiento | Revertir cancelación (no si ya ha terminado — bugfix #146) |
-| reasignar_sesion | Cambiar entrenador |
+| reasignar_sesion | Cambiar entrenador (solo a un entrenador activo — ver «Entrenadores y responsables asignados») |
 | balones_disponibles_cancha | Inventario disponible (esperados − perdidos − faltantes de inicio abiertos + repuestos; feature #267) |
 | balones_debidos_sesion | Feature #267: balones que debía haber al empezar un entrenamiento (disponibles de su cancha y tipo sin el efecto de la propia sesión). `SECURITY DEFINER` |
 | sincronizar_incidencia_balones | Feature #267: crea, actualiza o retira la incidencia de material de balones de una sesión o un partido (`inicio`/`fin`/`partido`); devuelve el id solo si la crea. `SECURITY DEFINER`, comprueba `puede_reportar_incidencia()` (quien lleva la sesión no puede actualizar `incidencias` por RLS); en el camino de sistema (`app_es_sistema()`, cierre automático) no hay usuario y la incidencia queda a nombre de quien llevaba la sesión (bugfix #887, migración `1793600000000_887-incidencia-balones-cierre-automatico`) |
@@ -841,7 +841,7 @@ permisiva, que se suma (OR) a estas: siguen sin limitar a la app.
 
 | Función | Responsabilidad |
 |---|---|
-| reasignar_partido | Cambiar quién lleva un partido (o deshacerlo) |
+| reasignar_partido | Cambiar quién lleva un partido (o deshacerlo; solo a un entrenador activo) |
 | balones_disponibles_pabellon | Inventario disponible de todo un pabellón |
 | recalcular_conflicto_partido / recalcular_conflictos_partidos_entrenador | Abrir/resolver la incidencia de solape de un partido / de todos los de un entrenador |
 | partido_en_conflicto_entrenador | Partido que se solapa con otro del mismo responsable en otro lugar |
@@ -931,6 +931,36 @@ Sustituye a `puede_gestionar_deportivo()` en la comprobación de
 `estadisticas_entrenadores()` (migración
 `1791107072170_604-responsable-material`); el resto del cuerpo y su mensaje
 de error no cambian. Sin `EXECUTE` para `anon`/`authenticated`.
+
+## Entrenadores y responsables asignados (techdebt #893)
+
+| Función | Responsabilidad |
+|---|---|
+| usuario_activo_con_rol | `true` si el usuario está activo y tiene alguno de los roles pedidos |
+
+Una columna «entrenador» o «responsable» solo admite un usuario activo con
+el rol adecuado, por cualquier vía de escritura. Lo imponen triggers
+`BEFORE` (migración `1793700000000_893-validar-entrenadores-asignados`),
+con error `23514`:
+
+| Trigger | Columnas | Admite |
+|---|---|---|
+| `validar_entrenadores_equipo` (`equipos`) | `entrenador_principal_id`, `entrenador_secundario_id` | entrenador activo |
+| `validar_entrenador_horario` (`horarios_planificados`) | `entrenador_habitual_id` | entrenador activo |
+| `validar_entrenadores_sesion` (`sesiones`, solo `UPDATE`) | `entrenador_asignado_id`, `entrenador_real_id` | entrenador activo, el habitual de su horario o (en el real) el asignado |
+| `validar_entrenadores_partido` (`partidos`) | `entrenador_id`, `entrenador_real_id` | entrenador activo o (en `entrenador_id`) el principal del equipo |
+| `validar_responsable_operacion` (`operaciones`) | `responsable_id` | admin, director técnico o responsable de material activo |
+
+Solo se valida al insertar o al cambiar la columna: una fila cuyo
+entrenador se desactivó después sigue funcionando y se puede editar. Los
+valores heredados (el habitual del horario en una sesión, el principal del
+equipo en un partido) se aceptan aunque ya no estén activos, para que la
+generación de sesiones y la sincronización de competiciones no fallen por
+un dato antiguo. Al insertar una sesión no se valida: hereda el habitual de
+su horario o es la de quien crea el entrenamiento puntual.
+`reasignar_sesion()` y `reasignar_partido()` hacen la misma comprobación
+con su propio mensaje («Solo se puede reasignar a un entrenador activo»);
+volver al entrenador asignado se admite siempre.
 
 ---
 

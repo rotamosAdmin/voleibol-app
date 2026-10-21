@@ -38,6 +38,7 @@ import { textoLugarPartido } from '@/lib/partidos/lugarPartido'
 import { entrenamientoTerminado } from '@/lib/entrenamientoTerminado'
 import { horaEnZona, rangoSemana } from '@/lib/formatoFecha'
 import { obtenerZonaClub } from '@/lib/club'
+import { exigirPermiso } from '@/lib/auth/permisos'
 
 /*
  * Techdebt #697: tipos de los partidos y de las entradas que monta esta
@@ -109,6 +110,7 @@ export default async function PaginaCuadranteEntrenador({
 }: {
   searchParams: Promise<{ inicio?: string; pabellon?: string; cancha?: string; entrenador?: string; partidos?: string }>
 }) {
+  await exigirPermiso('accederEntrenador')
   const sp = await searchParams
   const usuarioId = await obtenerUsuarioActual()
   if (!usuarioId) redirect('/login')
@@ -404,11 +406,10 @@ export default async function PaginaCuadranteEntrenador({
         : e.sesionId
           ? { modo: 'sesion', sesionId: e.sesionId }
           : { modo: 'ocurrencia', horarioId: e.horarioId, fecha: e.fecha }
-    const objetivoPareja = e.tipo === 'recurrente' ? e.objetivoPareja : null
 
     return e.cancelada ? (
       e.huecoLibre ? (
-        <BotonDeshacerCuadrante objetivo={objetivo} objetivoPareja={objetivoPareja} contexto={contexto} />
+        <BotonDeshacerCuadrante objetivo={objetivo} contexto={contexto} />
       ) : (
         <span title="Hueco ocupado" aria-label="Hueco ocupado" className="shrink-0 text-text-secondary">
           <Lock size={14} aria-hidden="true" />
@@ -416,7 +417,7 @@ export default async function PaginaCuadranteEntrenador({
       )
     ) : (
       e.estadoSesion !== 'finalizada' && (
-        <BotonCancelarCuadrante objetivo={objetivo} objetivoPareja={objetivoPareja} contexto={contexto} />
+        <BotonCancelarCuadrante objetivo={objetivo} contexto={contexto} />
       )
     )
   }

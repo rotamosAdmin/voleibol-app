@@ -5,12 +5,11 @@ import { conTransaccion } from '@/lib/db/conTransaccion'
 import { notificarConflictoResuelto, notificarHuecoLiberado, notificarHuecoOcupado } from '@/lib/notificarIncidencia'
 import { enSegundoPlano } from '@/lib/segundoPlano'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
+import { ocurrenciaPareja, type OcurrenciaHorario } from '@/lib/db/fusionHorarios'
 
 export type ResultadoCuadrante = { ok: true } | { ok: false; error: string }
 
-export type ObjetivoCancelacion =
-  | { modo: 'sesion'; sesionId: string }
-  | { modo: 'ocurrencia'; horarioId: string; fecha: string }
+export type ObjetivoCancelacion = OcurrenciaHorario
 
 export type ContextoEmailCuadrante = {
   equipoNombre: string
@@ -20,9 +19,10 @@ export type ContextoEmailCuadrante = {
   duracionMinutos: number | null
 }
 
-// Issue #261: objetivoPareja es la otra pista de un entrenamiento fusionado
-// (issue #259) — se cancela/deshace a la vez que objetivo, en la misma
-// transacción, porque las dos son un único entrenamiento.
+// Issue #261: la otra pista de un entrenamiento fusionado (issue #259) se
+// cancela/deshace a la vez que el objetivo, en la misma transacción, porque
+// las dos son un único entrenamiento. La pareja se calcula en el servidor
+// (`ocurrenciaPareja`), nunca la manda el cliente (techdebt #893).
 async function cancelarObjetivo(
   client: PoolClient,
   objetivo: ObjetivoCancelacion,
@@ -42,8 +42,7 @@ async function cancelarObjetivo(
 export async function cancelarCuadrante(
   objetivo: ObjetivoCancelacion,
   motivo: string,
-  contexto: ContextoEmailCuadrante,
-  objetivoPareja?: ObjetivoCancelacion | null
+  contexto: ContextoEmailCuadrante
 ): Promise<ResultadoCuadrante> {
   const usuarioId = await obtenerUsuarioActual()
   if (!usuarioId) return { ok: false, error: 'No autenticado' }
@@ -55,6 +54,7 @@ export async function cancelarCuadrante(
     // fija app.current_user_id, sin duplicar el chequeo aquí (mismo patrón
     // que borrarEntrenamientoPuntual, techdebt #152).
     const incidenciasResueltas = await conTransaccion(async (client) => {
+      const objetivoPareja = await ocurrenciaPareja(client, objetivo)
       const rows = await cancelarObjetivo(client, objetivo, motivo)
       if (objetivoPareja) {
         rows.push(...(await cancelarObjetivo(client, objetivoPareja, motivo)))
@@ -95,8 +95,7 @@ async function deshacerObjetivo(client: PoolClient, objetivo: ObjetivoCancelacio
 export async function deshacerCancelacionCuadrante(
   objetivo: ObjetivoCancelacion,
   motivo: string,
-  contexto: ContextoEmailCuadrante,
-  objetivoPareja?: ObjetivoCancelacion | null
+  contexto: ContextoEmailCuadrante
 ): Promise<ResultadoCuadrante> {
   const usuarioId = await obtenerUsuarioActual()
   if (!usuarioId) return { ok: false, error: 'No autenticado' }
@@ -106,6 +105,7 @@ export async function deshacerCancelacionCuadrante(
     // deshacer_cancelacion_ocurrencia() son SECURITY DEFINER y ya comprueban
     // permisos internamente.
     await conTransaccion(async (client) => {
+      const objetivoPareja = await ocurrenciaPareja(client, objetivo)
       await deshacerObjetivo(client, objetivo, motivo)
       if (objetivoPareja) {
         await deshacerObjetivo(client, objetivoPareja, motivo)

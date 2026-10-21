@@ -41,10 +41,6 @@ type Sesion = {
   entrenador_asignado_id: string | null
   entrenador_real_id: string | null
   horario_planificado_id: string | null
-  // Issue #261: id de la sesión de la otra pista de un entrenamiento
-  // fusionado (issue #259), o null si no está fusionado — cancelar,
-  // deshacer, finalizar y reasignar se aplican a las dos sesiones a la vez.
-  sesion_pareja_id: string | null
   nota_horario_real: string | null
   conflicto_aviso: string | null
   comentario_cierre_automatico: string | null
@@ -168,7 +164,7 @@ export default function PantallaSesion({
     setReasignando(true)
     setError(null)
 
-    const resultado = await reasignarSesion(sesion.id, entrenadorElegido, sesion.sesion_pareja_id)
+    const resultado = await reasignarSesion(sesion.id, entrenadorElegido)
 
     const nombre = entrenadores.find((en) => en.id === entrenadorElegido)?.nombre ?? null
 
@@ -197,7 +193,7 @@ export default function PantallaSesion({
     setReasignando(true)
     setError(null)
 
-    const resultado = await reasignarSesion(sesion.id, sesion.entrenador_asignado_id, sesion.sesion_pareja_id)
+    const resultado = await reasignarSesion(sesion.id, sesion.entrenador_asignado_id)
 
     const sigueTeniendoAcceso = usuarioId === sesion.entrenador_asignado_id
     if (!sigueTeniendoAcceso) {
@@ -235,7 +231,7 @@ export default function PantallaSesion({
       canchaNombre: sesion.canchas?.nombre ?? null,
       fechaHora: sesion.fecha_hora,
       duracionMinutos: sesion.duracion_minutos ?? null,
-    }, sesion.sesion_pareja_id)
+    })
 
     setCancelando(false)
 
@@ -268,7 +264,7 @@ export default function PantallaSesion({
       canchaNombre: sesion.canchas?.nombre ?? null,
       fechaHora: sesion.fecha_hora,
       duracionMinutos: sesion.duracion_minutos ?? null,
-    }, sesion.sesion_pareja_id)
+    })
 
     setDeshaciendo(false)
 
@@ -288,7 +284,7 @@ export default function PantallaSesion({
     setGuardando(true)
     setError(null)
 
-    const resultado = await finalizarSesion(sesion.id, comentario.trim() || null, sesion.sesion_pareja_id)
+    const resultado = await finalizarSesion(sesion.id, comentario.trim() || null)
 
     setGuardando(false)
 
@@ -581,7 +577,6 @@ export default function PantallaSesion({
             objetivo={{
               tipo: 'sesion',
               id: sesion.id,
-              sesionParejaId: sesion.sesion_pareja_id,
               comentario: comentario.trim() || null,
             }}
             onCerrar={() => setMostrarChecklist(false)}

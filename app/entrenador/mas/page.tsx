@@ -2,6 +2,7 @@ import Link from 'next/link'
 import { TriangleAlert, Send, Swords, MessageSquare, ChevronRight, FileText, User } from 'lucide-react'
 import PageHeader from '@/components/ui/PageHeader'
 import FilaPrivacidadMas from '@/components/ui/FilaPrivacidadMas'
+import { exigirPermiso } from '@/lib/auth/permisos'
 
 // Incidencia, Solicitud, Partidos y (desde la issue #440) Mensaje al
 // equipo no caben ya en las 4 columnas de BottomNav (issue #335) —
@@ -56,7 +57,8 @@ const ENLACES = [
  * en móvil, así que duplicarla aquí no aporta nada sin un mockup que lo pida.
  * "Mi cuenta" sí tiene fila (feature #723), como en Admin.
  */
-export default function PaginaMasEntrenador() {
+export default async function PaginaMasEntrenador() {
+  await exigirPermiso('accederEntrenador')
   return (
     <div className="space-y-6">
       <PageHeader titulo="Más" subtitulo="Accede al resto de herramientas" />

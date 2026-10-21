@@ -62,7 +62,6 @@ describe('BotonCancelarCuadrante', () => {
       { modo: 'sesion', sesionId: 's1' },
       'faltan_jugadores',
       CONTEXTO,
-      undefined
     )
   })
 
@@ -84,7 +83,6 @@ describe('BotonCancelarCuadrante', () => {
       { modo: 'ocurrencia', horarioId: 'h1', fecha: '2026-09-12' },
       'faltan_jugadores',
       CONTEXTO,
-      undefined
     )
   })
 

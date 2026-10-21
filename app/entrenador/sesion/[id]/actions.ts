@@ -1,12 +1,14 @@
 'use server'
 
-import type { PoolClient } from 'pg'
 import { conTransaccion } from '@/lib/db/conTransaccion'
 import { notificarConflictoResuelto, notificarHuecoLiberado, notificarHuecoOcupado } from '@/lib/notificarIncidencia'
 import { enSegundoPlano } from '@/lib/segundoPlano'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 import { referenciaDeSesion, requiereChecklist } from '@/lib/pabellones/cierrePabellon'
 import { avisarIncidenciasBalones, sincronizarBalonesAlCerrar } from '@/lib/pabellones/incidenciasBalones'
+import { ERROR_CONTADOR_BALONES, esContadorBalonesValido } from '@/lib/pabellones/tiposBalon'
+import { puedeEditarSesion } from '@/lib/entrenador/puedeEditarSesion'
+import { idSesionPareja } from '@/lib/db/fusionHorarios'
 
 // `requiereChecklist` (feature #450): era la última actividad del día en un
 // pabellón con checklist de cierre, así que no se finaliza hasta completarla.
@@ -18,20 +20,6 @@ export type ContextoEmailSesion = {
   canchaNombre: string | null
   fechaHora: string
   duracionMinutos: number | null
-}
-
-// Replica la policy "Solo quien lleva la sesión ahora mismo puede editarla"
-// (entrenador_real_id = app_current_user_id() OR es_admin()) — la conexión
-// pg no pasa por PostgREST, así que un UPDATE directo sobre sesiones ya no
-// hereda RLS gratis (techdebt #171): hay que comprobarla a mano.
-async function puedeEditarSesion(client: PoolClient, sesionId: string, usuarioId: string): Promise<boolean> {
-  const { rows } = await client.query<{ es_admin: boolean; entrenador_real_id: string | null }>(
-    'select es_admin() as es_admin, entrenador_real_id from sesiones where id = $1',
-    [sesionId]
-  )
-  const fila = rows[0]
-  if (!fila) return false
-  return fila.es_admin || fila.entrenador_real_id === usuarioId
 }
 
 // Issue #261: el delta (+1/-1) de balones se aplica solo a `sesionId` (la
@@ -49,6 +37,7 @@ export async function actualizarBalonesRecibidos(
 ): Promise<ResultadoSesion> {
   const usuarioId = await obtenerUsuarioActual()
   if (!usuarioId) return { ok: false, error: 'No autenticado' }
+  if (!esContadorBalonesValido(valor)) return { ok: false, error: ERROR_CONTADOR_BALONES }
 
   try {
     const autorizado = await conTransaccion(async (client) => {
@@ -82,6 +71,7 @@ export async function actualizarBalonesPerdidos(
 ): Promise<ResultadoSesion> {
   const usuarioId = await obtenerUsuarioActual()
   if (!usuarioId) return { ok: false, error: 'No autenticado' }
+  if (!esContadorBalonesValido(valor)) return { ok: false, error: ERROR_CONTADOR_BALONES }
 
   try {
     const autorizado = await conTransaccion(async (client) => {
@@ -108,16 +98,15 @@ export async function actualizarBalonesPerdidos(
 // Issue #261: si la sesión está fusionada (issue #259), reasigna también la
 // pareja en la misma transacción — un entrenamiento fusionado tiene un
 // único entrenador, nunca dos sesiones con `entrenador_real_id` distinto.
-export async function reasignarSesion(
-  sesionId: string,
-  nuevoEntrenadorId: string | null,
-  sesionParejaId?: string | null
-): Promise<ResultadoSesion> {
+// La pareja se calcula en el servidor, nunca la manda el cliente (techdebt
+// #893) — igual en cancelar, deshacer y finalizar.
+export async function reasignarSesion(sesionId: string, nuevoEntrenadorId: string | null): Promise<ResultadoSesion> {
   const usuarioId = await obtenerUsuarioActual()
   if (!usuarioId) return { ok: false, error: 'No autenticado' }
 
   try {
     await conTransaccion(async (client) => {
+      const sesionParejaId = await idSesionPareja(client, sesionId)
       await client.query('select reasignar_sesion($1, $2)', [sesionId, nuevoEntrenadorId])
       if (sesionParejaId) {
         await client.query('select reasignar_sesion($1, $2)', [sesionParejaId, nuevoEntrenadorId])
@@ -155,8 +144,7 @@ export async function guardarNotaHorario(sesionId: string, nota: string): Promis
 export async function cancelarEntrenamientoSesion(
   sesionId: string,
   motivo: string,
-  contexto: ContextoEmailSesion,
-  sesionParejaId?: string | null
+  contexto: ContextoEmailSesion
 ): Promise<ResultadoSesion> {
   const usuarioId = await obtenerUsuarioActual()
   if (!usuarioId) return { ok: false, error: 'No autenticado' }
@@ -165,6 +153,7 @@ export async function cancelarEntrenamientoSesion(
     // cancelar_entrenamiento() es SECURITY DEFINER y ya comprueba permisos
     // internamente — mismo patrón que cancelarCuadrante(), techdebt #155.
     const incidenciasResueltas = await conTransaccion(async (client) => {
+      const sesionParejaId = await idSesionPareja(client, sesionId)
       const { rows } = await client.query<{ incidencia_id: string }>(
         'select * from cancelar_entrenamiento($1, $2)',
         [sesionId, motivo]
@@ -202,14 +191,14 @@ export async function cancelarEntrenamientoSesion(
 export async function deshacerCancelacionSesion(
   sesionId: string,
   motivo: string,
-  contexto: ContextoEmailSesion,
-  sesionParejaId?: string | null
+  contexto: ContextoEmailSesion
 ): Promise<ResultadoSesion> {
   const usuarioId = await obtenerUsuarioActual()
   if (!usuarioId) return { ok: false, error: 'No autenticado' }
 
   try {
     await conTransaccion(async (client) => {
+      const sesionParejaId = await idSesionPareja(client, sesionId)
       await client.query('select deshacer_cancelacion_entrenamiento($1, $2)', [sesionId, motivo])
       if (sesionParejaId) {
         await client.query('select deshacer_cancelacion_entrenamiento($1, $2)', [sesionParejaId, motivo])
@@ -228,11 +217,7 @@ export async function deshacerCancelacionSesion(
 
 // Issue #261: si está fusionada, finaliza también la pareja en la misma
 // transacción — el entrenador solo tiene que "arrancar" una única sesión.
-export async function finalizarSesion(
-  sesionId: string,
-  comentario: string | null = null,
-  sesionParejaId?: string | null
-): Promise<ResultadoSesion> {
+export async function finalizarSesion(sesionId: string, comentario: string | null = null): Promise<ResultadoSesion> {
   const usuarioId = await obtenerUsuarioActual()
   if (!usuarioId) return { ok: false, error: 'No autenticado' }
 
@@ -240,6 +225,7 @@ export async function finalizarSesion(
     let incidenciaIds: Array<string | null> = []
     const resultado = await conTransaccion(async (client) => {
       if (!(await puedeEditarSesion(client, sesionId, usuarioId))) return 'sin-permiso' as const
+      const sesionParejaId = await idSesionPareja(client, sesionId)
 
       const ref = await referenciaDeSesion(client, sesionId)
       if (ref) {
