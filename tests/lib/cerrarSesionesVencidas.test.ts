@@ -1,5 +1,9 @@
 import { randomUUID } from 'node:crypto'
-import { describe, it, expect, afterAll } from 'vitest'
+import { describe, it, expect, afterAll, vi } from 'vitest'
+
+// Bugfix #887: los avisos de las incidencias de balones no salen por email en el test.
+vi.mock('@/lib/notificarIncidencia', () => ({ notificarIncidencia: vi.fn().mockResolvedValue(undefined) }))
+
 import { cerrarSesionesVencidas, COMENTARIO_CIERRE_AUTOMATICO } from '@/lib/cerrarSesionesVencidas'
 import { admin } from '../setup/seedUsuarios'
 import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
@@ -33,6 +37,7 @@ async function crearSesionDePrueba(datos: {
   canchaId: string
   estado: string
   fechaFinHaceMinutos: number
+  columnasSesion?: Record<string, unknown>
 }): Promise<string> {
   const finReal = new Date(Date.now() - datos.fechaFinHaceMinutos * 60_000)
   const fechaHora = new Date(finReal.getTime() - 90 * 60_000).toISOString()
@@ -55,6 +60,7 @@ async function crearSesionDePrueba(datos: {
     .insert({
       evento_id: evento.id,
       estado: datos.estado,
+      ...datos.columnasSesion,
     })
     .select('id')
     .single()
@@ -152,5 +158,51 @@ describe('cerrarSesionesVencidas', () => {
     await cerrarSesionesVencidas()
 
     expect(await historialDeSesion(sesionId)).toHaveLength(0)
+  })
+
+  // Bugfix #887: la incidencia de lo que faltaba al iniciar se abre al cerrar
+  // el entrenamiento, también cuando lo cierra el sistema (necesita la
+  // migración 1793600000000_887-incidencia-balones-cierre-automatico).
+  describe('incidencia de los balones que faltaban al iniciar', () => {
+    async function sesionContada(confirmado: boolean) {
+      const { data: usuario } = await admin.from('usuarios').select('id').eq('email', 'principal@test.local').single()
+      const canchaId = await crearCanchaDePrueba()
+      const { error } = await admin.from('canchas_balones').insert({ cancha_id: canchaId, tipo_balon: 'v4000', cantidad: 10 })
+      if (error) throw error
+      const equipoId = await crearEquipoDePrueba()
+      const sesionId = await crearSesionDePrueba({
+        equipoId,
+        canchaId,
+        estado: 'en_curso',
+        fechaFinHaceMinutos: 75,
+        columnasSesion: {
+          entrenador_asignado_id: usuario!.id,
+          balones_recibidos: 8,
+          balones_recibidos_confirmado: confirmado,
+        },
+      })
+      return { sesionId, entrenadorId: usuario!.id as string }
+    }
+
+    it('si el entrenador contó menos de los debidos, la abre a su nombre', async () => {
+      const { sesionId, entrenadorId } = await sesionContada(true)
+
+      await cerrarSesionesVencidas()
+
+      const { data } = await admin
+        .from('incidencias')
+        .select('origen_balones, balones_faltantes, estado, reportado_por')
+        .eq('sesion_id', sesionId)
+      expect(data).toEqual([{ origen_balones: 'inicio', balones_faltantes: 2, estado: 'abierta', reportado_por: entrenadorId }])
+    })
+
+    it('sin recuento del entrenador no abre nada', async () => {
+      const { sesionId } = await sesionContada(false)
+
+      await cerrarSesionesVencidas()
+
+      const { data } = await admin.from('incidencias').select('id').eq('sesion_id', sesionId)
+      expect(data).toEqual([])
+    })
   })
 })

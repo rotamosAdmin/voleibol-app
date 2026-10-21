@@ -6,7 +6,7 @@ import { notificarConflictoResuelto, notificarHuecoLiberado, notificarHuecoOcupa
 import { enSegundoPlano } from '@/lib/segundoPlano'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 import { referenciaDeSesion, requiereChecklist } from '@/lib/pabellones/cierrePabellon'
-import { avisarIncidenciasBalones, sincronizarBalonesSesion } from '@/lib/pabellones/incidenciasBalones'
+import { avisarIncidenciasBalones, sincronizarBalonesAlCerrar } from '@/lib/pabellones/incidenciasBalones'
 
 // `requiereChecklist` (feature #450): era la última actividad del día en un
 // pabellón con checklist de cierre, así que no se finaliza hasta completarla.
@@ -39,20 +39,18 @@ async function puedeEditarSesion(client: PoolClient, sesionId: string, usuarioId
 // suma de las dos filas subyacentes, calculado en page.tsx en cada carga;
 // no hace falta escribir nada en la pareja porque su propio valor no ha
 // cambiado.
-// Feature #267: si lo que cuenta el entrenador al empezar es menos de lo
-// debido, se abre (o actualiza, o retira si ya no falta ninguno) la incidencia
-// de material de la sesión; `sesionParejaId` suma la otra pista si está fusionada.
+// Bugfix #887: solo guarda el recuento. La incidencia de lo que faltaba al
+// iniciar (feature #267) se abre al cerrar el entrenamiento
+// (`sincronizarBalonesAlCerrar`), no en cada pulsación.
 export async function actualizarBalonesRecibidos(
   sesionId: string,
   valor: number,
-  marcarEnCurso: boolean,
-  sesionParejaId?: string | null
+  marcarEnCurso: boolean
 ): Promise<ResultadoSesion> {
   const usuarioId = await obtenerUsuarioActual()
   if (!usuarioId) return { ok: false, error: 'No autenticado' }
 
   try {
-    let incidenciaId: string | null = null
     const autorizado = await conTransaccion(async (client) => {
       if (!(await puedeEditarSesion(client, sesionId, usuarioId))) return false
 
@@ -67,12 +65,10 @@ export async function actualizarBalonesRecibidos(
           [valor, sesionId]
         )
       }
-      incidenciaId = await sincronizarBalonesSesion(client, { sesionId, parejaId: sesionParejaId, origen: 'inicio' })
       return true
     }, usuarioId)
 
     if (!autorizado) return { ok: false, error: 'No tienes permiso sobre esta sesión' }
-    avisarIncidenciasBalones([incidenciaId])
     return { ok: true }
   } catch (error) {
     return { ok: false, error: 'No se ha podido guardar: ' + (error as Error).message }
@@ -241,7 +237,7 @@ export async function finalizarSesion(
   if (!usuarioId) return { ok: false, error: 'No autenticado' }
 
   try {
-    let incidenciaId: string | null = null
+    let incidenciaIds: Array<string | null> = []
     const resultado = await conTransaccion(async (client) => {
       if (!(await puedeEditarSesion(client, sesionId, usuarioId))) return 'sin-permiso' as const
 
@@ -261,8 +257,8 @@ export async function finalizarSesion(
           comentario,
         ])
       }
-      // Feature #267: los balones perdidos del entrenamiento abren la incidencia de material.
-      incidenciaId = await sincronizarBalonesSesion(client, { sesionId, parejaId: sesionParejaId, origen: 'fin' })
+      // Feature #267: lo que faltaba al iniciar y lo perdido abren la incidencia de material.
+      incidenciaIds = await sincronizarBalonesAlCerrar(client, { sesionId, parejaId: sesionParejaId })
       return 'ok' as const
     }, usuarioId)
 
@@ -270,7 +266,7 @@ export async function finalizarSesion(
     if (resultado === 'checklist') {
       return { ok: false, error: 'Completa la checklist del pabellón para finalizar.', requiereChecklist: true }
     }
-    avisarIncidenciasBalones([incidenciaId])
+    avisarIncidenciasBalones(incidenciaIds)
     return { ok: true }
   } catch (error) {
     return { ok: false, error: 'No se ha podido finalizar: ' + (error as Error).message }
