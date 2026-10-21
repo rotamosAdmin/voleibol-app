@@ -668,8 +668,30 @@ tests casi nunca corren (`decidir`), así que la crea
 sin leer 7 días se expulsa) y a mano. Si la clave ya existe no hace nada.
 Los jobs solo la restauran. Al cambiar `package-lock.json` en una PR, esa PR
 no acierta (instala con `npm ci`) hasta que el cambio llega a `main`. La
-versión de Node (`24`) va en la clave: si cambia en un workflow, cambiarla
-en los tres sitios.
+versión mayor de Node (`24`) va en la clave: si cambia en un workflow,
+cambiarla en los tres sitios.
+
+### Versión de Node
+
+Todos los workflows instalan Node con `actions/setup-node@v7` y la versión
+exacta fijada (`node-version: '24.22.1'`), no `'24'` ni `check-latest`
+(ver `docs/DECISIONES.md`). Con `'24'` a secas, `setup-node` usaría el
+Node 24 que traiga la imagen del runner, que va días o semanas por detrás
+de los parches de seguridad. El paso «Instalar Node» del log muestra la
+versión que corrió.
+
+Cuando Node publique un parche de seguridad de la línea 24:
+
+1. Instalar el parche en local (instalador `.msi` de
+   https://nodejs.org/dist/) y comprobar `node -v`.
+2. Cambiar `node-version` en los cinco pasos «Instalar Node»: tres en
+   `tests.yml`, uno en `cache-dependencias.yml` y uno en
+   `publicar-web-publica.yml`.
+3. La clave de la caché de `node_modules` no se toca: solo lleva la versión
+   mayor (`node24`), y un parche no cambia el ABI de los binarios nativos.
+4. Vercel, una vez desplegado (#571), usa la versión mayor configurada en
+   el proyecto y el último parche que tenga en cada despliegue: comprobar en
+   el log del build que ya lo ha incorporado y volver a desplegar.
 
 ---
 

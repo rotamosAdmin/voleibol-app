@@ -152,7 +152,7 @@ jobs:
       - name: Instalar Node
         uses: actions/setup-node@v7
         with:
-          node-version: '24'
+          node-version: '24.22.1'
 
       - name: Restaurar node_modules
         # Misma clave que cache-dependencias.yml, que la crea en `main`
@@ -210,7 +210,7 @@ jobs:
       - name: Instalar Node
         uses: actions/setup-node@v7
         with:
-          node-version: '24'
+          node-version: '24.22.1'
 
       - name: Restaurar node_modules
         id: cache-modulos
@@ -294,7 +294,7 @@ jobs:
       - name: Instalar Node
         uses: actions/setup-node@v7
         with:
-          node-version: '24'
+          node-version: '24.22.1'
 
       - name: Restaurar node_modules
         id: cache-modulos
