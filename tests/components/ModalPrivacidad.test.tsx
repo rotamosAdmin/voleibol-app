@@ -12,6 +12,9 @@ const fetchMock = vi.fn()
 const responder = (cuerpo: unknown, ok = true) => fetchMock.mockResolvedValue({ ok, json: async () => cuerpo })
 vi.mock('next/navigation', () => ({ usePathname: () => '/admin' }))
 
+// El texto llega por `next/dynamic` (techdebt #900): la primera vez se importa react-markdown.
+const TEXTO_CARGADO = { timeout: 10_000 }
+
 const POLITICA = { contenido: '## Responsable\n\nClub de prueba.', version: 3, vigenteDesde: '2026-10-01T10:00:00Z' }
 
 describe('Política de privacidad en modal', () => {
@@ -29,7 +32,7 @@ describe('Política de privacidad en modal', () => {
 
     const dialogo = screen.getByRole('dialog', { name: 'Política de privacidad' })
     expect(dialogo).toBeInTheDocument()
-    expect(await screen.findByText('Club de prueba.')).toBeInTheDocument()
+    expect(await screen.findByText('Club de prueba.', {}, TEXTO_CARGADO)).toBeInTheDocument()
     expect(screen.getByText(/Versión 3/)).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: 'Cerrar' }))
@@ -40,7 +43,7 @@ describe('Política de privacidad en modal', () => {
     const user = userEvent.setup()
     render(<BotonPrivacidad>Abrir</BotonPrivacidad>)
     await user.click(screen.getByRole('button', { name: 'Abrir' }))
-    expect(await screen.findByText('Club de prueba.')).toBeInTheDocument()
+    expect(await screen.findByText('Club de prueba.', {}, TEXTO_CARGADO)).toBeInTheDocument()
 
     await user.keyboard('{Escape}')
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
