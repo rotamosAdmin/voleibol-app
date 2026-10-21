@@ -81,7 +81,7 @@ residual es el que queda **cuando se cierre** la medida prevista.
 | R10 | No hay evidencia de que cada usuario recibió la información (art. 13 RGPD). | Alta | Medio | Textos versionados (#577) y registro de acuses con fecha, IP y versión (#578). | Implementado | Bajo |
 | R11 | Compromiso de las cuentas de la encargada en los proveedores, que dan acceso a Producción. | Baja | Alto | Contraseña única y segundo factor en cada proveedor; migraciones ejecutadas solo a mano. | A verificar | Bajo |
 | R12 | Fuga de datos reales en entornos de prueba. | Baja | Medio | Los tests usan una base de datos local o efímera con datos ficticios, nunca una copia de Producción. La carpeta local `backup/` no guarda datos reales sin cifrar (`docs/CI.md`). | Implantado | Bajo |
-| R13 | Pérdida de datos (tabla borrada, migración errónea, proyecto pausado o perdido), sin copia del proveedor en el plan gratuito. | Media | Alto | Copia diaria de la base y semanal de Storage, cifrada con `age`, en Backblaze (UE) durante 30 días; rol de solo lectura; aviso por issue si falla; restauración documentada en `docs/INSTALACION_CLUB.md` (#903). | Implementado; restauración pendiente de ensayar | Bajo |
+| R13 | Pérdida de datos (tabla borrada, migración errónea, proyecto pausado o perdido), sin copia del proveedor en el plan gratuito. | Media | Alto | Copia diaria de la base y semanal de Storage, cifrada con `age`, en Backblaze (UE) durante 30 días; rol de solo lectura; aviso por issue si falla; restauración documentada en `docs/INSTALACION_CLUB.md` (#903). | Implementado; restauración ensayada el 2026-10-21 (copia de `dragons` en la base local) | Bajo |
 
 ## 4. Medidas vigentes
 
