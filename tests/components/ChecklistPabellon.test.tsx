@@ -151,6 +151,24 @@ describe('Ver cierres (feature #450)', () => {
     expect(cargarCierresPabellon).toHaveBeenCalledWith('pab')
   })
 
+  it('una foto pedida que ya se purgó (al mes) se indica como borrada', async () => {
+    const conFotoPurgada = {
+      ...DIAS[0],
+      cierre: {
+        ...DIAS[0].cierre!,
+        items: [{ id: 'x1', texto: 'Puerta cerrada', requiereFoto: true, fotoRuta: null, fotoEn: null, fotoUrl: null }],
+      },
+    }
+    vi.mocked(cargarCierresPabellon).mockResolvedValue({ ok: true, dias: [conFotoPurgada] })
+    const usuario = userEvent.setup()
+    render(<ChecklistPabellon pabellonId="pab" pabellonNombre="Benlliure" items={[]} soloLectura />)
+
+    await usuario.click(screen.getByRole('button', { name: /ver cierres/i }))
+
+    expect(await screen.findByText('Foto borrada al mes')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Foto ·/ })).not.toBeInTheDocument()
+  })
+
   it('sin cierres muestra el estado vacío', async () => {
     vi.mocked(cargarCierresPabellon).mockResolvedValue({ ok: true, dias: [] })
     const usuario = userEvent.setup()

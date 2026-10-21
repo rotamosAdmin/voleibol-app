@@ -41,6 +41,7 @@ Las actividades A1-A7 son las del
 | **A4 · Personal técnico**: identificativos, rol, equipos | Mientras colabore con el club | **5 años** | Ídem A1 |
 | **A4 · Historiales** (reasignaciones, cancelaciones, operaciones) | 2 temporadas | Anonimizar a la persona después | Sin obligación legal; trazabilidad operativa |
 | **A4 · Fotos de incidencias** (bucket `incidencias`) | Hasta resolver la incidencia | Borrar **1 año** después de resolverla. Ya se borran al eliminar la incidencia | Sin obligación legal |
+| **A4 · Fotos de la checklist de cierre** del pabellón (bucket `incidencias`, carpeta `cierres/`) | Comprobar que el pabellón se cerró bien | Borrar **1 mes** después de subirla, también las que no llegaron a un cierre completado | Sin obligación legal; un mes basta para revisar el cierre |
 | **A5 · Mensajes del entrenador** y sus lecturas | Hasta que expiran y termina la temporada | Borrar al cerrar la temporada siguiente | Sin obligación legal |
 | **A6 · Sesiones** (`sesiones_autenticacion`) | Hasta su caducidad (30 días) o el cierre de sesión | Borrar al caducar | — |
 | **A6 · Tokens** (`tokens_credencial`) | Hasta su uso o caducidad (7 días la invitación, 1 hora la recuperación) | Borrar a los 30 días de usarse o caducar | — |

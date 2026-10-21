@@ -107,6 +107,12 @@ export default function CierresPabellonModal({ pabellonId, pabellonNombre, onCer
                           Foto no disponible
                         </span>
                       ))}
+                    {item.requiereFoto && !item.fotoRuta && (
+                      <span className="flex shrink-0 items-center gap-1 font-body text-xs text-text-secondary">
+                        <Camera size={14} aria-hidden="true" />
+                        Foto borrada al mes
+                      </span>
+                    )}
                   </li>
                 ))}
               </ul>

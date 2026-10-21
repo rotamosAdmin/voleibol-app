@@ -35,7 +35,7 @@ export function itemsSinCompletar(items: ItemChecklist[], marcas: Record<string,
   })
 }
 
-const PREFIJO_FOTOS_CIERRE = 'cierres'
+export const PREFIJO_FOTOS_CIERRE = 'cierres'
 
 /** Ruta del objeto en Storage: lleva la hora de la subida (la del servidor) para poder leerla sin otra tabla. */
 export function rutaFotoCierre(pabellonId: string, fecha: string, ahoraMs: number, uuid: string, extension: string): string {

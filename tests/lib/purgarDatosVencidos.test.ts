@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
-import { describe, it, expect, afterAll, beforeAll } from 'vitest'
+import { describe, it, expect, afterAll, beforeAll, vi } from 'vitest'
+import { rutaFotoCierre } from '@/lib/pabellones/checklist'
 import { purgarDatosVencidos } from '@/lib/compliance/purgarDatosVencidos'
 import { conTransaccion } from '@/lib/db/conTransaccion'
 import { POST } from '@/app/api/purgar-datos-vencidos/route'
@@ -10,6 +11,29 @@ import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
 // Feature #585: purga de los plazos de compliance/09-politica-conservacion.md.
 // Se siembra todo de una vez (dentro y fuera de plazo), se purga una sola
 // vez y cada `it` comprueba una regla.
+
+// Storage simulado (en CI solo hay Postgres): `objetosStorage` son las
+// rutas del bucket; `list` devuelve el siguiente nivel bajo un prefijo.
+// Lo borrado se apunta aparte: la purga corre en beforeAll y el historial
+// de llamadas de un vi.fn no llega a los `it`.
+const { objetosStorage, rutasBorradas } = vi.hoisted(() => ({ objetosStorage: new Set<string>(), rutasBorradas: [] as string[] }))
+vi.mock('@/lib/supabaseAdmin', () => ({
+  crearClienteSupabaseAdmin: () => ({
+    storage: {
+      from: () => ({
+        list: async (prefijo: string) => {
+          const nombres = new Set([...objetosStorage].filter((r) => r.startsWith(`${prefijo}/`)).map((r) => r.slice(prefijo.length + 1).split('/')[0]))
+          return { data: [...nombres].map((name) => ({ name })), error: null }
+        },
+        remove: async (rutas: string[]) => {
+          for (const ruta of rutas) objetosStorage.delete(ruta)
+          rutasBorradas.push(...rutas)
+          return { data: [], error: null }
+        },
+      }),
+    },
+  }),
+}))
 
 const limpieza = registroDeLimpieza()
 afterAll(async () => {
@@ -156,6 +180,31 @@ beforeAll(async () => {
     [equipoId, deAlta.usuarioId]
   )
 
+  // Fotos de cierre: una guardada de hace dos meses y otra de ayer, y dos
+  // que se quedaron solo en Storage (checklist sin completar).
+  const pabellonId = limpieza.pabellon(await insertarUno('insert into pabellones (nombre) values ($1) returning id', [`Pabellón purga ${randomUUID()}`]))
+  const adminId = await idDeUsuarioDePrueba('admin')
+  for (const [clave, dias] of [
+    ['fotoCierreVieja', 60],
+    ['fotoCierreNueva', 1],
+  ] as const) {
+    const fecha = new Date(Date.now() - dias * 24 * 60 * 60 * 1000).toISOString().slice(0, 10)
+    const subida = new Date(`${fecha}T12:00:00Z`)
+    s[clave] = rutaFotoCierre(pabellonId, fecha, subida.getTime(), randomUUID(), 'jpg')
+    s[`${clave}Huerfana`] = rutaFotoCierre(pabellonId, fecha, subida.getTime(), randomUUID(), 'jpg')
+    objetosStorage.add(s[clave]).add(s[`${clave}Huerfana`])
+    const cierreId = await insertarUno(
+      `insert into cierres_pabellon (pabellon_id, fecha, asignado_a, estado, completado_en, completado_por)
+       values ($1, $2::date, $3, 'completado', $4, $3) returning id`,
+      [pabellonId, fecha, adminId, subida]
+    )
+    s[`${clave}Item`] = await insertarUno(
+      `insert into cierres_pabellon_items (cierre_id, texto, requiere_foto, orden, foto_ruta, foto_en)
+       values ($1, 'Puerta cerrada', true, 1, $2, $3) returning id`,
+      [cierreId, s[clave], subida]
+    )
+  }
+
   resultado = await purgarDatosVencidos()
 })
 
@@ -212,6 +261,18 @@ describe('purgarDatosVencidos', () => {
       s.cancelacionVieja,
     ])
     expect(cancelacion.actor_id).toBeNull()
+  })
+
+  it('borra las fotos de cierre de hace más de un mes, guardadas o no en un cierre', async () => {
+    expect(rutasBorradas).toEqual(expect.arrayContaining([s.fotoCierreVieja, s.fotoCierreViejaHuerfana]))
+    expect(rutasBorradas).not.toContain(s.fotoCierreNueva)
+    expect(rutasBorradas).not.toContain(s.fotoCierreNuevaHuerfana)
+    expect(resultado.fotos_cierre).toBeGreaterThanOrEqual(2)
+
+    const [vieja] = await consultar('select foto_ruta, foto_en from cierres_pabellon_items where id = $1', [s.fotoCierreViejaItem])
+    expect(vieja).toEqual({ foto_ruta: null, foto_en: null })
+    const [nueva] = await consultar<{ foto_ruta: string | null }>('select foto_ruta from cierres_pabellon_items where id = $1', [s.fotoCierreNuevaItem])
+    expect(nueva.foto_ruta).toBe(s.fotoCierreNueva)
   })
 
   it('solo la ejecuta un proceso de sistema, no un usuario', async () => {
