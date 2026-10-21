@@ -22,7 +22,8 @@
     "migrate:clubes": "tsx scripts/club/migrar.ts --todos",
     "esquema:club": "tsx scripts/club/esquemaInicial.ts",
     "club:instalar": "tsx scripts/club/instalar.ts",
-    "web-publica:clubes": "tsx scripts/club/publicarWebPublica.ts"
+    "web-publica:clubes": "tsx scripts/club/publicarWebPublica.ts",
+    "copias:clubes": "tsx scripts/club/copiasClubes.ts"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.118.0",

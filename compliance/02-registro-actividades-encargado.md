@@ -62,8 +62,11 @@ Ver [06-analisis-riesgos-eipd.md](06-analisis-riesgos-eipd.md), apartado
 "Medidas". Resumen de las que dependen de la encargada:
 
 - Credenciales de los proveedores (Supabase, Vercel, GitHub, Google Cloud,
-  email) con contraseña única y segundo factor activado. **A verificar**
-  por la encargada en cada cuenta.
+  email, Backblaze) con contraseña única y segundo factor activado. **A
+  verificar** por la encargada en cada cuenta.
+- Copia de seguridad diaria de cada club, cifrada con una clave que solo
+  tiene la encargada y guardada en la UE durante 30 días (#903,
+  `docs/CI.md` §"Copias de seguridad").
 - Las migraciones en Producción las ejecuta personalmente la encargada,
   nunca un proceso automático.
 - Los secretos (`.env*`) no se versionan.

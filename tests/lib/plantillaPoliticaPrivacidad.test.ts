@@ -48,7 +48,7 @@ describe('rellenarPlantillaPoliticaPrivacidad', () => {
   })
 
   it('con los datos del club de la base, coincide con su política vigente', async () => {
-    // En local, la versión 3 de la migración 733: si alguien cambia la
+    // En local, la versión 4 de la migración 903: si alguien cambia la
     // plantilla sin publicar una versión nueva (o al revés), se nota aquí.
     const [club, responsable, vigente] = await Promise.all([
       obtenerClubActual(),

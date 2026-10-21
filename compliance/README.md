@@ -64,7 +64,7 @@ Los PDF son derivados del Markdown y no se versionan (`.gitignore`).
 
 ## Qué se repite por club
 
-Al dar de alta un club nuevo (`docs/INSTALACION_CLUB.md`, paso 10):
+Al dar de alta un club nuevo (`docs/INSTALACION_CLUB.md`, paso 11):
 
 | Documento | Por club | Qué hacer |
 |-----------|----------|-----------|

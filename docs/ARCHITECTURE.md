@@ -1112,6 +1112,7 @@ Desde la feature #785 cada club tiene las suyas en `.env.local.<club>`
 - `CRON_SECRET` (secreto compartido de las rutas `/api/*` que lanzan los crons de GitHub Actions; en Producción, variable del hosting y secret del repositorio)
 - `APP_URL` (techdebt #891 — origen público de la app, p. ej. `https://app.club.es`: lo usa `origenActual()` para los enlaces de los emails y el `redirect_uri` de Google. Obligatoria en Producción; en una *preview*, la URL de esa preview. Es la misma que los workflows de cron esperan como `vars.APP_URL`. En local no hace falta)
 - `WEB_PUBLICA_SLUG` / `WEB_PUBLICA_DATABASE_URL` (feature #793 — por club en `.env.local.<club>`, solo si publica su web; las lee `npm run web-publica:clubes`)
+- `COPIA_DATABASE_URL` / `COPIA_S3_ACCESS_KEY_ID` / `COPIA_S3_SECRET_ACCESS_KEY` (techdebt #903 — por club en `.env.local.<club>`: conexión con el rol `copia_seguridad` y clave S3 de Storage; las lee `npm run copias:clubes`, que con ellas monta el secreto `COPIAS_CLUBES` del workflow «Copia de seguridad». La app no las usa)
 - `VERCEL_ENV` (la fija Vercel; el bloque «Versión de la aplicación» de Ajustes muestra el entorno). `APP_VERSION` y `APP_FECHA_COMPILACION` no se configuran: las fija `next.config.ts` al compilar
 - `WEB_PUBLICA` / `NEXT_PUBLIC_WEB_PUBLICA` (internas de la compilación de la web pública, `npm run build:web-publica`; no van en `.env`)
 - `WEB_PUBLICA_SLUGS` (feature #728 — solo al compilar la web pública, `npm run build:web-publica`: slugs de los clubes separados por comas; no va en `.env.local`)

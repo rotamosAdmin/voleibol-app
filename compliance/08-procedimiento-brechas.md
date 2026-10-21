@@ -37,7 +37,11 @@ Según el caso:
 - desactivar las cuentas implicadas (`usuarios.activo = false`);
 - retirar o hacer privado el archivo expuesto en Storage;
 - desplegar el arreglo o revertir el cambio que causó la brecha;
-- restaurar desde la copia de seguridad del proveedor si hubo pérdida.
+- restaurar desde la copia de seguridad cifrada si hubo pérdida
+  (`docs/INSTALACION_CLUB.md` §"Restaurar una copia de seguridad"). Se
+  pierde lo que cambió desde la última copia (como mucho un día de datos y
+  una semana de archivos), y hay que repetir las supresiones hechas desde
+  entonces.
 
 Conservar las pruebas: registros de Vercel y de Supabase, y la hora de cada
 acción.

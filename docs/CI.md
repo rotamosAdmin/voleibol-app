@@ -30,6 +30,7 @@ ser un club más (p. ej. `.env.local.desa`, con las URLs de `127.0.0.1`).
 | `npm run esquema:club -- <club> [--dry-run]` | esquema en la base vacía de un club nuevo (ver "La migración baseline en una base nueva") |
 | `npm run club:instalar -- <club>` | después de `esquema:club`: datos del club, política de privacidad v1 y primer administrador (ver "Instalar un club nuevo") |
 | `npm run web-publica:clubes [-- --subir]` | web pública de todos los clubes: comprueba `WEB_PUBLICA_SLUG`/`WEB_PUBLICA_DATABASE_URL` de cada uno y, con `--subir`, reescribe el secreto `WEB_PUBLICA_CLUBES` (ver "Web pública de partidos") |
+| `npm run copias:clubes [-- --subir]` | copia de seguridad de todos los clubes: comprueba `COPIA_DATABASE_URL` y la clave S3 de cada uno y, con `--subir`, reescribe el secreto `COPIAS_CLUBES` (ver "Copias de seguridad") |
 
 Antes de conectar, cada comando (`scripts/club/entornoClub.ts`) muestra a qué
 club y proyecto va y aborta si:
@@ -60,7 +61,7 @@ Antes de aplicar nada, `--dry-run` lista lo pendiente sin tocar la base —
 usarlo siempre para confirmar qué club se va a tocar de verdad.
 
 **Claude Code nunca ejecuta estos comandos** (ni `migrate:club`, ni `down`,
-ni `esquema:club`, ni `club:instalar`, ni `web-publica:clubes -- --subir`, contra ningún club) — ver "Ejecución de SQL y
+ni `esquema:club`, ni `club:instalar`, ni `web-publica:clubes -- --subir`, ni `copias:clubes -- --subir`, contra ningún club) — ver "Ejecución de SQL y
 migraciones" en `CLAUDE.md`. Puede crear y escribir el archivo de migración,
 y usar `--dry-run` solo para informar. El usuario aplica los cambios.
 
@@ -84,7 +85,7 @@ altas se hacen desde la app con alguien ya logueado.
    confirmación: `textos_legales` es inmutable.
 5. En una transacción: actualiza la fila genérica de `clubes`, publica la
    versión 1 de la política (`lib/compliance/plantillaPoliticaPrivacidad.ts`,
-   mismo texto que la migración `733-politica-privacidad-v3`) y crea el
+   mismo texto que la migración `903-politica-privacidad-v4`) y crea el
    administrador con contraseña temporal y `debe_cambiar_contrasena`, aunque
    tenga email (desde la consola no se envían invitaciones). El usuario y la
    contraseña se muestran una sola vez.
@@ -312,6 +313,124 @@ usuario, no Claude Code):
   `web_publica.<ref-del-proyecto>` y esa contraseña, va en
   `WEB_PUBLICA_DATABASE_URL` de `.env.local.<club>`, y de ahí al secreto
   `WEB_PUBLICA_CLUBES` de GitHub Actions (ver "Web pública de partidos").
+
+### Rol de las copias de seguridad `copia_seguridad` (techdebt #903)
+
+La migración `1793400000000_903-rol-copia-seguridad` crea el rol
+`copia_seguridad` **sin `LOGIN` ni contraseña**. Solo lee: `SELECT` en todas
+las tablas y secuencias de `public`, también las que creen las migraciones
+futuras (privilegios por defecto de `postgres`), y `BYPASSRLS`, porque
+`pg_dump` lee con `row_security = off` y aborta en una tabla con RLS si el rol
+no la salta. `tests/rpc/rolCopiaSeguridad.test.ts` comprueba en el catálogo
+que lee todo y no escribe nada. Tras aplicarla (lo ejecuta el usuario):
+
+- **Local y CI**: nada. Ningún test conecta con el rol.
+- **Cada club**: `ALTER ROLE copia_seguridad WITH LOGIN PASSWORD '<secreta>'`
+  desde el SQL Editor. La URL del pooler con el usuario
+  `copia_seguridad.<ref>` va en `COPIA_DATABASE_URL` de `.env.local.<club>`,
+  y de ahí al secreto `COPIAS_CLUBES` (ver "Copias de seguridad").
+
+---
+
+## Copias de seguridad (techdebt #903)
+
+El plan gratuito de Supabase no tiene copias descargables ni restaurables. La
+copia la hace `.github/workflows/copia-seguridad.yml`
+(`scripts/copia-seguridad/copiar.sh`) para todos los clubes de
+`COPIAS_CLUBES`:
+
+- **Base, cada día** (02:37 UTC): `pg_dump --data-only` del esquema `public`
+  con `copia_seguridad`, precedido de un `TRUNCATE` de todas sus tablas y de
+  `SET session_replication_role = replica` (`restaurar.sql`), más la última
+  migración aplicada (`version.txt`) y el proyecto (`ref.txt`). El esquema
+  no se copia: sale de las migraciones del repositorio.
+- **Storage, los domingos** (y a mano, con «storage»): todos los buckets por
+  la API S3 del proyecto (`https://<ref>.supabase.co/storage/v1/s3`). 30
+  copias diarias completas con las fotos no cabrían en los 10 GB gratuitos
+  de B2.
+- Cada parte se empaqueta (`tar.gz`) y se cifra con
+  [`age`](https://age-encryption.org) para la clave pública de la encargada,
+  en el runner: nada sin cifrar sale de él. Se sube a Backblaze B2 (región
+  `eu-central`, Ámsterdam) como `<club>/base/<fecha>.tar.gz.age` y
+  `<club>/storage/<fecha>.tar.gz.age`.
+- **Retención: 30 días**, por la regla de ciclo de vida del bucket (no por el
+  workflow). La clave de B2 del workflow es de solo escritura: quien la
+  robara no podría leer ni borrar las copias.
+- Un club que falla no para los demás; el workflow acaba en rojo y
+  `avisar-fallos.yml` abre una issue.
+- La conexión diaria a la base y la de Storage del domingo cuentan como
+  actividad: un proyecto gratuito de Supabase se pausa tras 7 días sin ella.
+
+Coste: unos 2 minutos de Actions por ejecución (instalar `pg_dump` 17 y
+copiar), unos 60 al mes, más los domingos con Storage.
+
+### Configuración (una vez)
+
+1. **Clave de cifrado**, en el equipo de la encargada: `age-keygen -o
+   copias-rotamos.txt` (en Windows, `winget install FiloSottile.age`). El
+   fichero tiene la clave privada: guardarlo en el gestor de contraseñas y
+   en un segundo sitio fuera del portátil, **nunca en el repositorio ni en
+   GitHub**. Sin ella, las copias no se pueden descifrar. La línea `# public
+   key: age1…` es la pública.
+2. **Backblaze B2**: cuenta gratuita con región **EU Central** (se elige al
+   crearla y no se puede cambiar), un bucket privado (p. ej.
+   `rotamos-copias`) y, en «Lifecycle Settings» → «Use custom lifecycle
+   rules», una regla para todo el bucket (prefijo vacío) que oculte cada
+   fichero a los 30 días de subirlo y lo borre al día siguiente
+   (`daysFromUploadingToHiding: 30`, `daysFromHidingToDeleting: 1`). Después,
+   «Application Keys» → nueva clave **solo para ese bucket** y con acceso
+   **Write Only**.
+3. **GitHub** (Settings → Secrets and variables → Actions):
+
+   | Nombre | Tipo | Valor |
+   |--------|------|-------|
+   | `COPIAS_CLAVE_PUBLICA` | Variable | La clave pública `age1…` |
+   | `COPIAS_B2_BUCKET` | Variable | El nombre del bucket |
+   | `COPIAS_B2_ENDPOINT` | Variable | `https://` + el «Endpoint» del bucket (`s3.eu-central-003.backblazeb2.com`) |
+   | `COPIAS_B2_KEY_ID` | Secreto | `keyID` de la clave de aplicación |
+   | `COPIAS_B2_APPLICATION_KEY` | Secreto | `applicationKey` de la clave de aplicación |
+   | `COPIAS_CLUBES` | Secreto | JSON con todos los clubes. No se edita a mano: `npm run copias:clubes -- --subir` |
+
+### Cada club
+
+Pasos completos en `docs/INSTALACION_CLUB.md` §10: contraseña de
+`copia_seguridad`, una clave S3 de Storage (Storage → Settings → S3
+Connection; Supabase no las hace de solo lectura, así que la clave da acceso
+completo a Storage y vive solo en `.env.local.<club>` y en el secreto) y
+`npm run copias:clubes -- --subir`. `scripts/club/copiasClubes.ts` (lógica en
+`scripts/club/copiaSeguridad.ts`) hace lo mismo que `web-publica:clubes`:
+valida las tres variables de cada club (todas o ninguna, del mismo
+proyecto, no local y con el usuario `copia_seguridad`), conecta con cada
+base como lo hará el workflow y comprueba que el rol salta RLS y lee todas
+las tablas, y con `--subir` reescribe `COPIAS_CLUBES` y ofrece lanzar la
+copia con Storage. La clave S3 no la comprueba: la prueba esa primera
+ejecución.
+
+Restaurar: `docs/INSTALACION_CLUB.md` §"Restaurar una copia de seguridad".
+
+### Carpeta `backup/` local
+
+Ignorada por git. **No se guardan en ella datos reales sin cifrar**: una
+copia de Producción en el portátil es una copia de datos de menores fuera
+del sistema y sin retención. Para trabajar con datos de un club, se
+descarga y descifra la copia de B2 en una carpeta temporal y se borra al
+terminar.
+
+---
+
+## Avisos de fallos (techdebt #903)
+
+`.github/workflows/avisar-fallos.yml` se dispara al terminar cada workflow
+de su lista (`workflow_run`). Si era una ejecución programada y ha fallado,
+abre la issue «[Aviso] Ha fallado «<workflow>»» (etiqueta `bug`, mencionando
+a la dueña del repositorio), o comenta en ella si ya está abierta, y GitHub
+la notifica por email. Las lanzadas a mano no avisan. La issue se cierra a
+mano al arreglar la causa. El `GITHUB_TOKEN` no puede añadirla al proyecto
+«Voleibol App»: hay que hacerlo a mano si se va a trabajar en ella.
+
+La lista va por nombre (`name:` de cada workflow): **al añadir un workflow
+con `schedule`, añadirlo**. Ya están los de cron HTTP, que se programarán al
+desplegar (#571).
 
 ---
 

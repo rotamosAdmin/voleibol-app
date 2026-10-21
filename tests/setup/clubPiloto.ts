@@ -14,7 +14,7 @@ import { DATABASE_URL_PROPIETARIO } from './config'
  * piden el email de invitación y el acuse de los usuarios de prueba.
  *
  * Solo rellena lo que falta: en la base local, migrada antes de la #784,
- * no toca nada (ya tiene los datos y las versiones 1-3 de la política); en
+ * no toca nada (ya tiene los datos y las versiones 1-4 de la política); en
  * la base de CI, siempre nueva, deja el club como estaba antes de la #784.
  * Como USUARIOS_PRUEBA, no se borra al terminar: es la base sobre la que
  * corren los tests, no un dato que cree un test.

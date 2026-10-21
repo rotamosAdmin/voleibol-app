@@ -34,8 +34,8 @@ async function insertarVersion(client: PoolClient, version: number, vigenteDesde
   )
 }
 
-// Techdebt #784: en la base local, la versión 3 sembrada por la migración
-// 733-politica-privacidad-v3; en la de CI (nueva, migraciones sin datos del
+// Techdebt #784: en la base local, la versión 4 sembrada por la migración
+// 903-politica-privacidad-v4; en la de CI (nueva, migraciones sin datos del
 // club piloto), la versión 1 que publica tests/setup/clubPiloto.ts con la
 // misma plantilla. El contenido es el mismo en las dos.
 describe('textos_legales — versión vigente del club piloto', () => {
@@ -43,10 +43,13 @@ describe('textos_legales — versión vigente del club piloto', () => {
     const texto = await obtenerTextoLegalVigente('privacidad')
 
     expect(texto).not.toBeNull()
-    // Texto de la versión 3 (feature #733): el de la 2 (#675) más el nombre
-    // de la aplicación en el §1.
+    // Texto de la versión 4 (techdebt #903): el de la 3 (#733, nombre de la
+    // aplicación en el §1; #675, cambio de email en el §3) más las copias de
+    // seguridad en el §5, §6 y §9.
     expect(texto!.contenido).toContain('confirmación de un cambio de email de la cuenta')
     expect(texto!.contenido).toContain('La aplicación, **Rotamos**, la desarrolla y mantiene')
+    expect(texto!.contenido).toContain('copias de seguridad, cifradas (Backblaze, en los Países Bajos, UE)')
+    expect(texto!.contenido).toContain('Las copias de seguridad se borran solas a los 30 días')
     expect(texto!.contenido).toMatch(/^## Información básica sobre protección de datos/)
     expect(texto!.contenido).toContain('CIF G80696065')
     expect(texto!.contenido).toContain('Calle las Águedas, 295, 28400 Collado Villalba, Madrid')

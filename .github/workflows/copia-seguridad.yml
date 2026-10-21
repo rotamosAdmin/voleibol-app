@@ -1,0 +1,79 @@
+name: Copia de seguridad
+
+# Techdebt #903: copia diaria, cifrada y fuera de Supabase, de la base de cada
+# club, y semanal de su Storage. Toda la lógica está en
+# scripts/copia-seguridad/copiar.sh; configuración, retención y restauración
+# en docs/CI.md §"Copias de seguridad" y docs/INSTALACION_CLUB.md
+# §"Restaurar una copia de seguridad".
+#
+# Secretos (Settings → Secrets and variables → Actions):
+#   - COPIAS_CLUBES: JSON con la conexión `copia_seguridad.<ref>` y la clave
+#     S3 de Storage de cada club. No se edita a mano: lo reescribe entero
+#     `npm run copias:clubes -- --subir`.
+#   - COPIAS_B2_KEY_ID / COPIAS_B2_APPLICATION_KEY: clave de aplicación de
+#     Backblaze B2 limitada al bucket de las copias y de solo escritura.
+# Variables:
+#   - COPIAS_CLAVE_PUBLICA: clave pública de `age` (`age1…`) de la
+#     encargada. La privada nunca va a GitHub.
+#   - COPIAS_B2_BUCKET, COPIAS_B2_ENDPOINT (`https://s3.<región>.backblazeb2.com`).
+#
+# Si falla, avisar-fallos.yml abre una issue.
+
+on:
+  schedule:
+    # 02:37 UTC (madrugada en Madrid), fuera del minuto 0 por la misma razón
+    # que publicar-web-publica.yml (bugfix #766). La conexión diaria también
+    # cuenta como actividad del proyecto: un Supabase gratuito se pausa tras
+    # 7 días sin ella.
+    - cron: '37 2 * * *'
+  workflow_dispatch:
+    inputs:
+      storage:
+        description: 'Copiar también Storage (las programadas solo lo copian los domingos)'
+        type: boolean
+        default: false
+
+concurrency:
+  group: copia-seguridad
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  copiar:
+    name: Copiar todos los clubes
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Descargar el código
+        uses: actions/checkout@v7
+
+      - name: Instalar pg_dump 17 y age
+        # El cliente de Postgres del runner es más antiguo que el servidor de
+        # Supabase (17), y pg_dump se niega a volcar un servidor más nuevo.
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq postgresql-common age
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -y -qq postgresql-client-17
+          echo "/usr/lib/postgresql/17/bin" >> "$GITHUB_PATH"
+
+      - name: Copiar, cifrar y subir a B2
+        env:
+          COPIAS_CLUBES: ${{ secrets.COPIAS_CLUBES }}
+          AGE_DESTINATARIO: ${{ vars.COPIAS_CLAVE_PUBLICA }}
+          B2_ENDPOINT: ${{ vars.COPIAS_B2_ENDPOINT }}
+          B2_BUCKET: ${{ vars.COPIAS_B2_BUCKET }}
+          B2_KEY_ID: ${{ secrets.COPIAS_B2_KEY_ID }}
+          B2_APPLICATION_KEY: ${{ secrets.COPIAS_B2_APPLICATION_KEY }}
+          STORAGE: ${{ inputs.storage && 'true' || 'false' }}
+        run: |
+          # Storage, solo los domingos en la programada: 30 copias diarias
+          # completas con las fotos de incidencias y cierres no cabrían en los
+          # 10 GB gratuitos de B2.
+          if [ "${{ github.event_name }}" = "schedule" ] && [ "$(date -u +%u)" = "7" ]; then
+            STORAGE=true
+          fi
+          bash scripts/copia-seguridad/copiar.sh

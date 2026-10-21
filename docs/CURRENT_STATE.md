@@ -70,7 +70,7 @@ El club es la identidad principal de cada pantalla (nombre, escudo y colores de 
 - en la pestaña del navegador, "{club} · Rotamos";
 - en el pie de las 4 pantallas previas al login, junto a "Política de privacidad";
 - al final de todos los emails, "Enviado con Rotamos". El remitente es solo "{club}", sin "Gestión";
-- en los textos legales: plantillas de `compliance/` y política de privacidad v3.
+- en los textos legales: plantillas de `compliance/` y política de privacidad (desde la v3).
 
 Los nombres técnicos (paquete, Supabase, formato de configuración portable y repositorio) no cambian hasta confirmar dominio y marca.
 
@@ -216,6 +216,43 @@ Los nombres técnicos (paquete, Supabase, formato de configuración portable y r
 
 ---
 
+## Copias de seguridad (techdebt #903)
+
+**Estado:** Implementado (workflow y consola, sin pantalla) y configurado
+para `collado` y `dragons` (Backblaze, secretos y variables de GitHub).
+Pendiente de la primera ejecución, que GitHub solo permite con el workflow
+en `main`, y de ensayar la restauración.
+
+### Incluye
+
+- Workflow «Copia de seguridad», diario: `pg_dump` de los datos de `public`
+  de cada club con el rol de solo lectura `copia_seguridad`, y los domingos
+  todos los buckets de Storage; cifrado con `age` en el runner y subido a
+  Backblaze B2 (UE), con 30 días de retención. Detalle en `docs/CI.md`
+  §"Copias de seguridad".
+- `npm run copias:clubes [-- --subir]`: valida las variables `COPIA_*` de
+  cada `.env.local.<club>`, comprueba con el rol `copia_seguridad` que puede
+  leer todas las tablas y, con `--subir`, reescribe el secreto
+  `COPIAS_CLUBES` y ofrece lanzar la copia. Lo ejecuta el usuario, nunca
+  Claude Code.
+- Restauración en un proyecto nuevo: `docs/INSTALACION_CLUB.md`
+  §"Restaurar una copia de seguridad".
+- Workflow «Avisar de fallos programados»: abre una issue (o comenta en la
+  abierta) cuando falla una ejecución programada de cualquier workflow con
+  cron (`docs/CI.md` §"Avisos de fallos").
+
+### Archivos principales
+
+- `.github/workflows/copia-seguridad.yml`, `scripts/copia-seguridad/copiar.sh`
+- `.github/workflows/avisar-fallos.yml`
+- `scripts/club/copiasClubes.ts`, `scripts/club/copiaSeguridad.ts`,
+  `scripts/club/github.ts` (común con `web-publica:clubes`)
+- `migrations/1793400000000_903-rol-copia-seguridad.sql`
+- `migrations/1793500000000_903-politica-privacidad-v4.sql` (política de
+  privacidad v4, con las copias de seguridad)
+
+---
+
 ## Privacidad (feature #577, épica #572)
 
 **Estado:** Implementado
@@ -231,7 +268,13 @@ Los nombres técnicos (paquete, Supabase, formato de configuración portable y r
   de un cambio de email de la cuenta; vuelve a pedir el acuse a todos y
   mantiene la excepción de los DPA pendientes. Versión 3 (feature #733):
   el §1 nombra la aplicación, Rotamos; igual que la 2, vuelve a pedir el
-  acuse a todos y mantiene esa excepción. Desde la techdebt #784 las
+  acuse a todos y mantiene esa excepción. Versión 4 (techdebt #903): las
+  copias de seguridad (Backblaze y GitHub en el §5, su plazo de 30 días en
+  el §6, la medida en el §9) y la primera capa ya no dice que todos los
+  proveedores estén en la UE; vuelve a pedir el acuse y mantiene la
+  excepción, ampliada a la copia mientras no esté configurada. Su número
+  es el siguiente al último del club: cambiar el email de protección de
+  datos (#879) también publica una versión. Desde la techdebt #784 las
   migraciones ya no siembran la política: en un club nuevo, la versión 1
   la publica `npm run club:instalar` (feature #786) con los datos de ese
   club.

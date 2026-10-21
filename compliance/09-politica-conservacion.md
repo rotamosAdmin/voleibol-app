@@ -53,6 +53,21 @@ Las actividades A1-A7 son las del
 | **Invitación no aceptada** | — | **No se borra sola**: a los 30 días se genera una alerta en Operaciones para que el admin decida si reenviarla, dar de baja o suprimir (#585) | La base legal es la inscripción, no la aceptación |
 | **A7 · Economía** (futuro módulo de cuotas) | Mientras dure la relación | **6 años** | Art. 30 del Código de Comercio y normativa tributaria (validar) |
 
+## Copias de seguridad
+
+Una copia diaria de la base de datos y semanal de los archivos de cada club
+(#903), cifrada, en Backblaze (UE). Cada copia se **borra a los 30 días**
+automáticamente (regla de ciclo de vida del bucket). Por eso, lo que la
+app suprime o purga sigue en las copias como mucho 30 días más: no se
+modifican copia a copia, y nadie las consulta salvo para restaurar. Al
+restaurar una copia, se repiten las supresiones hechas después de su
+fecha (`docs/INSTALACION_CLUB.md`), y la siguiente purga automática vuelve
+a aplicar los plazos.
+
+Fuera de esas copias no se guardan otras con datos reales: la carpeta
+local `backup/` no se usa para datos sin cifrar, y una copia descifrada para
+restaurar se borra al terminar.
+
 ## Registros de cumplimiento
 
 | Registro | Conservación |
@@ -65,5 +80,7 @@ Las actividades A1-A7 son las del
 
 Al terminar el contrato con un club, sus datos se devuelven o se suprimen,
 según elija el club ([contrato](04-plantilla-contrato-encargo.md),
-cláusula 6). La supresión incluye las filas con su `club_id` y sus
-archivos en Storage.
+cláusula 6). La supresión incluye las filas con su `club_id`, sus
+archivos en Storage y sus copias de seguridad: se saca el club de
+`COPIAS_CLUBES` y se borra su carpeta del bucket (o se deja caducar a los
+30 días).

@@ -15,25 +15,17 @@
  *
  * No escribe en ninguna base de datos.
  */
-import { spawn } from 'node:child_process'
-import { existsSync } from 'node:fs'
-import { createInterface, type Interface } from 'node:readline/promises'
+import { createInterface } from 'node:readline/promises'
 import { stdin, stdout } from 'node:process'
 import { Client } from 'pg'
 import { obtenerDatosWebPublica } from '@/lib/webPublica/obtenerDatosWebPublica'
 import { ejecutar, ErrorEntornoClub, errorDeConexion } from './entornoClub'
+import { confirmar, gh } from './github'
 import { leerClubesWebPublica, secretoWebPublica, urlWebPublica, type ClubWebPublica } from './webPublica'
 
 const USO = 'Uso: npm run web-publica:clubes [-- --subir]'
 const SECRETO = 'WEB_PUBLICA_CLUBES'
 const WORKFLOW = 'publicar-web-publica.yml'
-/** Donde lo instala el instalador de GitHub CLI en Windows, por si no está en el PATH. */
-const GH_WINDOWS = 'C:\\Program Files\\GitHub CLI\\gh.exe'
-
-async function confirmar(rl: Interface, pregunta: string): Promise<boolean> {
-  const respuesta = (await rl.question(`${pregunta} (s/N) `)).trim().toLowerCase()
-  return respuesta === 's' || respuesta === 'si' || respuesta === 'sí'
-}
 
 /** Lo que el workflow publicaría del club, leído como lo leerá él. */
 async function resumirClub(web: ClubWebPublica): Promise<string> {
@@ -58,24 +50,6 @@ async function resumirClub(web: ClubWebPublica): Promise<string> {
   } finally {
     await cliente.end().catch(() => {})
   }
-}
-
-/** Ejecuta `gh` con `entrada` por stdin; prueba la ruta de Windows si no está en el PATH. */
-function gh(args: string[], entrada?: string): Promise<number> {
-  const lanzar = (binario: string) =>
-    new Promise<number>((resolve, reject) => {
-      const hijo = spawn(binario, args, { stdio: [entrada === undefined ? 'inherit' : 'pipe', 'inherit', 'inherit'] })
-      hijo.on('error', reject)
-      hijo.on('exit', (codigo, senal) => resolve(codigo ?? (senal ? 1 : 0)))
-      if (entrada !== undefined) hijo.stdin!.end(entrada)
-    })
-  return lanzar('gh').catch((error: NodeJS.ErrnoException) => {
-    if (error.code === 'ENOENT' && process.platform === 'win32' && existsSync(GH_WINDOWS)) return lanzar(GH_WINDOWS)
-    if (error.code === 'ENOENT') {
-      throw new ErrorEntornoClub('No se encuentra GitHub CLI (gh): instálalo y haz «gh auth login».')
-    }
-    throw error
-  })
 }
 
 ejecutar(async () => {

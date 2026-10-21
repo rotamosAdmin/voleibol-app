@@ -1,0 +1,64 @@
+name: Avisar de fallos programados
+
+# Techdebt #903: un workflow programado que falla no lo ve nadie (GitHub solo
+# avisa, y no siempre, a quien tocó el cron por última vez). Este abre una
+# issue por workflow fallido, o comenta en la que ya esté abierta, y GitHub
+# la notifica por email a la dueña del repositorio. Solo las ejecuciones
+# programadas: una lanzada a mano ya la está mirando alguien.
+#
+# Al añadir un workflow con `schedule`, añadir su `name:` a la lista.
+# Los de cron HTTP (cerrar sesiones, purga, competiciones, partidos) ya
+# están para cuando se les active el `schedule` en el despliegue (#571).
+#
+# La issue no se añade al proyecto «Voleibol App»: el GITHUB_TOKEN no tiene
+# acceso a los proyectos de usuario. Se cierra a mano al arreglar la causa.
+
+on:
+  workflow_run:
+    workflows:
+      - Copia de seguridad
+      - Publicar web pública
+      - Limpieza de Actions Antiguos
+      - Cerrar sesiones vencidas
+      - Purgar datos vencidos
+      - Actualizar competiciones
+      - Actualizar partidos jugados
+    types: [completed]
+
+permissions:
+  issues: write
+
+jobs:
+  avisar:
+    if: >-
+      github.event.workflow_run.event == 'schedule' &&
+      contains(fromJSON('["failure", "timed_out", "startup_failure"]'), github.event.workflow_run.conclusion)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Abrir o actualizar la issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          WORKFLOW: ${{ github.event.workflow_run.name }}
+          URL: ${{ github.event.workflow_run.html_url }}
+          CONCLUSION: ${{ github.event.workflow_run.conclusion }}
+          DUENA: ${{ github.repository_owner }}
+        run: |
+          titulo="[Aviso] Ha fallado «$WORKFLOW»"
+          fecha="$(date -u +%Y-%m-%dT%H:%MZ)"
+          numero="$(gh issue list --state open --search "in:title \"$titulo\"" --json number,title \
+            --jq "map(select(.title == \"$titulo\")) | .[0].number // empty")"
+          if [ -n "$numero" ]; then
+            gh issue comment "$numero" --body "Ha vuelto a fallar ($CONCLUSION, $fecha): $URL"
+            echo "Comentado en #$numero."
+          else
+            gh issue create --title "$titulo" --label bug --body "$(cat <<EOF
+          @$DUENA La ejecución programada de «$WORKFLOW» ha fallado ($CONCLUSION, $fecha).
+
+          Ejecución: $URL
+
+          Si se repite, cada nuevo fallo se comenta aquí. Cerrar la issue al arreglar la causa. Ver docs/CI.md §"Avisos de fallos".
+          EOF
+          )"
+          fi

@@ -6741,6 +6741,7 @@ GRANT USAGE ON SCHEMA "public" TO "authenticated";
 GRANT USAGE ON SCHEMA "public" TO "service_role";
 GRANT USAGE ON SCHEMA "public" TO "app_voleibol";
 GRANT USAGE ON SCHEMA "public" TO "web_publica";
+GRANT USAGE ON SCHEMA "public" TO "copia_seguridad";
 
 
 
@@ -7189,391 +7190,468 @@ GRANT ALL ON FUNCTION "public"."zona_horaria_club"() TO "app_voleibol";
 
 GRANT ALL ON TABLE "public"."aceptaciones_textos_legales" TO "service_role";
 GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."aceptaciones_textos_legales" TO "app_voleibol";
+GRANT SELECT ON TABLE "public"."aceptaciones_textos_legales" TO "copia_seguridad";
 
 
 
 GRANT ALL ON TABLE "public"."asistencias_evento" TO "service_role";
 GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."asistencias_evento" TO "app_voleibol";
+GRANT SELECT ON TABLE "public"."asistencias_evento" TO "copia_seguridad";
 
 
 
 GRANT ALL ON TABLE "public"."auditoria_datos_personales" TO "service_role";
 GRANT SELECT ON TABLE "public"."auditoria_datos_personales" TO "app_voleibol";
+GRANT SELECT ON TABLE "public"."auditoria_datos_personales" TO "copia_seguridad";
 
 
 
 GRANT ALL ON TABLE "public"."canchas" TO "service_role";
 GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."canchas" TO "app_voleibol";
+GRANT SELECT ON TABLE "public"."canchas" TO "copia_seguridad";
 
 
 
 GRANT ALL ON TABLE "public"."canchas_balones" TO "service_role";
 GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."canchas_balones" TO "app_voleibol";
+GRANT SELECT ON TABLE "public"."canchas_balones" TO "copia_seguridad";
 
 
 
 GRANT ALL ON TABLE "public"."catalogo_competiciones_proveedor" TO "service_role";
 GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."catalogo_competiciones_proveedor" TO "app_voleibol";
+GRANT SELECT ON TABLE "public"."catalogo_competiciones_proveedor" TO "copia_seguridad";
 
 
 
 GRANT ALL ON TABLE "public"."cierres_pabellon" TO "service_role";
 GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."cierres_pabellon" TO "app_voleibol";
+GRANT SELECT ON TABLE "public"."cierres_pabellon" TO "copia_seguridad";
 
 
 
 GRANT ALL ON TABLE "public"."cierres_pabellon_items" TO "service_role";
 GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."cierres_pabellon_items" TO "app_voleibol";
+GRANT SELECT ON TABLE "public"."cierres_pabellon_items" TO "copia_seguridad";
 
 
 
 GRANT ALL ON TABLE "public"."clasificaciones" TO "service_role";
 GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."clasificaciones" TO "app_voleibol";
+GRANT SELECT ON TABLE "public"."clasificaciones" TO "copia_seguridad";
 
 
 
 GRANT ALL ON TABLE "public"."clubes" TO "service_role";
 GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."clubes" TO "app_voleibol";
+GRANT SELECT ON TABLE "public"."clubes" TO "copia_seguridad";
 
 
 
 GRANT ALL ON TABLE "public"."competiciones" TO "service_role";
 GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."competiciones" TO "app_voleibol";
+GRANT SELECT ON TABLE "public"."competiciones" TO "copia_seguridad";
 
 
 
 GRANT ALL ON TABLE "public"."configuracion_alertas" TO "service_role";
 GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."configuracion_alertas" TO "app_voleibol";
+GRANT SELECT ON TABLE "public"."configuracion_alertas" TO "copia_seguridad";
 
 
 
 GRANT ALL ON TABLE "public"."convocatorias_partido" TO "service_role";
 GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."convocatorias_partido" TO "app_voleibol";
+GRANT SELECT ON TABLE "public"."convocatorias_partido" TO "copia_seguridad";
 
 
 
 GRANT ALL ON TABLE "public"."datos_bloqueados_persona" TO "service_role";
+GRANT SELECT ON TABLE "public"."datos_bloqueados_persona" TO "copia_seguridad";
 
 
 
 GRANT ALL ON TABLE "public"."datos_federativos_persona" TO "service_role";
 GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."datos_federativos_persona" TO "app_voleibol";
+GRANT SELECT ON TABLE "public"."datos_federativos_persona" TO "copia_seguridad";
 
 
 
 GRANT ALL ON TABLE "public"."equipo_deportista_posiciones" TO "service_role";
 GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."equipo_deportista_posiciones" TO "app_voleibol";
+GRANT SELECT ON TABLE "public"."equipo_deportista_posiciones" TO "copia_seguridad";
 
 
 
 GRANT ALL ON TABLE "public"."equipo_deportistas" TO "service_role";
 GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."equipo_deportistas" TO "app_voleibol";
+GRANT SELECT ON TABLE "public"."equipo_deportistas" TO "copia_seguridad";
 
 
 
 GRANT ALL ON TABLE "public"."equipos" TO "service_role";
 GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."equipos" TO "app_voleibol";
+GRANT SELECT ON TABLE "public"."equipos" TO "copia_seguridad";
 
 
 
 GRANT ALL ON TABLE "public"."escudos_clubes" TO "service_role";
 GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."escudos_clubes" TO "app_voleibol";
+GRANT SELECT ON TABLE "public"."escudos_clubes" TO "copia_seguridad";
 
 
 
 GRANT ALL ON TABLE "public"."evento_canchas" TO "service_role";
 GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."evento_canchas" TO "app_voleibol";
+GRANT SELECT ON TABLE "public"."evento_canchas" TO "copia_seguridad";
 
 
 
 GRANT ALL ON TABLE "public"."eventos" TO "service_role";
 GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."eventos" TO "app_voleibol";
+GRANT SELECT ON TABLE "public"."eventos" TO "copia_seguridad";
 
 
 
 GRANT ALL ON TABLE "public"."familia_tutores" TO "service_role";
 GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."familia_tutores" TO "app_voleibol";
+GRANT SELECT ON TABLE "public"."familia_tutores" TO "copia_seguridad";
 
 
 
 GRANT ALL ON TABLE "public"."familiares_deportista" TO "service_role";
 GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."familiares_deportista" TO "app_voleibol";
+GRANT SELECT ON TABLE "public"."familiares_deportista" TO "copia_seguridad";
 
 
 
 GRANT ALL ON TABLE "public"."familias" TO "service_role";
 GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."familias" TO "app_voleibol";
+GRANT SELECT ON TABLE "public"."familias" TO "copia_seguridad";
 
 
 
 GRANT ALL ON TABLE "public"."historial_balones" TO "service_role";
 GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."historial_balones" TO "app_voleibol";
+GRANT SELECT ON TABLE "public"."historial_balones" TO "copia_seguridad";
 
 
 
 GRANT ALL ON TABLE "public"."historial_cancelaciones" TO "service_role";
 GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."historial_cancelaciones" TO "app_voleibol";
+GRANT SELECT ON TABLE "public"."historial_cancelaciones" TO "copia_seguridad";
 
 
 
 GRANT ALL ON TABLE "public"."historial_cierres_automaticos" TO "service_role";
 GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."historial_cierres_automaticos" TO "app_voleibol";
+GRANT SELECT ON TABLE "public"."historial_cierres_automaticos" TO "copia_seguridad";
 
 
 
 GRANT ALL ON TABLE "public"."historial_intentos_acceso_bloqueado" TO "service_role";
 GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."historial_intentos_acceso_bloqueado" TO "app_voleibol";
+GRANT SELECT ON TABLE "public"."historial_intentos_acceso_bloqueado" TO "copia_seguridad";
 
 
 
 GRANT ALL ON TABLE "public"."historial_operaciones_responsable" TO "service_role";
 GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."historial_operaciones_responsable" TO "app_voleibol";
+GRANT SELECT ON TABLE "public"."historial_operaciones_responsable" TO "copia_seguridad";
 
 
 
 GRANT ALL ON TABLE "public"."historial_reasignaciones" TO "service_role";
 GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."historial_reasignaciones" TO "app_voleibol";
+GRANT SELECT ON TABLE "public"."historial_reasignaciones" TO "copia_seguridad";
 
 
 
 GRANT ALL ON TABLE "public"."historial_sincronizaciones_competicion" TO "service_role";
 GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."historial_sincronizaciones_competicion" TO "app_voleibol";
+GRANT SELECT ON TABLE "public"."historial_sincronizaciones_competicion" TO "copia_seguridad";
 
 
 
 GRANT ALL ON TABLE "public"."horarios_ocurrencias_canceladas" TO "service_role";
 GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."horarios_ocurrencias_canceladas" TO "app_voleibol";
+GRANT SELECT ON TABLE "public"."horarios_ocurrencias_canceladas" TO "copia_seguridad";
 
 
 
 GRANT ALL ON TABLE "public"."horarios_planificados" TO "service_role";
 GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."horarios_planificados" TO "app_voleibol";
+GRANT SELECT ON TABLE "public"."horarios_planificados" TO "copia_seguridad";
 
 
 
 GRANT ALL ON TABLE "public"."incidencias" TO "service_role";
 GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."incidencias" TO "app_voleibol";
+GRANT SELECT ON TABLE "public"."incidencias" TO "copia_seguridad";
 
 
 
 GRANT ALL ON TABLE "public"."intentos_acceso" TO "service_role";
 GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."intentos_acceso" TO "app_voleibol";
+GRANT SELECT ON TABLE "public"."intentos_acceso" TO "copia_seguridad";
 
 
 
 GRANT ALL ON TABLE "public"."liga_arbitros_asignaciones" TO "service_role";
 GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."liga_arbitros_asignaciones" TO "app_voleibol";
+GRANT SELECT ON TABLE "public"."liga_arbitros_asignaciones" TO "copia_seguridad";
 
 
 
 GRANT ALL ON TABLE "public"."liga_clubes" TO "service_role";
 GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."liga_clubes" TO "app_voleibol";
+GRANT SELECT ON TABLE "public"."liga_clubes" TO "copia_seguridad";
 
 
 
 GRANT ALL ON SEQUENCE "public"."liga_clubes_id_seq" TO "service_role";
 GRANT SELECT,USAGE ON SEQUENCE "public"."liga_clubes_id_seq" TO "app_voleibol";
+GRANT SELECT ON SEQUENCE "public"."liga_clubes_id_seq" TO "copia_seguridad";
 
 
 
 GRANT ALL ON TABLE "public"."liga_ediciones" TO "service_role";
 GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."liga_ediciones" TO "app_voleibol";
+GRANT SELECT ON TABLE "public"."liga_ediciones" TO "copia_seguridad";
 
 
 
 GRANT ALL ON TABLE "public"."liga_jornada_equipos" TO "service_role";
 GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."liga_jornada_equipos" TO "app_voleibol";
+GRANT SELECT ON TABLE "public"."liga_jornada_equipos" TO "copia_seguridad";
 
 
 
 GRANT ALL ON TABLE "public"."liga_jornadas" TO "service_role";
 GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."liga_jornadas" TO "app_voleibol";
+GRANT SELECT ON TABLE "public"."liga_jornadas" TO "copia_seguridad";
 
 
 
 GRANT ALL ON TABLE "public"."liga_pabellones" TO "service_role";
 GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."liga_pabellones" TO "app_voleibol";
+GRANT SELECT ON TABLE "public"."liga_pabellones" TO "copia_seguridad";
 
 
 
 GRANT ALL ON TABLE "public"."liga_participantes" TO "service_role";
 GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."liga_participantes" TO "app_voleibol";
+GRANT SELECT ON TABLE "public"."liga_participantes" TO "copia_seguridad";
 
 
 
 GRANT ALL ON TABLE "public"."liga_partidos" TO "service_role";
 GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."liga_partidos" TO "app_voleibol";
+GRANT SELECT ON TABLE "public"."liga_partidos" TO "copia_seguridad";
 
 
 
 GRANT ALL ON TABLE "public"."liga_partidos_correcciones" TO "service_role";
 GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."liga_partidos_correcciones" TO "app_voleibol";
+GRANT SELECT ON TABLE "public"."liga_partidos_correcciones" TO "copia_seguridad";
 
 
 
 GRANT ALL ON TABLE "public"."liga_partidos_puntos" TO "service_role";
 GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."liga_partidos_puntos" TO "app_voleibol";
+GRANT SELECT ON TABLE "public"."liga_partidos_puntos" TO "copia_seguridad";
 
 
 
 GRANT ALL ON SEQUENCE "public"."liga_partidos_puntos_id_seq" TO "service_role";
 GRANT SELECT,USAGE ON SEQUENCE "public"."liga_partidos_puntos_id_seq" TO "app_voleibol";
+GRANT SELECT ON SEQUENCE "public"."liga_partidos_puntos_id_seq" TO "copia_seguridad";
 
 
 
 GRANT ALL ON TABLE "public"."liga_sorteos" TO "service_role";
 GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."liga_sorteos" TO "app_voleibol";
+GRANT SELECT ON TABLE "public"."liga_sorteos" TO "copia_seguridad";
 
 
 
 GRANT ALL ON TABLE "public"."mensajes_equipo" TO "service_role";
 GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."mensajes_equipo" TO "app_voleibol";
+GRANT SELECT ON TABLE "public"."mensajes_equipo" TO "copia_seguridad";
 
 
 
 GRANT ALL ON TABLE "public"."mensajes_equipo_destinatarios" TO "service_role";
 GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."mensajes_equipo_destinatarios" TO "app_voleibol";
+GRANT SELECT ON TABLE "public"."mensajes_equipo_destinatarios" TO "copia_seguridad";
 
 
 
 GRANT ALL ON TABLE "public"."mensajes_equipo_lecturas" TO "service_role";
 GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."mensajes_equipo_lecturas" TO "app_voleibol";
+GRANT SELECT ON TABLE "public"."mensajes_equipo_lecturas" TO "copia_seguridad";
 
 
 
 GRANT ALL ON TABLE "public"."operaciones" TO "service_role";
 GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."operaciones" TO "app_voleibol";
+GRANT SELECT ON TABLE "public"."operaciones" TO "copia_seguridad";
 
 
 
 GRANT ALL ON TABLE "public"."pabellon_checklist_items" TO "service_role";
 GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."pabellon_checklist_items" TO "app_voleibol";
+GRANT SELECT ON TABLE "public"."pabellon_checklist_items" TO "copia_seguridad";
 
 
 
 GRANT ALL ON TABLE "public"."pabellones" TO "service_role";
 GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."pabellones" TO "app_voleibol";
+GRANT SELECT ON TABLE "public"."pabellones" TO "copia_seguridad";
 
 
 
 GRANT ALL ON TABLE "public"."partidos" TO "service_role";
 GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."partidos" TO "app_voleibol";
+GRANT SELECT ON TABLE "public"."partidos" TO "copia_seguridad";
 
 
 
 GRANT ALL ON TABLE "public"."partidos_competicion" TO "service_role";
 GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."partidos_competicion" TO "app_voleibol";
+GRANT SELECT ON TABLE "public"."partidos_competicion" TO "copia_seguridad";
 
 
 
 GRANT ALL ON TABLE "public"."patrocinadores" TO "service_role";
 GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."patrocinadores" TO "app_voleibol";
+GRANT SELECT ON TABLE "public"."patrocinadores" TO "copia_seguridad";
 
 
 
 GRANT ALL ON TABLE "public"."persona_roles" TO "service_role";
 GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."persona_roles" TO "app_voleibol";
+GRANT SELECT ON TABLE "public"."persona_roles" TO "copia_seguridad";
 
 
 
 GRANT ALL ON TABLE "public"."personas" TO "service_role";
 GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."personas" TO "app_voleibol";
+GRANT SELECT ON TABLE "public"."personas" TO "copia_seguridad";
 
 
 
 GRANT ALL ON TABLE "public"."pgmigrations" TO "service_role";
+GRANT SELECT ON TABLE "public"."pgmigrations" TO "copia_seguridad";
 
 
 
 GRANT ALL ON SEQUENCE "public"."pgmigrations_id_seq" TO "service_role";
+GRANT SELECT ON SEQUENCE "public"."pgmigrations_id_seq" TO "copia_seguridad";
 
 
 
 GRANT ALL ON TABLE "public"."proveedores_competicion" TO "service_role";
 GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."proveedores_competicion" TO "app_voleibol";
+GRANT SELECT ON TABLE "public"."proveedores_competicion" TO "copia_seguridad";
 
 
 
 GRANT ALL ON TABLE "public"."sesiones" TO "service_role";
 GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."sesiones" TO "app_voleibol";
+GRANT SELECT ON TABLE "public"."sesiones" TO "copia_seguridad";
 
 
 
 GRANT ALL ON TABLE "public"."sesiones_autenticacion" TO "service_role";
 GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."sesiones_autenticacion" TO "app_voleibol";
+GRANT SELECT ON TABLE "public"."sesiones_autenticacion" TO "copia_seguridad";
 
 
 
 GRANT ALL ON TABLE "public"."temporada_organizadores" TO "service_role";
 GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."temporada_organizadores" TO "app_voleibol";
+GRANT SELECT ON TABLE "public"."temporada_organizadores" TO "copia_seguridad";
 
 
 
 GRANT ALL ON TABLE "public"."temporadas" TO "service_role";
 GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."temporadas" TO "app_voleibol";
+GRANT SELECT ON TABLE "public"."temporadas" TO "copia_seguridad";
 
 
 
 GRANT ALL ON TABLE "public"."textos_legales" TO "service_role";
 GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."textos_legales" TO "app_voleibol";
+GRANT SELECT ON TABLE "public"."textos_legales" TO "copia_seguridad";
 
 
 
 GRANT ALL ON TABLE "public"."tokens_credencial" TO "service_role";
 GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."tokens_credencial" TO "app_voleibol";
+GRANT SELECT ON TABLE "public"."tokens_credencial" TO "copia_seguridad";
 
 
 
 GRANT ALL ON TABLE "public"."usuarios" TO "service_role";
 GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."usuarios" TO "app_voleibol";
+GRANT SELECT ON TABLE "public"."usuarios" TO "copia_seguridad";
 
 
 
 GRANT ALL ON TABLE "public"."web_publica_clasificaciones" TO "service_role";
 GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."web_publica_clasificaciones" TO "app_voleibol";
 GRANT SELECT ON TABLE "public"."web_publica_clasificaciones" TO "web_publica";
+GRANT SELECT ON TABLE "public"."web_publica_clasificaciones" TO "copia_seguridad";
 
 
 
 GRANT ALL ON TABLE "public"."web_publica_club" TO "service_role";
 GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."web_publica_club" TO "app_voleibol";
 GRANT SELECT ON TABLE "public"."web_publica_club" TO "web_publica";
+GRANT SELECT ON TABLE "public"."web_publica_club" TO "copia_seguridad";
 
 
 
 GRANT ALL ON TABLE "public"."web_publica_equipos" TO "service_role";
 GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."web_publica_equipos" TO "app_voleibol";
 GRANT SELECT ON TABLE "public"."web_publica_equipos" TO "web_publica";
+GRANT SELECT ON TABLE "public"."web_publica_equipos" TO "copia_seguridad";
 
 
 
 GRANT ALL ON TABLE "public"."web_publica_escudos" TO "service_role";
 GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."web_publica_escudos" TO "app_voleibol";
 GRANT SELECT ON TABLE "public"."web_publica_escudos" TO "web_publica";
+GRANT SELECT ON TABLE "public"."web_publica_escudos" TO "copia_seguridad";
 
 
 
 GRANT ALL ON TABLE "public"."web_publica_partidos" TO "service_role";
 GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."web_publica_partidos" TO "app_voleibol";
 GRANT SELECT ON TABLE "public"."web_publica_partidos" TO "web_publica";
+GRANT SELECT ON TABLE "public"."web_publica_partidos" TO "copia_seguridad";
 
 
 
 GRANT ALL ON TABLE "public"."web_publica_partidos_competicion" TO "service_role";
 GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."web_publica_partidos_competicion" TO "app_voleibol";
 GRANT SELECT ON TABLE "public"."web_publica_partidos_competicion" TO "web_publica";
+GRANT SELECT ON TABLE "public"."web_publica_partidos_competicion" TO "copia_seguridad";
 
 
 
 GRANT ALL ON TABLE "public"."web_publica_patrocinadores" TO "service_role";
 GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."web_publica_patrocinadores" TO "app_voleibol";
 GRANT SELECT ON TABLE "public"."web_publica_patrocinadores" TO "web_publica";
+GRANT SELECT ON TABLE "public"."web_publica_patrocinadores" TO "copia_seguridad";
 
 
 
 ALTER DEFAULT PRIVILEGES FOR ROLE "postgres" IN SCHEMA "public" GRANT ALL ON SEQUENCES TO "postgres";
 ALTER DEFAULT PRIVILEGES FOR ROLE "postgres" IN SCHEMA "public" GRANT ALL ON SEQUENCES TO "service_role";
 ALTER DEFAULT PRIVILEGES FOR ROLE "postgres" IN SCHEMA "public" GRANT SELECT,USAGE ON SEQUENCES TO "app_voleibol";
+ALTER DEFAULT PRIVILEGES FOR ROLE "postgres" IN SCHEMA "public" GRANT SELECT ON SEQUENCES TO "copia_seguridad";
 
 
 
@@ -7592,6 +7670,7 @@ ALTER DEFAULT PRIVILEGES FOR ROLE "postgres" IN SCHEMA "public" GRANT ALL ON FUN
 ALTER DEFAULT PRIVILEGES FOR ROLE "postgres" IN SCHEMA "public" GRANT ALL ON TABLES TO "postgres";
 ALTER DEFAULT PRIVILEGES FOR ROLE "postgres" IN SCHEMA "public" GRANT ALL ON TABLES TO "service_role";
 ALTER DEFAULT PRIVILEGES FOR ROLE "postgres" IN SCHEMA "public" GRANT SELECT,INSERT,DELETE,UPDATE ON TABLES TO "app_voleibol";
+ALTER DEFAULT PRIVILEGES FOR ROLE "postgres" IN SCHEMA "public" GRANT SELECT ON TABLES TO "copia_seguridad";
 
 
 
