@@ -52,8 +52,8 @@ de cabecera; los componentes, en `docs/COMPONENTES.md`.
 
 ### Patrones
 
-- **Lectura:** una `page.tsx` de servidor obtiene la sesión, comprueba el permiso (`exigirPermiso` o el `layout.tsx` del área) y llama a funciones de `lib/<dominio>/` que reciben un `PoolClient` o abren su `conTransaccion(fn, usuarioId)`. Los componentes cliente reciben los datos por props.
-- **Escritura:** Server Actions (`'use server'`) que obtienen el usuario de la sesión, comprueban el permiso dentro de la misma transacción (`comprobarPermiso`) y devuelven `{ ok: true } | { ok: false, error }`. Las reglas que deben cumplirse aunque se salte el código viven en funciones SQL `SECURITY DEFINER` o en restricciones de la base.
+- **Lectura:** una `page.tsx` de servidor obtiene la sesión, comprueba el permiso con `exigirPermiso` antes de cualquier consulta (el `layout.tsx` del área también lo comprueba, pero layout y página se renderizan en paralelo: la página no puede depender de él) y llama a funciones de `lib/<dominio>/` que reciben un `PoolClient` o abren su `conTransaccion(fn, usuarioId)`. Los componentes cliente reciben los datos por props.
+- **Escritura:** Server Actions (`'use server'`) que obtienen el usuario de la sesión, comprueban el permiso dentro de la misma transacción (`comprobarPermiso`) y devuelven `{ ok: true } | { ok: false, error }`. Sus argumentos son lo que mande el navegador, no lo que dicen sus tipos: los números se validan en la acción (p. ej. `esContadorBalonesValido`) y lo que puede deducirse en el servidor no se recibe del cliente (la pareja de un entrenamiento fusionado sale de `idSesionPareja`/`ocurrenciaPareja`, `lib/db/fusionHorarios.ts`). Las reglas que deben cumplirse aunque se salte el código viven en funciones SQL `SECURITY DEFINER` o en restricciones de la base.
 - **Base de datos:** todo acceso por `pg` con el rol `app_voleibol` (RLS). Sin usuario (login, crons, páginas públicas) se usa `conTransaccionSistema`, que debe poder encontrarse con `grep`.
 - **Storage:** solo con `crearClienteSupabaseAdmin()` (service role) desde el servidor; buckets privados con URL firmada.
 - **Datos del club en el cliente:** cada página cliente se divide en `page.tsx` de servidor (resuelve el club) + componente cliente (`docs/DECISIONES.md`). La zona horaria es la excepción: llega por contexto (ver «Zona horaria del club»).
@@ -517,9 +517,9 @@ cron/Route Handlers que deben esperar el envío usan `await` directo
 | Baja, supresión y exportación (feature #585) | `app/admin/personas/actions.ts`, `lib/compliance/exportarDatosPersona.ts` | `darDeBajaPersona`/`reactivarPersona`/`exportarDatosPersona` (`gestionarPersonas` sobre esa persona) y `suprimirPersona` (`suprimirPersonas`, llama a `suprimir_persona()`); `obtenerDatosExportablesPersona` arma el JSON | `BloqueProteccionDatos` (`app/admin/personas/`), en las fichas de deportista, entrenador y familia (uno por tutor) |
 | Purga (feature #585) | `lib/compliance/purgarDatosVencidos.ts` | `purgarDatosVencidos` — `purgar_datos_vencidos()` como sistema y, después, las fotos de incidencias resueltas hace más de un año y las de la checklist de cierre subidas hace más de un mes, estén o no en un cierre (primero Storage, luego `foto_ruta = null`) | `app/api/purgar-datos-vencidos/route.ts` |
 | Cuadrante | `app/entrenador/cuadrante/actions.ts` | `cancelarCuadrante`, `deshacerCancelacionCuadrante` (vía `lib/db/`, techdebt #155) | `BotonCancelarCuadrante`, `BotonDeshacerCuadrante`, `BotonDeshacerCancelacion` (reutiliza `deshacerCancelacionCuadrante`, `modo: 'sesion'`); `BotonBorrarPuntual` reutiliza `borrarEntrenamientoPuntual` del módulo equipos, sin duplicarla |
-| Sesión | `app/entrenador/sesion/[id]/actions.ts` | `actualizarBalonesRecibidos`, `actualizarBalonesPerdidos`, `reasignarSesion`, `guardarNotaHorario`, `cancelarEntrenamientoSesion`, `deshacerCancelacionSesion`, `finalizarSesion` | `PantallaSesion` |
+| Sesión | `app/entrenador/sesion/[id]/actions.ts` | `actualizarBalonesRecibidos`, `actualizarBalonesPerdidos`, `reasignarSesion`, `guardarNotaHorario`, `cancelarEntrenamientoSesion`, `deshacerCancelacionSesion`, `finalizarSesion` (quién puede editar: `puedeEditarSesion`, `lib/entrenador/puedeEditarSesion.ts`, compartida con la checklist de cierre) | `PantallaSesion` |
 | Partido (entrenador) | `app/entrenador/partido/[id]/actions.ts` | `actualizarBalonesEntregados`, `actualizarDevolucionBalones` (issue #347, vía `lib/db/`, mismo criterio de comprobación explícita en código que `sesion/[id]/actions.ts`, techdebt #171 — replican la policy "Entrenador actualiza su partido o admin todos"; solo si `es_local = true`) | `PantallaPartido` (`app/entrenador/partido/[id]`) |
-| Puntual | `app/entrenador/puntual/actions.ts` | `cargarDatosEntrenamientoPuntual`, `comprobarConflictoHorarioPuntual`, `crearEntrenamientoPuntual` | `app/entrenador/puntual/page.tsx` |
+| Puntual | `app/entrenador/puntual/actions.ts` | `cargarDatosEntrenamientoPuntual`, `comprobarConflictoHorarioPuntual`, `crearEntrenamientoPuntual` | `PantallaEntrenamientoPuntual` (`app/entrenador/puntual/`) |
 | Utilidad | `lib/origenPeticion.ts` | `origenActual()` | origen de los enlaces absolutos: recuperación (`lib/auth/recuperacion.ts`), invitación y privacidad (`lib/auth/invitacion.ts`), cambio de email (`lib/auth/cambioEmail.ts`) y `redirect_uri` de Google (`app/api/auth/google/*`). Sale de `APP_URL`; sin ella, en Producción falla y fuera de ella usa `Host` (ver «Cabeceras de seguridad») |
 
 Con esto, los 26 Client Components identificados en el alcance de la #118
@@ -1059,7 +1059,7 @@ la asistencia (`asistencias_evento.deportista_id`) cuelga de `personas`.
 **Matriz de permisos y rol secretaria (feature #581, épica #572):** todas
 las comprobaciones de acceso pasan por `lib/auth/permisos.ts`. Layouts y
 `app/page.tsx` usan `puede(identidad, permiso)`/`rutaInicial()`; las
-páginas de `/admin`, `exigirPermiso(permiso)` (sin él, redirige a la ruta
+páginas de todas las áreas, `exigirPermiso(permiso)` (sin él, redirige a la ruta
 de aterrizaje — una secretaria vuelve a `/admin/personas`); las Server
 Actions y Route Handlers, `comprobarPermiso(client, permiso)` con el
 `client` de su transacción (reemplaza a `comprobarEsAdmin`, mismo contrato

@@ -22,8 +22,8 @@ type ContextoEmail = {
 }
 
 export default function BotonDeshacerCuadrante({
-  objetivo, objetivoPareja, contexto, className,
-}: { objetivo: Objetivo; objetivoPareja?: Objetivo | null; contexto: ContextoEmail; className?: string }) {
+  objetivo, contexto, className,
+}: { objetivo: Objetivo; contexto: ContextoEmail; className?: string }) {
   const [mostrarModal, setMostrarModal] = useState(false)
   const [motivo, setMotivo] = useState('')
   const [procesando, setProcesando] = useState(false)
@@ -41,7 +41,7 @@ export default function BotonDeshacerCuadrante({
     setProcesando(true)
     setError(null)
 
-    const resultado = await deshacerCancelacionCuadrante(objetivo, motivo, contexto, objetivoPareja)
+    const resultado = await deshacerCancelacionCuadrante(objetivo, motivo, contexto)
 
     setProcesando(false)
 

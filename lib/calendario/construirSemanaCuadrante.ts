@@ -391,7 +391,6 @@ export type EntradaRecurrenteConAcciones = EntradaRecurrente & {
   fecha: string
   duracionMinutosEmail: number
   fechaHoraISO: string
-  objetivoPareja: { modo: 'sesion'; sesionId: string } | { modo: 'ocurrencia'; horarioId: string; fecha: string } | null
 }
 
 export function entradasRecurrentesDelDia(
@@ -495,18 +494,6 @@ export function entradasRecurrentesDelDia(
       const duracionMinutosEmail = sesionMaterializada
         ? sesionMaterializada.duracion_minutos ?? duracionMin
         : duracionMin
-      // Issue #261: el objetivo de cancelar/deshacer de la pareja, para que
-      // las acciones actúen sobre las dos pistas del entrenamiento fusionado
-      // a la vez (misma sesión, por debajo dos filas reales).
-      let objetivoPareja: { modo: 'sesion'; sesionId: string } | { modo: 'ocurrencia'; horarioId: string; fecha: string } | null = null
-      if (parejaHorario) {
-        const clavePareja = `${parejaHorario.id}_${fecha}`
-        const sesionParejaMaterializada = sesionesPorOcurrencia.get(clavePareja)
-        objetivoPareja = sesionParejaMaterializada
-          ? { modo: 'sesion', sesionId: sesionParejaMaterializada.id }
-          : { modo: 'ocurrencia', horarioId: parejaHorario.id, fecha }
-      }
-
       return {
         ...base,
         huecoLibre,
@@ -516,7 +503,6 @@ export function entradasRecurrentesDelDia(
         fecha,
         duracionMinutosEmail,
         fechaHoraISO: construirFechaHora(zona!, fecha, inicio),
-        objetivoPareja,
       }
     })
 }

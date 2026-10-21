@@ -14,12 +14,14 @@ import { obtenerSemanaEntrenamientos, lunesDeLaSemana } from '@/lib/calendario/o
 import { fechaHoyEnZonaClub, sumarDias } from '@/lib/zonaHoraria'
 import { obtenerZonaClub } from '@/lib/club'
 import { rangoSemana } from '@/lib/formatoFecha'
+import { exigirPermiso } from '@/lib/auth/permisos'
 
 export default async function PaginaCalendarioFamilia({
   searchParams,
 }: {
   searchParams: Promise<{ inicio?: string }>
 }) {
+  await exigirPermiso('accederFamilia')
   const sp = await searchParams
   const usuarioId = await obtenerUsuarioActual()
   if (!usuarioId) redirect('/login')

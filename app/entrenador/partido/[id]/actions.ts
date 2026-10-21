@@ -4,6 +4,8 @@ import type { PoolClient } from 'pg'
 import { conTransaccion } from '@/lib/db/conTransaccion'
 import { errorTemporadaCerrada } from '@/lib/db/comprobarTemporadaAbierta'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
+import { comprobarPermiso } from '@/lib/auth/permisos'
+import { ERROR_CONTADOR_BALONES, esContadorBalonesValido } from '@/lib/pabellones/tiposBalon'
 import { avisarIncidenciasBalones, sincronizarBalonesPartido } from '@/lib/pabellones/incidenciasBalones'
 import { conflictosPartidoDeEstaTransaccion, notificarConflictosPartido } from '@/lib/partidos/conflictosPartido'
 
@@ -40,7 +42,9 @@ async function puedeEditarBalonesPartido(
   )
   const fila = rows[0]
   if (!fila) return { autorizado: false, errorTemporada: null }
-  const puedeEditarPartido = fila.es_admin || fila.responsable_id === usuarioId
+  // Quien lo lleva debe seguir teniendo el permiso de entrenador (techdebt #893).
+  const puedeEditarPartido =
+    fila.es_admin || (fila.responsable_id === usuarioId && (await comprobarPermiso(client, 'accederEntrenador')))
   const autorizado = puedeEditarPartido && fila.es_local && fila.estado !== 'cancelado' && fila.estado !== 'aplazado'
   if (!autorizado) return { autorizado: false, errorTemporada: null }
 
@@ -51,6 +55,7 @@ async function puedeEditarBalonesPartido(
 export async function actualizarBalonesEntregados(partidoId: string, valor: number): Promise<ResultadoPartido> {
   const usuarioId = await obtenerUsuarioActual()
   if (!usuarioId) return { ok: false, error: 'No autenticado' }
+  if (!esContadorBalonesValido(valor)) return { ok: false, error: ERROR_CONTADOR_BALONES }
 
   try {
     const resultado = await conTransaccion(async (client) => {
@@ -79,6 +84,9 @@ export async function actualizarDevolucionBalones(
 ): Promise<ResultadoPartido> {
   const usuarioId = await obtenerUsuarioActual()
   if (!usuarioId) return { ok: false, error: 'No autenticado' }
+  if (typeof todosDevueltos !== 'boolean' || (!todosDevueltos && !esContadorBalonesValido(balonesNoDevueltos))) {
+    return { ok: false, error: ERROR_CONTADOR_BALONES }
+  }
 
   try {
     let incidenciaId: string | null = null

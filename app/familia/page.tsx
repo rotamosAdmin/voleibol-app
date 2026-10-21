@@ -20,6 +20,7 @@ import { obtenerCalendarioPartidosDeportista } from '@/lib/deportista/obtenerCal
 import { fechaHoyEnZonaClub, sumarDias } from '@/lib/zonaHoraria'
 import { obtenerZonaClub } from '@/lib/club'
 import { rangoSemana } from '@/lib/formatoFecha'
+import { exigirPermiso } from '@/lib/auth/permisos'
 
 const PARTIDOS_VISIBLES_TARJETA = 2
 
@@ -116,6 +117,7 @@ export default async function PaginaFamilia({
 }: {
   searchParams?: Promise<{ semana?: string }>
 } = {}) {
+  await exigirPermiso('accederFamilia')
   const sp = await searchParams
   const usuarioId = await obtenerUsuarioActual()
   if (!usuarioId) redirect('/login')

@@ -3,8 +3,10 @@ import { conTransaccion } from '@/lib/db/conTransaccion'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 import { obtenerClubActual } from '@/lib/club'
 import PantallaPartido from './PantallaPartido'
+import { exigirPermiso } from '@/lib/auth/permisos'
 
 export default async function PaginaPartido({ params }: { params: Promise<{ id: string }> }) {
+  await exigirPermiso('accederEntrenador')
   const { id } = await params
 
   const usuarioId = await obtenerUsuarioActual()

@@ -89,7 +89,8 @@ export async function POST(peticion: Request) {
       `select u.id, p.nombre
          from usuarios u
          join personas p on p.id = u.persona_id
-         join persona_roles pr on pr.persona_id = p.id and pr.rol = 'entrenador'`
+         join persona_roles pr on pr.persona_id = p.id and pr.rol = 'entrenador'
+        where u.activo = true`
     )
     const { rows: horariosExistentes } = await client.query<HorarioExistenteFila>(
       `select id, cancha_id, equipo_id, dia_semana, hora_inicio, duracion_minutos, compartido_con_id,

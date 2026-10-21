@@ -53,7 +53,6 @@ describe('BotonDeshacerCuadrante', () => {
       { modo: 'sesion', sesionId: 's1' },
       'cancelado_por_error',
       CONTEXTO,
-      undefined
     )
   })
 
@@ -75,7 +74,6 @@ describe('BotonDeshacerCuadrante', () => {
       { modo: 'ocurrencia', horarioId: 'h1', fecha: '2026-09-12' },
       'cancelado_por_error',
       CONTEXTO,
-      undefined
     )
   })
 

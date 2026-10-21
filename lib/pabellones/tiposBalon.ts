@@ -18,6 +18,19 @@ export type BalonesAGuardar = Partial<Record<string, number | null>>
 
 export const ERROR_CANTIDAD_BALONES = 'Las cantidades de balones deben ser números enteros, 0 o más.'
 
+/** Tope de los contadores de balones de una sesión o un partido. */
+export const MAXIMO_BALONES_CONTADOR = 999
+
+export const ERROR_CONTADOR_BALONES = `El número de balones debe ser un entero entre 0 y ${MAXIMO_BALONES_CONTADOR}.`
+
+/**
+ * Lo que llega a una Server Action es lo que mande el navegador, no lo que
+ * dice su tipo: un contador solo admite enteros de 0 al tope (techdebt #893).
+ */
+export function esContadorBalonesValido(valor: unknown): valor is number {
+  return typeof valor === 'number' && Number.isInteger(valor) && valor >= 0 && valor <= MAXIMO_BALONES_CONTADOR
+}
+
 export function esTipoBalon(valor: string): valor is TipoBalonId {
   return TIPOS_BALON.some((t) => t.id === valor)
 }

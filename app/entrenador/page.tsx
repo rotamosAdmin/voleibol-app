@@ -39,6 +39,7 @@ import { textoEnfrentamiento } from '@/lib/partidos/posicionEquipo'
 import { canchaConPareja } from '@/lib/comparticionHorarios'
 import { horaEnZona, fechaLargaDeDia } from '@/lib/formatoFecha'
 import { obtenerZonaClub } from '@/lib/club'
+import { exigirPermiso } from '@/lib/auth/permisos'
 
 const BADGE_ESTADO: Record<string, { texto: string; tono: 'exito' | 'advertencia' | 'error' | 'neutral' }> = {
   pendiente: { texto: 'Pendiente', tono: 'advertencia' },
@@ -100,6 +101,7 @@ export default async function PaginaEntrenador({
 }: {
   searchParams: Promise<{ todas?: string; segundo?: string }>
 }) {
+  await exigirPermiso('accederEntrenador')
   const sp = await searchParams
   const mostrarTodas = sp.todas === '1'
   const mostrarSegundo = sp.segundo === '1'
