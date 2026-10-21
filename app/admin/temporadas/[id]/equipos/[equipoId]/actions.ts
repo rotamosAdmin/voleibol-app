@@ -18,6 +18,7 @@ import { asignarCapitania, darDeAltaEnEquipo, reemplazarPosicionesDeportista } f
 import { esCapitania, type Capitania } from '@/lib/capitaniaEquipo'
 import { conflictosPartidoDeEstaTransaccion, notificarConflictosPartido } from '@/lib/partidos/conflictosPartido'
 import { notificarConflictoResuelto } from '@/lib/notificarIncidencia'
+import { enSegundoPlano } from '@/lib/segundoPlano'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 
 /** Resuelve el `equipo_id` de un horario planificado, para comprobar su temporada antes de escribir (issue #361). */
@@ -50,7 +51,7 @@ const ERROR_NO_ADMIN = 'Solo un administrador puede hacer esto.'
 
 async function avisarIncidenciasResueltas(incidenciasResueltas: { incidencia_id: string }[]) {
   for (const fila of incidenciasResueltas) {
-    notificarConflictoResuelto(fila.incidencia_id).catch(() => {})
+    enSegundoPlano('notificarConflictoResuelto', () => notificarConflictoResuelto(fila.incidencia_id))
   }
 }
 

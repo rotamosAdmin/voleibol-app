@@ -3,6 +3,7 @@
 import type { PoolClient } from 'pg'
 import { conTransaccion } from '@/lib/db/conTransaccion'
 import { notificarConflictoResuelto, notificarHuecoLiberado, notificarHuecoOcupado } from '@/lib/notificarIncidencia'
+import { enSegundoPlano } from '@/lib/segundoPlano'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 import { referenciaDeSesion, requiereChecklist } from '@/lib/pabellones/cierrePabellon'
 import { avisarIncidenciasBalones, sincronizarBalonesSesion } from '@/lib/pabellones/incidenciasBalones'
@@ -186,13 +187,13 @@ export async function cancelarEntrenamientoSesion(
     // el de otra sesión que colisionaba con esta), avisa al gestor de
     // material de que ya no hace falta que se preocupe por ello.
     for (const fila of incidenciasResueltas) {
-      notificarConflictoResuelto(fila.incidencia_id).catch(() => {})
+      enSegundoPlano('notificarConflictoResuelto', () => notificarConflictoResuelto(fila.incidencia_id))
     }
 
     // Avisa al resto de entrenadores de que ha quedado libre un hueco de
     // cancha — puramente informativo, quien quiera aprovecharlo tiene que
     // crear su propio entrenamiento puntual a mano (ver issue #4).
-    notificarHuecoLiberado({ ...contexto, motivo, canceladoPorId: usuarioId }).catch(() => {})
+    enSegundoPlano('notificarHuecoLiberado', () => notificarHuecoLiberado({ ...contexto, motivo, canceladoPorId: usuarioId }))
 
     return { ok: true }
   } catch (error) {
@@ -221,7 +222,7 @@ export async function deshacerCancelacionSesion(
 
     // Avisa al resto de entrenadores de que el hueco que se había dado por
     // libre ya no lo está — el entrenamiento finalmente sí se va a realizar.
-    notificarHuecoOcupado({ ...contexto, motivo, deshechoPorId: usuarioId }).catch(() => {})
+    enSegundoPlano('notificarHuecoOcupado', () => notificarHuecoOcupado({ ...contexto, motivo, deshechoPorId: usuarioId }))
 
     return { ok: true }
   } catch (error) {

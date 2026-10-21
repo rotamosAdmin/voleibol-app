@@ -39,7 +39,7 @@ de cabecera; los componentes, en `docs/COMPONENTES.md`.
 | `lib/auth/` | Identidad propia: sesiones, tokens, contraseñas, roles y matriz de permisos (`permisos.ts`), límite de intentos, Google, invitación, recuperación y cambio de email. |
 | `lib/actions/` | Server Actions compartidas entre áreas (autenticación, cuenta propia, horarios, análisis del rival). |
 | `lib/<dominio>/` | Lecturas y reglas de negocio por dominio: `calendario`, `competiciones` (servicio de sincronización y adaptadores de federación/liga en `proveedores/`), `compliance`, `deportista`, `entrenador`, `familia`, `ligas`, `operaciones`, `pabellones`, `partidos`, `personas`, `resumen`, `temporadas`, `webPublica`, `email`, `mapas`, `design`. |
-| `lib/*.ts` | Utilidades transversales: zona horaria y fechas (`zonaHoraria.ts`, `formatoFecha.ts`), catálogos (`clasificacionEquipos.ts`, `motivosCancelacion.ts`, `diasSemana.ts`…), club e identidad (`club.ts`, `identidadClub.ts`, `paletaClub.ts`), imágenes (`imagenesClub.ts`, `fotoIncidencia.ts`), emails de avisos (`notificarIncidencia.ts`), materialización de sesiones (`generarSesiones.ts`), `supabaseAdmin.ts` (solo Storage). |
+| `lib/*.ts` | Utilidades transversales: zona horaria y fechas (`zonaHoraria.ts`, `formatoFecha.ts`), catálogos (`clasificacionEquipos.ts`, `motivosCancelacion.ts`, `diasSemana.ts`…), club e identidad (`club.ts`, `identidadClub.ts`, `paletaClub.ts`), imágenes (`imagenesClub.ts`, `fotoIncidencia.ts`), emails de avisos (`notificarIncidencia.ts`) y tareas tras la respuesta (`segundoPlano.ts`), materialización de sesiones (`generarSesiones.ts`), `supabaseAdmin.ts` (solo Storage). |
 | `public/` | Solo lo que la app sirve al ejecutarse: los logos de las federaciones (`organizadores/`) y el logo del pie de la web pública (`rotamos/`). Todo lo que hay aquí se publica: los mockups no van aquí. |
 | `docs/mockups/` | Mockups de referencia del diseño (fuera de `public/` para que no se publiquen al desplegar). Se citan desde `docs/DESIGN.md`, `docs/pantallas/` y los comentarios de los componentes. |
 | `migrations/` | Migraciones de `node-pg-migrate` (fuente de los cambios de esquema). `docs/schema.sql` es su volcado. |
@@ -480,8 +480,19 @@ pasa a llamar a una Server Action de su propia carpeta, que resuelve ella
 misma el usuario de la sesión (`obtenerUsuarioActual()`, cookie de servidor),
 nunca confiado del cliente. Los avisos por email que antes viajaban
 por `fetch()` a una ruta API intermedia se llaman ahora directamente desde
-la Server Action (`lib/notificarIncidencia.ts`, sin bloquear —
-`.catch(() => {})`), mismo patrón que ya usaba `lib/generarSesiones.ts`.
+la Server Action (`lib/notificarIncidencia.ts`) sin retrasar la respuesta,
+envueltos en `enSegundoPlano(etiqueta, () => notificarX(...))`
+(`lib/segundoPlano.ts`, techdebt #901). Tareas tras la respuesta: en
+serverless (Vercel) la función se congela al responder y una promesa suelta
+(`notificarX(...).catch(() => {})`) pierde el email sin error. `enSegundoPlano`
+usa `after()` de `next/server` (mantiene viva la función hasta que termina),
+registra el fallo con `console.error` sin datos personales y, fuera de una
+petición (scripts, tests sin mock), ejecuta la tarea al momento. Los envoltorios
+`notificarConflictosPartido()` y `avisarIncidenciasBalones()` ya lo aplican. Los
+cron/Route Handlers que deben esperar el envío usan `await` directo
+(`lib/generarSesiones.ts`). `tests/lib/sinPromesasSueltas.test.ts` falla si en
+`app/` o `lib/` un `notificar*`/`avisar*`/`enviar*` queda sin `await` ni
+`enSegundoPlano`. Los tests que mockean `next/server` deben incluir `after`.
 
 | Módulo | Fichero | Funciones | Sustituye a |
 |---|---|---|---|

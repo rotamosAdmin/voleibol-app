@@ -5,6 +5,7 @@ import { conTransaccion } from '@/lib/db/conTransaccion'
 import { errorCanchaNoDisponible } from '@/lib/db/comprobarDisponibilidadCancha'
 import { errorTemporadaCerrada } from '@/lib/db/comprobarTemporadaAbierta'
 import { notificarIncidencia } from '@/lib/notificarIncidencia'
+import { enSegundoPlano } from '@/lib/segundoPlano'
 import { ordenarPabellonesConCanchas } from '@/lib/ordenarCanchas'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 import { comprobarPermiso } from '@/lib/auth/permisos'
@@ -169,7 +170,7 @@ export async function crearEntrenamientoPuntual(datos: {
     // llama directamente a notificarIncidencia() en vez de hacer fetch a
     // /api/notificar-incidencia.
     if (resultado.incidenciaConflictoId) {
-      notificarIncidencia(resultado.incidenciaConflictoId).catch(() => {})
+      enSegundoPlano('notificarIncidencia', () => notificarIncidencia(resultado.incidenciaConflictoId))
     }
 
     return { ok: true }
