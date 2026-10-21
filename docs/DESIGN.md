@@ -1229,6 +1229,16 @@ Estado reutilizable cuando una sección no contiene datos.
 * Incidencias vacías
 * Comunicaciones vacías
 
+## Pantalla de error y esqueleto de carga
+
+### Pantalla de error
+
+`EmptyState` con `TriangleAlert` en `text-danger`, título «No se ha podido cargar esta pantalla» y un único botón primario «Reintentar». Se pinta dentro del layout del área, así la navegación sigue disponible. Un solo componente (`PantallaError`) para todos los `error.tsx`.
+
+### Esqueleto de carga
+
+Cabecera y bloques `bg-line/40` (los bloques de contenido con borde `line`), sin sombras ni animación, `role="status"`. Un solo componente (`EsqueletoCarga`) para los `loading.tsx` de área.
+
 ---
 
 # 11. Reglas de implementación

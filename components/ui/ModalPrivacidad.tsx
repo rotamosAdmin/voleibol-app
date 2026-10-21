@@ -1,13 +1,19 @@
 'use client'
 
 import { useEffect, useState } from 'react'
+import dynamic from 'next/dynamic'
 import { FileText } from 'lucide-react'
 import Modal from '@/components/ui/Modal'
 import EmptyState from '@/components/ui/EmptyState'
-import ContenidoTextoLegal from '@/app/privacidad/ContenidoTextoLegal'
 import type { PoliticaPrivacidad } from '@/app/api/privacidad/route'
 import { fechaVersion } from '@/lib/formatoFecha'
 import { useZonaClub } from '@/components/ProveedorZonaClub'
+
+// El parser de Markdown (react-markdown + remark-gfm) pesa y esta modal está en
+// casi todas las pantallas: se descarga solo al abrirla (techdebt #900).
+const ContenidoTextoLegal = dynamic(() => import('@/app/privacidad/ContenidoTextoLegal'), {
+  loading: () => <p className="font-body text-sm text-text-secondary">Cargando…</p>,
+})
 
 /**
  * Política de privacidad en una modal grande con `X` (feature #863): quien la

@@ -43,6 +43,8 @@ Convenciones de ubicación:
 | `DataTable` | Tablas de datos. Props `ordenExterno`, `cabecera="texto"` (rótulos sin mayúsculas en `text-ink`, para tablas pequeñas dentro de una tarjeta), `unidades`, `alPulsarFila`, `estadoVacio` (con `EmptyState`). | #276, #640, #753, #843, #267 |
 | `Modal` | Diálogos (en portal sobre `document.body`). Props: `ancho` (`sm`…`2xl`; `xl` para contenido ancho; Escape cierra solo el modal de arriba), `posicion` (`centro`, `superior`, `lateral`: panel derecho fijo bajo la cabecera, sin fondo oscurecido), `cabecera`, `conCerrar` (`X` en la esquina, en los detalles de partido), `pie` (acciones fijas abajo, también en `centro`). Para selectores que no caben en una tarjeta estrecha. Única superficie con sombra, junto a los menús. | #203, #687, #741, #742, #843, #267 |
 | `EmptyState` | **Todo** estado sin datos (icono, título, descripción, botón primario y secundario opcionales). Mockup: `docs/mockups/users/components/F055_EmptyState.png`. | CLAUDE.md |
+| `PantallaError` | Contenido de todos los `error.tsx`: `EmptyState` con `TriangleAlert` («No se ha podido cargar esta pantalla») y «Reintentar». Props `error` y `onReintentar` (el `retry` de Next). | #900 |
+| `EsqueletoCarga` | Esqueleto de los `loading.tsx`: cabecera y bloques `bg-line/40`, sin sombras. | #900 |
 | `KpiCard` | Tarjeta de indicador. Props `compacta` (rótulo + cifra sin icono ni caja, como celda de una franja con divisores) y `resaltada`. | #379, #753, #843 |
 | `RankingBar` | Fila de ranking: etiqueta + valor + barra de progreso. | #408 |
 | `TrainingCard` | Tarjeta de entrenamiento o partido. `disposicion="agenda"` para filas de agenda. Popover propio (estilo de referencia de `TextoRecortado`). | #72, #526 |
@@ -56,7 +58,7 @@ Convenciones de ubicación:
 | `Interruptor` | `role="switch"`; actúa al momento (p. ej. «Activo» de un patrocinador). | #812 |
 | `EscudoClub` | Escudo de `clubes.escudo_url` o `Shield` si no hay. | #672 |
 | `LogoGoogle` | Logo «G» de Google (colores de marca de Google, única excepción a los tokens). | #675 |
-| `EnlacePrivacidad`, `BotonPrivacidad`, `ModalPrivacidad`, `FilaPrivacidadMas` | La política se abre en un `Modal` `xl` con `X`; el texto lo carga `GET /api/privacidad` (no una Server Action: la web pública estática no las admite). | #577, #863 |
+| `EnlacePrivacidad`, `BotonPrivacidad`, `ModalPrivacidad`, `FilaPrivacidadMas` | La política se abre en un `Modal` `xl` con `X`; el texto lo carga `GET /api/privacidad` (no una Server Action: la web pública estática no las admite) y el Markdown se pinta con `ContenidoTextoLegal` cargado por `next/dynamic` al abrirla. | #577, #863, #900 |
 | `CounterField`, `DataCard`, `InfoBlock`, `PersonHeader`, `ActionRow`, `IncidentForm`, `TrainingSessionHeader`, `DiaColumnaCuadrante`, `VolleyballIcon` | Ver su sección en `docs/DESIGN.md`. En la cabecera de una ficha (`PersonHeader`) la llave de contraseña es `BotonRestablecerContrasena` con `enCabecera`. | — |
 
 ## Resumen (`components/resumen/`)

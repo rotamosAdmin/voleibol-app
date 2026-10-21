@@ -1,7 +1,7 @@
 'use client'
 
-import { useEffect, useState } from 'react'
-import { DURACION_ENTRENAMIENTO_MAXIMA_MINUTOS, DURACION_ENTRENAMIENTO_POR_DEFECTO_MINUTOS } from '@/lib/duracionEntrenamiento'
+import { useState } from 'react'
+import { DURACION_ENTRENAMIENTO_MAXIMA_MINUTOS } from '@/lib/duracionEntrenamiento'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { ArrowLeft, CalendarPlus, Zap } from 'lucide-react'
@@ -12,11 +12,7 @@ import SelectorPabellonCancha from '@/components/ui/SelectorPabellonCancha'
 import { usePabellonCancha, type Pabellon } from '@/lib/pabellonCancha'
 import { construirFechaHora } from '@/lib/zonaHoraria'
 import { tipoBalonDeEquipo } from '@/lib/clasificacionEquipos'
-import {
-  cargarDatosEntrenamientoPuntual,
-  comprobarConflictoHorarioPuntual,
-  crearEntrenamientoPuntual,
-} from './actions'
+import { comprobarConflictoHorarioPuntual, crearEntrenamientoPuntual } from './actions'
 import { useZonaClub } from '@/components/ProveedorZonaClub'
 
 type Equipo = { id: string; nombre: string; tipo_liga: string | null }
@@ -45,15 +41,17 @@ function duracionEnMinutos(horaInicio: string, horaFin: string): number {
   return diferencia > 0 ? diferencia : diferencia + 1440
 }
 
-export default function PantallaEntrenamientoPuntual() {
+type Props = {
+  misEquipos: Equipo[]
+  todosLosEquipos: Equipo[]
+  pabellones: Pabellon[]
+  /** Ajustes › General (feature #674): precarga la hora de fin. */
+  duracionPorDefectoMinutos: number
+}
+
+export default function PantallaEntrenamientoPuntual({ misEquipos, todosLosEquipos, pabellones, duracionPorDefectoMinutos: duracionPorDefecto }: Props) {
   const zona = useZonaClub()
   const router = useRouter()
-
-  const [cargando, setCargando] = useState(true)
-  const [misEquipos, setMisEquipos] = useState<Equipo[]>([])
-  const [todosLosEquipos, setTodosLosEquipos] = useState<Equipo[]>([])
-  const [pabellones, setPabellones] = useState<Pabellon[]>([])
-  const [duracionPorDefecto, setDuracionPorDefecto] = useState(DURACION_ENTRENAMIENTO_POR_DEFECTO_MINUTOS)
 
   const [equipoId, setEquipoId] = useState('')
   const [otroEquipoId, setOtroEquipoId] = useState('')
@@ -64,18 +62,6 @@ export default function PantallaEntrenamientoPuntual() {
 
   const [error, setError] = useState<string | null>(null)
   const [creando, setCreando] = useState(false)
-
-  useEffect(() => {
-    async function cargar() {
-      const { misEquipos, todosLosEquipos, pabellones, duracionPorDefectoMinutos } = await cargarDatosEntrenamientoPuntual()
-      setMisEquipos(misEquipos)
-      setTodosLosEquipos(todosLosEquipos)
-      setPabellones(pabellones)
-      setDuracionPorDefecto(duracionPorDefectoMinutos)
-      setCargando(false)
-    }
-    cargar()
-  }, [])
 
   function cambiarHoraInicio(nuevaHora: string) {
     const horaAnterior = hora
@@ -177,10 +163,6 @@ export default function PantallaEntrenamientoPuntual() {
     // entrenamiento arrancara solo al crearse. El entrenador debe entrar de
     // forma explícita desde la lista para que pase a estar "En curso".
     router.push('/entrenador')
-  }
-
-  if (cargando) {
-    return <div className="flex items-center justify-center py-16 font-body text-sm text-text-secondary">Cargando…</div>
   }
 
   const clasesCampo = 'h-11 rounded-lg border border-line px-3 text-sm font-body focus:border-club focus:outline-none'

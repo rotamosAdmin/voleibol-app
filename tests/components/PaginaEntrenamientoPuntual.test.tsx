@@ -3,11 +3,7 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import PaginaEntrenamientoPuntual from '@/app/entrenador/puntual/PantallaEntrenamientoPuntual'
 import { construirFechaHora, ZONA_HORARIA_POR_DEFECTO } from '@/lib/zonaHoraria'
-import {
-  cargarDatosEntrenamientoPuntual,
-  comprobarConflictoHorarioPuntual,
-  crearEntrenamientoPuntual,
-} from '@/app/entrenador/puntual/actions'
+import { comprobarConflictoHorarioPuntual, crearEntrenamientoPuntual } from '@/app/entrenador/puntual/actions'
 import { inputJuntoAEtiqueta } from './helpers/porEtiqueta'
 
 // Zona del club de prueba (la que tiene `clubes.zona_horaria` por defecto).
@@ -27,7 +23,6 @@ vi.mock('next/navigation', () => ({
 }))
 
 vi.mock('@/app/entrenador/puntual/actions', () => ({
-  cargarDatosEntrenamientoPuntual: vi.fn(),
   comprobarConflictoHorarioPuntual: vi.fn(),
   crearEntrenamientoPuntual: vi.fn(),
 }))
@@ -64,15 +59,15 @@ function inputFecha(container: HTMLElement): HTMLInputElement {
 }
 
 async function cargarPagina(duracionPorDefectoMinutos = 90) {
-  vi.mocked(cargarDatosEntrenamientoPuntual).mockResolvedValue({
-    misEquipos: [EQUIPO_PROPIO],
-    todosLosEquipos: TODOS_LOS_EQUIPOS,
-    pabellones: PABELLONES,
-    duracionPorDefectoMinutos,
-  })
-  const utils = render(<PaginaEntrenamientoPuntual />)
-  await screen.findByText('Crear entrenamiento puntual')
-  return utils
+  // Techdebt #900: los datos los carga la página de servidor y llegan por props.
+  return render(
+    <PaginaEntrenamientoPuntual
+      misEquipos={[EQUIPO_PROPIO]}
+      todosLosEquipos={TODOS_LOS_EQUIPOS}
+      pabellones={PABELLONES}
+      duracionPorDefectoMinutos={duracionPorDefectoMinutos}
+    />
+  )
 }
 
 // Pabellón de una sola cancha (autoselección), fecha muy futura y hora de
@@ -88,7 +83,6 @@ async function completarFormularioValido(usuario: ReturnType<typeof userEvent.se
 describe('PaginaEntrenamientoPuntual', () => {
   beforeEach(() => {
     routerPush.mockClear()
-    vi.mocked(cargarDatosEntrenamientoPuntual).mockReset()
     vi.mocked(comprobarConflictoHorarioPuntual).mockReset()
     vi.mocked(crearEntrenamientoPuntual).mockReset()
   })
