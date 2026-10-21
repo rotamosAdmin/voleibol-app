@@ -1,5 +1,12 @@
 import { randomUUID } from 'node:crypto'
-import { describe, it, expect, afterAll } from 'vitest'
+import { describe, it, expect, afterAll, vi } from 'vitest'
+
+// Bugfix #887: cuenta los avisos por email de las incidencias de balones sin enviarlos.
+vi.mock('@/lib/notificarIncidencia', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/notificarIncidencia')>()),
+  notificarIncidencia: vi.fn().mockResolvedValue(undefined),
+}))
+
 import {
   actualizarBalonesRecibidos,
   actualizarBalonesPerdidos,
@@ -14,6 +21,7 @@ import { accionComo } from '../setup/peticionComo'
 import { almacenCookiePeticion } from '../setup/mockNextHeaders'
 import { admin } from '../setup/seedUsuarios'
 import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
+import { notificarIncidencia } from '@/lib/notificarIncidencia'
 
 const limpieza = registroDeLimpieza()
 afterAll(() => limpieza.limpiar())
@@ -226,6 +234,61 @@ describe('actualizarBalonesPerdidos / guardarNotaHorario / finalizarSesion — m
 
     const { data } = await admin.from('sesiones').select('estado').eq('id', sesionId).single()
     expect(data?.estado).toBe('finalizada')
+  })
+})
+
+describe('incidencia de los balones que faltaban al iniciar (bugfix #887)', () => {
+  async function incidenciasDeSesion(sesionId: string) {
+    const { data } = await admin
+      .from('incidencias')
+      .select('id, origen_balones, balones_faltantes, estado')
+      .eq('sesion_id', sesionId)
+    return data ?? []
+  }
+
+  it('corregir el contador (−, +, −) no crea incidencias ni avisos; al finalizar, una sola con el recuento final', async () => {
+    const idPrincipal = await idPerfilPorEmail('principal@test.local')
+    const canchaId = await crearCanchaDePrueba()
+    const { error } = await admin.from('canchas_balones').insert({ cancha_id: canchaId, tipo_balon: 'v4000', cantidad: 10 })
+    if (error) throw error
+    const equipoId = await crearEquipoDePrueba(idPrincipal)
+    const sesionId = await crearSesionDePrueba({
+      equipoId,
+      canchaId,
+      entrenadorAsignadoId: idPrincipal,
+      entrenadorRealId: idPrincipal,
+    })
+    vi.mocked(notificarIncidencia).mockClear()
+
+    for (const valor of [9, 10, 9, 8]) {
+      expect(await accionComo('entrenadorPrincipal', () => actualizarBalonesRecibidos(sesionId, valor, valor === 9))).toEqual({ ok: true })
+    }
+    expect(await incidenciasDeSesion(sesionId)).toEqual([])
+    expect(notificarIncidencia).not.toHaveBeenCalled()
+
+    expect(await accionComo('entrenadorPrincipal', () => finalizarSesion(sesionId))).toEqual({ ok: true })
+    const incidencias = await incidenciasDeSesion(sesionId)
+    expect(incidencias).toHaveLength(1)
+    expect(incidencias[0]).toMatchObject({ origen_balones: 'inicio', balones_faltantes: 2, estado: 'abierta' })
+    expect(notificarIncidencia).toHaveBeenCalledTimes(1)
+    expect(notificarIncidencia).toHaveBeenCalledWith(incidencias[0].id)
+  })
+
+  it('sin recuento del entrenador, finalizar no abre la incidencia de inicio', async () => {
+    const idPrincipal = await idPerfilPorEmail('principal@test.local')
+    const canchaId = await crearCanchaDePrueba()
+    const { error } = await admin.from('canchas_balones').insert({ cancha_id: canchaId, tipo_balon: 'v4000', cantidad: 10 })
+    if (error) throw error
+    const equipoId = await crearEquipoDePrueba(idPrincipal)
+    const sesionId = await crearSesionDePrueba({
+      equipoId,
+      canchaId,
+      entrenadorAsignadoId: idPrincipal,
+      entrenadorRealId: idPrincipal,
+    })
+
+    expect(await accionComo('entrenadorPrincipal', () => finalizarSesion(sesionId))).toEqual({ ok: true })
+    expect(await incidenciasDeSesion(sesionId)).toEqual([])
   })
 })
 

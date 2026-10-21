@@ -6,7 +6,8 @@ import { TIPOS_BALON } from './tiposBalon'
 // Feature #267: incidencia de material cuando faltan balones. La escritura va
 // en `sincronizar_incidencia_balones()` (SECURITY DEFINER): quien lleva la
 // sesión o el partido no puede actualizar `incidencias` por RLS. Todas las
-// funciones corren en la transacción de quien las llama; el aviso por email
+// funciones corren en la transacción de quien las llama (también la de
+// sistema del cierre automático); el aviso por email
 // (`avisarIncidenciasBalones`) se manda después de confirmarla.
 
 /** Cuándo se detectó que faltaban: al empezar o al terminar un entrenamiento, o al cerrar el material de un partido. */
@@ -45,6 +46,7 @@ type FilaSesionBalones = {
   id: string
   tipo_balon: string
   balones_recibidos: number | null
+  balones_recibidos_confirmado: boolean
   balones_perdidos: number | null
   cancha_id: string | null
   pabellon_id: string | null
@@ -98,7 +100,7 @@ export async function sincronizarBalonesSesion(
 ): Promise<string | null> {
   const ids = [datos.sesionId, ...(datos.parejaId ? [datos.parejaId] : [])]
   const { rows } = await client.query<FilaSesionBalones>(
-    `select s.id, s.tipo_balon, s.balones_recibidos, s.balones_perdidos, e.cancha_id,
+    `select s.id, s.tipo_balon, s.balones_recibidos, s.balones_recibidos_confirmado, s.balones_perdidos, e.cancha_id,
             coalesce(ca.pabellon_id, e.pabellon_id) as pabellon_id,
             eq.nombre as equipo, ca.nombre as cancha, pa.nombre as pabellon,
             balones_debidos_sesion(s.id) as debidos
@@ -117,8 +119,9 @@ export async function sincronizarBalonesSesion(
   if (datos.origen === 'fin') {
     faltantes = rows.reduce((total, f) => total + (f.balones_perdidos ?? 0), 0)
   } else {
-    // Sin contador todavía, no hay nada que comparar.
-    if (principal.balones_recibidos === null) return null
+    // Sin recuento del entrenador (solo el ajuste automático a los
+    // disponibles de la página), no hay nada que comparar.
+    if (principal.balones_recibidos === null || !principal.balones_recibidos_confirmado) return null
     const debidos = rows.reduce((total, f) => total + (f.debidos ?? 0), 0)
     const recibidos = rows.reduce((total, f) => total + (f.balones_recibidos ?? 0), 0)
     faltantes = faltantesAlIniciar(debidos, recibidos)
@@ -134,6 +137,23 @@ export async function sincronizarBalonesSesion(
     faltantes,
     contexto: `${principal.equipo} · ${principal.pabellon ?? ''} ${principal.cancha ?? ''}`.replace(/\s+/g, ' ').trim(),
   })
+}
+
+/**
+ * Al cerrar un entrenamiento, las dos incidencias: lo que faltaba al iniciar
+ * y lo perdido. La de inicio se sincroniza aquí y no en cada pulsación del
+ * contador (bugfix #887), así una corrección mientras se cuenta no crea,
+ * borra y vuelve a crear la incidencia ni repite el aviso. Devuelve los ids
+ * de las que ha creado.
+ */
+export async function sincronizarBalonesAlCerrar(
+  client: PoolClient,
+  datos: { sesionId: string; parejaId?: string | null }
+): Promise<Array<string | null>> {
+  return [
+    await sincronizarBalonesSesion(client, { ...datos, origen: 'inicio' }),
+    await sincronizarBalonesSesion(client, { ...datos, origen: 'fin' }),
+  ]
 }
 
 /** Incidencia de los balones no devueltos de un partido local con la cancha asignada. */

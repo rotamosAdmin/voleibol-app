@@ -2537,8 +2537,14 @@ CREATE OR REPLACE FUNCTION "public"."sincronizar_incidencia_balones"("p_sesion_i
 declare
   v_actual record;
   v_id uuid;
+  v_reportado_por uuid := app_current_user_id();
 begin
-  if app_current_user_id() is null or not puede_reportar_incidencia(p_sesion_id, p_partido_id) then
+  if app_es_sistema() then
+    select coalesce(s.entrenador_real_id, s.entrenador_asignado_id)
+      into v_reportado_por
+      from sesiones s
+     where s.id = p_sesion_id;
+  elsif v_reportado_por is null or not puede_reportar_incidencia(p_sesion_id, p_partido_id) then
     raise exception 'No tienes permiso para reportar esta incidencia';
   end if;
   if (p_sesion_id is null) = (p_partido_id is null) then
@@ -2565,7 +2571,7 @@ begin
   if not found then
     insert into incidencias (sesion_id, partido_id, pabellon_id, cancha_id, tipo, descripcion, reportado_por,
                              tipo_balon, balones_faltantes, origen_balones)
-    values (p_sesion_id, p_partido_id, p_pabellon_id, p_cancha_id, 'material', p_descripcion, app_current_user_id(),
+    values (p_sesion_id, p_partido_id, p_pabellon_id, p_cancha_id, 'material', p_descripcion, v_reportado_por,
             p_tipo_balon, p_faltantes, p_origen)
     returning id into v_id;
     return v_id;

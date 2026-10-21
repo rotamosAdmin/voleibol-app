@@ -1,5 +1,7 @@
+import type { PoolClient } from 'pg'
 import { conTransaccionSistema } from './db/conTransaccion'
 import { asignarCierrePendiente, referenciaDeSesion, requiereChecklist } from './pabellones/cierrePabellon'
+import { avisarIncidenciasBalones, sincronizarBalonesSesion } from './pabellones/incidenciasBalones'
 
 export const COMENTARIO_CIERRE_AUTOMATICO =
   'Sesión finalizada automáticamente por el sistema al superarse 60 minutos desde la hora de finalización ' +
@@ -15,7 +17,7 @@ export const COMENTARIO_CIERRE_AUTOMATICO =
  * Proceso sin usuario: camino de sistema (feature #583).
  */
 export async function cerrarSesionesVencidas(): Promise<string[]> {
-  return conTransaccionSistema(async (client) => {
+  const { cerradas, incidenciaIds } = await conTransaccionSistema(async (client) => {
     const { rows } = await client.query<{ sesion_id: string }>(
       `with cerradas as (
          update sesiones s
@@ -31,6 +33,7 @@ export async function cerrarSesionesVencidas(): Promise<string[]> {
        returning sesion_id`,
       [COMENTARIO_CIERRE_AUTOMATICO]
     )
+    const cerradas = rows.map((fila) => fila.sesion_id)
 
     // Feature #450: si el cierre automático deja un pabellón con checklist sin
     // nadie que la haya hecho y sin actividad abierta, queda pendiente del
@@ -40,7 +43,7 @@ export async function cerrarSesionesVencidas(): Promise<string[]> {
          from sesiones s join eventos e on e.id = s.evento_id
         where s.id = any($1::uuid[])
         order by e.fecha_hora + coalesce(e.duracion_minutos, 0) * interval '1 minute' desc`,
-      [rows.map((fila) => fila.sesion_id)]
+      [cerradas]
     )
     for (const { sesion_id, responsable_id } of porFin) {
       if (!responsable_id) continue
@@ -48,6 +51,61 @@ export async function cerrarSesionesVencidas(): Promise<string[]> {
       if (ref && (await requiereChecklist(client, ref, {})).requiere) await asignarCierrePendiente(client, ref, responsable_id)
     }
 
-    return rows.map((fila) => fila.sesion_id)
+    return { cerradas, incidenciaIds: await sincronizarBalonesInicio(client, cerradas) }
   })
+
+  avisarIncidenciasBalones(incidenciaIds)
+  return cerradas
+}
+
+/**
+ * Bugfix #887: la incidencia de lo que faltaba al iniciar se abre al cerrar
+ * el entrenamiento; si lo cierra el sistema, también. Solo las sesiones en
+ * las que el entrenador llegó a contar (`balones_recibidos_confirmado`). Los
+ * perdidos (`fin`) no: el cierre automático no los verifica. Un
+ * entrenamiento fusionado (issue #261) se sincroniza una vez, sumando la
+ * pareja del mismo día como al finalizarlo a mano.
+ */
+async function sincronizarBalonesInicio(
+  client: PoolClient,
+  sesionIds: string[]
+): Promise<Array<string | null>> {
+  if (sesionIds.length === 0) return []
+  const { rows } = await client.query<{ sesion_id: string; pareja_id: string | null }>(
+    `select s.id as sesion_id, pareja.id as pareja_id
+       from sesiones s
+       join eventos e on e.id = s.evento_id
+       left join horarios_planificados h on h.id = e.horario_planificado_id
+       left join lateral (
+         select s2.id
+           from sesiones s2
+           join eventos e2 on e2.id = s2.evento_id
+          where h.fusionado_con_id is not null
+            and e2.horario_planificado_id = h.fusionado_con_id
+            and e2.fecha_hora >= ((e.fecha_hora at time zone zona_horaria_club())::date::timestamp at time zone zona_horaria_club())
+            and e2.fecha_hora < (((e.fecha_hora at time zone zona_horaria_club())::date + 1)::timestamp at time zone zona_horaria_club())
+          limit 1
+       ) pareja on true
+      where s.id = any($1::uuid[]) and s.balones_recibidos_confirmado
+      order by s.id`,
+    [sesionIds]
+  )
+
+  const ids: Array<string | null> = []
+  const sincronizadas = new Set<string>()
+  for (const { sesion_id, pareja_id } of rows) {
+    if (sincronizadas.has(sesion_id)) continue
+    sincronizadas.add(sesion_id)
+    if (pareja_id) sincronizadas.add(pareja_id)
+    // Un fallo en la incidencia de una sesión no deshace el cierre de las demás.
+    await client.query('savepoint incidencia_balones')
+    try {
+      ids.push(await sincronizarBalonesSesion(client, { sesionId: sesion_id, parejaId: pareja_id, origen: 'inicio' }))
+      await client.query('release savepoint incidencia_balones')
+    } catch (error) {
+      await client.query('rollback to savepoint incidencia_balones')
+      console.error(`[cierre automático] incidencia de balones de la sesión ${sesion_id} falló (${(error as Error)?.name ?? 'Error'})`)
+    }
+  }
+  return ids
 }

@@ -11,6 +11,7 @@ import {
   cancelarEntrenamientoSesion,
   deshacerCancelacionSesion,
   finalizarSesion,
+  type ResultadoSesion,
 } from '@/app/entrenador/sesion/[id]/actions'
 
 // Rediseño de la pantalla de sesión (issue #224, épica #72 Fase 4.4.1) y su
@@ -123,7 +124,7 @@ describe('PantallaSesion', () => {
 
     expect(screen.getByText('6')).toBeInTheDocument()
     await waitFor(() => expect(screen.getByText('En curso')).toBeInTheDocument())
-    expect(actualizarBalonesRecibidos).toHaveBeenCalledWith('s1', 6, true, null)
+    expect(actualizarBalonesRecibidos).toHaveBeenCalledWith('s1', 6, true)
   })
 
   it('restar un balón perdido no baja de cero, pero igualmente guarda el valor', async () => {
@@ -135,6 +136,52 @@ describe('PantallaSesion', () => {
 
     expect(screen.getAllByText('0')[0]).toBeInTheDocument()
     expect(actualizarBalonesPerdidos).toHaveBeenCalledWith('s1', 0, true)
+  })
+
+  // Bugfix #887: el contador no se queda con un valor que no está guardado.
+  it('si falla el guardado de los recibidos, el contador vuelve al último valor guardado', async () => {
+    const usuario = userEvent.setup()
+    vi.mocked(actualizarBalonesRecibidos)
+      .mockResolvedValueOnce({ ok: true })
+      .mockResolvedValueOnce({ ok: false, error: 'No se ha podido guardar: sin conexión' })
+    renderPantalla()
+
+    await usuario.click(screen.getByRole('button', { name: 'Restar balón recibido' }))
+    await waitFor(() => expect(screen.getByText('En curso')).toBeInTheDocument())
+    await usuario.click(screen.getByRole('button', { name: 'Restar balón recibido' }))
+
+    expect(await screen.findByText('No se ha podido guardar: sin conexión')).toBeInTheDocument()
+    expect(screen.getByText('4')).toBeInTheDocument()
+    expect(screen.queryByText('3')).not.toBeInTheDocument()
+  })
+
+  it('si falla el guardado de los perdidos, el contador vuelve al último valor guardado', async () => {
+    const usuario = userEvent.setup()
+    vi.mocked(actualizarBalonesPerdidos).mockResolvedValue({ ok: false, error: 'No se ha podido guardar: sin conexión' })
+    renderPantalla({ sesion: sesionBase({ balones_perdidos: 2 }) })
+
+    await usuario.click(screen.getByRole('button', { name: 'Sumar balón perdido' }))
+
+    expect(await screen.findByText('No se ha podido guardar: sin conexión')).toBeInTheDocument()
+    expect(screen.getByText('2')).toBeInTheDocument()
+    expect(screen.queryByText('3')).not.toBeInTheDocument()
+  })
+
+  it('una respuesta fallida que ya no es la última pulsación no deshace lo que se ha guardado después', async () => {
+    const usuario = userEvent.setup()
+    let fallarPrimera: (resultado: ResultadoSesion) => void = () => {}
+    vi.mocked(actualizarBalonesRecibidos)
+      .mockReturnValueOnce(new Promise<ResultadoSesion>((resolver) => (fallarPrimera = resolver)))
+      .mockResolvedValueOnce({ ok: true })
+    renderPantalla()
+
+    await usuario.click(screen.getByRole('button', { name: 'Sumar balón recibido' }))
+    await usuario.click(screen.getByRole('button', { name: 'Sumar balón recibido' }))
+    await waitFor(() => expect(screen.getByText('En curso')).toBeInTheDocument())
+    fallarPrimera({ ok: false, error: 'No se ha podido guardar: sin conexión' })
+
+    await waitFor(() => expect(screen.getByText('7')).toBeInTheDocument())
+    expect(screen.queryByText('No se ha podido guardar: sin conexión')).not.toBeInTheDocument()
   })
 
   it('los contadores se deshabilitan si la sesión está cancelada', () => {

@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { ArrowLeft, ArrowRight, TriangleAlert, Trash2, Square } from 'lucide-react'
@@ -22,6 +22,7 @@ import {
   cancelarEntrenamientoSesion,
   deshacerCancelacionSesion,
   finalizarSesion,
+  type ResultadoSesion,
 } from './actions'
 import { horaEnZona } from '@/lib/formatoFecha'
 import { useZonaClub } from '@/components/ProveedorZonaClub'
@@ -112,34 +113,48 @@ export default function PantallaSesion({
   const sustituido = entrenadorRealId !== sesion.entrenador_asignado_id
   const puedeEditar = usuarioId === entrenadorRealId
 
-  function cambiarRecibidos(delta: number) {
-    const nuevo = Math.max(0, balonesRecibidos + delta)
-    setBalonesRecibidos(nuevo)
-    const marcarEnCurso = estado === 'pendiente'
+  // Bugfix #887: el contador cambia al pulsar, antes de guardar. Si el
+  // guardado falla, vuelve al último valor guardado. Solo decide la respuesta
+  // de la última pulsación: una anterior ya no refleja lo que hay en pantalla.
+  const recibidosGuardados = useRef(sesion.balones_recibidos ?? 0)
+  const perdidosGuardados = useRef(sesion.balones_perdidos)
+  const ultimaPulsacion = useRef(0)
 
-    actualizarBalonesRecibidos(sesion.id, nuevo, marcarEnCurso, sesion.sesion_pareja_id).then((resultado) => {
+  function guardarContador(
+    nuevo: number,
+    guardados: { current: number },
+    mostrar: (valor: number) => void,
+    guardar: (valor: number, marcarEnCurso: boolean) => Promise<ResultadoSesion>
+  ) {
+    mostrar(nuevo)
+    const marcarEnCurso = estado === 'pendiente'
+    const pulsacion = ++ultimaPulsacion.current
+
+    guardar(nuevo, marcarEnCurso).then((resultado) => {
+      if (resultado.ok) {
+        guardados.current = nuevo
+        if (marcarEnCurso) setEstado('en_curso')
+      }
+      if (pulsacion !== ultimaPulsacion.current) return
       if (!resultado.ok) {
+        mostrar(guardados.current)
         setError(resultado.error)
         return
       }
       setError(null)
-      if (marcarEnCurso) setEstado('en_curso')
     })
   }
 
-  function cambiarPerdidos(delta: number) {
-    const nuevo = Math.max(0, balonesPerdidos + delta)
-    setBalonesPerdidos(nuevo)
-    const marcarEnCurso = estado === 'pendiente'
+  function cambiarRecibidos(delta: number) {
+    guardarContador(Math.max(0, balonesRecibidos + delta), recibidosGuardados, setBalonesRecibidos, (valor, marcarEnCurso) =>
+      actualizarBalonesRecibidos(sesion.id, valor, marcarEnCurso)
+    )
+  }
 
-    actualizarBalonesPerdidos(sesion.id, nuevo, marcarEnCurso).then((resultado) => {
-      if (!resultado.ok) {
-        setError(resultado.error)
-        return
-      }
-      setError(null)
-      if (marcarEnCurso) setEstado('en_curso')
-    })
+  function cambiarPerdidos(delta: number) {
+    guardarContador(Math.max(0, balonesPerdidos + delta), perdidosGuardados, setBalonesPerdidos, (valor, marcarEnCurso) =>
+      actualizarBalonesPerdidos(sesion.id, valor, marcarEnCurso)
+    )
   }
 
   function cerrarReasignar() {
