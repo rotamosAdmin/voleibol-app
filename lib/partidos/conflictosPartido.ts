@@ -1,5 +1,6 @@
 import type { PoolClient } from 'pg'
 import { notificarConflictoResuelto, notificarIncidencia } from '@/lib/notificarIncidencia'
+import { enSegundoPlano } from '@/lib/segundoPlano'
 
 export type ConflictosPartidoTransaccion = {
   /** Incidencias `conflicto_horario` de partido abiertas en esta transacción. */
@@ -38,9 +39,9 @@ export async function conflictosPartidoDeEstaTransaccion(client: PoolClient): Pr
   }
 }
 
-/** Envía (sin esperar) los emails de conflicto nuevo / resuelto — mismo criterio que los de entrenamientos. */
+/** Envía tras la respuesta (`enSegundoPlano`) los emails de conflicto nuevo / resuelto — mismo criterio que los de entrenamientos. */
 export function notificarConflictosPartido(conflictos: ConflictosPartidoTransaccion | null | undefined): void {
   if (!conflictos) return
-  for (const id of conflictos.abiertas) notificarIncidencia(id).catch(() => {})
-  for (const id of conflictos.resueltas) notificarConflictoResuelto(id).catch(() => {})
+  for (const id of conflictos.abiertas) enSegundoPlano('conflicto de partido', () => notificarIncidencia(id))
+  for (const id of conflictos.resueltas) enSegundoPlano('conflicto de partido resuelto', () => notificarConflictoResuelto(id))
 }

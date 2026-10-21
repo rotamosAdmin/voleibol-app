@@ -1,5 +1,6 @@
 import type { PoolClient } from 'pg'
 import { notificarIncidencia } from '../notificarIncidencia'
+import { enSegundoPlano } from '../segundoPlano'
 import { TIPOS_BALON } from './tiposBalon'
 
 // Feature #267: incidencia de material cuando faltan balones. La escritura va
@@ -172,9 +173,9 @@ export async function sincronizarBalonesPartido(client: PoolClient, partidoId: s
   })
 }
 
-/** Avisa por email de las incidencias recién creadas; un fallo del correo no afecta a quien las provocó. */
+/** Avisa por email, tras la respuesta, de las incidencias recién creadas; un fallo del correo no afecta a quien las provocó. */
 export function avisarIncidenciasBalones(ids: Array<string | null | undefined>): void {
   for (const id of ids) {
-    if (id) notificarIncidencia(id).catch(() => {})
+    if (id) enSegundoPlano('incidencia de balones', () => notificarIncidencia(id))
   }
 }

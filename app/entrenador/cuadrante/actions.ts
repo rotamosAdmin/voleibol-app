@@ -3,6 +3,7 @@
 import type { PoolClient } from 'pg'
 import { conTransaccion } from '@/lib/db/conTransaccion'
 import { notificarConflictoResuelto, notificarHuecoLiberado, notificarHuecoOcupado } from '@/lib/notificarIncidencia'
+import { enSegundoPlano } from '@/lib/segundoPlano'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 
 export type ResultadoCuadrante = { ok: true } | { ok: false; error: string }
@@ -69,13 +70,13 @@ export async function cancelarCuadrante(
     // directamente a las funciones de lib/notificarIncidencia.ts en vez de
     // hacer fetch a sus rutas API.
     for (const fila of incidenciasResueltas) {
-      notificarConflictoResuelto(fila.incidencia_id).catch(() => {})
+      enSegundoPlano('notificarConflictoResuelto', () => notificarConflictoResuelto(fila.incidencia_id))
     }
 
     // Avisa al resto de entrenadores de que ha quedado libre un hueco de
     // cancha — puramente informativo, quien quiera aprovecharlo tiene que
     // crear su propio entrenamiento puntual a mano (ver issue #4).
-    notificarHuecoLiberado({ ...contexto, motivo, canceladoPorId: usuarioId }).catch(() => {})
+    enSegundoPlano('notificarHuecoLiberado', () => notificarHuecoLiberado({ ...contexto, motivo, canceladoPorId: usuarioId }))
 
     return { ok: true }
   } catch (error) {
@@ -113,7 +114,7 @@ export async function deshacerCancelacionCuadrante(
 
     // Avisa al resto de entrenadores de que el hueco que se había dado por
     // libre ya no lo está — el entrenamiento finalmente sí se va a realizar.
-    notificarHuecoOcupado({ ...contexto, motivo, deshechoPorId: usuarioId }).catch(() => {})
+    enSegundoPlano('notificarHuecoOcupado', () => notificarHuecoOcupado({ ...contexto, motivo, deshechoPorId: usuarioId }))
 
     return { ok: true }
   } catch (error) {

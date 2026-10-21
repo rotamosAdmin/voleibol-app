@@ -2,6 +2,7 @@
 
 import { conTransaccion } from '@/lib/db/conTransaccion'
 import { notificarCambioEntrenadorSesion } from '@/lib/notificarIncidencia'
+import { enSegundoPlano } from '@/lib/segundoPlano'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 
 export type ReasignacionSesionHoy = { entrenador_real_nombre: string }
@@ -72,14 +73,16 @@ export async function sincronizarEntrenadorSesionPlanificadaHoy(
     }, usuarioId)
 
     for (const cambio of cambios) {
-      notificarCambioEntrenadorSesion({
-        entrenadorAnteriorId: cambio.entrenador_anterior_id,
-        entrenadorNuevoNombre: cambio.entrenador_nuevo_nombre,
-        equipoNombre: cambio.equipo_nombre,
-        pabellonNombre: cambio.pabellon_nombre,
-        canchaNombre: cambio.cancha_nombre,
-        fechaHora: cambio.fecha_hora,
-      }).catch(() => {})
+      enSegundoPlano('cambio de entrenador de sesión', () =>
+        notificarCambioEntrenadorSesion({
+          entrenadorAnteriorId: cambio.entrenador_anterior_id,
+          entrenadorNuevoNombre: cambio.entrenador_nuevo_nombre,
+          equipoNombre: cambio.equipo_nombre,
+          pabellonNombre: cambio.pabellon_nombre,
+          canchaNombre: cambio.cancha_nombre,
+          fechaHora: cambio.fecha_hora,
+        })
+      )
     }
   } catch {
     // Mismo comportamiento que antes: si quien llama no es admin (o

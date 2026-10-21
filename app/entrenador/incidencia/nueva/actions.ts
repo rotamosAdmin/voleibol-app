@@ -4,6 +4,7 @@ import { textoContraRival } from '@/lib/partidos/descanso'
 import { randomUUID } from 'node:crypto'
 import { conTransaccion } from '@/lib/db/conTransaccion'
 import { notificarIncidencia } from '@/lib/notificarIncidencia'
+import { enSegundoPlano } from '@/lib/segundoPlano'
 import { ordenarPabellonesConCanchas } from '@/lib/ordenarCanchas'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 import { crearClienteSupabaseAdmin } from '@/lib/supabaseAdmin'
@@ -221,7 +222,7 @@ export async function crearIncidencia(datos: {
     // ve el entrenador, aunque el envío del correo fallara. Ya en el
     // servidor, se llama directamente a notificarIncidencia() en vez de
     // hacer fetch a /api/notificar-incidencia.
-    notificarIncidencia(nuevaIncidenciaId).catch(() => {})
+    enSegundoPlano('notificarIncidencia', () => notificarIncidencia(nuevaIncidenciaId))
 
     return { ok: true, id: nuevaIncidenciaId, avisoFoto: fotoError }
   } catch (error) {
