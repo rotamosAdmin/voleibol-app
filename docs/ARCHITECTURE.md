@@ -374,7 +374,8 @@ criterio de cuándo usar cada uno.
 exactamente lo ya probado en el PR (techdebt #734: job `decidir` y artefacto
 `arbol-probado`; ningún disparo si el cambio solo toca documentación — ver
 `docs/CI.md` §"Cuándo se ejecuta la suite en GitHub Actions"), dos jobs en
-paralelo sobre **Node 24** (`actions/setup-node@v7`; con Node 20 o inferior,
+paralelo sobre **Node 24** (`actions/setup-node@v7` con la versión exacta fijada,
+ver `docs/CI.md` §"Versión de Node"; con Node 20 o inferior,
 `createClient()` de `@supabase/supabase-js` falla al no encontrar el
 `WebSocket` nativo de Node 22+):
 
