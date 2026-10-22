@@ -408,6 +408,9 @@ para `collado` y `dragons`. Restauración ensayada el 2026-10-21 (copia de
 - Plantillas, posiciones, asistencias, convocatorias y mensajes del
   entrenador: por equipo, rol y persona (la asistencia, solo la propia
   deportista, su familia, el entrenador del equipo y admin/secretaría).
+- Incidencias, operaciones e historiales: por función (las incidencias,
+  solo el personal del club; las operaciones, quien entra en Operaciones o
+  las ha abierto; cada historial, quien gestiona lo suyo).
 - El resto de tablas, con una política permisiva (pendiente en
   issue #892). Data API de Supabase desactivada en Producción.
 

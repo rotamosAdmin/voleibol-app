@@ -598,7 +598,8 @@ de sistema en las de credenciales y seguridad (`sesiones_autenticacion`,
 `tokens_credencial`, `intentos_acceso`,
 `historial_intentos_acceso_bloqueado`; techdebt #892), y por equipo, rol y
 persona en las de los equipos (plantillas, posiciones, asistencias,
-convocatorias y mensajes del entrenador; techdebt #982). El resto de tablas
+convocatorias y mensajes del entrenador; techdebt #982) y por función en
+incidencias, operaciones e historiales (techdebt #983). El resto de tablas
 con RLS tiene una política permisiva `"Acceso de la aplicación (RLS real
 pendiente)"` (`TO app_voleibol USING (true)`), que conserva el
 comportamiento anterior; extenderlo, por fases, es la issue #892. La
@@ -623,6 +624,13 @@ Reglas de las tablas sensibles (todas aceptan además `app_es_sistema()`):
 | `mensajes_equipo` | Su autor; los entrenadores de los equipos destinatarios; quien tiene alta activa en ellos y su familia | Publica un entrenador como autor; edita un entrenador de un equipo destinatario; borra su autor, o cualquier entrenador si se ha quedado sin destinatarios |
 | `mensajes_equipo_destinatarios` | Cualquier usuario, los de los equipos de su club | El entrenador del equipo (`INSERT`/`DELETE`) |
 | `mensajes_equipo_lecturas` | Cada usuario, las suyas | Cada usuario, las suyas (`INSERT`) |
+| `incidencias` | El personal del club (`es_personal_del_club()`: admin, secretaría, dirección técnica, material y entrenadores) y quien la reportó | La crea quien puede reportarla (`puede_reportar_incidencia()`); la resuelve quien entra en Operaciones (`puede_acceder_operaciones()`); la borra el admin |
+| `operaciones` | Quien entra en Operaciones, todas; cada usuario, las que ha abierto o tiene asignadas; secretaría, las de personas de su club | Tareas, Operaciones; solicitudes, entrenadores y familias; incidencias, quien puede reportarlas; alertas sin creador, el sistema u Operaciones. Las resuelve Operaciones, y secretaría las de personas de su club; las borra el admin |
+| `historial_balones`, `historial_cancelaciones` | Admin | Nadie (las escriben funciones `SECURITY DEFINER`) |
+| `historial_reasignaciones` | Dirección deportiva y gestión de personas | Nadie (`reasignar_sesion()`/`reasignar_partido()`) |
+| `historial_operaciones_responsable` | Quien entra en Operaciones | Quien entra en Operaciones |
+| `historial_cierres_automaticos` | El personal del club | Solo el camino de sistema (cron) |
+| `historial_sincronizaciones_competicion` | Dirección deportiva | Dirección deportiva o el camino de sistema |
 | `sesiones_autenticacion`, `tokens_credencial`, `intentos_acceso`, `historial_intentos_acceso_bloqueado` | Solo el camino de sistema (política `"Solo el camino de sistema"`); la fecha de la última invitación, admin/secretaría de su club con `fecha_ultima_invitacion()` | Solo el camino de sistema |
 
 El club del usuario sale de su persona: `app_club_id()`; `app_persona_id()`,
@@ -631,7 +639,9 @@ funciones de apoyo, y para las tablas de los equipos (techdebt #982)
 `equipo_es_de_mi_club()`, `entrena_equipo()`/`entrena_evento()`/`entrena_partido()`
 (entrenador principal o secundario del equipo), `persona_propia_o_a_cargo()`
 (la propia persona o un hijo de su familia), `pertenece_a_equipo()` (alta
-activa propia o de un hijo) y `puede_editar_plantilla()`. Son `SECURITY DEFINER` para que una política no vuelva a
+activa propia o de un hijo) y `puede_editar_plantilla()`; para operación
+(techdebt #983) `puede_acceder_operaciones()` (admin, dirección técnica o
+material, como el permiso `accederOperaciones`) y `es_personal_del_club()`. Son `SECURITY DEFINER` para que una política no vuelva a
 pasar por las políticas de `usuarios`/`personas`. La lectura es por club y
 no por rol porque las pantallas de todos los roles muestran nombres de
 compañeros, entrenadores y tutores; lo que el rol no debe ver (DNI, datos de
@@ -805,43 +815,18 @@ filas" a "error de permisos". La regla para el futuro es la de la trampa
 anterior: la función solo necesita `EXECUTE` para el rol que evalúa la
 política (`app_voleibol`).
 
-**`operaciones` (issue #331):** replica literalmente las tres policies de
-`incidencias` (insertar/actualizar/leer), con la comprobación de inserción
-restringida a `tipo = 'incidencia'` — es la vía de escritura real de ese
-tipo; `puede_reportar_incidencia()` sigue evaluando solo `sesion_id`/
-`partido_id`, sin conocer `operaciones`. Desde la issue #334, una segunda
-policy de INSERT ("Solo admin crea tareas", migración 1789749333249) cubre
-`tipo = 'tarea'`, con `es_admin()` en vez de `puede_reportar_incidencia()`
-— tal y como preveía este mismo párrafo. Desde la issue #335, una tercera
-policy ("Entrenador o tutor crea solicitudes", migración 1789980185769)
-cubre `tipo = 'solicitud'`: a diferencia de las otras dos, el rol se
-comprueba con un `EXISTS` inline sobre `persona_roles` en vez de una
-función — no había ninguna reutilizable para "es entrenador o tutor" y el
-código de aplicación (`lib/operaciones/crearSolicitud.ts`) ya hace su
-propio chequeo explícito con `obtenerIdentidad()`/`tieneRol()`, que es la
-red de seguridad real. Desde la issue #336, una cuarta policy de INSERT
-("El sistema genera alertas", migración 1789983936135) cubre `tipo =
-'alerta'`: a diferencia de las otras tres, no la crea ninguna persona —
-exige `creador_id IS NULL` en vez de comprobar ningún rol, ya que la
-inserta el propio sistema (`lib/operaciones/detectarAlertasEntrenamientoInsuficiente.ts`,
-corriendo por `lib/db/`; `operaciones` tiene la política permisiva de la
-#583, así que estas policies no la limitan). Desde
-la issue #310, `lib/operaciones/registrarPaginaHuerfana.ts` reutiliza la
-misma policy y el mismo criterio (`creador_id IS NULL`) para una segunda
-alerta generada por el sistema — no crea policy propia, ya la cubre la de
-la issue #336, ya que ambas insertan `tipo = 'alerta'` sin `creador_id`.
-Desde la issue
-#332, `operaciones` sí se escribe (triggers `crear_operacion_para_incidencia()`,
-`registrar_resolucion_incidencia()` y `borrar_operacion_de_incidencia()`
-sobre `incidencias`, los tres `SECURITY DEFINER`, mismo criterio que el
-resto de funciones de escritura — no pasan por estas policies;
-`crearTarea()`/`actualizarEstadoOperacion()` del issue #334,
-`crearSolicitud()` del issue #335, `detectarAlertasEntrenamientoInsuficiente()`
-del issue #336 y `registrarPaginaHuerfana()` del issue #310 tampoco, escriben
-vía `lib/db/`) y se lee
-(`admin/operaciones`, `notificarIncidencia.ts`, vía `lib/db/`). Desde la
-#583 la app conecta con `app_voleibol`, pero `operaciones` tiene la política
-permisiva, que se suma (OR) a estas: siguen sin limitar a la app.
+**`incidencias` y `operaciones` (techdebt #983):** las reglas están en la
+tabla de "Row Level Security". Una incidencia la crea quien puede reportarla
+(`puede_reportar_incidencia()`) y su operación la crea el trigger
+`crear_operacion_para_incidencia()`; los triggers que las mantienen en
+paralelo (`registrar_resolucion_incidencia()`, `borrar_operacion_de_incidencia()`)
+y las funciones que crean incidencias de conflicto o de balones son
+`SECURITY DEFINER` y no pasan por el RLS. Las alertas (`tipo = 'alerta'`,
+sin `creador_id`) las crea el camino de sistema (crons, avisos, páginas
+huérfanas, intentos de acceso) o quien abre Operaciones, que las detecta al
+cargar la bandeja; por eso quien entra en Operaciones ve todas las
+operaciones y el código (`lib/operaciones/visibilidad.ts`) filtra el ámbito
+de cada rol.
 
 ---
 
