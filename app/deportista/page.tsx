@@ -1,4 +1,5 @@
 import { redirect } from 'next/navigation'
+import { conLecturasAgrupadas } from '@/lib/db/conTransaccion'
 import { CalendarDays, History, Trophy, User } from 'lucide-react'
 import EmptyState from '@/components/ui/EmptyState'
 import ProximoEntrenamientoCard from '@/components/deportista/ProximoEntrenamientoCard'
@@ -81,12 +82,16 @@ export default async function PaginaDeportista({
 
   const { texto: saludo } = saludoPorHora(horaAhoraEnZonaClub(zona))
 
-  const [dashboard, { dias: diasMiSemana }, partidosCalendario, temporadaNombre] = await Promise.all([
-    obtenerDashboardDeportista(usuarioId, identidad.personaId),
-    obtenerMiSemanaDeportista(equipoIds, inicioSemana, usuarioId),
-    obtenerCalendarioPartidosDeportista(equipoIds, usuarioId, undefined, { conConvocatoriasPuntuales: true }),
-    obtenerNombreTemporadaActiva(usuarioId),
-  ])
+  const [dashboard, { dias: diasMiSemana }, partidosCalendario, temporadaNombre] = await conLecturasAgrupadas(
+    () =>
+      Promise.all([
+        obtenerDashboardDeportista(usuarioId, identidad.personaId),
+        obtenerMiSemanaDeportista(equipoIds, inicioSemana, usuarioId),
+        obtenerCalendarioPartidosDeportista(equipoIds, usuarioId, undefined, { conConvocatoriasPuntuales: true }),
+        obtenerNombreTemporadaActiva(usuarioId),
+      ]),
+    usuarioId
+  )
 
   if (!dashboard) redirect('/login')
 

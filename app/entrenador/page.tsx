@@ -5,7 +5,7 @@ import { type PartidoHoyEntrenador } from '@/lib/entrenador/obtenerEventosHoyEnt
 import { obtenerDashboardEntrenador } from '@/lib/entrenador/obtenerDashboardEntrenador'
 import { obtenerComunicadosVigentesEntrenador, obtenerEquiposEntrenador } from '@/lib/entrenador/gestionarMensajeEquipo'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
-import { conTransaccion } from '@/lib/db/conTransaccion'
+import { conLecturasAgrupadas, conTransaccion } from '@/lib/db/conTransaccion'
 import { obtenerNombreTemporadaActiva } from '@/lib/temporadaActiva'
 import { fechaHoyEnZonaClub } from '@/lib/zonaHoraria'
 import { etiquetaMotivoCancelacion } from '@/lib/motivosCancelacion'
@@ -112,14 +112,19 @@ export default async function PaginaEntrenador({
   // Issue #508: entrenamientos + partidos de hoy y sesiones "como segundo
   // entrenador" vienen del bundle del dashboard (`eventosHoy`). El
   // comunicado queda fuera de ese bundle (ver `obtenerDashboardEntrenador`).
-  const [dashboard, equiposMensaje, comunicados, temporadaNombre, cierresPendientes] = await Promise.all([
-    obtenerDashboardEntrenador(usuarioId),
-    obtenerEquiposEntrenador(usuarioId),
-    obtenerComunicadosVigentesEntrenador(usuarioId),
-    obtenerNombreTemporadaActiva(usuarioId),
-    // Feature #450: checklists de cierre de pabellón que tiene pendientes.
-    conTransaccion((client) => cierresPendientesDeUsuario(client, usuarioId), usuarioId),
-  ])
+  // Todas las lecturas en una sola transacción (techdebt #899).
+  const [dashboard, equiposMensaje, comunicados, temporadaNombre, cierresPendientes] = await conLecturasAgrupadas(
+    () =>
+      Promise.all([
+        obtenerDashboardEntrenador(usuarioId),
+        obtenerEquiposEntrenador(usuarioId),
+        obtenerComunicadosVigentesEntrenador(usuarioId),
+        obtenerNombreTemporadaActiva(usuarioId),
+        // Feature #450: checklists de cierre de pabellón que tiene pendientes.
+        conTransaccion((client) => cierresPendientesDeUsuario(client, usuarioId), usuarioId),
+      ]),
+    usuarioId
+  )
   const {
     sesiones,
     partidosHoy: partidosHoyRaw,

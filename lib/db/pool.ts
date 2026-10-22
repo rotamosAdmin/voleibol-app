@@ -21,10 +21,12 @@ types.setTypeParser(types.builtins.TIMESTAMPTZ, (valor) => valor)
 // despliegue serverless (Vercel) cada instancia concurrente es su propio
 // proceso con su propio Pool — sin techo, cada una podría abrir hasta el
 // default de `pg` (10) contra el pooler remoto de Supabase, multiplicando
-// conexiones con el número de instancias activas. 5 da margen de sobra por
-// instancia (`conTransaccion` solo retiene un cliente a la vez) sin dejar
-// que el efecto de multiplicación crezca sin control. Si el uso real algún
-// día necesita más margen, es este único número el que hay que subir.
+// conexiones con el número de instancias activas. En Producción la app va
+// por el Transaction pooler (puerto 6543, techdebt #899; ver docs/CI.md):
+// cada cliente de este pool es una conexión al pooler, que solo ocupa una
+// conexión real de Postgres mientras dura una transacción, así que 5 por
+// instancia no agota nada. Menos de 2 bloquearía: una transacción abierta
+// puede pedir otra de sistema (`obtenerZonaClub()` dentro de una lectura).
 //
 // Feature #583 (RLS real): la app conecta con el rol `app_voleibol` (no
 // propietario, sujeto a RLS) vía DATABASE_URL_APP. DATABASE_URL queda solo

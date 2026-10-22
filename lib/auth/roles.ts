@@ -1,3 +1,4 @@
+import { cache } from 'react'
 import { conTransaccion } from '@/lib/db/conTransaccion'
 
 // Catálogo de roles asignables a una persona (issue #247). `tesorero` está
@@ -36,7 +37,9 @@ export type IdentidadUsuario = {
 // repetían app/page.tsx, app/admin/layout.tsx y app/entrenador/layout.tsx
 // cada una por su cuenta. Una persona puede acumular varios roles (una fila
 // de persona_roles por cada uno); si no tiene ninguno, `roles` queda vacío.
-export async function obtenerIdentidad(usuarioId: string): Promise<IdentidadUsuario | null> {
+// `cache()`: una lectura por renderizado aunque la pidan el layout y
+// `exigirPermiso()` (techdebt #899, ver obtenerUsuarioActual()).
+export const obtenerIdentidad = cache(async (usuarioId: string): Promise<IdentidadUsuario | null> => {
   return conTransaccion(async (client) => {
     const { rows } = await client.query<{
       persona_id: string
@@ -61,7 +64,7 @@ export async function obtenerIdentidad(usuarioId: string): Promise<IdentidadUsua
 
     return { usuarioId, personaId, nombre, nombrePila, primerApellido, email, username, roles }
   }, usuarioId)
-}
+})
 
 export function tieneRol(identidad: IdentidadUsuario | null, rol: Rol): boolean {
   return identidad?.roles.includes(rol) ?? false

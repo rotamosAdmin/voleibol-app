@@ -1,4 +1,5 @@
 import CabeceraPartidos from '@/components/partidos/CabeceraPartidos'
+import { conLecturasAgrupadas } from '@/lib/db/conTransaccion'
 import PartidosExplorer from '@/components/partidos/PartidosExplorer'
 import NuevoPartido from '@/components/partidos/NuevoPartido'
 import VolleyballIcon from '@/components/ui/VolleyballIcon'
@@ -64,14 +65,18 @@ export default async function PaginaPartidos({ searchParams }: { searchParams: P
   const preferido = intervaloPreferido((await cookies()).get(COOKIE_INTERVALO_PARTIDOS)?.value)
   const intervalo = resolverIntervaloPartidos(sp.intervalo ?? preferido, sp.inicio, hoy)
 
-  const [{ partidos, equipos, entrenadores, temporada, error }, clasificacion, opcionesGestion] = await Promise.all([
-    obtenerPartidosAdmin(
-      usuarioId,
-      rangoDelIntervalo(intervalo)
-    ),
-    obtenerClasificacionesPartidos(usuarioId, null),
-    obtenerOpcionesGestionPartidos(usuarioId),
-  ])
+  const [{ partidos, equipos, entrenadores, temporada, error }, clasificacion, opcionesGestion] = await conLecturasAgrupadas(
+    () =>
+      Promise.all([
+        obtenerPartidosAdmin(
+          usuarioId,
+          rangoDelIntervalo(intervalo)
+        ),
+        obtenerClasificacionesPartidos(usuarioId, null),
+        obtenerOpcionesGestionPartidos(usuarioId),
+      ]),
+    usuarioId
+  )
 
   // Feature #636: solo "local"/"visitante"; cualquier otro valor, todos.
   const sede = sp.sede === 'local' || sp.sede === 'visitante' ? sp.sede : 'todos'

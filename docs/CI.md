@@ -280,8 +280,11 @@ cada entorno (lo ejecuta el usuario, no Claude Code):
 - **Producción** (cada club): `ALTER ROLE app_voleibol WITH LOGIN PASSWORD '<secreta>'`
   desde el SQL Editor de Supabase; `DATABASE_URL_APP` (en
   `.env.local.<club>` y, al desplegar, en Vercel) con la URL del pooler
-  cambiando el usuario por `app_voleibol.<ref-del-proyecto>` y la
-  contraseña nueva — nunca el usuario `postgres`: `dev:club` aborta. Desactivar la Data API (Project Settings → Data API): la
+  cambiando el usuario por `app_voleibol.<ref-del-proyecto>`, el puerto por
+  el del **Transaction pooler (6543)** y la contraseña nueva — nunca el
+  usuario `postgres`: `dev:club` aborta. Las migraciones (`DATABASE_URL`)
+  siguen por el Session pooler (5432): el de transacciones no sirve para
+  migrar. Desactivar la Data API (Project Settings → Data API): la
   app no usa PostgREST. En un club nuevo es el paso 5 de
   `docs/INSTALACION_CLUB.md`.
 
