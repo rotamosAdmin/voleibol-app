@@ -221,6 +221,9 @@ Durante cualquier tarea:
 - Mantén actualizado el código antes que la documentación.
 - Si modificas arquitectura, estado funcional, base de datos, diseño o decisiones, sincroniza su documento correspondiente.
 - Si la tarea afecta SQL, consulta también `docs/CI.md`.
+- Las `page.tsx` y los `layout.tsx` no llevan SQL: cada consulta va a una función de `lib/<dominio>/` con su tipo de fila exportado, y la página solo la compone (ver `docs/ARCHITECTURE.md` §Patrones). Lo comprueba `tests/lib/paginasSinSql.test.ts`.
+- Una página abre las menos transacciones posibles: si lee de varias funciones, las agrupa con `conLecturasAgrupadas(() => Promise.all([...]), usuarioId)`, y lo que escribe va fuera (`fueraDeLecturasAgrupadas()` o después de leer). Lo que piden a la vez el layout y la página se lee con `cache()`. Ver `docs/ARCHITECTURE.md` §«Transacciones por petición».
+- Cuando una mejora técnica fija una forma de hacer las cosas, queda como buena práctica para lo que venga después (`docs/WORKFLOW.md` §«Convenciones nuevas»).
 - La documentación y los comentarios describen el estado actual; la historia va en la issue o la PR (`docs/WORKFLOW.md` §«Estilo de la documentación»).
 
 ## Rangos de fecha en consultas SQL

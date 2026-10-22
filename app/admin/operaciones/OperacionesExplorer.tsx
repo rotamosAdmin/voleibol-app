@@ -21,6 +21,7 @@ import ModalCriteriosAlerta from './ModalCriteriosAlerta'
 import ModalConfigurarAlertas from './ModalConfigurarAlertas'
 import type { ConfiguracionAlerta } from '@/lib/operaciones/configuracionAlertas'
 import { useZonaClub } from '@/components/ProveedorZonaClub'
+import type { ResponsableDisponible } from '@/lib/operaciones/bandejaOperaciones'
 
 export type OperacionRow = {
   id: string
@@ -50,7 +51,7 @@ export type OperacionRow = {
   contrasenaTemporalDisponible?: boolean
 }
 
-export type ResponsableDisponible = { id: string; nombre: string }
+export type { ResponsableDisponible }
 
 type OperacionesExplorerProps = {
   operacionesIniciales: OperacionRow[]

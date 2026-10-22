@@ -3,6 +3,18 @@ import { etiquetaCapitania, type Capitania } from '@/lib/capitaniaEquipo'
 
 export type PosicionAsignada = { posicion: string; esPrincipal: boolean }
 
+export type FilaPosicionDeportista = { equipo_deportista_id: string; posicion: string; es_principal: boolean }
+
+/** Posiciones de varias altas en equipo (`equipo_deportistas.id`), de una vez. */
+export async function obtenerPosicionesDeAltas(client: PoolClient, equipoDeportistaIds: string[]): Promise<FilaPosicionDeportista[]> {
+  if (equipoDeportistaIds.length === 0) return []
+  const { rows } = await client.query<FilaPosicionDeportista>(
+    'select equipo_deportista_id, posicion, es_principal from equipo_deportista_posiciones where equipo_deportista_id = any($1::uuid[])',
+    [equipoDeportistaIds]
+  )
+  return rows
+}
+
 /**
  * Reemplaza las posiciones de un alta en equipo (`equipo_deportistas`) —
  * reemplazo completo en vez de diff: la lista es corta (como mucho las 5

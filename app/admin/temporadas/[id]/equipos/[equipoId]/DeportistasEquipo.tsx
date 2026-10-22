@@ -15,6 +15,7 @@ import { esCriterioPlantilla, ordenarPlantilla, type DatosOrdenPlantilla, type O
 import { POSICIONES } from '@/lib/posicionesDeportista'
 import { añadirDeportistaAEquipo, darDeBajaDeportista } from './actions'
 import ModalDorsalPosiciones, { type PosicionDeportista } from './ModalDorsalPosiciones'
+import type { DeportistaSeleccionable as PersonaDeportista } from '@/lib/personas/listadoPersonas'
 
 export type Deportista = {
   id: string
@@ -31,7 +32,7 @@ function etiquetaPosicion(valor: string): string {
   return POSICIONES.find((p) => p.valor === valor)?.etiqueta ?? valor
 }
 
-export type PersonaDeportista = { id: string; nombre: string }
+export type { PersonaDeportista }
 
 function datosOrden(j: Deportista): DatosOrdenPlantilla {
   return { nombre: j.nombre, dorsal: j.dorsalCamiseta, fechaAlta: j.fechaAlta }

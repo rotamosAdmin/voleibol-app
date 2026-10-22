@@ -5,50 +5,25 @@ import { ordenarCanchas } from '@/lib/ordenarCanchas'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 import PageHeader from '@/components/ui/PageHeader'
 import PabellonesExplorer from './PabellonesExplorer'
-import type { TipoPabellon } from '@/lib/pabellones/tipos'
-import type { ProveedorFederacionOpcion } from './actions'
+import {
+  obtenerBalonesAsignados,
+  obtenerBalonesNoDevueltosPorCancha,
+  obtenerBalonesPerdidosEntrenamientos,
+  obtenerIncidenciasBalonesPabellones,
+  obtenerItemsChecklistPabellones,
+  obtenerPabellonesConSusCanchas,
+  obtenerProveedoresFederacion,
+  type FilaBalonAsignado,
+  type FilaChecklist,
+  type FilaIncidenciaBalones,
+  type FilaPartidoBalon,
+  type FilaSesionBalon,
+  type PabellonConCanchas,
+  type ProveedorFederacionOpcion,
+} from '@/lib/pabellones/listadoPabellones'
 import type { BalonesAsignados } from '@/lib/pabellones/tiposBalon'
 import type { ItemChecklist } from '@/lib/pabellones/checklist'
 import type { IncidenciaBalonesPabellon } from './modelo'
-
-type CanchaConBalones = {
-  id: string
-  nombre: string
-  pabellon_id: string
-  disponible: boolean
-  cierre_fecha_fin: string | null
-}
-type FilaBalonAsignado = { cancha_id: string; tipo_balon: string; cantidad: number }
-type PabellonConCanchas = {
-  id: string
-  nombre: string
-  direccion: string | null
-  disponible: boolean
-  cierre_fecha_fin: string | null
-  sede_partidos: boolean
-  proveedor_direccion_id: string | null
-  proveedor_direccion_nombre: string | null
-  pabellon_externo_id: string | null
-  tipo: TipoPabellon
-  descripcion: string | null
-  imagen_url: string | null
-  canchas: CanchaConBalones[]
-}
-type FilaChecklist = { id: string; pabellon_id: string; texto: string; requiere_foto: boolean; orden: number }
-type FilaSesionBalon = { cancha_id: string; tipo_balon: string; balones_perdidos: number | null }
-type FilaPartidoBalon = { cancha_id: string; tipo_balon: string; balones_no_devueltos: number | null }
-// Feature #267: incidencias de balones abiertas, y las ya repuestas de fin/partido (devuelven balones al resolverse).
-type FilaIncidenciaBalones = {
-  id: string
-  pabellon_id: string | null
-  cancha_id: string
-  tipo_balon: string
-  balones_faltantes: number
-  origen_balones: 'inicio' | 'fin' | 'partido'
-  estado: 'abierta' | 'resuelta'
-  descripcion: string | null
-  fecha_hora: string
-}
 
 export default async function PaginaPabellones() {
   // Feature #603: el director técnico (`verPabellones` sin `gestionarClub`)
@@ -75,67 +50,13 @@ export default async function PaginaPabellones() {
           }
         }
 
-        const { rows: pabellonesRows } = await client.query<{
-          id: string
-          nombre: string
-          direccion: string | null
-          disponible: boolean
-          cierre_fecha_fin: string | null
-          sede_partidos: boolean
-          proveedor_direccion_id: string | null
-          proveedor_direccion_nombre: string | null
-          pabellon_externo_id: string | null
-          tipo: TipoPabellon
-          descripcion: string | null
-          imagen_url: string | null
-        }>(
-          `select p.id, p.nombre, p.direccion, p.disponible, p.cierre_fecha_fin, p.sede_partidos,
-                  p.proveedor_direccion_id, pc.nombre as proveedor_direccion_nombre, p.pabellon_externo_id,
-                  p.tipo, p.descripcion, p.imagen_url
-             from pabellones p
-             left join proveedores_competicion pc on pc.id = p.proveedor_direccion_id
-            order by p.nombre`
-        )
-        const { rows: canchasRows } = await client.query<CanchaConBalones>(
-          'select id, nombre, pabellon_id, disponible, cierre_fecha_fin from canchas'
-        )
-        const { rows: asignados } = await client.query<FilaBalonAsignado>(
-          'select cancha_id, tipo_balon, cantidad from canchas_balones'
-        )
-        const pabellones = pabellonesRows.map((p) => ({
-          ...p,
-          canchas: canchasRows.filter((c) => c.pabellon_id === p.id),
-        }))
-
-        const { rows: perdidosEntrenos } = await client.query<FilaSesionBalon>(
-          `select e.cancha_id, s.tipo_balon, s.balones_perdidos
-           from sesiones s
-           join eventos e on e.id = s.evento_id`
-        )
-        const { rows: noDevueltosPartidos } = await client.query<FilaPartidoBalon>(
-          `select e.cancha_id, p.tipo_balon, p.balones_no_devueltos
-           from partidos p
-           join eventos e on e.id = p.evento_id
-           where e.cancha_id is not null`
-        )
-
-        const { rows: incidenciasBalones } = await client.query<FilaIncidenciaBalones>(
-          'select id, pabellon_id, cancha_id, tipo_balon, balones_faltantes, origen_balones, estado, descripcion, fecha_hora from incidencias_balones_pabellones()'
-        )
-
-        // Solo proveedores tipo "federacion" (FMVB/RFEVB) tienen catálogo de
-        // pabellones del club (issue #509) — "manual"/"csv" no encajan aquí,
-        // a diferencia del selector de Competiciones que sí los ofrece.
-        const { rows: proveedores } = await client.query<ProveedorFederacionOpcion>(
-          `select id, code, nombre from proveedores_competicion
-            where activo = true and tipo = 'federacion'
-            order by nombre`
-        )
-
-        // Feature #450: elementos de la checklist de cierre de cada pabellón.
-        const { rows: itemsChecklist } = await client.query<FilaChecklist>(
-          'select id, pabellon_id, texto, requiere_foto, orden from pabellon_checklist_items order by orden, created_at'
-        )
+        const pabellones = await obtenerPabellonesConSusCanchas(client)
+        const asignados = await obtenerBalonesAsignados(client)
+        const perdidosEntrenos = await obtenerBalonesPerdidosEntrenamientos(client)
+        const noDevueltosPartidos = await obtenerBalonesNoDevueltosPorCancha(client)
+        const incidenciasBalones = await obtenerIncidenciasBalonesPabellones(client)
+        const proveedores = await obtenerProveedoresFederacion(client)
+        const itemsChecklist = await obtenerItemsChecklistPabellones(client)
 
         return {
           pabellones,

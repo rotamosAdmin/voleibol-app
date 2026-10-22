@@ -130,6 +130,25 @@ Antes del refactor:
 
 El objetivo de una deuda técnica es mejorar la arquitectura sin alterar el comportamiento funcional.
 
+### Convenciones nuevas
+
+Si la rama fija una forma de hacer algo que los desarrollos siguientes
+tienen que respetar (dónde va el SQL, cómo se agrupan las transacciones,
+qué componente se usa para algo…), no basta con aplicarla al código
+existente. Se deja como buena práctica, en tres sitios:
+
+1. **El detalle**, en su documento (`docs/ARCHITECTURE.md`,
+   `docs/DESIGN.md`, `docs/TESTING.md`…): qué se hace, por qué y cómo.
+2. **Una línea en `CLAUDE.md` §«Desarrollo»** que lo enuncie y remita a
+   ese documento: es lo único que se lee en todas las sesiones.
+3. **Una comprobación automática**, si se puede: un test de guarda que
+   falle en CI cuando se incumpla (como `tests/lib/paginasSinSql.test.ts` o
+   `tests/lib/webPublicaSinServerActions.test.ts`). Si no se puede
+   comprobar de forma fiable en la misma rama, se abre una issue `techdebt`
+   para hacerlo y se dice en la PR.
+
+Vale igual para una `feature` o un `bugfix` que introduzca una convención.
+
 ---
 
 ## analysis/<id>
@@ -205,7 +224,9 @@ Generación de issues:
    ficheros (no solo el `git diff`): criterios de aceptación de la issue;
    `docs/CURRENT_STATE.md`, `docs/ARCHITECTURE.md`, `docs/DATABASE.md`,
    `docs/DESIGN.md`/`docs/COMPONENTES.md` y `docs/DECISIONES.md` según lo
-   que haya cambiado. Si entre la implementación y el commit ha pasado más
+   que haya cambiado. Si la rama fija una convención para lo que venga
+   después, que esté recogida como pide «Convenciones nuevas» (techdebt).
+   Si entre la implementación y el commit ha pasado más
    trabajo (pruebas, SQL ejecutado por la usuaria, ajustes), se revisa
    como si fuera la primera vez: un texto escrito antes puede haberse
    quedado viejo («pendiente de ejecutar» cuando ya se ejecutó).
@@ -231,7 +252,7 @@ Generación de issues:
 |---|---|
 | `bugfix` | El diagnóstico se presentó; hay test de regresión que falla sin el arreglo y pasa con él; la causa raíz (no solo el síntoma) está corregida. |
 | `feature` | Se cumplen los criterios de aceptación; desktop y móvil coinciden con el mockup; la documentación funcional (`CURRENT_STATE.md`), la especificación de la pantalla (`docs/pantallas/`) y, si aplica, `DESIGN.md`/`COMPONENTES.md` describen el nuevo estado. |
-| `techdebt` | El comportamiento funcional no cambia (los tests existentes pasan sin tocar sus aserciones); la documentación técnica refleja la nueva estructura. |
+| `techdebt` | El comportamiento funcional no cambia (los tests existentes pasan sin tocar sus aserciones); la documentación técnica refleja la nueva estructura; si fija una convención, está en su documento, en `CLAUDE.md` y, si se puede, con test de guarda (§«Convenciones nuevas»). |
 | `analysis` | Las issues están creadas, asociadas al proyecto, enlazadas y con su relación explícita; las decisiones están en `DECISIONES.md`. |
 
 ---

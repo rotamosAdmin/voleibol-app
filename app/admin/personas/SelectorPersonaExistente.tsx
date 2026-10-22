@@ -3,10 +3,9 @@
 import { useState } from 'react'
 import { Search } from 'lucide-react'
 import Modal from '@/components/ui/Modal'
+import type { PersonaVinculable } from '@/lib/personas/personasVinculables'
 
-// `email`/`username` nullable desde la issue #502: una persona vinculable
-// puede tener cuenta solo con usuario (sin email).
-export type PersonaVinculable = { id: string; nombre: string; email: string | null; username: string | null }
+export type { PersonaVinculable }
 
 /**
  * Buscador de una persona ya existente en el club, para vincularla a un rol
