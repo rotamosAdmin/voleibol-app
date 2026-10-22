@@ -75,6 +75,32 @@ como objeto pero se tipa como array (igual que en supabase-js sin los tipos
 generados): se lee con `relacionUna<T>()` (`tests/setup/relacionUna.ts`), no
 con `as any`.
 
+### Transacciones por página
+
+`tests/lib/transaccionesPorPagina.test.ts` vigila la convención de «una página
+abre las menos transacciones posibles» (`docs/ARCHITECTURE.md` §«Transacciones
+por petición»). `contarTransacciones()` (`tests/setup/contarTransacciones.ts`)
+cuenta en ejecución las que abre una llamada, mirando el
+`BEGIN; select set_config(…)` de cada cliente del pool: las de **usuario**
+(`app.current_user_id`: `conTransaccion`, `conLecturasAgrupadas`) por un lado y
+las de **sistema** (`app.contexto`: `conTransaccionSistema`) por otro. Una
+consulta que reutiliza la conexión de `conLecturasAgrupadas` no cuenta.
+
+- La tabla del test fija, por página, el **máximo** de cada tipo (medido al
+  crearla). Bajarlo es libre; **subirlo obliga a cambiar la tabla y a
+  justificarlo en la PR**. Es «como máximo», no «exactamente», para no romper
+  con cambios legítimos.
+- Una página nueva que lea datos entra en la tabla con su medida. Si escribe,
+  su fila lleva en `nota` qué escritura explica el límite.
+- El inicio de sesión del test queda fuera de la medición y el `layout` no se
+  cubre (la página se llama como función).
+- Fuera de un renderizado real, `cache()` de React no memoriza:
+  `obtenerClubActual()`, `obtenerIdentidad()`… cuentan cada vez que se llaman.
+  Los números de **sistema** son por eso un techo por encima de lo que abre la
+  página en producción; el de usuario es fiel.
+- Los datos de prueba base pueden dejar sin ejecutar ramas de una página (p. ej.
+  canceladas con hueco libre): el límite cubre lo que la página abre con ellos.
+
 ### Fechas relativas al reloj real
 
 Un test que guarde en la base o compare contra `now()`/`new Date()` una
