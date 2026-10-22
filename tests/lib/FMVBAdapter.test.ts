@@ -81,6 +81,23 @@ describe('temporadaFMVBActual', () => {
   })
 })
 
+describe('FMVBAdapter: errores de la API', () => {
+  it('un HTTP que no es 2xx lanza con el nombre de la federación y la ruta', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('', { status: 503 })))
+    await expect(new FMVBAdapter(CONTEXTO).listarTiposCatalogo()).rejects.toThrow('FMVB respondió 503 en competiciones/getTiposCompeticion')
+  })
+
+  it('un Error.HasError en el cuerpo lanza con el mensaje de la federación', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response(JSON.stringify({ content: null, Error: { HasError: true, Message: 'grupo roto' } }), { status: 200 }))
+    )
+    await expect(new FMVBAdapter(CONTEXTO).listarTiposCatalogo()).rejects.toThrow(
+      'FMVB devolvió un error en competiciones/getTiposCompeticion: grupo roto'
+    )
+  })
+})
+
 describe('FMVBAdapter.listCompetitions', () => {
   it('devuelve un catálogo con un elemento por grupo único de los equipos del club, ignorando el parámetro de temporada', async () => {
     mockFetchConRespuestas({

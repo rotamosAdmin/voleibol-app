@@ -92,6 +92,23 @@ describe('temporadaRFEVBActual', () => {
   })
 })
 
+describe('RFEVBAdapter: errores de la API', () => {
+  it('un HTTP que no es 2xx lanza con el nombre de la federación y la ruta', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('', { status: 503 })))
+    await expect(new RFEVBAdapter(CONTEXTO).listarTiposCatalogo()).rejects.toThrow('RFEVB respondió 503 en competiciones/getTiposCompeticion')
+  })
+
+  it('un Error.HasError en el cuerpo lanza con el mensaje de la federación', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response(JSON.stringify({ content: null, Error: { HasError: true, Message: 'grupo roto' } }), { status: 200 }))
+    )
+    await expect(new RFEVBAdapter(CONTEXTO).listarTiposCatalogo()).rejects.toThrow(
+      'RFEVB devolvió un error en competiciones/getTiposCompeticion: grupo roto'
+    )
+  })
+})
+
 describe('RFEVBAdapter.listCompetitions', () => {
   it('devuelve un catálogo con un elemento por id de grupo de la temporada, ignorando el parámetro de temporada', async () => {
     mockFetchConRespuestas({
