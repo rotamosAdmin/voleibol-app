@@ -1,19 +1,16 @@
 import { randomUUID } from 'node:crypto'
 import { describe, it, expect, vi, afterAll } from 'vitest'
-import {
-  anadirPabellonDelClubLiga,
-  anadirParticipantePropioLiga,
-  confirmarJornadaLiga,
-  guardarEdicionLiga,
-  guardarParticipanteExternoLiga,
-} from '@/app/admin/ligas/actions'
+import { anadirPabellonDelClubLiga, anadirParticipantePropioLiga, guardarParticipanteExternoLiga } from '@/app/admin/ligas/edicionLigaActions'
+import { confirmarJornadaLiga } from '@/app/admin/ligas/jornadasLigaActions'
+import { guardarEdicionLiga } from '@/app/admin/ligas/actions'
 import { asignarArbitroLiga, guardarArbitrosDelObjetivoLiga, quitarAsignacionArbitroLiga } from '@/app/admin/ligas/arbitrosActions'
 import { cambiarEstadoPartidoLiga, finalizarPartidoLiga, finalizarSetLiga, guardarMarcadorLiga, noPresentadoLiga, obtenerActaLiga } from '@/app/arbitro/actions'
 import { conTransaccion } from '@/lib/db/conTransaccion'
 import { obtenerAsignacionesDeArbitro, obtenerAsignacionesEdicion, obtenerArbitros } from '@/lib/ligas/arbitrosLigaDb'
 import { crearSesion } from '@/lib/auth/sesion'
 import { obtenerCabeceraEdicion, obtenerParticipantes, obtenerPabellonesLiga } from '@/lib/ligas/edicionLiga'
-import { obtenerActaPartido, obtenerPartidosLiga } from '@/lib/ligas/resultadosLigaDb'
+import { obtenerActaPartido } from '@/lib/ligas/actaPartidoLigaDb'
+import { obtenerPartidosLiga } from '@/lib/ligas/partidosLigaVista'
 import { REGLAS_LIGA_POR_DEFECTO } from '@/lib/ligas/reglasLiga'
 import { accionComo, construirCookieSesion } from '../setup/peticionComo'
 import { almacenCookiePeticion } from '../setup/mockNextHeaders'

@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { generarContrasenaTemporalPersona } from '@/app/admin/personas/actions'
+import { generarContrasenaTemporalPersona } from '@/app/admin/personas/cuentaPersonaActions'
 import FichaFamilia, { type DatosFichaFamilia } from '@/app/admin/personas/familias/[id]/FichaFamilia'
 import { marcarContactoPrincipal, actualizarObservacionesFamilia, ficharComoDeportista } from '@/app/admin/personas/familias/[id]/actions'
 
@@ -10,7 +10,7 @@ vi.mock('next/navigation', () => ({
   useRouter: () => ({ refresh: routerRefresh }),
 }))
 
-vi.mock('@/app/admin/personas/actions', () => ({
+vi.mock('@/app/admin/personas/cuentaPersonaActions', () => ({
   enviarEnlaceRestablecerContrasenaPersona: vi.fn(),
   generarContrasenaTemporalPersona: vi.fn(),
 }))

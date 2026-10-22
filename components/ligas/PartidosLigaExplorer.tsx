@@ -6,7 +6,7 @@ import FilterBar from '@/components/ui/FilterBar'
 import EmptyState from '@/components/ui/EmptyState'
 import VolleyballIcon from '@/components/ui/VolleyballIcon'
 import FiltrosPartidosMovil from '@/components/partidos/FiltrosPartidosMovil'
-import type { PartidoLigaVista } from '@/lib/ligas/resultadosLigaDb'
+import type { PartidoLigaVista } from '@/lib/ligas/partidosLigaVista'
 import FilaPartidoLiga from './FilaPartidoLiga'
 import ModalResultadoPartidoLiga from './ModalResultadoPartidoLiga'
 

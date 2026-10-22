@@ -26,6 +26,8 @@ vi.mock('@/app/admin/pabellones/actions', () => ({
   cerrarPabellon: vi.fn(),
   crearPabellon: vi.fn(),
   reabrirPabellon: vi.fn(),
+}))
+vi.mock('@/app/admin/pabellones/canchasActions', () => ({
   actualizarCancha: vi.fn(),
   actualizarBalonesCancha: vi.fn(),
   borrarCancha: vi.fn(),

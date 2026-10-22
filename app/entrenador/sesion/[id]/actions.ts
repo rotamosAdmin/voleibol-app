@@ -1,7 +1,8 @@
 'use server'
 
 import { conTransaccion } from '@/lib/db/conTransaccion'
-import { notificarConflictoResuelto, notificarHuecoLiberado, notificarHuecoOcupado } from '@/lib/notificarIncidencia'
+import { notificarConflictoResuelto } from '@/lib/notificarIncidencia'
+import { notificarHuecoLiberado, notificarHuecoOcupado } from '@/lib/notificarSesion'
 import { enSegundoPlano } from '@/lib/segundoPlano'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 import { referenciaDeSesion, requiereChecklist } from '@/lib/pabellones/cierrePabellon'

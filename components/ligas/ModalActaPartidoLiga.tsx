@@ -3,7 +3,8 @@
 import { useEffect, useState } from 'react'
 import { obtenerActaLiga } from '@/app/arbitro/actions'
 import Modal from '@/components/ui/Modal'
-import type { ActaPartidoLiga, PartidoLigaVista } from '@/lib/ligas/resultadosLigaDb'
+import type { ActaPartidoLiga } from '@/lib/ligas/actaPartidoLigaDb'
+import type { PartidoLigaVista } from '@/lib/ligas/partidosLigaVista'
 import ContenidoActaPartidoLiga from './ContenidoActaPartidoLiga'
 
 /**

@@ -12,7 +12,7 @@ import EnlaceActa from '@/components/partidos/EnlaceActa'
 import { ETIQUETA_ESTADO_PARTIDO, TONO_ESTADO_PARTIDO } from '@/lib/estadosPartido'
 import type { AgendaHoyEntrada, AgendaHoyTipo } from '@/lib/resumen/obtenerAgendaHoy'
 import type { PartidoCalendarioDeportista } from '@/lib/deportista/obtenerCalendarioPartidosDeportista'
-import { actualizarResultadoPartidoAction } from '@/app/admin/temporadas/competicionesActions'
+import { actualizarResultadoPartidoAction } from '@/app/admin/temporadas/competicionesSincronizacionActions'
 import EnlaceIrATemporada from '@/components/competiciones/EnlaceIrATemporada'
 import { puedeActualizarResultadoPartido } from '@/lib/partidos/puedeActualizarResultadoPartido'
 

@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
-import { mapaSesionesPorOcurrencia, type SesionMaterializada } from '@/lib/calendario/construirSemanaCuadrante'
+import { mapaSesionesPorOcurrencia } from '@/lib/calendario/construirSemanaCuadrante'
+import { type SesionMaterializada } from '@/lib/calendario/tiposSemanaCuadrante'
 import { ZONA_HORARIA_POR_DEFECTO } from '@/lib/zonaHoraria'
 
 // Zona del club de prueba (la que tiene `clubes.zona_horaria` por defecto).

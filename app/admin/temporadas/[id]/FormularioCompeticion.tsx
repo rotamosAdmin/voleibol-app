@@ -2,59 +2,22 @@
 
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { RefreshCw } from 'lucide-react'
 import FormField from '@/components/ui/FormField'
 import PrimaryButton from '@/components/ui/PrimaryButton'
-import SecondaryButton from '@/components/ui/SecondaryButton'
 import {
   crearCompeticion,
   actualizarCompeticion,
   actualizarReglasCompeticion,
-  actualizarCatalogoDeProveedor,
-  type DatosCompeticion,
-} from '../competicionesActions'
-import {
-  ETIQUETA_MODALIDAD,
-  MODALIDADES,
-  etiquetaSets,
-  opcionesSets,
-  setsPorDefecto,
-  type Modalidad,
-  type ReglasCompeticion,
-  type SetsPorPartido,
-} from '@/lib/competiciones/reglasCompeticion'
-import ExploradorCatalogoCompleto from './ExploradorCatalogoCompleto'
+} from '../competicionesCrudActions'
+import { actualizarCatalogoDeProveedor } from '../competicionesCatalogoActions'
+import { setsPorDefecto, type Modalidad, type ReglasCompeticion, type SetsPorPartido } from '@/lib/competiciones/reglasCompeticion'
 import type { CompeticionCatalogoDTO } from '@/lib/competiciones/proveedores/CompetitionProvider'
 import type { EquipoOpcion } from '@/lib/partidos/gestionPartidos'
 import type { ProveedorOpcion, CatalogoOpcion, CompeticionRow } from '@/lib/temporadas/competicionesDeTemporada'
-
-const PROVEEDOR_MANUAL = 'manual'
-const SIN_SELECCION = ''
-const SIN_NUMERO_FIJO = 'sin-numero-fijo'
-
-const CLASE_SELECT =
-  'h-11 w-full rounded-lg border border-line bg-surface px-3 text-sm font-body focus:border-club focus:outline-none disabled:opacity-50'
-
-function valorSets(sets: SetsPorPartido): string {
-  return sets === null ? SIN_NUMERO_FIJO : String(sets)
-}
-
-function setsDeValor(valor: string): SetsPorPartido {
-  return valor === SIN_NUMERO_FIJO ? null : (Number(valor) as 5 | 3)
-}
-
-function claveCatalogo(opcion: { temporadaExterna: string; externalId: string }): string {
-  return `${opcion.temporadaExterna}||${opcion.externalId}`
-}
-
-function etiquetaCatalogo(opcion: CatalogoOpcion): string {
-  const base = [opcion.categoria, opcion.genero, opcion.division, opcion.grupo].filter(Boolean).join(' · ') || opcion.externalId
-  // Issue #513: aunque el desplegable de tipo ya filtra por tipo elegido,
-  // repetirlo aquí evita que la opción vuelva a ser indistinguible de otra
-  // igual de un tipo distinto en cuanto se mira fuera del propio formulario
-  // (p. ej. al revisar visualmente antes de confirmar).
-  return opcion.tipoCompeticion ? `${opcion.tipoCompeticion} · ${base}` : base
-}
+import CamposManualesCompeticion from './CamposManualesCompeticion'
+import CamposReglasCompeticion from './CamposReglasCompeticion'
+import SelectorCatalogoCompeticion from './SelectorCatalogoCompeticion'
+import { claveCatalogo, datosDeCompeticion, PROVEEDOR_MANUAL, SIN_SELECCION } from './datosFormularioCompeticion'
 
 type FormularioCompeticionProps = {
   /** Feature #751: temporada de cuyos datos del club sale el catálogo («Actualizar catálogo»). */
@@ -91,10 +54,12 @@ export default function FormularioCompeticion({ temporadaId, equipos, proveedore
   const [proveedorId, setProveedorId] = useState(competicion?.proveedorId ?? proveedores[0]?.id ?? '')
   const [tipoSeleccionado, setTipoSeleccionado] = useState(SIN_SELECCION)
   const [catalogoSeleccionado, setCatalogoSeleccionado] = useState(SIN_SELECCION)
-  const [categoria, setCategoria] = useState(competicion?.categoria ?? '')
-  const [genero, setGenero] = useState(competicion?.genero ?? '')
-  const [division, setDivision] = useState(competicion?.division ?? '')
-  const [grupo, setGrupo] = useState(competicion?.grupo ?? '')
+  const [manual, setManual] = useState({
+    categoria: competicion?.categoria ?? '',
+    genero: competicion?.genero ?? '',
+    division: competicion?.division ?? '',
+    grupo: competicion?.grupo ?? '',
+  })
   const [nombre, setNombre] = useState(competicion?.nombre ?? '')
   const [modalidad, setModalidad] = useState<Modalidad>(competicion?.modalidad ?? 'pista')
   const [setsPorPartido, setSetsPorPartido] = useState<SetsPorPartido>(competicion ? competicion.setsPorPartido : 5)
@@ -192,33 +157,7 @@ export default function FormularioCompeticion({ temporadaId, equipos, proveedore
     setError(null)
     setGuardando(true)
 
-    const datos: DatosCompeticion = esManual
-      ? {
-          equipoId,
-          proveedorId,
-          externalId: null,
-          temporadaExterna: null,
-          categoria: categoria.trim() || null,
-          genero: genero.trim() || null,
-          division: division.trim() || null,
-          grupo: grupo.trim() || null,
-          nombre: nombre.trim() || null,
-          tipoCompeticion: null,
-          ...reglas,
-        }
-      : {
-          equipoId,
-          proveedorId,
-          externalId: elegida?.externalId ?? null,
-          temporadaExterna: elegida?.temporadaExterna ?? null,
-          categoria: elegida?.categoria ?? null,
-          genero: elegida?.genero ?? null,
-          division: elegida?.division ?? null,
-          grupo: elegida?.grupo ?? null,
-          nombre: nombre.trim() || null,
-          tipoCompeticion: elegida?.tipoCompeticion ?? null,
-          ...reglas,
-        }
+    const datos = datosDeCompeticion({ esManual, equipoId, proveedorId, manual, nombre, elegida, reglas })
 
     const resultado = competicion ? await actualizarCompeticion(competicion.id, datos) : await crearCompeticion(datos)
     setGuardando(false)
@@ -231,56 +170,14 @@ export default function FormularioCompeticion({ temporadaId, equipos, proveedore
   }
 
   const camposReglas = (
-    <>
-      <div className="flex gap-3">
-        <div className="min-w-0 flex-1">
-          <FormField label="Modalidad" htmlFor="competicion-modalidad">
-            <select
-              id="competicion-modalidad"
-              value={modalidad}
-              onChange={(e) => cambiarModalidad(e.target.value as Modalidad)}
-              className={CLASE_SELECT}
-            >
-              {MODALIDADES.map((m) => (
-                <option key={m} value={m}>
-                  {ETIQUETA_MODALIDAD[m]}
-                </option>
-              ))}
-            </select>
-          </FormField>
-        </div>
-        <div className="min-w-0 flex-1">
-          <FormField label="Sets por partido" htmlFor="competicion-sets">
-            <select
-              id="competicion-sets"
-              value={valorSets(setsPorPartido)}
-              onChange={(e) => setSetsPorPartido(setsDeValor(e.target.value))}
-              className={CLASE_SELECT}
-            >
-              {opcionesSets(modalidad).map((sets) => (
-                <option key={valorSets(sets)} value={valorSets(sets)}>
-                  {etiquetaSets(sets)}
-                </option>
-              ))}
-            </select>
-          </FormField>
-        </div>
-      </div>
-
-      <FormField
-        label="Fecha de fin"
-        htmlFor="competicion-fecha-fin"
-        helper="Opcional. Desde el día siguiente la competición ya no se sincroniza con el organizador."
-      >
-        <input
-          id="competicion-fecha-fin"
-          type="date"
-          value={fechaFin}
-          onChange={(e) => setFechaFin(e.target.value)}
-          className="h-11 w-full rounded-lg border border-line bg-surface px-3 text-sm font-body focus:border-club focus:outline-none"
-        />
-      </FormField>
-    </>
+    <CamposReglasCompeticion
+      modalidad={modalidad}
+      setsPorPartido={setsPorPartido}
+      fechaFin={fechaFin}
+      onModalidad={cambiarModalidad}
+      onSets={setSetsPorPartido}
+      onFechaFin={setFechaFin}
+    />
   )
 
   if (soloReglas) {
@@ -341,138 +238,29 @@ export default function FormularioCompeticion({ temporadaId, equipos, proveedore
         </select>
       </FormField>
 
+
       {esManual ? (
-        <>
-          <div className="flex gap-3">
-            <div className="min-w-0 flex-1">
-              <FormField label="Categoría" htmlFor="competicion-categoria">
-                <input
-                  id="competicion-categoria"
-                  type="text"
-                  value={categoria}
-                  onChange={(e) => setCategoria(e.target.value)}
-                  placeholder="Opcional"
-                  className="h-11 w-full rounded-lg border border-line px-3 text-sm font-body focus:border-club focus:outline-none"
-                />
-              </FormField>
-            </div>
-            <div className="min-w-0 flex-1">
-              <FormField label="Género" htmlFor="competicion-genero">
-                <input
-                  id="competicion-genero"
-                  type="text"
-                  value={genero}
-                  onChange={(e) => setGenero(e.target.value)}
-                  placeholder="Opcional"
-                  className="h-11 w-full rounded-lg border border-line px-3 text-sm font-body focus:border-club focus:outline-none"
-                />
-              </FormField>
-            </div>
-          </div>
-
-          <div className="flex gap-3">
-            <div className="min-w-0 flex-1">
-              <FormField label="División" htmlFor="competicion-division">
-                <input
-                  id="competicion-division"
-                  type="text"
-                  value={division}
-                  onChange={(e) => setDivision(e.target.value)}
-                  placeholder="Opcional"
-                  className="h-11 w-full rounded-lg border border-line px-3 text-sm font-body focus:border-club focus:outline-none"
-                />
-              </FormField>
-            </div>
-            <div className="min-w-0 flex-1">
-              <FormField label="Grupo" htmlFor="competicion-grupo">
-                <input
-                  id="competicion-grupo"
-                  type="text"
-                  value={grupo}
-                  onChange={(e) => setGrupo(e.target.value)}
-                  placeholder="Opcional"
-                  className="h-11 w-full rounded-lg border border-line px-3 text-sm font-body focus:border-club focus:outline-none"
-                />
-              </FormField>
-            </div>
-          </div>
-        </>
+        <CamposManualesCompeticion valores={manual} onCambiar={(campo, valor) => setManual((m) => ({ ...m, [campo]: valor }))} />
       ) : (
-        <>
-          {tiposDelProveedor.length > 0 && (
-            <FormField label="Tipo de competición" htmlFor="competicion-tipo">
-              <select
-                id="competicion-tipo"
-                value={tipoSeleccionado}
-                onChange={(e) => {
-                  setTipoSeleccionado(e.target.value)
-                  setCatalogoSeleccionado(SIN_SELECCION)
-                }}
-                className="h-11 w-full rounded-lg border border-line bg-surface px-3 text-sm font-body focus:border-club focus:outline-none"
-              >
-                <option value={SIN_SELECCION}>Selecciona…</option>
-                {tiposDelProveedor.map((tipo) => (
-                  <option key={tipo} value={tipo}>
-                    {tipo}
-                  </option>
-                ))}
-              </select>
-            </FormField>
-          )}
-
-          <FormField
-            label="Competición del catálogo"
-            htmlFor="competicion-catalogo"
-            helper={catalogoDelProveedor.length === 0 ? 'Sin catálogo todavía — actualízalo para poder elegir.' : undefined}
-          >
-            <div className="flex gap-2">
-              <select
-                id="competicion-catalogo"
-                value={catalogoSeleccionado}
-                onChange={(e) => setCatalogoSeleccionado(e.target.value)}
-                disabled={catalogoDelProveedor.length === 0 || (tiposDelProveedor.length > 0 && !tipoSeleccionado)}
-                className="h-11 w-full rounded-lg border border-line bg-surface px-3 text-sm font-body focus:border-club focus:outline-none disabled:opacity-50"
-              >
-                <option value={SIN_SELECCION}>Selecciona…</option>
-                {catalogoDelTipo.map((c) => (
-                  <option key={claveCatalogo(c)} value={claveCatalogo(c)}>
-                    {etiquetaCatalogo(c)}
-                  </option>
-                ))}
-              </select>
-              <SecondaryButton
-                type="button"
-                onClick={actualizarCatalogo}
-                disabled={actualizandoCatalogo}
-                className="flex shrink-0 items-center gap-2"
-              >
-                <RefreshCw size={16} className={actualizandoCatalogo ? 'animate-spin' : ''} aria-hidden="true" />
-                {actualizandoCatalogo ? 'Actualizando…' : 'Actualizar catálogo'}
-              </SecondaryButton>
-            </div>
-          </FormField>
-
-          {/* Issue #524: la federación puede no tener registrada la relación
-              equipo↔club↔grupo (ver la propia issue), así que "Actualizar
-              catálogo" no siempre trae una competición que el club sí tiene
-              de verdad — esta es la vía para encontrarla igualmente, sin
-              necesidad de conocer ningún id. */}
-          {!exploradorAbierto ? (
-            <button
-              type="button"
-              onClick={() => setExploradorAbierto(true)}
-              className="self-start font-body text-sm font-medium text-club underline"
-            >
-              ¿No aparece tu competición? Buscar en toda la federación
-            </button>
-          ) : (
-            <ExploradorCatalogoCompleto
-              proveedorId={proveedorId}
-              onEncontrada={alEncontrarEnExplorador}
-              onCancelar={() => setExploradorAbierto(false)}
-            />
-          )}
-        </>
+        <SelectorCatalogoCompeticion
+          proveedorId={proveedorId}
+          catalogoDelProveedor={catalogoDelProveedor}
+          tiposDelProveedor={tiposDelProveedor}
+          catalogoDelTipo={catalogoDelTipo}
+          tipoSeleccionado={tipoSeleccionado}
+          catalogoSeleccionado={catalogoSeleccionado}
+          actualizandoCatalogo={actualizandoCatalogo}
+          exploradorAbierto={exploradorAbierto}
+          onTipo={(tipo) => {
+            setTipoSeleccionado(tipo)
+            setCatalogoSeleccionado(SIN_SELECCION)
+          }}
+          onCatalogo={setCatalogoSeleccionado}
+          onActualizarCatalogo={actualizarCatalogo}
+          onAbrirExplorador={() => setExploradorAbierto(true)}
+          onCerrarExplorador={() => setExploradorAbierto(false)}
+          onEncontrada={alEncontrarEnExplorador}
+        />
       )}
 
       <FormField label="Nombre" htmlFor="competicion-nombre">

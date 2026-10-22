@@ -8,7 +8,7 @@ import { BUCKET_FOTOS_INCIDENCIAS, firmarUrlFotoIncidencia } from '@/lib/fotoInc
 import { esCodigoAlerta, type ConfiguracionAlerta } from '@/lib/operaciones/configuracionAlertas'
 import { comprobarOperacionesVisibles } from '@/lib/operaciones/visibilidad'
 import { condicionSolicitudRestablecimiento } from '@/lib/operaciones/solicitudRestablecimiento'
-import { generarContrasenaTemporalPersona, type ResultadoContrasenaTemporal } from '@/app/admin/personas/actions'
+import { generarContrasenaTemporalPersona, type ResultadoContrasenaTemporal } from '@/app/admin/personas/cuentaPersonaActions'
 
 export type ResultadoOperaciones = { ok: true } | { ok: false; error: string }
 

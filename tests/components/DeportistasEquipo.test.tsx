@@ -2,7 +2,11 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import DeportistasEquipo from '@/app/admin/temporadas/[id]/equipos/[equipoId]/DeportistasEquipo'
-import { añadirDeportistaAEquipo, darDeBajaDeportista, guardarDorsalYPosicionesDeportista } from '@/app/admin/temporadas/[id]/equipos/[equipoId]/actions'
+import {
+  añadirDeportistaAEquipo,
+  darDeBajaDeportista,
+  guardarDorsalYPosicionesDeportista,
+} from '@/app/admin/temporadas/[id]/equipos/[equipoId]/deportistasActions'
 
 const routerRefresh = vi.fn()
 
@@ -10,7 +14,7 @@ vi.mock('next/navigation', () => ({
   useRouter: () => ({ refresh: routerRefresh }),
 }))
 
-vi.mock('@/app/admin/temporadas/[id]/equipos/[equipoId]/actions', () => ({
+vi.mock('@/app/admin/temporadas/[id]/equipos/[equipoId]/deportistasActions', () => ({
   añadirDeportistaAEquipo: vi.fn(),
   darDeBajaDeportista: vi.fn(),
   guardarDorsalYPosicionesDeportista: vi.fn(),

@@ -12,7 +12,8 @@ import {
   validarPabellonExterno,
   type ErroresPabellonExterno,
 } from '@/lib/ligas/pabellonesLiga'
-import { anadirPabellonDelClubLiga, guardarPabellonExternoLiga, type ResultadoEdicionLiga } from './actions'
+import { anadirPabellonDelClubLiga, guardarPabellonExternoLiga } from './edicionLigaActions'
+import { type ResultadoEdicionLiga } from './ligasComun'
 
 const CLASE_CAMPO =
   'h-11 w-full rounded-lg border bg-surface px-3 text-sm font-body text-ink focus:border-club focus:outline-none'

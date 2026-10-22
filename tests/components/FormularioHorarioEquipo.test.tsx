@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, within, fireEvent, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import FormularioHorarioEquipo from '@/app/admin/temporadas/[id]/equipos/[equipoId]/FormularioHorarioEquipo'
-import { comprobarSolapamientoHorarios, crearHorarioEquipo } from '@/app/admin/temporadas/[id]/equipos/[equipoId]/actions'
+import { comprobarSolapamientoHorarios, crearHorarioEquipo } from '@/app/admin/temporadas/[id]/equipos/[equipoId]/horariosActions'
 import { selectJuntoAEtiqueta, inputJuntoAEtiqueta } from './helpers/porEtiqueta'
 
 // Migrado a Server Action en la techdebt #118: el componente llama a
@@ -16,7 +16,7 @@ vi.mock('next/navigation', () => ({
   useRouter: () => ({ refresh: routerRefresh }),
 }))
 
-vi.mock('@/app/admin/temporadas/[id]/equipos/[equipoId]/actions', () => ({
+vi.mock('@/app/admin/temporadas/[id]/equipos/[equipoId]/horariosActions', () => ({
   comprobarSolapamientoHorarios: vi.fn(),
   crearHorarioEquipo: vi.fn(),
 }))

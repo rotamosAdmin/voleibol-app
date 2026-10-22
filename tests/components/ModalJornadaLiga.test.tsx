@@ -7,7 +7,7 @@ import type { PabellonLiga, ParticipanteLiga } from '@/lib/ligas/edicionLiga'
 // Las Server Actions se simulan.
 
 const acciones = { proponerJornadaLiga: vi.fn(), confirmarJornadaLiga: vi.fn() }
-vi.mock('@/app/admin/ligas/actions', () => ({
+vi.mock('@/app/admin/ligas/jornadasLigaActions', () => ({
   proponerJornadaLiga: (...a: unknown[]) => acciones.proponerJornadaLiga(...a),
   confirmarJornadaLiga: (...a: unknown[]) => acciones.confirmarJornadaLiga(...a),
 }))

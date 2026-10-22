@@ -1,4 +1,5 @@
-import type { ConflictoHorarioPartido, DatosPartido, ResultadoTemporadas } from '@/app/admin/temporadas/actions'
+import type { ConflictoHorarioPartido, DatosPartido } from '@/app/admin/temporadas/partidosActions'
+import type { ResultadoTemporadas } from '@/app/admin/temporadas/temporadasComun'
 import type { DatosResultadoManual } from '@/lib/partidos/resultadoManual'
 import type { OcupacionPartido } from '@/lib/partidos/ocupacionPartido'
 import { fechaCorta, formatoFecha } from '@/lib/formatoFecha'

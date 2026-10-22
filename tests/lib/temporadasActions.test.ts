@@ -1,24 +1,12 @@
 import { randomUUID } from 'node:crypto'
 import { describe, it, expect, afterAll } from 'vitest'
-import {
-  crearTemporada,
-  actualizarTemporada,
-  activarTemporada,
-  cerrarTemporada,
-  crearPartido,
-  comprobarConflictoHorarioPartido,
-} from '@/app/admin/temporadas/actions'
-import {
-  actualizarCatalogoDeProveedor,
-  actualizarCompeticion,
-  actualizarReglasCompeticion,
-  crearCompeticion,
-  obtenerClasificacionCompeticionAction,
-  sincronizarTemporadaAction,
-  type DatosCompeticion,
-} from '@/app/admin/temporadas/competicionesActions'
+import { crearTemporada, actualizarTemporada, activarTemporada, cerrarTemporada } from '@/app/admin/temporadas/actions'
+import { crearPartido, comprobarConflictoHorarioPartido } from '@/app/admin/temporadas/partidosActions'
+import { actualizarCatalogoDeProveedor } from '@/app/admin/temporadas/competicionesCatalogoActions'
+import { actualizarCompeticion, actualizarReglasCompeticion, crearCompeticion, type DatosCompeticion } from '@/app/admin/temporadas/competicionesCrudActions'
+import { obtenerClasificacionCompeticionAction, sincronizarTemporadaAction } from '@/app/admin/temporadas/competicionesSincronizacionActions'
 import { actualizarEquipo } from '@/app/admin/temporadas/[id]/equipos/actions'
-import { crearHorarioEquipo } from '@/app/admin/temporadas/[id]/equipos/[equipoId]/actions'
+import { crearHorarioEquipo } from '@/app/admin/temporadas/[id]/equipos/[equipoId]/horariosActions'
 import { accionComo } from '../setup/peticionComo'
 import { admin, USUARIOS_PRUEBA } from '../setup/seedUsuarios'
 import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'

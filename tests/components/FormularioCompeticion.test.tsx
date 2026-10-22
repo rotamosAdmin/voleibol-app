@@ -4,7 +4,8 @@ import userEvent from '@testing-library/user-event'
 import FormularioCompeticion from '@/app/admin/temporadas/[id]/FormularioCompeticion'
 import type { EquipoOpcion } from '@/lib/partidos/gestionPartidos'
 import type { ProveedorOpcion, CatalogoOpcion, CompeticionRow } from '@/lib/temporadas/competicionesDeTemporada'
-import { crearCompeticion, actualizarCompeticion, actualizarCatalogoDeProveedor } from '@/app/admin/temporadas/competicionesActions'
+import { crearCompeticion, actualizarCompeticion } from '@/app/admin/temporadas/competicionesCrudActions'
+import { actualizarCatalogoDeProveedor } from '@/app/admin/temporadas/competicionesCatalogoActions'
 
 // Issue #359: alta de competición — proveedor manual (campos en texto libre,
 // external_id sintético generado en el servidor) vs proveedor con catálogo
@@ -20,10 +21,12 @@ vi.mock('next/navigation', () => ({
   useRouter: () => router,
 }))
 
-vi.mock('@/app/admin/temporadas/competicionesActions', () => ({
+vi.mock('@/app/admin/temporadas/competicionesCrudActions', () => ({
   crearCompeticion: vi.fn(),
   actualizarCompeticion: vi.fn(),
   actualizarReglasCompeticion: vi.fn(),
+}))
+vi.mock('@/app/admin/temporadas/competicionesCatalogoActions', () => ({
   actualizarCatalogoDeProveedor: vi.fn(),
 }))
 

@@ -1,16 +1,12 @@
 import { randomUUID } from 'node:crypto'
 import { describe, it, expect, vi, afterAll } from 'vitest'
-import {
-  anadirPabellonDelClubLiga,
-  confirmarJornadaLiga,
-  fijarSorteoLiga,
-  guardarEdicionLiga,
-  guardarParticipanteExternoLiga,
-} from '@/app/admin/ligas/actions'
+import { anadirPabellonDelClubLiga, guardarParticipanteExternoLiga } from '@/app/admin/ligas/edicionLigaActions'
+import { confirmarJornadaLiga, fijarSorteoLiga } from '@/app/admin/ligas/jornadasLigaActions'
+import { guardarEdicionLiga } from '@/app/admin/ligas/actions'
 import { cambiarEstadoPartidoLiga, finalizarPartidoLiga } from '@/app/arbitro/actions'
 import { obtenerClasificacionEdicion } from '@/lib/ligas/clasificacionDb'
 import { obtenerCabeceraEdicion, obtenerParticipantes, obtenerPabellonesLiga } from '@/lib/ligas/edicionLiga'
-import { obtenerPartidosLiga } from '@/lib/ligas/resultadosLigaDb'
+import { obtenerPartidosLiga } from '@/lib/ligas/partidosLigaVista'
 import { REGLAS_LIGA_POR_DEFECTO } from '@/lib/ligas/reglasLiga'
 import { accionComo } from '../setup/peticionComo'
 import { admin } from '../setup/seedUsuarios'

@@ -10,7 +10,7 @@ import type { PabellonLiga, ParticipanteLiga } from '@/lib/ligas/edicionLiga'
 import type { PartidoPropuesto } from '@/lib/ligas/generadorJornada'
 import { horaDeFranja, validarDatosJornada, validarPartidosJornada } from '@/lib/ligas/jornadasLiga'
 import type { AvisoConflicto } from '@/lib/ligas/jornadasLigaDb'
-import { confirmarJornadaLiga, proponerJornadaLiga } from './actions'
+import { confirmarJornadaLiga, proponerJornadaLiga } from './jornadasLigaActions'
 
 const CLASE_CAMPO = 'h-11 w-full rounded-lg border border-line bg-surface px-3 text-sm font-body text-ink focus:border-club focus:outline-none'
 

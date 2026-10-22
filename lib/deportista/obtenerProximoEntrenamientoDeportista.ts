@@ -1,11 +1,7 @@
 import { conTransaccion } from '@/lib/db/conTransaccion'
 import { fechaHoyEnZonaClub, construirFechaHora, sumarDias } from '@/lib/zonaHoraria'
 import { obtenerZonaClub } from '@/lib/club'
-import {
-  obtenerHorariosYEstadoReal,
-  entradasRecurrentesDelDia,
-  mapaSesionesPorOcurrencia,
-} from '@/lib/calendario/construirSemanaCuadrante'
+import { obtenerHorariosYEstadoReal, entradasRecurrentesDelDia, mapaSesionesPorOcurrencia } from '@/lib/calendario/construirSemanaCuadrante'
 import { horaEnZona } from '@/lib/formatoFecha'
 
 export type ProximoEntrenamientoDeportista = {

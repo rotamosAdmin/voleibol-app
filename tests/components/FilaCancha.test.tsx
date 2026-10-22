@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import FilaCancha from '@/app/admin/pabellones/FilaCancha'
-import { actualizarBalonesCancha, actualizarCancha, borrarCancha, cerrarCancha, reabrirCancha } from '@/app/admin/pabellones/actions'
+import { actualizarBalonesCancha, actualizarCancha, borrarCancha, cerrarCancha, reabrirCancha } from '@/app/admin/pabellones/canchasActions'
 import { inputJuntoAEtiqueta, textareaJuntoAEtiqueta } from './helpers/porEtiqueta'
 
 // Migrado a Server Action en la techdebt #118: el componente llama a
@@ -15,7 +15,7 @@ vi.mock('next/navigation', () => ({
   useRouter: () => ({ refresh: routerRefresh }),
 }))
 
-vi.mock('@/app/admin/pabellones/actions', () => ({
+vi.mock('@/app/admin/pabellones/canchasActions', () => ({
   actualizarBalonesCancha: vi.fn(),
   actualizarCancha: vi.fn(),
   borrarCancha: vi.fn(),

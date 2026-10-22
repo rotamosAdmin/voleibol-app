@@ -5,13 +5,8 @@ import ModalCompeticion from '@/app/admin/temporadas/[id]/ModalCompeticion'
 import type { CompeticionRow, ProveedorOpcion } from '@/lib/temporadas/competicionesDeTemporada'
 import type { FilaClasificacion } from '@/lib/competiciones/obtenerClasificaciones'
 import type { EquipoOpcion } from '@/lib/partidos/gestionPartidos'
-import {
-  sincronizarCompeticionAction,
-  actualizarCompeticion,
-  actualizarReglasCompeticion,
-  borrarCompeticion,
-  obtenerClasificacionCompeticionAction,
-} from '@/app/admin/temporadas/competicionesActions'
+import { sincronizarCompeticionAction, obtenerClasificacionCompeticionAction } from '@/app/admin/temporadas/competicionesSincronizacionActions'
+import { actualizarCompeticion, actualizarReglasCompeticion, borrarCompeticion } from '@/app/admin/temporadas/competicionesCrudActions'
 
 // DataTable (Clasificación) llama a useRouter() incondicionalmente aunque no
 // se use `filaHref` aquí.
@@ -19,13 +14,17 @@ vi.mock('next/navigation', () => ({
   useRouter: () => ({ refresh: vi.fn(), push: vi.fn() }),
 }))
 
-vi.mock('@/app/admin/temporadas/competicionesActions', () => ({
+vi.mock('@/app/admin/temporadas/competicionesSincronizacionActions', () => ({
   sincronizarCompeticionAction: vi.fn(),
+  obtenerClasificacionCompeticionAction: vi.fn(),
+}))
+vi.mock('@/app/admin/temporadas/competicionesCrudActions', () => ({
   actualizarCompeticion: vi.fn(),
   actualizarReglasCompeticion: vi.fn(),
-  actualizarCatalogoDeProveedor: vi.fn(),
   borrarCompeticion: vi.fn(),
-  obtenerClasificacionCompeticionAction: vi.fn(),
+}))
+vi.mock('@/app/admin/temporadas/competicionesCatalogoActions', () => ({
+  actualizarCatalogoDeProveedor: vi.fn(),
 }))
 
 const EQUIPO: EquipoOpcion = { id: 'equipo-1', nombre: 'Infantil A', entrenadorPrincipalId: null }

@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import Modal from '@/components/ui/Modal'
-import type { ResultadoPabellones } from './actions'
+import type { ResultadoPabellones } from './pabellonesComun'
 
 type Props = {
   titulo: string

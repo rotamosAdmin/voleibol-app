@@ -19,7 +19,7 @@ import {
   type ProveedorOpcion,
 } from '@/lib/temporadas/competicionesDeTemporada'
 import type { EquipoOpcion } from '@/lib/partidos/gestionPartidos'
-import { sincronizarCompeticionAction, sincronizarTemporadaAction } from '../competicionesActions'
+import { sincronizarCompeticionAction, sincronizarTemporadaAction } from '../competicionesSincronizacionActions'
 import ModalCompeticion from './ModalCompeticion'
 
 /** Filas de «Últimas competiciones configuradas» (mockup). */

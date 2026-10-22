@@ -23,7 +23,8 @@ import {
   type CompeticionRow,
   type ProveedorOpcion,
 } from '@/lib/temporadas/competicionesDeTemporada'
-import { sincronizarCompeticionAction, borrarCompeticion, obtenerClasificacionCompeticionAction } from '../competicionesActions'
+import { sincronizarCompeticionAction, obtenerClasificacionCompeticionAction } from '../competicionesSincronizacionActions'
+import { borrarCompeticion } from '../competicionesCrudActions'
 import FormularioCompeticion from './FormularioCompeticion'
 import type { EquipoOpcion } from '@/lib/partidos/gestionPartidos'
 import { useZonaClub } from '@/components/ProveedorZonaClub'

@@ -27,17 +27,7 @@ import { obtenerDuracionEntrenamientoClub } from '@/lib/club'
 import type { Deportista, PersonaDeportista } from './DeportistasEquipo'
 import { fechaCorta, horaEnZona } from '@/lib/formatoFecha'
 import { obtenerZonaClub } from '@/lib/club'
-
-function aMinutos(horaHHMM: string): number {
-  const [h, m] = horaHHMM.split(':').map(Number)
-  return h * 60 + m
-}
-function minutosAHora(totalMinutos: number): string {
-  const minutosEnDia = ((totalMinutos % 1440) + 1440) % 1440
-  const horas = Math.floor(minutosEnDia / 60)
-  const minutos = minutosEnDia % 60
-  return `${String(horas).padStart(2, '0')}:${String(minutos).padStart(2, '0')}`
-}
+import { aMinutos, minutosAHora } from '@/lib/minutosHorario'
 
 type HorarioEquipo = Omit<FilaHorario, 'cancha_nombre' | 'pabellon_nombre' | 'entrenador_nombre'> & {
   canchas: { nombre: string | null; pabellones: { nombre: string | null } }

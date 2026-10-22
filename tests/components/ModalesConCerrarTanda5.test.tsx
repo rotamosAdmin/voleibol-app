@@ -8,9 +8,9 @@ import ModalCompeticion from '@/app/admin/temporadas/[id]/ModalCompeticion'
 import EquiposExplorer from '@/app/admin/temporadas/[id]/equipos/EquiposExplorer'
 import ModalDorsalPosiciones from '@/app/admin/temporadas/[id]/equipos/[equipoId]/ModalDorsalPosiciones'
 import { activarTemporada, cerrarTemporada } from '@/app/admin/temporadas/actions'
-import { borrarCompeticion } from '@/app/admin/temporadas/competicionesActions'
+import { borrarCompeticion } from '@/app/admin/temporadas/competicionesCrudActions'
 import { crearEquipo } from '@/app/admin/temporadas/[id]/equipos/actions'
-import { guardarDorsalYPosicionesDeportista } from '@/app/admin/temporadas/[id]/equipos/[equipoId]/actions'
+import { guardarDorsalYPosicionesDeportista } from '@/app/admin/temporadas/[id]/equipos/[equipoId]/deportistasActions'
 import type { CompeticionRow } from '@/lib/temporadas/competicionesDeTemporada'
 
 vi.mock('next/navigation', () => ({
@@ -22,20 +22,24 @@ vi.mock('@/app/admin/temporadas/actions', () => ({
   crearTemporada: vi.fn(),
   obtenerOrganizadoresParaNuevaTemporada: vi.fn(() => new Promise(() => {})),
 }))
-vi.mock('@/app/admin/temporadas/competicionesActions', () => ({
+vi.mock('@/app/admin/temporadas/competicionesSincronizacionActions', () => ({
   sincronizarCompeticionAction: vi.fn(),
+  obtenerClasificacionCompeticionAction: vi.fn(async () => ({ ok: true, filas: [] })),
+}))
+vi.mock('@/app/admin/temporadas/competicionesCrudActions', () => ({
   actualizarCompeticion: vi.fn(),
   actualizarReglasCompeticion: vi.fn(),
-  actualizarCatalogoDeProveedor: vi.fn(),
   borrarCompeticion: vi.fn(),
-  obtenerClasificacionCompeticionAction: vi.fn(async () => ({ ok: true, filas: [] })),
+}))
+vi.mock('@/app/admin/temporadas/competicionesCatalogoActions', () => ({
+  actualizarCatalogoDeProveedor: vi.fn(),
 }))
 vi.mock('@/app/admin/temporadas/[id]/equipos/actions', () => ({
   crearEquipo: vi.fn(),
   actualizarEquipo: vi.fn(),
   borrarEquipo: vi.fn(),
 }))
-vi.mock('@/app/admin/temporadas/[id]/equipos/[equipoId]/actions', () => ({
+vi.mock('@/app/admin/temporadas/[id]/equipos/[equipoId]/deportistasActions', () => ({
   guardarDorsalYPosicionesDeportista: vi.fn(),
 }))
 

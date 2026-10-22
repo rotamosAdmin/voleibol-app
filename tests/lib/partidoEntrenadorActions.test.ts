@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { describe, it, expect, afterAll } from 'vitest'
-import { crearPartido, type DatosPartido } from '@/app/admin/temporadas/actions'
+import { crearPartido, type DatosPartido } from '@/app/admin/temporadas/partidosActions'
 import { actualizarBalonesEntregados, actualizarDevolucionBalones, reasignarPartido } from '@/app/entrenador/partido/[id]/actions'
 import { accionComo } from '../setup/peticionComo'
 import { admin } from '../setup/seedUsuarios'

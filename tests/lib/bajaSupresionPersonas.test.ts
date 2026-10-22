@@ -1,12 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { describe, it, expect, afterEach } from 'vitest'
-import {
-  alternarActivoPersona,
-  darDeBajaPersona,
-  exportarDatosPersona,
-  reactivarPersona,
-  suprimirPersona,
-} from '@/app/admin/personas/actions'
+import { alternarActivoPersona, darDeBajaPersona, exportarDatosPersona, reactivarPersona, suprimirPersona } from '@/app/admin/personas/actions'
 import { conTransaccion } from '@/lib/db/conTransaccion'
 import { accionComo } from '../setup/peticionComo'
 import { crearPerfilDePrueba, idDeUsuarioDePrueba, personaIdDe } from '../setup/seedUsuarios'

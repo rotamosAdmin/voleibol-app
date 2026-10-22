@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import ExploradorCatalogoCompleto from '@/app/admin/temporadas/[id]/ExploradorCatalogoCompleto'
-import { explorarCatalogoAction, buscarCompeticionPorIdAction } from '@/app/admin/temporadas/competicionesActions'
+import { explorarCatalogoAction, buscarCompeticionPorIdAction } from '@/app/admin/temporadas/competicionesCatalogoActions'
 
 // Issue #524: exploración en cascada del catálogo COMPLETO de un proveedor
 // (Tipo → Competición → División → Fase → Grupo) — vía de escape cuando
@@ -10,7 +10,7 @@ import { explorarCatalogoAction, buscarCompeticionPorIdAction } from '@/app/admi
 // competición que el club sí tiene de verdad. El usuario no escribe ningún
 // id: solo elige de listas cortas, un nivel a la vez.
 
-vi.mock('@/app/admin/temporadas/competicionesActions', () => ({
+vi.mock('@/app/admin/temporadas/competicionesCatalogoActions', () => ({
   explorarCatalogoAction: vi.fn(),
   buscarCompeticionPorIdAction: vi.fn(),
 }))

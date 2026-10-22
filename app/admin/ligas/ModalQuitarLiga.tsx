@@ -4,7 +4,7 @@ import { useState } from 'react'
 import Modal from '@/components/ui/Modal'
 import PrimaryButton from '@/components/ui/PrimaryButton'
 import SecondaryButton from '@/components/ui/SecondaryButton'
-import type { ResultadoEdicionLiga } from './actions'
+import type { ResultadoEdicionLiga } from './ligasComun'
 
 /**
  * Confirmación de quitar un participante o un pabellón de una edición de liga

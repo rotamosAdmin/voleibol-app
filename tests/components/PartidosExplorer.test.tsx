@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
 import PartidosExplorer from '@/components/partidos/PartidosExplorer'
-import { actualizarResultadoPartidoAction } from '@/app/admin/temporadas/competicionesActions'
+import { actualizarResultadoPartidoAction } from '@/app/admin/temporadas/competicionesSincronizacionActions'
 import type { PartidoAdmin } from '@/lib/partidos/obtenerPartidosAdmin'
 import type { ClasificacionDeEquipo, FilaClasificacion } from '@/lib/competiciones/obtenerClasificaciones'
 import { construirFechaHora, construirFechaHoraDeHoy, fechaHoyEnZonaClub, ZONA_HORARIA_POR_DEFECTO } from '@/lib/zonaHoraria'
@@ -20,7 +20,7 @@ vi.mock('next/navigation', () => ({
   useRouter: () => ({ refresh, push }),
 }))
 
-vi.mock('@/app/admin/temporadas/competicionesActions', () => ({
+vi.mock('@/app/admin/temporadas/competicionesSincronizacionActions', () => ({
   actualizarResultadoPartidoAction: vi.fn(),
 }))
 

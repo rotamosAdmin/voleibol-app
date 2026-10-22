@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event'
 import FichaDeportista, { type DatosFichaDeportista } from '@/app/admin/personas/deportistas/[id]/FichaDeportista'
 import { actualizarDatosPersona, obtenerDniPersona } from '@/app/admin/personas/actions'
 import { asignarEquipoDeportista, cambiarEquipoDeportista } from '@/app/admin/personas/deportistas/[id]/actions'
-import { darDeBajaDeportista } from '@/app/admin/temporadas/[id]/equipos/[equipoId]/actions'
+import { darDeBajaDeportista } from '@/app/admin/temporadas/[id]/equipos/[equipoId]/deportistasActions'
 
 const routerRefresh = vi.fn()
 vi.mock('next/navigation', () => ({
@@ -16,7 +16,7 @@ vi.mock('@/app/admin/personas/deportistas/[id]/actions', () => ({
   cambiarEquipoDeportista: vi.fn(),
 }))
 
-vi.mock('@/app/admin/temporadas/[id]/equipos/[equipoId]/actions', () => ({
+vi.mock('@/app/admin/temporadas/[id]/equipos/[equipoId]/deportistasActions', () => ({
   darDeBajaDeportista: vi.fn(),
   guardarDorsalYPosicionesDeportista: vi.fn(),
 }))
@@ -24,6 +24,8 @@ vi.mock('@/app/admin/temporadas/[id]/equipos/[equipoId]/actions', () => ({
 vi.mock('@/app/admin/personas/actions', () => ({
   actualizarDatosPersona: vi.fn(),
   obtenerDniPersona: vi.fn(),
+}))
+vi.mock('@/app/admin/personas/cuentaPersonaActions', () => ({
   enviarEnlaceRestablecerContrasenaPersona: vi.fn(),
   generarContrasenaTemporalPersona: vi.fn(),
 }))

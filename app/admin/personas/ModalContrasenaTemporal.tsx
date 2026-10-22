@@ -5,7 +5,7 @@ import Modal from '@/components/ui/Modal'
 import PrimaryButton from '@/components/ui/PrimaryButton'
 import SecondaryButton from '@/components/ui/SecondaryButton'
 import ContrasenaTemporalGenerada from './ContrasenaTemporalGenerada'
-import type { ResultadoContrasenaTemporal } from './actions'
+import type { ResultadoContrasenaTemporal } from './cuentaPersonaActions'
 
 type ModalContrasenaTemporalProps = {
   nombre: string

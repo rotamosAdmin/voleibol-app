@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event'
 import CompeticionesExplorer from '@/app/admin/temporadas/[id]/competiciones/CompeticionesExplorer'
 import type { CompeticionRow, ProveedorOpcion } from '@/lib/temporadas/competicionesDeTemporada'
 import type { EquipoOpcion } from '@/lib/partidos/gestionPartidos'
-import { sincronizarCompeticionAction, sincronizarTemporadaAction } from '@/app/admin/temporadas/competicionesActions'
+import { sincronizarCompeticionAction, sincronizarTemporadaAction } from '@/app/admin/temporadas/competicionesSincronizacionActions'
 
 // Feature #754: listado completo de competiciones de la temporada (antes la
 // sección `CompeticionesDeTemporada`, issue #359), con sus mismas acciones.
@@ -25,7 +25,7 @@ vi.mock('@/app/admin/temporadas/[id]/ModalCompeticion', () => ({
   ),
 }))
 
-vi.mock('@/app/admin/temporadas/competicionesActions', () => ({
+vi.mock('@/app/admin/temporadas/competicionesSincronizacionActions', () => ({
   sincronizarCompeticionAction: vi.fn(),
   sincronizarTemporadaAction: vi.fn(),
 }))

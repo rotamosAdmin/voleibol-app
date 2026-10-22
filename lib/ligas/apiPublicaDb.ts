@@ -2,7 +2,7 @@ import { conTransaccionSistema } from '@/lib/db/conTransaccion'
 import { obtenerPabellonesLiga, obtenerParticipantes } from './edicionLiga'
 import { obtenerJornadas } from './jornadasLigaDb'
 import { obtenerClasificacionEdicion } from './clasificacionDb'
-import { obtenerPartidosLiga } from './resultadosLigaDb'
+import { obtenerPartidosLiga } from './partidosLigaVista'
 import {
   serializarClasificacion,
   serializarJornadas,

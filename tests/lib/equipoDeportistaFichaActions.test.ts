@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { describe, it, expect, afterAll } from 'vitest'
 import { asignarEquipoDeportista, cambiarEquipoDeportista } from '@/app/admin/personas/deportistas/[id]/actions'
-import { añadirDeportistaAEquipo } from '@/app/admin/temporadas/[id]/equipos/[equipoId]/actions'
+import { añadirDeportistaAEquipo } from '@/app/admin/temporadas/[id]/equipos/[equipoId]/deportistasActions'
 import { ficharComoDeportista } from '@/app/admin/personas/familias/[id]/actions'
 import { accionComo } from '../setup/peticionComo'
 import { admin } from '../setup/seedUsuarios'

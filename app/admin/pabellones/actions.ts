@@ -1,47 +1,19 @@
 'use server'
 
-import type { PoolClient } from 'pg'
 import { conTransaccion } from '@/lib/db/conTransaccion'
 import { comprobarPermiso } from '@/lib/auth/permisos'
 import { mensajeErrorBorrado } from '@/lib/erroresSupabase'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 import { obtenerPabellonesDelProveedor } from '@/lib/competiciones/proveedores/construirAdaptador'
-import type { PabellonExternoDTO } from '@/lib/competiciones/proveedores/CompetitionProvider'
 import { contextoDeTemporada, enlaceSiFaltanDatos } from '@/lib/competiciones/contextoOrganizador'
 import { borrarImagenesClub, procesarImagenClub, subirImagenClub } from '@/lib/imagenesClub'
-import { validarBalonesAGuardar, type BalonesAGuardar, type TipoBalonId } from '@/lib/pabellones/tiposBalon'
+import { validarBalonesAGuardar, type TipoBalonId } from '@/lib/pabellones/tiposBalon'
 import { construirResumenAfectados, type FilaAfectado } from '@/lib/pabellones/resumenAfectados'
 import { esTipoPabellon, validarDescripcionPabellon, validarNombrePabellon, type TipoPabellon } from '@/lib/pabellones/tipos'
 import { zonaClubDe } from '@/lib/club'
-
-export type ResultadoPabellones = { ok: true } | { ok: false; error: string }
-/** `enlace` (feature #751): temporada activa en la que completar los datos del club del proveedor, si faltan. */
-export type ResultadoPabellonesExternos =
-  | { ok: true; pabellones: PabellonExternoDTO[] }
-  | { ok: false; error: string; enlace?: string }
-export type { ProveedorFederacionOpcion } from '@/lib/pabellones/listadoPabellones'
+import { type CanchaNueva, ERROR_NO_ADMIN, type ResultadoPabellones, type ResultadoPabellonesExternos, guardarBalones } from './pabellonesComun'
 
 const ERROR_SEDE_PARTIDOS_SIN_DIRECCION = 'Un pabellón sede de partidos necesita dirección — escríbela o impórtala desde un proveedor de competiciones.'
-
-type CanchaNueva = { nombre: string; balones: BalonesAGuardar }
-type ClienteBd = PoolClient
-
-/** Guarda la cantidad esperada de cada tipo: `null` borra la fila (sin configurar); no toca los tipos no enviados. */
-async function guardarBalones(client: ClienteBd, canchaId: string, balones: Array<[TipoBalonId, number | null]>) {
-  for (const [tipo, cantidad] of balones) {
-    if (cantidad === null) {
-      await client.query('delete from canchas_balones where cancha_id = $1 and tipo_balon = $2', [canchaId, tipo])
-    } else {
-      await client.query(
-        `insert into canchas_balones (cancha_id, tipo_balon, cantidad) values ($1, $2, $3)
-         on conflict (cancha_id, tipo_balon) do update set cantidad = excluded.cantidad`,
-        [canchaId, tipo, cantidad]
-      )
-    }
-  }
-}
-
-const ERROR_NO_ADMIN = 'Solo un administrador puede hacer esto.'
 
 /** `id` (feature #843): el del pabellón creado, para subirle la imagen elegida en el alta. */
 export type ResultadoCrearPabellon = { ok: true; id: string } | { ok: false; error: string }
@@ -247,106 +219,6 @@ export async function borrarPabellon(id: string, nombre: string): Promise<Result
   }
 }
 
-/**
- * Solo el inventario de balones de una cancha (feature #604): lo que el
- * responsable de material puede editar en Pabellones (`gestionarBalones`).
- * Nombre, cierres y borrado siguen con `gestionarClub` (`actualizarCancha`).
- */
-export async function actualizarBalonesCancha(id: string, balones: BalonesAGuardar): Promise<ResultadoPabellones> {
-  const usuarioId = await obtenerUsuarioActual()
-  if (!usuarioId) return { ok: false, error: 'No autenticado' }
-  const balonesValidos = validarBalonesAGuardar(balones)
-  if (!balonesValidos.ok) return balonesValidos
-
-  try {
-    const puedeEditar = await conTransaccion(async (client) => {
-      if (!(await comprobarPermiso(client, 'gestionarBalones'))) return false
-
-      await guardarBalones(client, id, balonesValidos.valor)
-      return true
-    }, usuarioId)
-
-    if (!puedeEditar) return { ok: false, error: 'No tienes permiso para editar los balones.' }
-    return { ok: true }
-  } catch (error) {
-    return { ok: false, error: 'Error al guardar: ' + (error as Error).message }
-  }
-}
-
-export async function actualizarCancha(
-  id: string,
-  nombre: string,
-  balones: BalonesAGuardar
-): Promise<ResultadoPabellones> {
-  const usuarioId = await obtenerUsuarioActual()
-  if (!usuarioId) return { ok: false, error: 'No autenticado' }
-  const balonesValidos = validarBalonesAGuardar(balones)
-  if (!balonesValidos.ok) return balonesValidos
-
-  try {
-    const esAdmin = await conTransaccion(async (client) => {
-      if (!(await comprobarPermiso(client, 'gestionarClub'))) return false
-
-      await client.query('update canchas set nombre = $1 where id = $2', [nombre.trim(), id])
-      await guardarBalones(client, id, balonesValidos.valor)
-      return true
-    }, usuarioId)
-
-    if (!esAdmin) return { ok: false, error: ERROR_NO_ADMIN }
-    return { ok: true }
-  } catch (error) {
-    return { ok: false, error: 'Error al guardar: ' + (error as Error).message }
-  }
-}
-
-export async function borrarCancha(id: string, nombre: string): Promise<ResultadoPabellones> {
-  const usuarioId = await obtenerUsuarioActual()
-  if (!usuarioId) return { ok: false, error: 'No autenticado' }
-
-  try {
-    const esAdmin = await conTransaccion(async (client) => {
-      if (!(await comprobarPermiso(client, 'gestionarClub'))) return false
-
-      await client.query('delete from canchas where id = $1', [id])
-      return true
-    }, usuarioId)
-
-    if (!esAdmin) return { ok: false, error: ERROR_NO_ADMIN }
-    return { ok: true }
-  } catch (error) {
-    return { ok: false, error: mensajeErrorBorrado(error as { code?: string; message: string }, nombre) }
-  }
-}
-
-export async function crearCancha(
-  pabellonId: string,
-  nombre: string,
-  balones: BalonesAGuardar
-): Promise<ResultadoPabellones> {
-  const usuarioId = await obtenerUsuarioActual()
-  if (!usuarioId) return { ok: false, error: 'No autenticado' }
-  const balonesValidos = validarBalonesAGuardar(balones)
-  if (!balonesValidos.ok) return balonesValidos
-
-  try {
-    const esAdmin = await conTransaccion(async (client) => {
-      if (!(await comprobarPermiso(client, 'gestionarClub'))) return false
-
-      const { rows } = await client.query<{ id: string }>(
-        'insert into canchas (pabellon_id, nombre) values ($1, $2) returning id',
-        [pabellonId, nombre.trim()]
-      )
-      await guardarBalones(client, rows[0].id, balonesValidos.valor)
-      return true
-    }, usuarioId)
-
-    if (!esAdmin) return { ok: false, error: ERROR_NO_ADMIN }
-    return { ok: true }
-  } catch (error) {
-    return { ok: false, error: 'No se ha podido añadir: ' + (error as Error).message }
-  }
-}
-
 export async function cerrarPabellon(id: string, motivo: string, fechaFin: string | null): Promise<ResultadoPabellones> {
   const usuarioId = await obtenerUsuarioActual()
   if (!usuarioId) return { ok: false, error: 'No autenticado' }
@@ -392,73 +264,6 @@ export async function reabrirPabellon(id: string): Promise<ResultadoPabellones> 
 
       await client.query(
         'update pabellones set disponible = true, cierre_fecha_fin = null, cerrado_en = null, cerrado_por = null where id = $1',
-        [id]
-      )
-      return true
-    }, usuarioId)
-
-    if (!esAdmin) return { ok: false, error: ERROR_NO_ADMIN }
-    return { ok: true }
-  } catch (error) {
-    return { ok: false, error: 'No se ha podido reabrir: ' + (error as Error).message }
-  }
-}
-
-export async function cerrarCancha(id: string, motivo: string, fechaFin: string | null): Promise<ResultadoPabellones> {
-  const usuarioId = await obtenerUsuarioActual()
-  if (!usuarioId) return { ok: false, error: 'No autenticado' }
-
-  try {
-    const esAdmin = await conTransaccion(async (client) => {
-      if (!(await comprobarPermiso(client, 'gestionarClub'))) return false
-
-      const { rows: canchaRows } = await client.query<{ pabellon_id: string }>(
-        'select pabellon_id from canchas where id = $1',
-        [id]
-      )
-      const pabellonId = canchaRows[0]?.pabellon_id
-      if (!pabellonId) throw new Error('Cancha no encontrada')
-
-      const { rows: afectados } = await client.query<FilaAfectado>(
-        `select equipo_id, equipo_nombre, cancha_id, cancha_nombre, origen, dia_semana, hora_inicio, sesion_id, fecha_hora
-         from equipos_sesiones_afectados_por_cierre(null, $1)`,
-        [id]
-      )
-
-      await client.query(
-        'update canchas set disponible = false, cierre_fecha_fin = $1, cerrado_en = now(), cerrado_por = $2 where id = $3',
-        [fechaFin, usuarioId, id]
-      )
-
-      // La incidencia general exige pabellon_id (incidencia_tiene_ubicacion):
-      // cancha_id sola no basta, igual que ya exige el selector del
-      // formulario de incidencia general (docs/ARCHITECTURE.md, IncidentForm).
-      await client.query(
-        `insert into incidencias (tipo, descripcion, pabellon_id, cancha_id, reportado_por)
-         values ('cierre_recurso', $1, $2, $3, $4)`,
-        [`${motivo}\n\n${construirResumenAfectados(afectados, await zonaClubDe(client))}`, pabellonId, id, usuarioId]
-      )
-
-      return true
-    }, usuarioId)
-
-    if (!esAdmin) return { ok: false, error: ERROR_NO_ADMIN }
-    return { ok: true }
-  } catch (error) {
-    return { ok: false, error: 'No se ha podido cerrar la cancha: ' + (error as Error).message }
-  }
-}
-
-export async function reabrirCancha(id: string): Promise<ResultadoPabellones> {
-  const usuarioId = await obtenerUsuarioActual()
-  if (!usuarioId) return { ok: false, error: 'No autenticado' }
-
-  try {
-    const esAdmin = await conTransaccion(async (client) => {
-      if (!(await comprobarPermiso(client, 'gestionarClub'))) return false
-
-      await client.query(
-        'update canchas set disponible = true, cierre_fecha_fin = null, cerrado_en = null, cerrado_por = null where id = $1',
         [id]
       )
       return true

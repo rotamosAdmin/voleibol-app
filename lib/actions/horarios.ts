@@ -1,7 +1,7 @@
 'use server'
 
 import { conTransaccion } from '@/lib/db/conTransaccion'
-import { notificarCambioEntrenadorSesion } from '@/lib/notificarIncidencia'
+import { notificarCambioEntrenadorSesion } from '@/lib/notificarSesion'
 import { enSegundoPlano } from '@/lib/segundoPlano'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 

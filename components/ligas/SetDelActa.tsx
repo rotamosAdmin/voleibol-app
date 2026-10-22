@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import { ChevronDown, ChevronUp, Pencil, TriangleAlert } from 'lucide-react'
-import type { ActaPartidoLiga } from '@/lib/ligas/resultadosLigaDb'
+import type { ActaPartidoLiga } from '@/lib/ligas/actaPartidoLigaDb'
 import { horaEnZona, horaConSegundos } from '@/lib/formatoFecha'
 import { useZonaClub } from '@/components/ProveedorZonaClub'
 

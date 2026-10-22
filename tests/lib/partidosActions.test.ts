@@ -7,7 +7,7 @@ import {
   guardarResultadoPartido,
   quitarResultadoPartido,
   type DatosPartido,
-} from '@/app/admin/temporadas/actions'
+} from '@/app/admin/temporadas/partidosActions'
 import { accionComo } from '../setup/peticionComo'
 import { admin } from '../setup/seedUsuarios'
 import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'

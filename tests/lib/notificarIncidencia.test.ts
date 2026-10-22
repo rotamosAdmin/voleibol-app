@@ -6,13 +6,8 @@ import { obtenerClubActual } from '@/lib/club'
 import { obtenerColoresEmail } from '@/lib/email/coloresEmail'
 import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
 import { relacionUna } from '../setup/relacionUna'
-import {
-  notificarIncidencia,
-  notificarConflictoResuelto,
-  notificarCambioEntrenadorSesion,
-  notificarHuecoLiberado,
-  notificarHuecoOcupado,
-} from '@/lib/notificarIncidencia'
+import { notificarIncidencia, notificarConflictoResuelto } from '@/lib/notificarIncidencia'
+import { notificarCambioEntrenadorSesion, notificarHuecoLiberado, notificarHuecoOcupado } from '@/lib/notificarSesion'
 
 // Regresión de la techdebt #176: obtenerDestinatariosAdmin(),
 // notificarConflictoResuelto(), obtenerEmailPerfil() y

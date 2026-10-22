@@ -2,13 +2,8 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import PersonasExplorer, { type Arbitro, type Entrenador, type Deportista, type Familia } from '@/app/admin/personas/PersonasExplorer'
-import {
-  actualizarDatosPersona,
-  alternarActivoPersona,
-  alternarActivoFamilia,
-  enviarEnlaceRestablecerContrasenaPersona,
-  generarContrasenaTemporalPersona,
-} from '@/app/admin/personas/actions'
+import { actualizarDatosPersona, alternarActivoPersona, alternarActivoFamilia } from '@/app/admin/personas/actions'
+import { enviarEnlaceRestablecerContrasenaPersona, generarContrasenaTemporalPersona } from '@/app/admin/personas/cuentaPersonaActions'
 // DataTable monta a la vez la tabla de escritorio y las tarjetas de móvil
 // (ocultas por CSS, no por JS — docs/DESIGN.md, mismo patrón que
 // WeekGridDesktop/WeekGridMobile), así que jsdom (que no aplica `hidden
@@ -42,6 +37,8 @@ vi.mock('@/app/admin/personas/actions', () => ({
   actualizarDatosPersona: vi.fn(),
   alternarActivoPersona: vi.fn(),
   alternarActivoFamilia: vi.fn(),
+}))
+vi.mock('@/app/admin/personas/cuentaPersonaActions', () => ({
   enviarEnlaceRestablecerContrasenaPersona: vi.fn(),
   generarContrasenaTemporalPersona: vi.fn(),
 }))

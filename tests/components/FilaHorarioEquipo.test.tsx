@@ -7,7 +7,7 @@ import {
   guardarHorarioEquipo,
   borrarHorarioEquipo,
   dividirHorarioEquipo,
-} from '@/app/admin/temporadas/[id]/equipos/[equipoId]/actions'
+} from '@/app/admin/temporadas/[id]/equipos/[equipoId]/horariosActions'
 import {
   comprobarReasignacionSesionPlanificadaHoy,
   sincronizarEntrenadorSesionPlanificadaHoy,
@@ -32,7 +32,7 @@ vi.mock('next/navigation', () => ({
   useRouter: () => ({ refresh: routerRefresh }),
 }))
 
-vi.mock('@/app/admin/temporadas/[id]/equipos/[equipoId]/actions', () => ({
+vi.mock('@/app/admin/temporadas/[id]/equipos/[equipoId]/horariosActions', () => ({
   comprobarSolapamientoHorarios: vi.fn(),
   guardarHorarioEquipo: vi.fn(),
   borrarHorarioEquipo: vi.fn(),

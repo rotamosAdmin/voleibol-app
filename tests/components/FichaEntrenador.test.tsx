@@ -2,7 +2,8 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import FichaEntrenador, { type DatosFichaEntrenador } from '@/app/admin/personas/entrenadores/[id]/FichaEntrenador'
-import { actualizarDatosPersona, obtenerDniPersona, enviarEnlaceRestablecerContrasenaPersona } from '@/app/admin/personas/actions'
+import { actualizarDatosPersona, obtenerDniPersona } from '@/app/admin/personas/actions'
+import { enviarEnlaceRestablecerContrasenaPersona } from '@/app/admin/personas/cuentaPersonaActions'
 
 const routerRefresh = vi.fn()
 vi.mock('next/navigation', () => ({
@@ -12,6 +13,8 @@ vi.mock('next/navigation', () => ({
 vi.mock('@/app/admin/personas/actions', () => ({
   actualizarDatosPersona: vi.fn(),
   obtenerDniPersona: vi.fn(),
+}))
+vi.mock('@/app/admin/personas/cuentaPersonaActions', () => ({
   enviarEnlaceRestablecerContrasenaPersona: vi.fn(),
   generarContrasenaTemporalPersona: vi.fn(),
 }))

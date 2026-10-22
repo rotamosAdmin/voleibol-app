@@ -28,6 +28,8 @@ vi.mock('@/lib/actions/cuentaPropia', () => ({
 vi.mock('@/app/admin/personas/actions', () => ({
   actualizarDatosPersona: vi.fn(),
   obtenerDniPersona: vi.fn().mockResolvedValue({ ok: true, dni: null }),
+}))
+vi.mock('@/app/admin/personas/cuentaPersonaActions', () => ({
   enviarEnlaceRestablecerContrasenaPersona: vi.fn(),
   generarContrasenaTemporalPersona: vi.fn(),
 }))

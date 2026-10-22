@@ -1007,7 +1007,7 @@ visitante sin `cancha_id` (motivo `'equipo'`). Se excluyen los partidos con
 `estado = 'cancelado'`, igual que las sesiones con `estado = 'cancelada'` —
 `aplazado`/`solicitud_aplazamiento` siguen contando como ocupando el hueco
 hasta que se reprograman de verdad. Usada por `crearPartido`/
-`actualizarPartido` (`app/admin/temporadas/actions.ts`) igual que ya la usa
+`actualizarPartido` (`app/admin/temporadas/partidosActions.ts`) igual que ya la usa
 `crear_entrenamiento_puntual`: aviso no bloqueante, nunca impide guardar.
 
 **Issue #438:** `partidos.direccion` (`text`, `NULL`) guarda la dirección

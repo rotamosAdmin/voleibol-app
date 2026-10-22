@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import FormularioCancha from '@/app/admin/pabellones/FormularioCancha'
-import { crearCancha } from '@/app/admin/pabellones/actions'
+import { crearCancha } from '@/app/admin/pabellones/canchasActions'
 
 // Migrado a Server Action en la techdebt #118: el componente llama a
 // crearCancha() (app/admin/pabellones/actions.ts) en vez de al SDK de
@@ -14,7 +14,7 @@ vi.mock('next/navigation', () => ({
   useRouter: () => ({ refresh: routerRefresh }),
 }))
 
-vi.mock('@/app/admin/pabellones/actions', () => ({
+vi.mock('@/app/admin/pabellones/canchasActions', () => ({
   crearCancha: vi.fn(),
 }))
 

@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, fireEvent } from '@testing-library/react'
 import PartidosLigaExplorer from '@/components/ligas/PartidosLigaExplorer'
-import type { PartidoLigaVista } from '@/lib/ligas/resultadosLigaDb'
+import type { PartidoLigaVista } from '@/lib/ligas/partidosLigaVista'
 
 // Feature #831: ventana del árbitro (lista de partidos de liga) y modal de
 // resultado. Las Server Actions y el router se simulan.

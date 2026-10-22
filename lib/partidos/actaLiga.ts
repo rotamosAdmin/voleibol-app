@@ -1,4 +1,4 @@
-import type { ActaPartidoLiga } from '@/lib/ligas/resultadosLigaDb'
+import type { ActaPartidoLiga } from '@/lib/ligas/actaPartidoLigaDb'
 
 /**
  * Acta de un partido de liga tal como la guarda el club (feature #877,

@@ -52,6 +52,11 @@ import { construirFechaHora, fechaHoyEnZonaClub, sumarDias, ZONA_HORARIA_POR_DEF
 import { lunesDeLaSemana } from '@/lib/calendario/construirSemanaCuadrante'
 import { rangoSemana } from '@/lib/formatoFecha'
 
+// Este fichero supera las ~400 líneas a propósito (techdebt #970): es el
+// catálogo del sistema de diseño, una sola página que enseña cada componente
+// con sus datos de muestra, y partirlo repartiría la referencia en varios
+// sitios sin ganar claridad — no tiene lógica que separar por responsabilidad.
+
 // Datos de muestra: la zona por defecto, no la del club.
 const zona = ZONA_HORARIA_POR_DEFECTO
 const { fechaISO: HOY_DEMO } = fechaHoyEnZonaClub(zona)

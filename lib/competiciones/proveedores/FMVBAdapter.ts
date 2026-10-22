@@ -11,15 +11,15 @@ import type {
   PartidoCompeticionDTO,
   ResultadoDTO,
 } from './CompetitionProvider'
+import { ClienteFontventa } from './ClienteFontventa'
 import {
-  ClienteFontventa,
   obtenerEscudoFederacion,
   obtenerPabellonesClubFederacion,
   temporadaFederacionActual,
   urlBaseFederacion,
   type ConfigFederacion,
   type PartidoFederacion,
-} from './ClienteFontventa'
+} from './fontventaApoyo'
 
 /**
  * La FMVB (Comunidad de Madrid) publica la hora de Madrid: se interpreta en
