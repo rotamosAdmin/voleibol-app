@@ -602,6 +602,41 @@ aparecería después del merge.
   viejos de `.next/types` frente a `.next/dev/types`; en CI no ocurre.
 - **Tests de integración**: en paralelo, ver la sección siguiente.
 
+### Límite de tiempo de los jobs (techdebt #973)
+
+Todo job de `.github/workflows/` lleva `timeout-minutes`. Sin él, GitHub
+deja correr un job colgado hasta 6 horas y se cobra: hasta 360 minutos por
+job, con 2.000 al mes en el plan gratuito de un repositorio privado.
+
+Se elige en torno a **3 veces el máximo medido** (últimas ejecuciones
+correctas), para no cortar una ejecución lenta pero legítima:
+
+| Job | Máximo medido | `timeout-minutes` |
+|---|---|---|
+| `decidir` | 0,3 min | 5 |
+| `componentes` | 2,8 min | 10 |
+| `compilacion` | 3,1 min | 10 |
+| `integracion` | 5,5 min | 15 |
+| `cache-dependencias`, `publicar-web-publica`, `limpiar-actions` | 0,8–1,5 min | 10 |
+| `copia-seguridad` | 1,4 min | 30 |
+| `avisar-fallos` | — | 5 |
+| Crons de `/api/*` | sin medir (`schedule` retirado hasta #571) | 10 (15 el de competiciones) |
+
+Los `curl` de los crons llevan `--max-time` algo por debajo del límite de su
+job (540 s para 10 min, 840 s para 15), para que el fallo diga «la app no
+respondió» y no «job cancelado». Los límites de los crons son una
+estimación: se revisan al medir tras #571. Si la duración de un job crece,
+se revisa su límite.
+
+`tests/lib/workflowsConTimeout.test.ts` falla si algún job no lleva
+`timeout-minutes` o lo lleva por encima de 60 sin un comentario en la misma
+línea que lo justifique.
+
+**Ante una incidencia de GitHub Actions** (https://www.githubstatus.com):
+un job en cola sin runner no se cobra, así que se espera. Si el job se
+cuelga ya en el runner, se cancela y se relanza. No cambiar workflows
+durante la incidencia: cada cambio en `tests.yml` relanza el CI de la PR.
+
 ### Dependabot (techdebt #902)
 
 `.github/dependabot.yml` abre cada semana una PR por ecosistema (npm y

@@ -59,6 +59,7 @@ jobs:
     name: ¿Árbol ya probado en el PR?
     if: github.event_name == 'push'
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     permissions:
       actions: read
       contents: read
@@ -126,6 +127,7 @@ jobs:
     # ejecutar igual (`!cancelled()` evita que el skip arrastre a este job).
     if: ${{ !cancelled() && (github.event_name == 'pull_request' || needs.decidir.outputs.ejecutar == 'true') }}
     runs-on: ubuntu-latest
+    timeout-minutes: 10
 
     steps:
       - name: Descargar el código
@@ -189,6 +191,7 @@ jobs:
     needs: decidir
     if: ${{ !cancelled() && (github.event_name == 'pull_request' || needs.decidir.outputs.ejecutar == 'true') }}
     runs-on: ubuntu-latest
+    timeout-minutes: 10
 
     env:
       # El type check de Next llegó al límite de heap por defecto (~2 GB).
@@ -270,6 +273,7 @@ jobs:
     needs: decidir
     if: ${{ !cancelled() && (github.event_name == 'pull_request' || needs.decidir.outputs.ejecutar == 'true') }}
     runs-on: ubuntu-latest
+    timeout-minutes: 15
 
     env:
       POSTGRES_VERSION: 17.6.1.166

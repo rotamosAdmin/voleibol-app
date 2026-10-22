@@ -27,6 +27,7 @@ jobs:
   cache:
     name: Guardar node_modules
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       contents: read
 

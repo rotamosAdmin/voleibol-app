@@ -54,6 +54,7 @@ jobs:
   publicar:
     name: Publicar en rotamos.github.io
     runs-on: ubuntu-latest
+    timeout-minutes: 10
 
     env:
       WEB_PUBLICA_CLUBES: ${{ secrets.WEB_PUBLICA_CLUBES }}
