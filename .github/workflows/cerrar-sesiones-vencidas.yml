@@ -16,9 +16,10 @@ on:
 jobs:
   cerrar-sesiones-vencidas:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - name: Invocar el endpoint de cierre
         run: |
-          curl --fail --silent --show-error \
+          curl --fail --silent --show-error --max-time 540 \
             -X POST "${{ vars.APP_URL }}/api/cerrar-sesiones-vencidas" \
             -H "Authorization: Bearer ${{ secrets.CRON_SECRET }}"

@@ -19,9 +19,10 @@ on:
 jobs:
   actualizar-competiciones:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - name: Invocar el endpoint de actualización
         run: |
-          curl --fail --silent --show-error \
+          curl --fail --silent --show-error --max-time 840 \
             -X POST "${{ vars.APP_URL }}/api/actualizar-competiciones" \
             -H "Authorization: Bearer ${{ secrets.CRON_SECRET }}"

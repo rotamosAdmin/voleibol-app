@@ -29,9 +29,10 @@ on:
 jobs:
   actualizar-partidos-jugados:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - name: Invocar el endpoint de actualización
         run: |
-          curl --fail --silent --show-error \
+          curl --fail --silent --show-error --max-time 540 \
             -X POST "${{ vars.APP_URL }}/api/actualizar-partidos-jugados" \
             -H "Authorization: Bearer ${{ secrets.CRON_SECRET }}"
