@@ -730,8 +730,9 @@ servidor `restablecerContrasena()`, `aceptarInvitacion()` (antes de
 consumir el token, para que un error no gaste el enlace) y
 `cambiarContrasenaInicial()`, y en cliente sus tres formularios. Fijar una
 contraseña por cualquier vía cierra las sesiones abiertas de la cuenta
-(`revocarSesionesUsuario()` en `lib/auth/sesion.ts`, dentro de la misma
-transacción): el enlace de recuperación o invitación las cierra todas y
+(`revocarSesionesUsuario()` en `lib/auth/sesion.ts`, por el camino de
+sistema justo después de guardar la contraseña: `sesiones_autenticacion` es
+solo de ese camino, techdebt #892): el enlace de recuperación o invitación las cierra todas y
 abre una nueva; el cambio de la contraseña inicial conserva solo la sesión
 actual; la contraseña temporal del club (`fijarContrasenaTemporal()`) las
 cierra todas.

@@ -25,7 +25,7 @@ Ningún cambio en este documento puede introducir tablas, columnas, funciones o 
 
 | Área | Estado |
 |---|---|
-| RLS | Activo en todas las tablas y real desde la feature #583: la app conecta con el rol `app_voleibol` (no propietario). Políticas por club y rol en las tablas de datos personales; permisiva en el resto — ver sección "Row Level Security" |
+| RLS | Activo en todas las tablas y real desde la feature #583: la app conecta con el rol `app_voleibol` (no propietario). Políticas por club y rol en las tablas de datos personales; solo el camino de sistema en las de credenciales y seguridad; permisiva en el resto — ver sección "Row Level Security" |
 | Auth | Identidad propia: login/cierre de sesión (issue #178), recuperación/restablecimiento (issue #179) e invitación de entrenadores (issue #180); `auth.users` sin ningún hook propio desde el cierre de la épica #120 (issue #181). Desde la issue #502: login por email o nombre de usuario indistintamente, alta sin email (usuario/contraseña, con contraseña inicial forzada a cambiar en el primer login) y login con Google (OAuth 2.0 propio, sin Supabase Auth) con vinculación automática por email |
 | Driver servidor | PostgreSQL (`pg`) |
 | Cliente web | Ninguno — el navegador ya no instancia ningún cliente Supabase (issue #181); tampoco el servidor, desde que la techdebt #413 migró las últimas lecturas que quedaban vía `crearClienteSupabaseServidor()` a `pg` directo |
@@ -595,10 +595,13 @@ privilegios por defecto de #583 (inocuo). Lo comprueba
 **Alcance:** políticas reales por club y rol solo en las tablas de datos
 personales (`personas`, `usuarios`, `persona_roles`,
 `datos_federativos_persona`, `familias`, `familia_tutores`,
-`familiares_deportista`, `aceptaciones_textos_legales`). El resto de tablas
+`familiares_deportista`, `aceptaciones_textos_legales`), y solo el camino
+de sistema en las de credenciales y seguridad (`sesiones_autenticacion`,
+`tokens_credencial`, `intentos_acceso`,
+`historial_intentos_acceso_bloqueado`; techdebt #892). El resto de tablas
 con RLS tiene una política permisiva `"Acceso de la aplicación (RLS real
 pendiente)"` (`TO app_voleibol USING (true)`), que conserva el
-comportamiento anterior; extenderlo es la issue #892. La
+comportamiento anterior; extenderlo, por fases, es la issue #892. La
 auditoría (#584) tiene su propia tabla, `auditoria_datos_personales`
 (ver "Tablas principales"): solo lectura para el admin de su club.
 
@@ -614,6 +617,7 @@ Reglas de las tablas sensibles (todas aceptan además `app_es_sistema()`):
 | `aceptaciones_textos_legales` | Los propios; admin/secretaría, los de su club | Cada uno, los suyos (`INSERT`); sin `UPDATE`/`DELETE` |
 | `auditoria_datos_personales` | Admin de su club | Nadie (sin privilegio `INSERT`/`UPDATE`/`DELETE`); solo los triggers, `registrar_lectura_dni()`, `registrar_exportacion_datos()` y `suprimir_persona()` |
 | `datos_bloqueados_persona` | Nadie (sin ningún privilegio) | Nadie; solo `suprimir_persona()` y `purgar_datos_vencidos()` |
+| `sesiones_autenticacion`, `tokens_credencial`, `intentos_acceso`, `historial_intentos_acceso_bloqueado` | Solo el camino de sistema (política `"Solo el camino de sistema"`); la fecha de la última invitación, admin/secretaría de su club con `fecha_ultima_invitacion()` | Solo el camino de sistema |
 
 El club del usuario sale de su persona: `app_club_id()`; `app_persona_id()`,
 `persona_es_de_mi_club()` y `familia_es_de_mi_club()` completan las
@@ -649,10 +653,18 @@ techdebt #656, que toda política tenga destinatario y que ningún objeto de
 y limpian con la conexión de dueño (`tests/setup/conTransaccionPropietario.ts`),
 nunca ejercitan el código de la app con ella.
 
-`sesiones_autenticacion`, `tokens_credencial`, `intentos_acceso` (techdebt #654)
-e `historial_cierres_automaticos` son de uso exclusivo del driver Postgres directo (`lib/db/`), que corre como
-dueño de las tablas y por tanto no está sujeto a RLS — ni `anon` ni
-`authenticated` (PostgREST) deben ver una fila.
+`sesiones_autenticacion`, `tokens_credencial` e `intentos_acceso` (techdebt #654)
+solo las toca el camino de sistema (`conTransaccionSistema`: login, sesión,
+tokens, límite de intentos), igual que `historial_intentos_acceso_bloqueado`.
+Una transacción de usuario, aunque sea de un admin, no ve ni escribe ninguna
+fila: lo que un usuario hace sobre ellas va después de su propia transacción
+(`revocarSesionesUsuario()` tras fijar una contraseña, `consumirTokenCambioEmail()`
+tras aplicar el email nuevo), y la única lectura de una pantalla, la fecha de
+la última invitación en las fichas de Admin › Personas, pasa por
+`fecha_ultima_invitacion(p_usuario_id)` (`SECURITY DEFINER`: `null` si quien
+pregunta no gestiona personas o la cuenta es de otro club).
+`historial_cierres_automaticos` la usan solo los crons. Ni `anon` ni
+`authenticated` (PostgREST) deben ver una fila de ninguna.
 
 `pgmigrations` (tabla de bookkeeping de `node-pg-migrate`, fuera del dump de
 `docs/schema.sql` por no ser parte del modelo de datos de la app) sigue el
@@ -703,6 +715,9 @@ Principios:
   permisiva). Sin política, la app no la ve.
 - Toda política nueva lleva `TO app_voleibol` (o el rol que corresponda):
   sin `TO` se aplica a `PUBLIC` (techdebt #656).
+- Una función en una política se envuelve en `(select …)` —
+  `USING ((select app_es_sistema()))` —: así Postgres la evalúa una vez por
+  consulta y no una por fila (techdebt #892).
 - Nombres de política de 63 caracteres como máximo: Postgres trunca los
   identificadores más largos sin error (dos políticas de la #583 quedaron
   cortadas y se renombraron en `1791064015111_583-renombrar-politicas-largas`).

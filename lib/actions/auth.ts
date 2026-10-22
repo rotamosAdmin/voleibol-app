@@ -165,8 +165,8 @@ async function fijarContrasenaDesdeToken(
   const passwordHash = await hashContrasena(nuevaContrasena)
   await conTransaccion(async (client) => {
     await client.query('update usuarios set password_hash = $1 where id = $2', [passwordHash, perfilId])
-    await revocarSesionesUsuario(client, perfilId)
   }, perfilId)
+  await revocarSesionesUsuario(perfilId)
 
   // Quien fija la contraseña con un enlace enviado al email de la cuenta es
   // su dueña: se le quitan los bloqueos del login (techdebt #654).
@@ -209,7 +209,7 @@ export async function cambiarContrasenaInicial(nuevaContrasena: string): Promise
   // Se cierran las demás sesiones abiertas con la temporal; la actual sigue.
   const passwordHash = await hashContrasena(nuevaContrasena)
   const tokenHashActual = await tokenHashSesionActual()
-  return conTransaccion(async (client) => {
+  const resultado = await conTransaccion(async (client) => {
     const { rows } = await client.query<{ password_hash: string | null }>(
       'select password_hash from usuarios where id = $1',
       [usuarioId]
@@ -223,9 +223,10 @@ export async function cambiarContrasenaInicial(nuevaContrasena: string): Promise
       passwordHash,
       usuarioId,
     ])
-    await revocarSesionesUsuario(client, usuarioId, tokenHashActual)
     return { ok: true as const }
   }, usuarioId)
+  if (resultado.ok) await revocarSesionesUsuario(usuarioId, tokenHashActual)
+  return resultado
 }
 
 // Pantalla obligatoria /acuse-privacidad (feature #578, épica #572): registra

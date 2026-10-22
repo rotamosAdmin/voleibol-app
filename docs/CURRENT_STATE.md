@@ -402,8 +402,11 @@ para `collado` y `dragons`. Restauración ensayada el 2026-10-21 (copia de
   personales de otro club; solo admin/secretaría los modifican; el DNI solo
   lo ven la propia persona y admin/secretaría. Detalle en
   `docs/DATABASE.md`, "Row Level Security".
+- Sesiones, tokens e intentos de acceso (`sesiones_autenticacion`,
+  `tokens_credencial`, `intentos_acceso`,
+  `historial_intentos_acceso_bloqueado`): solo el camino de sistema.
 - El resto de tablas, con una política permisiva (pendiente en
-  issue #571). Data API de Supabase desactivada en Producción.
+  issue #892). Data API de Supabase desactivada en Producción.
 
 ### Archivos principales
 

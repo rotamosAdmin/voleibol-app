@@ -88,33 +88,32 @@ export async function solicitarCambioEmail(usuarioId: string, emailEscrito: stri
 /**
  * Aplica un cambio de email pedido con `solicitarCambioEmail` (feature
  * #675), desde el enlace de `/confirmar-email` — sin sesión: basta el token,
- * que solo ha podido llegar a la dirección nueva. Consumir el token y
- * escribir el email van en la misma transacción, como el propio usuario
- * (policy "Cada usuario actualiza su propia fila"): si el email lo ha cogido
- * otra cuenta entretanto, no se aplica nada. Una cuenta desactivada no
- * cambia de email.
+ * que solo ha podido llegar a la dirección nueva. El email se escribe como el
+ * propio usuario (policy "Cada usuario actualiza su propia fila", y la
+ * auditoría lo atribuye a él); el token, que solo toca el camino de sistema
+ * (techdebt #892), se gasta después: si el email lo ha cogido otra cuenta
+ * entretanto, no se aplica nada y el enlace sigue sin usar. Una cuenta
+ * desactivada no cambia de email.
  */
 export async function confirmarCambioEmail(token: string): Promise<ResultadoCambioEmail> {
   if (!token) return { ok: false, error: ERROR_ENLACE_CAMBIO_EMAIL }
 
-  const usuarioId = await conTransaccionSistema(async (client) => {
-    const { rows } = await client.query<{ usuario_id: string }>(
-      `select t.usuario_id
+  const pendiente = await conTransaccionSistema(async (client) => {
+    const { rows } = await client.query<{ usuario_id: string; email_nuevo: string }>(
+      `select t.usuario_id, t.email_nuevo
          from tokens_credencial t
          join usuarios u on u.id = t.usuario_id and u.activo
         where t.token_hash = $1 and t.tipo = 'cambio_email' and t.usado_en is null and t.expira_en > now()`,
       [hashToken(token)]
     )
-    return rows[0]?.usuario_id ?? null
+    return rows[0] ?? null
   })
-  if (!usuarioId) return { ok: false, error: ERROR_ENLACE_CAMBIO_EMAIL }
+  if (!pendiente) return { ok: false, error: ERROR_ENLACE_CAMBIO_EMAIL }
+  const usuarioId = pendiente.usuario_id
 
   try {
-    return await conTransaccion(async (client) => {
-      const consumido = await consumirTokenCambioEmail(client, token)
-      if (!consumido || consumido.usuarioId !== usuarioId) return { ok: false as const, error: ERROR_ENLACE_CAMBIO_EMAIL }
-      await client.query('update usuarios set email = $1 where id = $2', [consumido.emailNuevo, usuarioId])
-      return { ok: true as const }
+    await conTransaccion(async (client) => {
+      await client.query('update usuarios set email = $1 where id = $2', [pendiente.email_nuevo, usuarioId])
     }, usuarioId)
   } catch (error) {
     if ((error as { constraint?: string }).constraint === 'usuarios_email_unico') {
@@ -122,4 +121,9 @@ export async function confirmarCambioEmail(token: string): Promise<ResultadoCamb
     }
     throw error
   }
+
+  // Dos confirmaciones a la vez del mismo enlace escriben el mismo email: da
+  // igual cuál de las dos lo gaste.
+  await consumirTokenCambioEmail(token)
+  return { ok: true }
 }

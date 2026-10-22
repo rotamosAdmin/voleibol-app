@@ -1691,6 +1691,23 @@ $$;
 ALTER FUNCTION "public"."fecha_hoy_club"() OWNER TO "postgres";
 
 
+CREATE OR REPLACE FUNCTION "public"."fecha_ultima_invitacion"("p_usuario_id" "uuid") RETURNS timestamp with time zone
+    LANGUAGE "sql" STABLE SECURITY DEFINER
+    SET "search_path" TO 'public'
+    AS $$
+  select max(t.creado_en)
+    from tokens_credencial t
+    join usuarios u on u.id = t.usuario_id
+   where t.usuario_id = p_usuario_id
+     and t.tipo = 'invitacion'
+     and puede_gestionar_personas()
+     and persona_es_de_mi_club(u.persona_id)
+$$;
+
+
+ALTER FUNCTION "public"."fecha_ultima_invitacion"("p_usuario_id" "uuid") OWNER TO "postgres";
+
+
 CREATE OR REPLACE FUNCTION "public"."generar_username_nominal"("p_nombre_pila" "text", "p_primer_apellido" "text", "p_segundo_apellido" "text", "p_usuario_id" "uuid" DEFAULT NULL::"uuid") RETURNS "text"
     LANGUAGE "plpgsql" SECURITY DEFINER
     SET "search_path" TO 'public'
@@ -6182,10 +6199,6 @@ CREATE POLICY "Acceso de la aplicación (RLS real pendiente)" ON "public"."histo
 
 
 
-CREATE POLICY "Acceso de la aplicación (RLS real pendiente)" ON "public"."historial_intentos_acceso_bloqueado" TO "app_voleibol" USING (true) WITH CHECK (true);
-
-
-
 CREATE POLICY "Acceso de la aplicación (RLS real pendiente)" ON "public"."historial_operaciones_responsable" TO "app_voleibol" USING (true) WITH CHECK (true);
 
 
@@ -6207,10 +6220,6 @@ CREATE POLICY "Acceso de la aplicación (RLS real pendiente)" ON "public"."horar
 
 
 CREATE POLICY "Acceso de la aplicación (RLS real pendiente)" ON "public"."incidencias" TO "app_voleibol" USING (true) WITH CHECK (true);
-
-
-
-CREATE POLICY "Acceso de la aplicación (RLS real pendiente)" ON "public"."intentos_acceso" TO "app_voleibol" USING (true) WITH CHECK (true);
 
 
 
@@ -6302,10 +6311,6 @@ CREATE POLICY "Acceso de la aplicación (RLS real pendiente)" ON "public"."sesio
 
 
 
-CREATE POLICY "Acceso de la aplicación (RLS real pendiente)" ON "public"."sesiones_autenticacion" TO "app_voleibol" USING (true) WITH CHECK (true);
-
-
-
 CREATE POLICY "Acceso de la aplicación (RLS real pendiente)" ON "public"."temporada_organizadores" TO "app_voleibol" USING (true) WITH CHECK (true);
 
 
@@ -6315,10 +6320,6 @@ CREATE POLICY "Acceso de la aplicación (RLS real pendiente)" ON "public"."tempo
 
 
 CREATE POLICY "Acceso de la aplicación (RLS real pendiente)" ON "public"."textos_legales" TO "app_voleibol" USING (true) WITH CHECK (true);
-
-
-
-CREATE POLICY "Acceso de la aplicación (RLS real pendiente)" ON "public"."tokens_credencial" TO "app_voleibol" USING (true) WITH CHECK (true);
 
 
 
@@ -6660,15 +6661,27 @@ CREATE POLICY "Solo admin ve el historial de cancelaciones" ON "public"."histori
 
 
 
-CREATE POLICY "Solo admin ve el historial de intentos de acceso bloqueado" ON "public"."historial_intentos_acceso_bloqueado" FOR SELECT TO "app_voleibol" USING ("public"."es_admin"());
-
-
-
 CREATE POLICY "Solo admin ve el historial de reasignaciones" ON "public"."historial_reasignaciones" FOR SELECT TO "app_voleibol" USING ("public"."es_admin"());
 
 
 
 CREATE POLICY "Solo admin ve el historial de responsables de operaciones" ON "public"."historial_operaciones_responsable" FOR SELECT TO "app_voleibol" USING ("public"."es_admin"());
+
+
+
+CREATE POLICY "Solo el camino de sistema" ON "public"."historial_intentos_acceso_bloqueado" TO "app_voleibol" USING (( SELECT "public"."app_es_sistema"() AS "app_es_sistema")) WITH CHECK (( SELECT "public"."app_es_sistema"() AS "app_es_sistema"));
+
+
+
+CREATE POLICY "Solo el camino de sistema" ON "public"."intentos_acceso" TO "app_voleibol" USING (( SELECT "public"."app_es_sistema"() AS "app_es_sistema")) WITH CHECK (( SELECT "public"."app_es_sistema"() AS "app_es_sistema"));
+
+
+
+CREATE POLICY "Solo el camino de sistema" ON "public"."sesiones_autenticacion" TO "app_voleibol" USING (( SELECT "public"."app_es_sistema"() AS "app_es_sistema")) WITH CHECK (( SELECT "public"."app_es_sistema"() AS "app_es_sistema"));
+
+
+
+CREATE POLICY "Solo el camino de sistema" ON "public"."tokens_credencial" TO "app_voleibol" USING (( SELECT "public"."app_es_sistema"() AS "app_es_sistema")) WITH CHECK (( SELECT "public"."app_es_sistema"() AS "app_es_sistema"));
 
 
 
@@ -7178,6 +7191,12 @@ GRANT ALL ON FUNCTION "public"."familia_es_de_mi_club"("p_familia_id" "uuid") TO
 REVOKE ALL ON FUNCTION "public"."fecha_hoy_club"() FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."fecha_hoy_club"() TO "service_role";
 GRANT ALL ON FUNCTION "public"."fecha_hoy_club"() TO "app_voleibol";
+
+
+
+REVOKE ALL ON FUNCTION "public"."fecha_ultima_invitacion"("p_usuario_id" "uuid") FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."fecha_ultima_invitacion"("p_usuario_id" "uuid") TO "service_role";
+GRANT ALL ON FUNCTION "public"."fecha_ultima_invitacion"("p_usuario_id" "uuid") TO "app_voleibol";
 
 
 

@@ -1,7 +1,6 @@
 import { randomBytes } from 'node:crypto'
 import { cookies } from 'next/headers'
 import { cache } from 'react'
-import type { PoolClient } from 'pg'
 import { conTransaccionSistema } from '@/lib/db/conTransaccion'
 import { hashToken } from './tokenHash'
 
@@ -62,18 +61,17 @@ export async function destruirSesion(): Promise<void> {
 /**
  * Borra las sesiones abiertas de `usuarioId` salvo, si se indica, la de
  * `exceptoTokenHash` (techdebt #890). Se llama al fijar una contraseña nueva
- * por cualquier vía: quien tuviera una sesión robada la pierde. Dentro de la
- * transacción de quien llama, para que contraseña y revocación vayan juntas.
+ * por cualquier vía: quien tuviera una sesión robada la pierde. Por el camino
+ * de sistema (solo él toca `sesiones_autenticacion`, techdebt #892): quien
+ * llama la lanza justo después de confirmar la contraseña nueva.
  */
-export async function revocarSesionesUsuario(
-  client: PoolClient,
-  usuarioId: string,
-  exceptoTokenHash: string | null = null
-): Promise<void> {
-  await client.query(
-    'delete from sesiones_autenticacion where usuario_id = $1 and ($2::text is null or token_hash <> $2)',
-    [usuarioId, exceptoTokenHash]
-  )
+export async function revocarSesionesUsuario(usuarioId: string, exceptoTokenHash: string | null = null): Promise<void> {
+  await conTransaccionSistema(async (client) => {
+    await client.query(
+      'delete from sesiones_autenticacion where usuario_id = $1 and ($2::text is null or token_hash <> $2)',
+      [usuarioId, exceptoTokenHash]
+    )
+  })
 }
 
 /** Hash del token de la sesión de esta petición, o null si no hay cookie. */
