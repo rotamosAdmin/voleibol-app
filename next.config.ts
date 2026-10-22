@@ -21,6 +21,7 @@ const nextConfig: NextConfig = {
     serverFunctions: false,
   },
   experimental: {
+    agentUpgrade: "security",
     // La caché en disco de Turbopack para `npm run dev` (.next/dev, activa
     // por defecto en Next.js 16) se reutiliza entre arranques y, al
     // reutilizarla, las rutas dinámicas de /admin/temporadas/[id]/... devolvían
