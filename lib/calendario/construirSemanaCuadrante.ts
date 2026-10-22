@@ -99,8 +99,8 @@ export type SesionMaterializada = {
 }
 
 /**
- * Fila de la RPC `cuadrante_entrenamientos_puntuales()`, que usan
- * `app/entrenador/cuadrante` y `obtenerSemanaEntrenamientos`. Sus joins son
+ * Fila de la RPC `cuadrante_entrenamientos_puntuales()`
+ * (`obtenerPuntualesCuadrante()`, en `lecturasCuadrante.ts`). Sus joins son
  * internos: equipo, cancha y pabellón no llegan nulos.
  */
 export type FilaPuntualCuadrante = {
@@ -124,9 +124,8 @@ export type FilaPuntualCuadrante = {
 }
 
 /**
- * Fila de la consulta de partidos de la semana de los cuadrantes de Admin y
- * Entrenador (la misma en las dos pantallas), con su equipo y su
- * cancha/pabellón.
+ * Fila de los partidos de la semana de los cuadrantes de Admin y Entrenador
+ * (`obtenerPartidosSemanaCuadrante()`), con su equipo y su cancha/pabellón.
  */
 export type FilaPartidoCuadrante = {
   id: string

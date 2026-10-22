@@ -4,6 +4,7 @@ import { comprobarPermiso, exigirPermiso, puede } from '@/lib/auth/permisos'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 import { enmascararDni } from '@/lib/dni'
 import { personasConEmailDeRecuperacion } from '@/lib/auth/recuperacion'
+import { fechaUltimaInvitacion, obtenerArbitroFicha } from '@/lib/personas/fichasPersonas'
 import { obtenerAsignacionesDeArbitro, obtenerEdicionesAsignables } from '@/lib/ligas/arbitrosLigaDb'
 import FichaArbitro, { type DatosFichaArbitro } from './FichaArbitro'
 
@@ -25,50 +26,32 @@ export default async function PaginaFichaArbitro({ params }: { params: Promise<{
   const datos = await conTransaccion(async (client) => {
     if (!(await comprobarPermiso(client, 'gestionarPersonas'))) return null
 
-    const { rows } = await client.query(
-      `select u.id, p.id as persona_id, p.nombre, p.nombre_pila, p.primer_apellido, p.segundo_apellido, p.telefono, dfp.dni, p.email as email_contacto, p.direccion,
-              u.email, u.username, u.activo, u.ultimo_login_en, p.fecha_baja
-         from usuarios u
-         join personas p on p.id = u.persona_id
-         join persona_roles pr on pr.persona_id = p.id and pr.rol = 'arbitro'
-         left join datos_federativos_persona dfp on dfp.persona_id = p.id
-        where u.id = $1`,
-      [id]
-    )
-    const arbitro = rows[0]
+    const arbitro = await obtenerArbitroFicha(client, id)
     if (!arbitro) return null
-
-    const { rows: invitacionRows } = await client.query<{ creado_en: string }>(
-      `select creado_en from tokens_credencial
-        where usuario_id = $1 and tipo = 'invitacion'
-        order by creado_en desc
-        limit 1`,
-      [id]
-    )
 
     return {
       arbitro: {
-        id: arbitro.id as string,
-        personaId: arbitro.persona_id as string,
-        nombre: arbitro.nombre as string,
-        nombrePila: arbitro.nombre_pila as string,
-        primerApellido: arbitro.primer_apellido as string,
-        segundoApellido: arbitro.segundo_apellido as string | null,
-        email: arbitro.email as string | null,
-        username: arbitro.username as string | null,
-        telefono: arbitro.telefono as string | null,
+        id: arbitro.id,
+        personaId: arbitro.persona_id,
+        nombre: arbitro.nombre,
+        nombrePila: arbitro.nombre_pila,
+        primerApellido: arbitro.primer_apellido,
+        segundoApellido: arbitro.segundo_apellido,
+        email: arbitro.email,
+        username: arbitro.username,
+        telefono: arbitro.telefono,
         // Enmascarado (feature #581): el completo solo al editar.
-        dni: enmascararDni(arbitro.dni as string | null),
-        email_contacto: arbitro.email_contacto as string | null,
-        direccion: arbitro.direccion as string | null,
-        activo: arbitro.activo as boolean,
-        ultimo_login_en: arbitro.ultimo_login_en as string | null,
-        fecha_baja: arbitro.fecha_baja as string | null,
+        dni: enmascararDni(arbitro.dni),
+        email_contacto: arbitro.email_contacto,
+        direccion: arbitro.direccion,
+        activo: arbitro.activo,
+        ultimo_login_en: arbitro.ultimo_login_en,
+        fecha_baja: arbitro.fecha_baja,
         tieneEmailRecuperacion: (await personasConEmailDeRecuperacion(client, [arbitro.persona_id])).has(arbitro.persona_id),
       },
-      asignaciones: await obtenerAsignacionesDeArbitro(client, arbitro.persona_id as string),
+      asignaciones: await obtenerAsignacionesDeArbitro(client, arbitro.persona_id),
       ediciones: puedeAsignar ? await obtenerEdicionesAsignables(client) : [],
-      invitacionEnviadaEn: invitacionRows[0]?.creado_en ?? null,
+      invitacionEnviadaEn: await fechaUltimaInvitacion(client, id),
     } satisfies DatosFichaArbitro
   }, usuarioId)
 

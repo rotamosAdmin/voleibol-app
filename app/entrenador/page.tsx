@@ -5,6 +5,7 @@ import { type PartidoHoyEntrenador } from '@/lib/entrenador/obtenerEventosHoyEnt
 import { obtenerDashboardEntrenador } from '@/lib/entrenador/obtenerDashboardEntrenador'
 import { obtenerComunicadosVigentesEntrenador, obtenerEquiposEntrenador } from '@/lib/entrenador/gestionarMensajeEquipo'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
+import { obtenerEntrenadoresActivos } from '@/lib/entrenador/listaEntrenadores'
 import { conLecturasAgrupadas, conTransaccion } from '@/lib/db/conTransaccion'
 import { obtenerNombreTemporadaActiva } from '@/lib/temporadaActiva'
 import { fechaHoyEnZonaClub } from '@/lib/zonaHoraria'
@@ -363,14 +364,7 @@ export default async function PaginaEntrenador({
   // Feature #599: el selector de reasignar del detalle de un visitante solo
   // hace falta si hay alguno que todavía se pueda reasignar.
   const hayVisitanteReasignable = entradasHoy.some((e) => e.reasignacion && !e.cancelada)
-  const entrenadores = hayVisitanteReasignable
-    ? (
-        await conTransaccion(
-          (client) => client.query<{ id: string; nombre: string }>('select * from entrenadores_activos()'),
-          usuarioId
-        )
-      ).rows
-    : []
+  const entrenadores = hayVisitanteReasignable ? await conTransaccion(obtenerEntrenadoresActivos, usuarioId) : []
 
   const hrefHoy = (todas: boolean, segundo: boolean) => {
     const params = [todas && 'todas=1', segundo && 'segundo=1'].filter(Boolean).join('&')

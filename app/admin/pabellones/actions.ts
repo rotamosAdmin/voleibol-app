@@ -19,8 +19,7 @@ export type ResultadoPabellones = { ok: true } | { ok: false; error: string }
 export type ResultadoPabellonesExternos =
   | { ok: true; pabellones: PabellonExternoDTO[] }
   | { ok: false; error: string; enlace?: string }
-/** Proveedor de competiciones activo tipo "federacion" (FMVB/RFEVB) — issue #509, selector "Importar de federación". */
-export type ProveedorFederacionOpcion = { id: string; code: string; nombre: string }
+export type { ProveedorFederacionOpcion } from '@/lib/pabellones/listadoPabellones'
 
 const ERROR_SEDE_PARTIDOS_SIN_DIRECCION = 'Un pabellón sede de partidos necesita dirección — escríbela o impórtala desde un proveedor de competiciones.'
 

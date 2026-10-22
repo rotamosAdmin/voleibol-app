@@ -7,19 +7,10 @@ import EmptyState from '@/components/ui/EmptyState'
 import { formatoFecha } from '@/lib/formatoFecha'
 import FiltrosReasignaciones from './FiltrosReasignaciones'
 import { useZonaClub } from '@/components/ProveedorZonaClub'
+import type { EntrenadorOpcion as Entrenador } from '@/lib/entrenador/listaEntrenadores'
+import type { FilaHistorial } from '@/lib/reasignaciones/historialReasignaciones'
 
-export type Entrenador = { id: string; nombre: string }
-export type FilaHistorial = {
-  id: string
-  fecha_hora: string
-  equipo_nombre: string | null
-  /** Feature #587: reasignación de un partido (no de un entrenamiento). */
-  es_partido: boolean
-  anterior_id: string | null
-  anterior_nombre: string | null
-  nuevo_nombre: string | null
-  reasignado_por_nombre: string | null
-}
+export type { Entrenador, FilaHistorial }
 
 type ReasignacionesExplorerProps = {
   desde: string

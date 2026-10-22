@@ -2,6 +2,7 @@ import { notFound } from 'next/navigation'
 import { conTransaccion } from '@/lib/db/conTransaccion'
 import { comprobarPermiso, exigirPermiso } from '@/lib/auth/permisos'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
+import { obtenerTemporadaCabecera } from '@/lib/temporadas/obtenerTemporadas'
 import {
   filtroEstadoDe,
   obtenerCatalogoCompeticiones,
@@ -36,11 +37,7 @@ export default async function PaginaCompeticiones({
   const datos = await conTransaccion(async (client) => {
     if (!(await comprobarPermiso(client, 'gestionarDeportivo'))) return null
 
-    const { rows } = await client.query<{ id: string; nombre: string; cerrada: boolean }>(
-      'select id, nombre, cerrada from temporadas where id = $1',
-      [temporadaId]
-    )
-    const temporada = rows[0]
+    const temporada = await obtenerTemporadaCabecera(client, temporadaId)
     if (!temporada) return null
 
     return {

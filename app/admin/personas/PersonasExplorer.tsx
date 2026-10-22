@@ -20,95 +20,9 @@ import { type PersonaVinculable } from './SelectorPersonaExistente'
 import { alternarActivoPersona, alternarActivoFamilia } from './actions'
 import BotonRestablecerContrasena from './BotonRestablecerContrasena'
 import { useZonaClub } from '@/components/ProveedorZonaClub'
+import type { Arbitro, Deportista, Entrenador, Familia } from '@/lib/personas/listadoPersonas'
 
-export type Entrenador = {
-  id: string
-  persona_id: string
-  nombre: string
-  telefono: string | null
-  email_contacto: string | null
-  direccion: string | null
-  email: string | null
-  username: string | null
-  activo: boolean
-  ultimo_login_en: string | null
-  /** Baja lógica (feature #585). */
-  fecha_baja: string | null
-  /** Feature #646: la llave envía el enlace (true) o genera una contraseña temporal (false). */
-  tiene_email_recuperacion?: boolean
-  equipos: string[]
-  temporadas: string[]
-  incidencias: number
-}
-
-/**
- * `id` es `personas.id` (feature #579): un deportista menor de 14 no tiene
- * cuenta, así que `usuario_id` puede ser `null` — entonces `activo` no
- * aplica (sale `true`) y no hay acciones de acceso.
- */
-export type Deportista = {
-  id: string
-  usuario_id: string | null
-  nombre: string
-  telefono: string | null
-  email_contacto: string | null
-  direccion: string | null
-  email: string | null
-  username: string | null
-  activo: boolean
-  ultimo_login_en: string | null
-  /** Baja lógica (feature #585). */
-  fecha_baja: string | null
-  /** Feature #646: la llave envía el enlace (true) o genera una contraseña temporal (false). */
-  tiene_email_recuperacion?: boolean
-  equipos: string[]
-  categorias: string[]
-  temporadas: string[]
-}
-
-/**
- * Árbitro (feature #875): persona con cuenta y rol `arbitro`; `id` es el de su
- * cuenta, como el entrenador. `competiciones` son las ediciones de liga que
- * tiene asignadas («Liga · Temporada») y `asignaciones` su número.
- */
-export type Arbitro = {
-  id: string
-  persona_id: string
-  nombre: string
-  telefono: string | null
-  email_contacto: string | null
-  direccion: string | null
-  email: string | null
-  username: string | null
-  activo: boolean
-  ultimo_login_en: string | null
-  /** Baja lógica (feature #585). */
-  fecha_baja: string | null
-  /** Feature #646: la llave envía el enlace (true) o genera una contraseña temporal (false). */
-  tiene_email_recuperacion?: boolean
-  asignaciones: number
-  competiciones: string[]
-}
-
-type TutorFamilia = {
-  nombre: string
-  telefono: string | null
-  email: string | null
-  username: string | null
-  esContactoPrincipal: boolean
-}
-
-export type Familia = {
-  id: string
-  /** Agregado — "Familia <apellidos de los tutores>" (ver lib/familia/nombreFamilia.ts). */
-  nombre: string
-  activo: boolean
-  tutores: TutorFamilia[]
-  contactoPrincipal: TutorFamilia | null
-  hijos: string[]
-  equipos: string[]
-  temporadas: string[]
-}
+export type { Arbitro, Deportista, Entrenador, Familia }
 
 // Familia queda fuera de esta unión (issue #303): ya no es una fila por
 // persona con email/estado propios, sino una unidad con varios tutores — se

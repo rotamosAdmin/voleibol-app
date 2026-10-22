@@ -1,7 +1,15 @@
 import { conTransaccion } from '@/lib/db/conTransaccion'
 import { comprobarPermiso, exigirPermiso } from '@/lib/auth/permisos'
-import { fechaHoyEnZonaClub, construirFechaHora, sumarDias, primerDiaDelMes } from '@/lib/zonaHoraria'
+import { fechaHoyEnZonaClub, primerDiaDelMes } from '@/lib/zonaHoraria'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
+import {
+  contarIncidenciasAbiertas,
+  obtenerBalonesNoDevueltosPartidos,
+  obtenerBalonesPerdidosSesiones,
+  obtenerEstadisticasEntrenadores,
+  type BalonesNoDevueltosPartido,
+  type BalonesPerdidosSesion,
+} from '@/lib/estadisticas/estadisticasEntrenadores'
 import PageHeader from '@/components/ui/PageHeader'
 import EstadisticasExplorer, { type FilaEstadistica } from './EstadisticasExplorer'
 import { obtenerZonaClub } from '@/lib/club'
@@ -29,57 +37,24 @@ export default async function PaginaEstadisticas({
             datos: [] as FilaEstadistica[],
             error: 'Solo un administrador puede consultar estas estadísticas',
             incidenciasAbiertas: 0,
-            sesionesConTipo: [] as { balones_perdidos: number; tipo_liga: string | null }[],
-            partidosConTipo: [] as { balones_no_devueltos: number; tipo_liga: string | null }[],
+            sesionesConTipo: [] as BalonesPerdidosSesion[],
+            partidosConTipo: [] as BalonesNoDevueltosPartido[],
           }
         }
 
-        // Secuencial: un mismo cliente pg no puede ejecutar consultas en
-        // paralelo (una sola conexión) — a diferencia de supabase.from(),
-        // que sí abría una petición HTTP independiente por consulta.
-        const estadisticas = await client.query<FilaEstadistica>(
-          `select entrenador_id, nombre,
-                  sesiones_esperadas::int as sesiones_esperadas,
-                  sesiones_registradas::int as sesiones_registradas,
-                  balones_perdidos::int as balones_perdidos,
-                  reasignaciones::int as reasignaciones
-           from estadisticas_entrenadores($1, $2, $3)`,
-          [desde, hasta, tipoLiga || null]
-        )
-        const incidencias = await client.query<{ total: number }>(
-          `select count(*)::int as total from incidencias where estado = 'abierta'`
-        )
-        const sesiones = await client.query<{ balones_perdidos: number; tipo_liga: string | null }>(
-          `select s.balones_perdidos, eq.tipo_liga
-           from sesiones s
-           join eventos e on e.id = s.evento_id
-           join equipos eq on eq.id = e.equipo_id
-           where e.fecha_hora >= $1 and e.fecha_hora < $2`,
-          [construirFechaHora(zona, desde, '00:00'), construirFechaHora(zona, sumarDias(hasta, 1), '00:00')]
-        )
-        const partidos = await client.query<{ balones_no_devueltos: number; tipo_liga: string | null }>(
-          `select p.balones_no_devueltos, eq.tipo_liga
-           from partidos p
-           join eventos e on e.id = p.evento_id
-           join equipos eq on eq.id = e.equipo_id
-           where e.fecha_hora >= $1 and e.fecha_hora < $2`,
-          [construirFechaHora(zona, desde, '00:00'), construirFechaHora(zona, sumarDias(hasta, 1), '00:00')]
-        )
+        const datos = await obtenerEstadisticasEntrenadores(client, { desde, hasta, tipoLiga: tipoLiga || null })
+        const incidenciasAbiertas = await contarIncidenciasAbiertas(client)
+        const sesionesConTipo = await obtenerBalonesPerdidosSesiones(client, { zona, desde, hasta })
+        const partidosConTipo = await obtenerBalonesNoDevueltosPartidos(client, { zona, desde, hasta })
 
-        return {
-          datos: estadisticas.rows,
-          error: null as string | null,
-          incidenciasAbiertas: incidencias.rows[0]?.total ?? 0,
-          sesionesConTipo: sesiones.rows,
-          partidosConTipo: partidos.rows,
-        }
+        return { datos, error: null as string | null, incidenciasAbiertas, sesionesConTipo, partidosConTipo }
       }, usuarioId)
     : {
         datos: [] as FilaEstadistica[],
         error: 'No autenticado',
         incidenciasAbiertas: 0,
-        sesionesConTipo: [] as { balones_perdidos: number; tipo_liga: string | null }[],
-        partidosConTipo: [] as { balones_no_devueltos: number; tipo_liga: string | null }[],
+        sesionesConTipo: [] as BalonesPerdidosSesion[],
+        partidosConTipo: [] as BalonesNoDevueltosPartido[],
       }
 
   return (

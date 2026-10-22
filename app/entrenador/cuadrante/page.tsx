@@ -2,6 +2,9 @@ import { redirect } from 'next/navigation'
 import { textoContraRival } from '@/lib/partidos/descanso'
 import { Lock } from 'lucide-react'
 import { conTransaccion } from '@/lib/db/conTransaccion'
+import { huecoLibreDeSesion, huecoLibreEnCancha } from '@/lib/db/huecoLibre'
+import { obtenerEntrenadoresActivos } from '@/lib/entrenador/listaEntrenadores'
+import { obtenerPartidosSemanaCuadrante, obtenerPuntualesCuadrante } from '@/lib/calendario/lecturasCuadrante'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 import { fechaHoyEnZonaClub, construirFechaHora, sumarDias } from '@/lib/zonaHoraria'
 import { coloresTipoLiga } from '@/lib/clasificacionEquipos'
@@ -20,9 +23,7 @@ import {
   mapaSesionesPorOcurrencia,
   type CanchaCuadrante,
   type EntradaRecurrenteConAcciones,
-  type FilaPartidoCuadrante,
   ocupaCancha,
-  type FilaPuntualCuadrante,
 } from '@/lib/calendario/construirSemanaCuadrante'
 import PageHeader from '@/components/ui/PageHeader'
 import WeekGrid from '@/components/ui/WeekGrid'
@@ -148,12 +149,9 @@ export default async function PaginaCuadranteEntrenador({
     huecoLibrePorSesion,
     huecoLibrePorOcurrencia,
   } = await conTransaccion(async (client) => {
-    const { rows: puntuales } = await client.query<FilaPuntualCuadrante>(
-      'select * from cuadrante_entrenamientos_puntuales($1, $2)',
-      [inicioSemana, finSemana]
-    )
+    const puntuales = await obtenerPuntualesCuadrante(client, inicioSemana, finSemana)
 
-    const { rows: entrenadoresFiltro } = await client.query<{ id: string; nombre: string }>('select * from entrenadores_activos()')
+    const entrenadoresFiltro = await obtenerEntrenadoresActivos(client)
 
     const pabellonesFiltroSinOrdenar = await obtenerPabellonesConCanchas(client)
 
@@ -173,22 +171,7 @@ export default async function PaginaCuadranteEntrenador({
     // restricción no corresponde en esta pantalla — sigue viva para
     // "Tus partidos" (issue #347, app/entrenador/partido/page.tsx), donde sí
     // aplica. conTransaccion no hereda RLS (techdebt #171).
-    const { rows: partidosRows } = await client.query<FilaPartidoCuadrante>(
-      `select
-         pa.id, pa.rival, pa.es_local, pa.lugar, pa.jornada, pa.competicion, pa.estado, coalesce(pa.entrenador_real_id, pa.entrenador_id) as entrenador_id,
-         e.fecha_hora, e.duracion_minutos,
-         eq.id as equipo_id, eq.nombre as equipo_nombre, eq.tipo_liga as equipo_tipo_liga, eq.categoria as equipo_categoria,
-         ca.id as cancha_id, ca.nombre as cancha_nombre, pab.id as pabellon_id, pab.nombre as pabellon_nombre,
-         array(select canchas_ocupadas_evento(e.id)) as canchas_ocupadas
-       from partidos pa
-       join eventos e on e.id = pa.evento_id
-       join equipos eq on eq.id = e.equipo_id
-       left join canchas ca on ca.id = e.cancha_id
-       left join pabellones pab on pab.id = coalesce(ca.pabellon_id, e.pabellon_id)
-       where e.fecha_hora >= $1 and e.fecha_hora < $2
-         and not pa.fecha_por_confirmar`,
-      [construirFechaHora(zona, inicioSemana, '00:00'), construirFechaHora(zona, sumarDias(finSemana, 1), '00:00')]
-    )
+    const partidosRows = await obtenerPartidosSemanaCuadrante(client, { zona, inicioSemana, finSemana })
     const partidos: Partido[] = partidosRows.map((p) => ({
       id: p.id,
       rival: p.rival,
@@ -247,11 +230,7 @@ export default async function PaginaCuadranteEntrenador({
     ]
     const huecoLibrePorSesion = new Map<string, boolean>()
     for (const id of idsCanceladosMaterializados) {
-      const { rows } = await client.query<{ sigue_en_conflicto: boolean }>(
-        'select sesion_sigue_en_conflicto($1) as sigue_en_conflicto',
-        [id]
-      )
-      huecoLibrePorSesion.set(id, !rows[0]?.sigue_en_conflicto)
+      huecoLibrePorSesion.set(id, await huecoLibreDeSesion(client, id))
     }
 
     const huecoLibrePorOcurrencia = new Map<string, boolean>()
@@ -259,11 +238,10 @@ export default async function PaginaCuadranteEntrenador({
       const horario = horarios.find((h) => h.id === o.horario_planificado_id)
       if (!horario) continue
       const fechaHoraISO = construirFechaHora(zona, o.fecha, horario.hora_inicio.slice(0, 5))
-      const { rows: conflictos } = await client.query(
-        'select * from comprobar_conflicto_horario($1, $2, $3)',
-        [horario.canchas.id, fechaHoraISO, horario.duracion_minutos ?? 90]
+      huecoLibrePorOcurrencia.set(
+        `${o.horario_planificado_id}_${o.fecha}`,
+        await huecoLibreEnCancha(client, horario.canchas.id, fechaHoraISO, horario.duracion_minutos ?? 90)
       )
-      huecoLibrePorOcurrencia.set(`${o.horario_planificado_id}_${o.fecha}`, conflictos.length === 0)
     }
 
     return {

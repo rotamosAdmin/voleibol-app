@@ -8,15 +8,9 @@ import DataTable, { type DataTableColumna } from '@/components/ui/DataTable'
 import EmptyState from '@/components/ui/EmptyState'
 import VolleyballIcon from '@/components/ui/VolleyballIcon'
 import FiltrosEstadisticas from './FiltrosEstadisticas'
+import type { FilaEstadistica } from '@/lib/estadisticas/estadisticasEntrenadores'
 
-export type FilaEstadistica = {
-  entrenador_id: string
-  nombre: string
-  sesiones_esperadas: number
-  sesiones_registradas: number
-  balones_perdidos: number
-  reasignaciones: number
-}
+export type { FilaEstadistica }
 
 type EstadisticasExplorerProps = {
   desde: string

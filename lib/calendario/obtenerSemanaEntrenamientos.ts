@@ -16,8 +16,8 @@ import {
   mapaNombresEntrenadores,
   entradasRecurrentesDelDia,
   mapaSesionesPorOcurrencia,
-  type FilaPuntualCuadrante,
 } from '@/lib/calendario/construirSemanaCuadrante'
+import { obtenerPuntualesCuadrante } from '@/lib/calendario/lecturasCuadrante'
 import { horaEnZona } from '@/lib/formatoFecha'
 
 export { lunesDeLaSemana }
@@ -94,10 +94,7 @@ export async function obtenerSemanaEntrenamientos(
   const diasDeLaSemana = Array.from({ length: 7 }, (_, i) => sumarDias(inicioSemana, i))
 
   const { puntuales, horarios, ocurrenciasCanceladas, sesionesMaterializadas, partidos, nombrePorEntrenadorId } = await conTransaccion(async (client) => {
-    const { rows: puntualesSinFiltrar } = await client.query<FilaPuntualCuadrante>(
-      'select * from cuadrante_entrenamientos_puntuales($1, $2)',
-      [inicioSemana, finSemana]
-    )
+    const puntualesSinFiltrar = await obtenerPuntualesCuadrante(client, inicioSemana, finSemana)
     const puntuales = puntualesSinFiltrar.filter((p) => equipoIds.includes(p.equipo_id))
 
     const { horarios, ocurrenciasCanceladas, sesionesMaterializadas } = await obtenerHorariosYEstadoReal(client, {

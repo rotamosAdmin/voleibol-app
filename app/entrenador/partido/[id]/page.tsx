@@ -2,6 +2,8 @@ import { redirect, notFound } from 'next/navigation'
 import { conTransaccion } from '@/lib/db/conTransaccion'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 import { obtenerClubActual } from '@/lib/club'
+import { obtenerEntrenadoresActivos } from '@/lib/entrenador/listaEntrenadores'
+import { obtenerPartidoDeEntrenador } from '@/lib/partidos/detallePartidoEntrenador'
 import PantallaPartido from './PantallaPartido'
 import { exigirPermiso } from '@/lib/auth/permisos'
 
@@ -12,51 +14,10 @@ export default async function PaginaPartido({ params }: { params: Promise<{ id: 
   const usuarioId = await obtenerUsuarioActual()
   if (!usuarioId) redirect('/login')
 
-  // Feature #587: pueden entrar los mismos que pueden reasignarlo
-  // (reasignar_partido()) — admin, entrenador asignado, quien lo lleva ahora
-  // y el principal o segundo del equipo. La conexión pg no hereda RLS
-  // (techdebt #171), así que se acota aquí explícitamente. Los campos de
-  // cabecera son los mismos que obtenerProximoPartidoDeportista, para
-  // reutilizar CabeceraDetallePartido.
   const datos = await conTransaccion(async (client) => {
-    const { rows } = await client.query(
-      `select
-         p.id, p.rival, p.es_local, p.lugar, p.direccion, p.jornada, p.competicion, p.estado, p.origen,
-         p.club_id_externo, p.rival_club_id_externo, p.fecha_por_confirmar,
-         p.competicion_id, p.posicion_propia, p.posicion_rival,
-         p.balones_entregados, p.todos_devueltos, p.balones_no_devueltos, p.cierre_material_en,
-         p.entrenador_id, p.entrenador_real_id,
-         e.fecha_hora,
-         eq.nombre as equipo_nombre, eq.tipo_liga, eq.categoria,
-         eq.entrenador_principal_id, eq.entrenador_secundario_id,
-         c.grupo as competicion_grupo, c.tipo_competicion, pc.code as proveedor_code,
-         ca.nombre as cancha_nombre, pa.nombre as pabellon_nombre, pa.direccion as pabellon_direccion,
-         asp.nombre as entrenador_asignado_nombre, rlp.nombre as entrenador_real_nombre,
-         es_admin() as es_admin,
-         case when p.es_local and pa.id is not null then balones_disponibles_pabellon(pa.id, p.tipo_balon) end as balones_pabellon
-       from partidos p
-       join eventos e on e.id = p.evento_id
-       join equipos eq on eq.id = e.equipo_id
-       left join competiciones c on c.id = p.competicion_id
-       left join proveedores_competicion pc on pc.id = c.proveedor_id
-       left join canchas ca on ca.id = e.cancha_id
-       left join pabellones pa on pa.id = coalesce(ca.pabellon_id, e.pabellon_id)
-       left join usuarios asu on asu.id = p.entrenador_id
-       left join personas asp on asp.id = asu.persona_id
-       left join usuarios rlu on rlu.id = p.entrenador_real_id
-       left join personas rlp on rlp.id = rlu.persona_id
-       where p.id = $1
-         and (
-           es_admin()
-           or p.entrenador_id = $2 or p.entrenador_real_id = $2
-           or eq.entrenador_principal_id = $2 or eq.entrenador_secundario_id = $2
-         )`,
-      [id, usuarioId]
-    )
-    if (!rows[0]) return null
-
-    const { rows: entrenadores } = await client.query<{ id: string; nombre: string }>('select * from entrenadores_activos()')
-    return { fila: rows[0], entrenadores }
+    const fila = await obtenerPartidoDeEntrenador(client, id, usuarioId)
+    if (!fila) return null
+    return { fila, entrenadores: await obtenerEntrenadoresActivos(client) }
   }, usuarioId)
 
   if (!datos) notFound()
