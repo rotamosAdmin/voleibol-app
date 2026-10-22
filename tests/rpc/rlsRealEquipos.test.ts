@@ -28,6 +28,7 @@ let altaId: string
 let eventoId: string
 let partidoId: string
 let mensajeId: string
+let mensajeSinDestino: string
 
 beforeAll(async () => {
   entrenador = limpieza.usuario(await crearPerfilDePrueba(`rls-982-entrenador-${randomUUID()}@test.local`, { rol: 'entrenador' }))
@@ -92,6 +93,14 @@ beforeAll(async () => {
     )
     await client.query('insert into mensajes_equipo_destinatarios (equipo_id, mensaje_id) values ($1, $2)', [equipoId, mensajeId])
     await client.query('insert into mensajes_equipo_lecturas (mensaje_id, usuario_id) values ($1, $2)', [mensajeId, deportista])
+    // Comunicado que se ha quedado sin equipos (otro entrenador acaba de sustituirlo).
+    mensajeSinDestino = limpieza.mensaje(
+      (
+        await client.query<{ id: string }>(`insert into mensajes_equipo (entrenador_id, titulo, contenido) values ($1, 'RLS', 'Huérfano') returning id`, [
+          entrenador,
+        ])
+      ).rows[0].id
+    )
   })
 
   const ajeno = await crearClubAjenoConAdmin()
@@ -198,6 +207,12 @@ describe('RLS real: mensajes del entrenador', () => {
     const editar = `update mensajes_equipo set titulo = 'Editado' where id = $1`
     expect(await filasVisibles(entrenador, editar, [mensajeId])).toBe(1)
     expect(await filasVisibles(otroEntrenador, editar, [mensajeId])).toBe(0)
+  })
+
+  it('un mensaje sin destinatarios lo borra cualquier entrenador (al sustituir un comunicado ajeno), no una deportista', async () => {
+    const borrar = 'delete from mensajes_equipo where id = $1'
+    expect(await filasVisibles(otroEntrenador, borrar, [mensajeSinDestino])).toBe(1)
+    expect(await filasVisibles(deportista, borrar, [mensajeSinDestino])).toBe(0)
   })
 
   it('los destinatarios los ve el club y los cambia el entrenador del equipo', async () => {

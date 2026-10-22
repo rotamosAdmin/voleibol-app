@@ -6881,7 +6881,9 @@ CREATE POLICY "Ver los destinatarios del club" ON "public"."mensajes_equipo_dest
 
 CREATE POLICY "Ver los mensajes propios o de sus equipos" ON "public"."mensajes_equipo" FOR SELECT TO "app_voleibol" USING ((( SELECT "public"."app_es_sistema"() AS "app_es_sistema") OR ("entrenador_id" = ( SELECT "public"."app_current_user_id"() AS "app_current_user_id")) OR (EXISTS ( SELECT 1
    FROM "public"."mensajes_equipo_destinatarios" "d"
-  WHERE (("d"."mensaje_id" = "mensajes_equipo"."id") AND (( SELECT "public"."entrena_equipo"("d"."equipo_id") AS "entrena_equipo") OR ( SELECT "public"."pertenece_a_equipo"("d"."equipo_id") AS "pertenece_a_equipo")))))));
+  WHERE (("d"."mensaje_id" = "mensajes_equipo"."id") AND (( SELECT "public"."entrena_equipo"("d"."equipo_id") AS "entrena_equipo") OR ( SELECT "public"."pertenece_a_equipo"("d"."equipo_id") AS "pertenece_a_equipo"))))) OR (( SELECT "public"."usuario_activo_con_rol"("public"."app_current_user_id"(), ARRAY['entrenador'::"text"]) AS "usuario_activo_con_rol") AND (NOT (EXISTS ( SELECT 1
+   FROM "public"."mensajes_equipo_destinatarios" "d"
+  WHERE ("d"."mensaje_id" = "mensajes_equipo"."id")))))));
 
 
 
