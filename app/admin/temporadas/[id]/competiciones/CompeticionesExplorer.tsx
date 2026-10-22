@@ -2,7 +2,6 @@
 
 import { useState } from 'react'
 import Link from 'next/link'
-import { useRouter } from 'next/navigation'
 import { CalendarDays, ChevronLeft, ChevronRight, CircleAlert, RefreshCw, Trash2, Trophy, Users } from 'lucide-react'
 import AdminPageHeader from '@/components/ui/AdminPageHeader'
 import FilterBar from '@/components/ui/FilterBar'
@@ -72,7 +71,6 @@ export default function CompeticionesExplorer({
   filtrosIniciales: FiltrosBarra
   abrirAlta: boolean
 }) {
-  const router = useRouter()
   const puedeCrear = !temporada.cerrada && equipos.length > 0
   const [busqueda, setBusqueda] = useState('')
   const [filtros, setFiltros] = useState<FiltrosBarra>(filtrosIniciales)
@@ -97,7 +95,6 @@ export default function CompeticionesExplorer({
       return
     }
     setAviso(textoSincronizacionTemporada(resultado))
-    router.refresh()
   }
 
   async function sincronizarFila(competicion: CompeticionRow) {
@@ -111,12 +108,10 @@ export default function CompeticionesExplorer({
     } else {
       setAviso({ tono: 'exito', texto: `${competicion.equipoNombre}: ${etiquetaCompeticion(competicion)} actualizada.` })
     }
-    router.refresh()
   }
 
   function alTerminarDetalle() {
     setDetalle(null)
-    router.refresh()
   }
 
   function estado(c: CompeticionRow) {
@@ -292,7 +287,6 @@ export default function CompeticionesExplorer({
             catalogo={catalogo}
             onCreado={() => {
               setModalAlta(false)
-              router.refresh()
             }}
           />
         </Modal>

@@ -1,5 +1,4 @@
 import { useState } from 'react'
-import { useRouter } from 'next/navigation'
 import { cancelarEntrenamientoSesion, deshacerCancelacionSesion } from './actions'
 import { datosSesionParaAviso, type Sesion } from './modeloSesion'
 
@@ -12,7 +11,6 @@ type Args = {
 
 /** Cancelar el entrenamiento y deshacer la cancelación, con el motivo de cada paso. */
 export function useCancelacionSesion({ sesion, huecoLibreInicial, setEstado, setError }: Args) {
-  const router = useRouter()
   // Prop calculada por el servidor solo en la carga inicial de la página:
   // si se cancela desde aquí mismo, hay que reflejarlo en el momento (en
   // ese instante nadie más ha podido ocupar el hueco todavía) sin esperar a
@@ -27,8 +25,8 @@ export function useCancelacionSesion({ sesion, huecoLibreInicial, setEstado, set
   const [motivoDeshacer, setMotivoDeshacer] = useState('')
   // Motivo YA GUARDADO a mostrar mientras la sesión está cancelada — viene
   // de la prop en la carga inicial, pero hay que reflejar el que se acaba
-  // de elegir al cancelar desde esta misma pantalla sin esperar a un
-  // router.refresh() (mismo problema que huecoLibre, ver issue #4).
+  // de elegir al cancelar desde esta misma pantalla sin esperar a una
+  // recarga (mismo problema que huecoLibre, ver issue #4).
   const [motivoCancelacionGuardado, setMotivoCancelacionGuardado] = useState(sesion.motivo_cancelacion)
 
   function cerrarCancelar() {
@@ -82,7 +80,6 @@ export function useCancelacionSesion({ sesion, huecoLibreInicial, setEstado, set
     setMostrarDeshacer(false)
     setMotivoDeshacer('')
     setMotivoCancelacionGuardado(null)
-    router.refresh()
   }
 
   return {

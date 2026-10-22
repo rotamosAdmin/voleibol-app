@@ -1,7 +1,6 @@
 'use client'
 
 import { useState } from 'react'
-import { useRouter } from 'next/navigation'
 import { CalendarDays, ChevronRight, MapPin, RefreshCw } from 'lucide-react'
 import EmptyState from '@/components/ui/EmptyState'
 import StatusBadge from '@/components/ui/StatusBadge'
@@ -71,7 +70,6 @@ const BARRA_TIPO: Record<AgendaHoyTipo, string> = {
  * after:inset-0`) y el de actualizar queda por encima (`relative z-10`).
  */
 export default function BloqueHoyEnElClub({ fechaLarga, entradas, hrefCuadrante, alturaMaxima }: BloqueHoyEnElClubProps) {
-  const router = useRouter()
   const [partidoAbierto, setPartidoAbierto] = useState<PartidoCalendarioDeportista | null>(null)
   const [actualizandoId, setActualizandoId] = useState<string | null>(null)
   const [errorActualizar, setErrorActualizar] = useState<{ texto: string; enlace?: string } | null>(null)
@@ -86,7 +84,6 @@ export default function BloqueHoyEnElClub({ fechaLarga, entradas, hrefCuadrante,
       setErrorActualizar({ texto: resultado.error, enlace: resultado.enlace })
       return
     }
-    router.refresh()
   }
 
   return (

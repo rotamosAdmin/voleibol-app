@@ -17,7 +17,6 @@ const storageDownload = vi.fn()
 vi.mock('@/lib/supabaseAdmin', () => ({
   crearClienteSupabaseAdmin: () => ({ storage: { from: () => ({ download: storageDownload }) } }),
 }))
-vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }))
 
 let filaOriginal: Record<string, unknown>
 

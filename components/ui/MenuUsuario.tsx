@@ -92,6 +92,7 @@ export default function MenuUsuario({ usuario }: { usuario: UsuarioCabecera }) {
     await usuario.cerrarSesion()
     setAbierto(false)
     router.push('/login')
+    // refresh-cliente: tras una acción de sesión va con `router.push`: la acción no puede recargar la página de destino
     router.refresh()
   }
 

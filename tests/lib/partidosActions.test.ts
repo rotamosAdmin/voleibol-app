@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
-import { describe, it, expect, afterAll } from 'vitest'
+import { refresh } from 'next/cache'
+import { describe, it, expect, afterAll, vi } from 'vitest'
 import {
   crearPartido,
   actualizarPartido,
@@ -50,8 +51,10 @@ describe('crearPartido', () => {
     const equipoId = await crearEquipoDePrueba()
     const datos = datosVisitante(equipoId)
 
+    vi.mocked(refresh).mockClear()
     const resultado = await accionComo('admin', () => crearPartido(datos))
     expect(resultado).toEqual({ ok: true })
+    expect(refresh).toHaveBeenCalled()
 
     const { data: evento } = await admin
       .from('eventos')
@@ -77,8 +80,10 @@ describe('crearPartido', () => {
     const equipoId = await crearEquipoDePrueba()
     const datos: DatosPartido = { ...datosVisitante(equipoId), direccion: 'Calle Falsa 123, Torrejón' }
 
+    vi.mocked(refresh).mockClear()
     const resultado = await accionComo('admin', () => crearPartido(datos))
     expect(resultado).toEqual({ ok: true })
+    expect(refresh).toHaveBeenCalled()
 
     const { data: evento } = await admin.from('eventos').select('id').eq('equipo_id', equipoId).single()
     const { data: partido } = await admin.from('partidos').select('direccion').eq('evento_id', evento!.id).single()
@@ -89,8 +94,10 @@ describe('crearPartido', () => {
     const equipoId = await crearEquipoDePrueba()
     const datos: DatosPartido = { ...datosVisitante(equipoId), esLocal: true, ocupacion: { pabellonId: PABELLON_SEED_ID, canchaIds: [CANCHA_SEED_ID] }, lugar: null, direccion: null }
 
+    vi.mocked(refresh).mockClear()
     const resultado = await accionComo('admin', () => crearPartido(datos))
     expect(resultado).toEqual({ ok: true })
+    expect(refresh).toHaveBeenCalled()
 
     const { data: evento } = await admin.from('eventos').select('id, cancha_id').eq('equipo_id', equipoId).single()
     expect(evento?.cancha_id).toBe(CANCHA_SEED_ID)
@@ -154,8 +161,10 @@ describe('actualizarPartido / cambiarEstadoPartido', () => {
       entrenadorId: null,
     }
 
+    vi.mocked(refresh).mockClear()
     const resultado = await accionComo('admin', () => actualizarPartido(partidoId, nuevosDatos))
     expect(resultado).toEqual({ ok: true })
+    expect(refresh).toHaveBeenCalled()
 
     const { data: partido } = await admin
       .from('partidos')
@@ -183,11 +192,15 @@ describe('actualizarPartido / cambiarEstadoPartido', () => {
     const equipoId = await crearEquipoDePrueba()
     const partidoId = await crearPartidoDePrueba(equipoId)
 
+    vi.mocked(refresh).mockClear()
     const solicitud = await accionComo('admin', () => cambiarEstadoPartido(partidoId, 'solicitud_aplazamiento'))
     expect(solicitud).toEqual({ ok: true })
+    expect(refresh).toHaveBeenCalled()
 
+    vi.mocked(refresh).mockClear()
     const aplazado = await accionComo('admin', () => cambiarEstadoPartido(partidoId, 'aplazado'))
     expect(aplazado).toEqual({ ok: true })
+    expect(refresh).toHaveBeenCalled()
 
     const { data: partido } = await admin.from('partidos').select('estado').eq('id', partidoId).single()
     expect(partido?.estado).toBe('aplazado')

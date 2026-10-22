@@ -40,6 +40,7 @@ export default function FormularioRestablecerContrasena({ token }: { token: stri
     }
 
     router.push('/')
+    // refresh-cliente: tras una acción de sesión va con `router.push`: la acción no puede recargar la página de destino
     router.refresh()
   }
 

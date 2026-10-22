@@ -91,8 +91,7 @@ describe('LigasExplorer', () => {
 
     await waitFor(() => expect(acciones.guardarEdicionLiga).toHaveBeenCalledTimes(1))
     expect(acciones.guardarEdicionLiga).toHaveBeenCalledWith('liga-1', 't-2027', { ...REGLAS_LIGA_POR_DEFECTO, duracionPartidoMin: 75 })
-    await waitFor(() => expect(refrescar).toHaveBeenCalled())
-    expect(screen.getByRole('status')).toHaveTextContent('Edición creada.')
+    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Edición creada.'))
   })
 
   it('avisa junto al campo de unas reglas no válidas y no llama al servidor', () => {

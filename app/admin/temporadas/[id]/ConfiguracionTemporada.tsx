@@ -1,7 +1,6 @@
 'use client'
 
 import { useState } from 'react'
-import { useRouter } from 'next/navigation'
 import { CalendarDays, Settings } from 'lucide-react'
 import FormField from '@/components/ui/FormField'
 import PrimaryButton from '@/components/ui/PrimaryButton'
@@ -83,7 +82,6 @@ export default function ConfiguracionTemporada({
   catalogoOrganizadores: OrganizadorCatalogo[]
   organizadores: OrganizadorDeTemporada[]
 }) {
-  const router = useRouter()
   const [editando, setEditando] = useState(false)
   const [campos, setCampos] = useState<CamposTemporada>(() => camposDe(temporada))
   const [seleccion, setSeleccion] = useState<OrganizadorSeleccionado[]>(() => seleccionDe(organizadores))
@@ -92,7 +90,7 @@ export default function ConfiguracionTemporada({
   const [guardando, setGuardando] = useState(false)
 
   // Fuera de edición, los campos muestran siempre lo guardado (también tras
-  // `router.refresh()` o al cambiar de temporada en el selector).
+  // la recarga de la acción o al cambiar de temporada en el selector).
   const valores = editando ? campos : camposDe(temporada)
   const seleccionVisible = editando ? seleccion : seleccionDe(organizadores)
   const competicionesPorOrganizador = Object.fromEntries(organizadores.map((o) => [o.proveedorId, o.competiciones]))
@@ -109,7 +107,6 @@ export default function ConfiguracionTemporada({
   async function cambiarOfreceActa(proveedorId: string, ofreceActa: boolean): Promise<string | null> {
     const resultado = await actualizarOfreceActaOrganizador(proveedorId, ofreceActa)
     if (!resultado.ok) return resultado.error
-    router.refresh()
     return null
   }
 
@@ -137,7 +134,6 @@ export default function ConfiguracionTemporada({
     }
 
     setEditando(false)
-    router.refresh()
   }
 
   return (

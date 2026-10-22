@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, within } from '@testing-library/react'
+import { render, screen, within, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import OperacionesExplorer, { type OperacionRow } from '@/app/admin/operaciones/OperacionesExplorer'
 import { resolverOperacionesEnMasa, eliminarOperacionesEnMasa, guardarConfiguracionAlertas } from '@/app/admin/operaciones/actions'
@@ -152,8 +152,7 @@ describe('OperacionesExplorer — acciones masivas (issue #567)', () => {
 
     await usuario.click(screen.getByRole('button', { name: /Marcar resueltas/ }))
     expect(resolverOperacionesEnMasa).toHaveBeenCalledWith(['op-1', 'op-2'])
-    expect(routerRefresh).toHaveBeenCalled()
-    expect(screen.queryByText('2 seleccionadas')).not.toBeInTheDocument()
+    await waitFor(() => expect(screen.queryByText('2 seleccionadas')).not.toBeInTheDocument())
   })
 
   it('al cambiar de pestaña, la acción ya no incluye las seleccionadas que dejan de verse', async () => {
@@ -183,7 +182,6 @@ describe('OperacionesExplorer — acciones masivas (issue #567)', () => {
     await usuario.click(within(dialogo).getByRole('button', { name: 'Eliminar' }))
     expect(eliminarOperacionesEnMasa).toHaveBeenCalledWith(['op-1', 'op-2'])
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
-    expect(routerRefresh).toHaveBeenCalled()
   })
 
   it('sin alertas en la selección no muestra el aviso; "Cancelar" no elimina nada', async () => {

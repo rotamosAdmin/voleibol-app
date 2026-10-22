@@ -1,6 +1,6 @@
 'use server'
 
-import { revalidatePath } from 'next/cache'
+import { refresh, revalidatePath } from 'next/cache'
 import { conTransaccion } from '@/lib/db/conTransaccion'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 import { validarNombrePersona } from '@/lib/personas/nombrePersona'
@@ -62,6 +62,7 @@ export async function guardarDatosCuentaPropia(entrada: {
 
   // El nombre se ve en la cabecera de cualquier área.
   revalidatePath('/', 'layout')
+  refresh()
 
   const emailNuevo = (entrada.email ?? '').trim()
   if (emailNuevo === '' || emailNuevo.toLowerCase() === (emailActual ?? '').toLowerCase()) {

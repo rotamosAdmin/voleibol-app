@@ -1,5 +1,6 @@
 'use server'
 
+import { refresh } from 'next/cache'
 import { randomUUID } from 'node:crypto'
 import { conTransaccion } from '@/lib/db/conTransaccion'
 import { comprobarPermiso } from '@/lib/auth/permisos'
@@ -117,6 +118,7 @@ export async function crearCompeticion(datos: DatosCompeticion): Promise<Resulta
     }, usuarioId)
 
     if (!esAdmin) return { ok: false, error: ERROR_NO_ADMIN }
+    refresh()
     return { ok: true }
   } catch (error) {
     return { ok: false, error: mensajeDeFallo('No se ha podido crear la competición', error) }
@@ -221,6 +223,7 @@ export async function actualizarCompeticion(competicionId: string, datos: DatosC
       await servicio.sincronizarCompeticion(competicionId)
     }
 
+    refresh()
     return { ok: true }
   } catch (error) {
     return { ok: false, error: mensajeDeFallo('No se ha podido actualizar la competición', error) }
@@ -261,6 +264,7 @@ export async function actualizarReglasCompeticion(competicionId: string, reglas:
     }, usuarioId)
 
     if (!esAdmin) return { ok: false, error: ERROR_NO_ADMIN }
+    refresh()
     return { ok: true }
   } catch (error) {
     return { ok: false, error: mensajeDeFallo('No se ha podido actualizar la competición', error) }
@@ -317,6 +321,7 @@ export async function borrarCompeticion(competicionId: string): Promise<Resultad
     }, usuarioId)
 
     if (!resultado.esAdmin) return { ok: false, error: ERROR_NO_ADMIN }
+    refresh()
     return { ok: true }
   } catch (error) {
     return { ok: false, error: mensajeDeFallo('No se ha podido borrar la competición', error) }

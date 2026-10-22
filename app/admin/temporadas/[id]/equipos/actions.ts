@@ -1,5 +1,6 @@
 'use server'
 
+import { refresh } from 'next/cache'
 import { conTransaccion } from '@/lib/db/conTransaccion'
 import { comprobarPermiso } from '@/lib/auth/permisos'
 import { mensajeErrorBorrado } from '@/lib/erroresSupabase'
@@ -39,6 +40,7 @@ export async function crearEquipo(
     }, usuarioId)
 
     if (!esAdmin) return { ok: false, error: ERROR_NO_ADMIN }
+    refresh()
     return { ok: true }
   } catch (error) {
     const pgError = error as { code?: string; message?: string }
@@ -77,6 +79,7 @@ export async function actualizarEquipo(
     }, usuarioId)
 
     if (!esAdmin) return { ok: false, error: ERROR_NO_ADMIN }
+    refresh()
     return { ok: true }
   } catch (error) {
     const pgError = error as { code?: string; message?: string }
@@ -106,6 +109,7 @@ export async function borrarEquipo(id: string, nombre: string): Promise<Resultad
     }, usuarioId)
 
     if (!esAdmin) return { ok: false, error: ERROR_NO_ADMIN }
+    refresh()
     return { ok: true }
   } catch (error) {
     return { ok: false, error: mensajeErrorBorrado(error as { code?: string; message: string }, nombre) }

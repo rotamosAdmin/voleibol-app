@@ -73,7 +73,6 @@ export default function BloqueCompeticionesTemporada({
     const resultado = await sincronizarTemporadaAction(temporadaId)
     setSincronizando(null)
     setAviso(resultado.ok ? textoSincronizacionTemporada(resultado) : { tono: 'error', texto: resultado.error })
-    router.refresh()
   }
 
   // Una competición con varios equipos del club son varias filas: se
@@ -88,12 +87,10 @@ export default function BloqueCompeticionesTemporada({
     }
     setSincronizando(null)
     setAviso(fallo ? { tono: 'error', texto: `${grupo.etiqueta} · ${fallo}` } : { tono: 'exito', texto: `${grupo.etiqueta} actualizada.` })
-    router.refresh()
   }
 
   function alTerminar() {
     setAbierta(null)
-    router.refresh()
   }
 
   return (

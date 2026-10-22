@@ -114,7 +114,6 @@ describe('EquiposExplorer (feature #753)', () => {
     await usuario.click(screen.getByRole('button', { name: 'Borrar' }))
 
     expect(borrarEquipo).toHaveBeenCalledWith('e2', 'Cadete masculino')
-    expect(refresh).toHaveBeenCalled()
   })
 
   it('si el borrado falla, muestra el error y no refresca', async () => {

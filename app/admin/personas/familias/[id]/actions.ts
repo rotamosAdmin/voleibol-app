@@ -1,5 +1,6 @@
 'use server'
 
+import { refresh } from 'next/cache'
 import { conTransaccion } from '@/lib/db/conTransaccion'
 import { comprobarPermiso } from '@/lib/auth/permisos'
 import { errorTemporadaCerrada } from '@/lib/db/comprobarTemporadaAbierta'
@@ -33,6 +34,7 @@ export async function marcarContactoPrincipal(familiaId: string, personaId: stri
     }, usuarioId)
 
     if (!esAdmin) return { ok: false, error: ERROR_NO_ADMIN }
+    refresh()
     return { ok: true }
   } catch (error) {
     return { ok: false, error: 'No se ha podido actualizar: ' + (error as Error).message }
@@ -69,6 +71,7 @@ export async function ficharComoDeportista(personaId: string, equipoId: string):
     }, usuarioId)
 
     if (!esAdmin) return { ok: false, error: ERROR_NO_ADMIN }
+    refresh()
     return { ok: true }
   } catch (error) {
     const pgError = error as { code?: string; message?: string }
@@ -92,6 +95,7 @@ export async function actualizarObservacionesFamilia(familiaId: string, observac
     }, usuarioId)
 
     if (!esAdmin) return { ok: false, error: ERROR_NO_ADMIN }
+    refresh()
     return { ok: true }
   } catch (error) {
     return { ok: false, error: 'No se ha podido guardar: ' + (error as Error).message }

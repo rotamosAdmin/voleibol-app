@@ -109,7 +109,6 @@ export default function PantallaPartido({ partido, entrenadores, usuarioId, acce
     setCerrando(false)
     if (resultado.ok) {
       setCerradoMaterial(true)
-      router.refresh()
     } else if (resultado.requiereChecklist) {
       setMostrarChecklist(true)
     } else {
@@ -120,7 +119,6 @@ export default function PantallaPartido({ partido, entrenadores, usuarioId, acce
   function alCerrarConChecklist() {
     setMostrarChecklist(false)
     setCerradoMaterial(true)
-    router.refresh()
   }
 
   function cambiarBalonesNoDevueltos(delta: number) {
@@ -138,6 +136,7 @@ export default function PantallaPartido({ partido, entrenadores, usuarioId, acce
       accesoPermanente || usuarioId === partido.entrenadorAsignadoId || (elegidoId !== null && usuarioId === elegidoId)
     if (!sigueTeniendoAcceso) {
       router.push('/entrenador')
+      // refresh-cliente: va con `router.push` al salir de la pantalla: recargar desde la acción volvería a pintar una ficha a la que ya no se accede
       router.refresh()
       return
     }

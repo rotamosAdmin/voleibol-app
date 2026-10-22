@@ -1,5 +1,6 @@
 'use server'
 
+import { refresh } from 'next/cache'
 import { conTransaccion } from '@/lib/db/conTransaccion'
 import { comprobarPermisoSobrePersonas } from '@/lib/auth/permisos'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
@@ -62,6 +63,7 @@ export async function generarContrasenaTemporalPersona(personaId: string): Promi
     if (!resultado) return { ok: false, error: 'Esta persona no tiene una cuenta activa.' }
 
     await olvidarFallosLogin(resultado.usuarioId, true)
+    refresh()
     return { ok: true, contrasena: resultado.contrasena }
   } catch (error) {
     return { ok: false, error: 'No se ha podido generar la contraseña: ' + (error as Error).message }

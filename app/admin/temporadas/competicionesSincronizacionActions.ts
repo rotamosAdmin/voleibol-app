@@ -1,5 +1,6 @@
 'use server'
 
+import { refresh } from 'next/cache'
 import { conTransaccion } from '@/lib/db/conTransaccion'
 import { comprobarPermiso } from '@/lib/auth/permisos'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
@@ -46,7 +47,9 @@ export async function sincronizarCompeticionAction(competicionId: string): Promi
     if (!previo.adaptador) return { ok: false, error: 'La competición no existe.' }
 
     const servicio = new CompetitionService(construirAdaptador(previo.adaptador, previo.contexto ?? undefined))
-    return conEnlace(await servicio.sincronizarCompeticion(competicionId), previo.adaptador, previo.contexto)
+    const resultado = conEnlace(await servicio.sincronizarCompeticion(competicionId), previo.adaptador, previo.contexto)
+    refresh() // el historial de sincronizaciones se escribe también si falla
+    return resultado
   } catch (error) {
     return { ok: false, error: 'No se ha podido sincronizar: ' + (error as Error).message }
   }
@@ -153,7 +156,9 @@ export async function actualizarResultadoPartidoAction(partidoId: string): Promi
     if (!previo.esAdmin) return { ok: false, error: ERROR_NO_ADMIN }
 
     const servicio = new CompetitionService(construirAdaptador(previo.adaptador, previo.contexto ?? undefined))
-    return conEnlace(await servicio.sincronizarCompeticion(previo.competicionId), previo.adaptador, previo.contexto)
+    const resultado = conEnlace(await servicio.sincronizarCompeticion(previo.competicionId), previo.adaptador, previo.contexto)
+    refresh() // el historial de sincronizaciones se escribe también si falla
+    return resultado
   } catch (error) {
     return { ok: false, error: (error as Error).message }
   }
@@ -190,6 +195,7 @@ export async function sincronizarTemporadaAction(temporadaId: string): Promise<R
 
     const resultados = await sincronizarCompeticionesDeTemporada(temporadaId)
     const errores = resultados.filter((r) => !r.resultado.ok).length
+    refresh()
     return { ok: true, sincronizadas: resultados.length, errores }
   } catch (error) {
     return { ok: false, error: (error as Error).message }

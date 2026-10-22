@@ -1,5 +1,6 @@
 'use server'
 
+import { refresh } from 'next/cache'
 import { conTransaccion } from '@/lib/db/conTransaccion'
 import { comprobarPermiso } from '@/lib/auth/permisos'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
@@ -140,6 +141,7 @@ export async function crearPartido(datos: DatosPartido): Promise<ResultadoTempor
 
     if (!conflictos) return { ok: false, error: ERROR_NO_ADMIN }
     notificarConflictosPartido(conflictos)
+    refresh()
     return { ok: true }
   } catch (error) {
     const pgError = error as { message?: string }
@@ -198,6 +200,7 @@ export async function actualizarPartido(partidoId: string, datos: DatosPartido):
 
     if (!conflictos) return { ok: false, error: ERROR_NO_ADMIN }
     notificarConflictosPartido(conflictos)
+    refresh()
     return { ok: true }
   } catch (error) {
     const pgError = error as { message?: string }
@@ -241,6 +244,7 @@ export async function cambiarEstadoPartido(partidoId: string, nuevoEstado: strin
 
     if (!conflictos) return { ok: false, error: ERROR_NO_ADMIN }
     notificarConflictosPartido(conflictos)
+    refresh()
     return { ok: true }
   } catch (error) {
     const pgError = error as { message?: string }
@@ -303,6 +307,7 @@ export async function guardarResultadoPartido(partidoId: string, datos: DatosRes
 
     if (!conflictos) return { ok: false, error: ERROR_NO_ADMIN }
     notificarConflictosPartido(conflictos)
+    refresh()
     return { ok: true }
   } catch (error) {
     if (error instanceof ErrorValidacion) return { ok: false, error: error.message }
@@ -348,6 +353,7 @@ export async function quitarResultadoPartido(partidoId: string): Promise<Resulta
 
     if (!conflictos) return { ok: false, error: ERROR_NO_ADMIN }
     notificarConflictosPartido(conflictos)
+    refresh()
     return { ok: true }
   } catch (error) {
     if (error instanceof ErrorValidacion) return { ok: false, error: error.message }

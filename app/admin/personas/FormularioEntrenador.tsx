@@ -82,6 +82,7 @@ export default function FormularioEntrenador({
     setNombre(NOMBRE_APELLIDOS_VACIO)
     setEmail('')
     setRol(rolFijo ?? 'entrenador')
+    // refresh-cliente: viene de un `fetch` a un Route Handler; `refresh()` solo funciona dentro de una Server Action
     router.refresh()
   }
 

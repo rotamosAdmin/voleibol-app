@@ -1,6 +1,6 @@
 'use server'
 
-import { revalidatePath } from 'next/cache'
+import { refresh, revalidatePath } from 'next/cache'
 import { conTransaccion } from '@/lib/db/conTransaccion'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 import { comprobarPermiso } from '@/lib/auth/permisos'
@@ -30,6 +30,7 @@ export async function guardarEmailProteccionDatos(entrada: string): Promise<Resu
     const resultado = await conTransaccion((client) => cambiarEmailProteccionDatos(client, validacion.email), usuarioId)
     // La política de privacidad se publica con ruta propia y el acuse la lee en cada layout.
     if (resultado.cambiado) revalidatePath('/', 'layout')
+    refresh()
     return { ok: true, email: validacion.email }
   } catch (error) {
     console.error('guardarEmailProteccionDatos:', error)

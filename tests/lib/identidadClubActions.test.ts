@@ -29,7 +29,6 @@ vi.mock('@/lib/supabaseAdmin', () => ({
     },
   }),
 }))
-vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }))
 
 let filaOriginal: Record<string, unknown>
 

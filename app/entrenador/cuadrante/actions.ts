@@ -1,5 +1,6 @@
 'use server'
 
+import { refresh } from 'next/cache'
 import type { PoolClient } from 'pg'
 import { conTransaccion } from '@/lib/db/conTransaccion'
 import { notificarConflictoResuelto } from '@/lib/notificarIncidencia'
@@ -79,6 +80,7 @@ export async function cancelarCuadrante(
     // crear su propio entrenamiento puntual a mano (ver issue #4).
     enSegundoPlano('notificarHuecoLiberado', () => notificarHuecoLiberado({ ...contexto, motivo, canceladoPorId: usuarioId }))
 
+    refresh()
     return { ok: true }
   } catch (error) {
     return { ok: false, error: 'No se ha podido cancelar: ' + (error as Error).message }
@@ -117,6 +119,7 @@ export async function deshacerCancelacionCuadrante(
     // libre ya no lo está — el entrenamiento finalmente sí se va a realizar.
     enSegundoPlano('notificarHuecoOcupado', () => notificarHuecoOcupado({ ...contexto, motivo, deshechoPorId: usuarioId }))
 
+    refresh()
     return { ok: true }
   } catch (error) {
     return { ok: false, error: 'No se ha podido deshacer: ' + (error as Error).message }

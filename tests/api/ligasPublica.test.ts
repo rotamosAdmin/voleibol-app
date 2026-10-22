@@ -19,7 +19,6 @@ import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
 // edición de liga, sin sesión y contra la BD local real. Todo lo creado
 // (liga, temporada, pabellón) cae con `limpieza.limpiar()`.
 
-vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }))
 vi.mock('@/lib/partidos/conflictosPartido', () => ({
   conflictosPartidoDeEstaTransaccion: vi.fn().mockResolvedValue(null),
   notificarConflictosPartido: vi.fn(),

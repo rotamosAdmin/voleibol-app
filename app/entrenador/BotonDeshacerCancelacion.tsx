@@ -1,7 +1,6 @@
 'use client'
 
 import { useState } from 'react'
-import { useRouter } from 'next/navigation'
 import { MOTIVOS_DESHACER_CANCELACION } from '@/lib/motivosDeshacerCancelacion'
 import { deshacerCancelacionCuadrante } from '@/app/entrenador/cuadrante/actions'
 
@@ -20,7 +19,6 @@ export default function BotonDeshacerCancelacion({
   const [motivo, setMotivo] = useState('')
   const [procesando, setProcesando] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const router = useRouter()
 
   async function confirmar() {
     if (!motivo) return
@@ -37,7 +35,6 @@ export default function BotonDeshacerCancelacion({
     }
 
     setMostrarSelector(false)
-    router.refresh()
   }
 
   if (!mostrarSelector) {

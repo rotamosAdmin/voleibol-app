@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeAll, afterAll } from 'vitest'
+import { describe, it, expect, beforeAll, afterAll } from 'vitest'
 import { guardarPaletaClub } from '@/app/admin/ajustes/apariencia/actions'
 import { obtenerPaletaClub } from '@/lib/club'
 import { PALETA_POR_DEFECTO } from '@/lib/paletaClub'
@@ -9,7 +9,6 @@ import { conTransaccionPropietario } from '../setup/conTransaccionPropietario'
 // local real. Modifica `clubes.paleta` de la fila única, que no es de
 // prueba: se guarda antes y se restaura al terminar (docs/TESTING.md).
 
-vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }))
 
 let paletaOriginal: unknown
 

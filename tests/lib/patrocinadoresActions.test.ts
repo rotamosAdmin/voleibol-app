@@ -34,7 +34,6 @@ vi.mock('@/lib/supabaseAdmin', () => ({
     },
   }),
 }))
-vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }))
 
 const limpieza = registroDeLimpieza()
 let ordenOriginal: { id: string; orden: number }[]

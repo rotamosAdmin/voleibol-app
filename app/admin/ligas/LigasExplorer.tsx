@@ -1,7 +1,6 @@
 'use client'
 
 import { useState } from 'react'
-import { useRouter } from 'next/navigation'
 import { Pencil, Plus, Trash2, Trophy } from 'lucide-react'
 import DataTable, { type DataTableColumna } from '@/components/ui/DataTable'
 import EmptyState from '@/components/ui/EmptyState'
@@ -27,11 +26,10 @@ type Abierto =
  * Torneos y Ligas (feature #828): cabecera con «Nueva liga» y, por cada liga,
  * su logotipo y nombre con «Nueva edición» y la tabla de sus ediciones por
  * temporada (temporada y reglas; cada fila abre su edición, con participantes y pabellones — feature #829). Alta y edición van en `Modal`; los datos se
- * recargan con `router.refresh()`. En una temporada cerrada la edición queda
+ * recargan desde la propia acción (`refresh()`). En una temporada cerrada la edición queda
  * de solo consulta (el servidor también lo rechaza).
  */
 export default function LigasExplorer({ ligas, temporadas }: { ligas: Liga[]; temporadas: TemporadaOpcion[] }) {
-  const router = useRouter()
   const [abierto, setAbierto] = useState<Abierto | null>(null)
   const [mensaje, setMensaje] = useState<Mensaje | null>(null)
 
@@ -45,7 +43,6 @@ export default function LigasExplorer({ ligas, temporadas }: { ligas: Liga[]; te
   function alGuardar(texto: string) {
     setAbierto(null)
     setMensaje({ ok: true, texto })
-    router.refresh()
   }
 
   const columnas: DataTableColumna<EdicionLiga>[] = [

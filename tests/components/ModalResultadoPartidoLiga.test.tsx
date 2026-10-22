@@ -127,7 +127,6 @@ describe('detalle del partido pendiente', () => {
     montar(PENDIENTE)
     fireEvent.click(screen.getByRole('button', { name: 'Iniciar partido' }))
     await waitFor(() => expect(acciones.cambiarEstadoPartidoLiga).toHaveBeenCalledWith('lp-1', 'en_curso'))
-    await waitFor(() => expect(refresh).toHaveBeenCalled())
   })
 
   it('un error al iniciar se muestra y no refresca', async () => {
@@ -252,7 +251,6 @@ describe('set en curso', () => {
         { local: 20, visitante: 25 },
       ], false)
     )
-    await waitFor(() => expect(refresh).toHaveBeenCalled())
     expect(await screen.findByRole('button', { name: 'Set 3' })).toBeEnabled()
     expect(dialogo().queryByRole('button', { name: 'Terminar partido' })).not.toBeInTheDocument()
   })
@@ -294,7 +292,6 @@ describe('set en curso', () => {
         { local: 25, visitante: 22 },
       ], false)
     )
-    await waitFor(() => expect(refresh).toHaveBeenCalled())
   })
 
   describe('puntos irregulares', () => {

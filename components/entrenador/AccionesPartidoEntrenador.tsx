@@ -34,8 +34,8 @@ type AccionesPartidoEntrenadorProps = {
   entrenadores: { id: string; nombre: string }[]
   /** Tras reasignar o deshacer con éxito — quien lo monta decide si actualiza su estado, refresca o sale de la pantalla. */
   onReasignado: (reasignacion: ReasignacionPartido) => void
-  /** Tras enviar con éxito la solicitud de aplazamiento (el partido pasa a `solicitud_aplazamiento`). */
-  onAplazamientoSolicitado: () => void
+  /** Tras enviar con éxito la solicitud de aplazamiento (el partido pasa a `solicitud_aplazamiento`); la recarga de la pantalla la hace la acción. */
+  onAplazamientoSolicitado?: () => void
 }
 
 /**
@@ -123,7 +123,7 @@ export default function AccionesPartidoEntrenador({
     }
     setMostrarAplazamiento(false)
     setMotivoAplazamiento('')
-    onAplazamientoSolicitado()
+    onAplazamientoSolicitado?.()
   }
 
   return (

@@ -1,5 +1,6 @@
 'use server'
 
+import { refresh } from 'next/cache'
 import { conTransaccion } from '@/lib/db/conTransaccion'
 import { comprobarPermiso } from '@/lib/auth/permisos'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
@@ -50,6 +51,7 @@ export async function crearTemporada(
     }, usuarioId)
 
     if (!esAdmin) return { ok: false, error: ERROR_NO_ADMIN }
+    refresh()
     return { ok: true }
   } catch (error) {
     const pgError = error as { code?: string; message?: string }
@@ -109,7 +111,9 @@ export async function actualizarOfreceActaOrganizador(proveedorId: string, ofrec
       return null
     }, usuarioId)
 
-    return resultado ? { ok: false, error: resultado } : { ok: true }
+    if (resultado) return { ok: false, error: resultado }
+    refresh()
+    return { ok: true }
   } catch (error) {
     return { ok: false, error: 'No se ha podido guardar: ' + (error as Error).message }
   }
@@ -150,6 +154,7 @@ export async function actualizarTemporada(
     }, usuarioId)
 
     if (!esAdmin) return { ok: false, error: ERROR_NO_ADMIN }
+    refresh()
     return { ok: true }
   } catch (error) {
     const pgError = error as { code?: string; message?: string }
@@ -201,6 +206,7 @@ export async function activarTemporada(id: string): Promise<ResultadoTemporadas>
     }, usuarioId)
 
     if (resultado !== true) return { ok: false, error: resultado }
+    refresh()
     return { ok: true }
   } catch (error) {
     const pgError = error as { message?: string }
@@ -233,6 +239,7 @@ export async function cerrarTemporada(id: string): Promise<ResultadoTemporadas> 
     }, usuarioId)
 
     if (!esAdmin) return { ok: false, error: ERROR_NO_ADMIN }
+    refresh()
     return { ok: true }
   } catch (error) {
     const pgError = error as { message?: string }

@@ -289,7 +289,6 @@ describe('FormularioCompeticion (issue #359)', () => {
     await usuario.click(screen.getByRole('button', { name: /Actualizar catálogo/i }))
 
     await waitFor(() => expect(actualizarCatalogoDeProveedor).toHaveBeenCalledWith(PROVEEDOR_FMVB.id, TEMPORADA_ID))
-    await waitFor(() => expect(router.refresh).toHaveBeenCalled())
   })
 
   // Issue #489: edición de una competición ya enlazada — equipo fijo,
@@ -445,7 +444,6 @@ describe('FormularioCompeticion (issue #359)', () => {
 
       await usuario.click(screen.getByRole('button', { name: 'Simular hallazgo' }))
 
-      await waitFor(() => expect(router.refresh).toHaveBeenCalled())
       // El explorador se colapsa de inmediato, sin esperar al refresco.
       expect(screen.queryByTestId('explorador-mock')).not.toBeInTheDocument()
 

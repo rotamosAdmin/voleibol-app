@@ -1,7 +1,6 @@
 'use client'
 
 import { useState } from 'react'
-import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { ArrowLeft, Users, Home, ChevronRight, FileText } from 'lucide-react'
 import PersonHeader from '@/components/ui/PersonHeader'
@@ -55,7 +54,6 @@ function iniciales(nombre: string) {
 
 /** `puedeSuprimir` (feature #585): permiso `suprimirPersonas`. */
 export default function FichaFamilia({ datos, puedeSuprimir = false }: { datos: DatosFichaFamilia; puedeSuprimir?: boolean }) {
-  const router = useRouter()
   const { familia, tutores, hijos, personasVinculables, equiposDisponibles } = datos
   const [modalTutorAbierto, setModalTutorAbierto] = useState(false)
   const [marcandoId, setMarcandoId] = useState<string | null>(null)
@@ -68,9 +66,8 @@ export default function FichaFamilia({ datos, puedeSuprimir = false }: { datos: 
 
   async function alMarcarPrincipal(personaId: string) {
     setMarcandoId(personaId)
-    const resultado = await marcarContactoPrincipal(familia.id, personaId)
+    await marcarContactoPrincipal(familia.id, personaId)
     setMarcandoId(null)
-    if (resultado.ok) router.refresh()
   }
 
   async function alGuardarObservaciones() {
@@ -79,7 +76,6 @@ export default function FichaFamilia({ datos, puedeSuprimir = false }: { datos: 
     setGuardandoObs(false)
     if (resultado.ok) {
       setEditandoObs(false)
-      router.refresh()
     }
   }
 

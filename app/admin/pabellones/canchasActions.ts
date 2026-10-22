@@ -1,5 +1,6 @@
 'use server'
 
+import { refresh } from 'next/cache'
 import { conTransaccion } from '@/lib/db/conTransaccion'
 import { comprobarPermiso } from '@/lib/auth/permisos'
 import { mensajeErrorBorrado } from '@/lib/erroresSupabase'
@@ -29,6 +30,7 @@ export async function actualizarBalonesCancha(id: string, balones: BalonesAGuard
     }, usuarioId)
 
     if (!puedeEditar) return { ok: false, error: 'No tienes permiso para editar los balones.' }
+    refresh()
     return { ok: true }
   } catch (error) {
     return { ok: false, error: 'Error al guardar: ' + (error as Error).message }
@@ -55,6 +57,7 @@ export async function actualizarCancha(
     }, usuarioId)
 
     if (!esAdmin) return { ok: false, error: ERROR_NO_ADMIN }
+    refresh()
     return { ok: true }
   } catch (error) {
     return { ok: false, error: 'Error al guardar: ' + (error as Error).message }
@@ -74,6 +77,7 @@ export async function borrarCancha(id: string, nombre: string): Promise<Resultad
     }, usuarioId)
 
     if (!esAdmin) return { ok: false, error: ERROR_NO_ADMIN }
+    refresh()
     return { ok: true }
   } catch (error) {
     return { ok: false, error: mensajeErrorBorrado(error as { code?: string; message: string }, nombre) }
@@ -103,6 +107,7 @@ export async function crearCancha(
     }, usuarioId)
 
     if (!esAdmin) return { ok: false, error: ERROR_NO_ADMIN }
+    refresh()
     return { ok: true }
   } catch (error) {
     return { ok: false, error: 'No se ha podido añadir: ' + (error as Error).message }
@@ -148,6 +153,7 @@ export async function cerrarCancha(id: string, motivo: string, fechaFin: string 
     }, usuarioId)
 
     if (!esAdmin) return { ok: false, error: ERROR_NO_ADMIN }
+    refresh()
     return { ok: true }
   } catch (error) {
     return { ok: false, error: 'No se ha podido cerrar la cancha: ' + (error as Error).message }
@@ -170,6 +176,7 @@ export async function reabrirCancha(id: string): Promise<ResultadoPabellones> {
     }, usuarioId)
 
     if (!esAdmin) return { ok: false, error: ERROR_NO_ADMIN }
+    refresh()
     return { ok: true }
   } catch (error) {
     return { ok: false, error: 'No se ha podido reabrir: ' + (error as Error).message }

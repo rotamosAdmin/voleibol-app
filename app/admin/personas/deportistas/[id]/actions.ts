@@ -1,5 +1,6 @@
 'use server'
 
+import { refresh } from 'next/cache'
 import type { PoolClient } from 'pg'
 import { conTransaccion } from '@/lib/db/conTransaccion'
 import { comprobarPermiso } from '@/lib/auth/permisos'
@@ -68,6 +69,7 @@ export async function asignarEquipoDeportista(
     }, usuarioId)
 
     if (!permitido) return { ok: false, error: ERROR_SIN_PERMISO }
+    refresh()
     return { ok: true }
   } catch (error) {
     return { ok: false, error: mensajeError('No se ha podido asignar el equipo', error) }
@@ -111,6 +113,7 @@ export async function cambiarEquipoDeportista(
     }, usuarioId)
 
     if (!permitido) return { ok: false, error: ERROR_SIN_PERMISO }
+    refresh()
     return { ok: true }
   } catch (error) {
     return { ok: false, error: mensajeError('No se ha podido cambiar de equipo', error) }

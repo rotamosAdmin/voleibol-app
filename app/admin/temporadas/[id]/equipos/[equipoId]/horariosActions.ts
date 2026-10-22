@@ -1,5 +1,6 @@
 'use server'
 
+import { refresh } from 'next/cache'
 import type { PoolClient } from 'pg'
 import { conTransaccion } from '@/lib/db/conTransaccion'
 import { comprobarPermiso } from '@/lib/auth/permisos'
@@ -177,6 +178,7 @@ export async function crearHorarioEquipo(datos: {
 
     if (!resultado.esAdmin) return { ok: false, error: ERROR_NO_ADMIN }
     if (resultado.errorDisponibilidad) return { ok: false, error: resultado.errorDisponibilidad }
+    refresh()
     return { ok: true }
   } catch (error) {
     return { ok: false, error: 'No se ha podido crear: ' + (error as Error).message }
@@ -232,6 +234,7 @@ export async function guardarHorarioEquipo(
 
     if (!resultado.esAdmin) return { ok: false, error: ERROR_NO_ADMIN }
     if (resultado.errorDisponibilidad) return { ok: false, error: resultado.errorDisponibilidad }
+    refresh()
     return { ok: true }
   } catch (error) {
     return { ok: false, error: 'No se ha podido guardar: ' + (error as Error).message }
@@ -255,6 +258,7 @@ export async function dividirHorarioEquipo(horarioId: string): Promise<Resultado
     }, usuarioId)
 
     if (!esAdmin) return { ok: false, error: ERROR_NO_ADMIN }
+    refresh()
     return { ok: true }
   } catch (error) {
     return { ok: false, error: 'No se ha podido dividir: ' + (error as Error).message }
@@ -281,6 +285,7 @@ export async function borrarHorarioEquipo(horarioId: string): Promise<ResultadoE
     }, usuarioId)
 
     await avisarIncidenciasResueltas(incidenciasResueltas)
+    refresh()
     return { ok: true }
   } catch (error) {
     return { ok: false, error: 'No se ha podido borrar: ' + (error as Error).message }

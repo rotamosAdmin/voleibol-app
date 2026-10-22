@@ -1,7 +1,6 @@
 'use client'
 
 import { useState } from 'react'
-import { useRouter } from 'next/navigation'
 import { Info, Pencil } from 'lucide-react'
 import Modal from '@/components/ui/Modal'
 import FormField from '@/components/ui/FormField'
@@ -19,7 +18,6 @@ type Props = { email: string | null }
  * política, por lo que el modal avisa de que todos tendrán que volver a leerla.
  */
 export default function BloqueProteccionDatosClub({ email }: Props) {
-  const router = useRouter()
   const [editando, setEditando] = useState(false)
   const [valor, setValor] = useState('')
   const [errorCampo, setErrorCampo] = useState<string | undefined>()
@@ -46,7 +44,6 @@ export default function BloqueProteccionDatosClub({ email }: Props) {
       return
     }
     setEditando(false)
-    router.refresh()
   }
 
   return (

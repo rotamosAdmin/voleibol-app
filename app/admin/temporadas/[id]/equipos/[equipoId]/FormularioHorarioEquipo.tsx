@@ -2,7 +2,6 @@
 
 import { useState } from 'react'
 import { DURACION_ENTRENAMIENTO_MAXIMA_MINUTOS } from '@/lib/duracionEntrenamiento'
-import { useRouter } from 'next/navigation'
 import { DIAS_SEMANA, nombreDia } from '@/lib/diasSemana'
 import { fechaHoyEnZonaClub } from '@/lib/zonaHoraria'
 import { errorVigenciaHorario } from '@/lib/vigenciaHorario'
@@ -59,7 +58,6 @@ export default function FormularioHorarioEquipo({
   const [entrenadorId, setEntrenadorId] = useState(entrenadorPrincipalId ?? '')
   const [error, setError] = useState<string | null>(null)
   const [guardando, setGuardando] = useState(false)
-  const router = useRouter()
   const { propuesta, pedirDecisionFusion, decidirFusion, propuestaEntrenador, decidirEntrenadorFusion } = useDecisionFusionHorarios()
   const { propuestaComparticion, pedirDecisionComparticion, decidirComparticion } = useDecisionComparticion()
 
@@ -205,7 +203,6 @@ export default function FormularioHorarioEquipo({
     setDiaSemana(''); setHora(''); setHoraFin(''); cambiarPabellon('')
     setVigenteDesde(fechaHoyEnZonaClub(zona).fechaISO); setVigenteHasta(finTemporada)
     setMostrar(false)
-    router.refresh()
   }
 
   if (!mostrar) {

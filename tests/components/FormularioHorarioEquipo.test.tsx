@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, within, fireEvent, waitFor } from '@testing-library/react'
+import { render, screen, within, fireEvent } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import FormularioHorarioEquipo from '@/app/admin/temporadas/[id]/equipos/[equipoId]/FormularioHorarioEquipo'
 import { comprobarSolapamientoHorarios, crearHorarioEquipo } from '@/app/admin/temporadas/[id]/equipos/[equipoId]/horariosActions'
@@ -109,7 +109,6 @@ describe('FormularioHorarioEquipo', () => {
 
     await usuario.click(screen.getByRole('button', { name: 'Crear' }))
 
-    await waitFor(() => expect(routerRefresh).toHaveBeenCalled())
     expect(crearHorarioEquipo).toHaveBeenCalledWith(
       expect.objectContaining({ canchaId: 'cancha-1' })
     )
@@ -129,7 +128,6 @@ describe('FormularioHorarioEquipo', () => {
     expect(inputJuntoAEtiqueta('Hasta')).toHaveValue('2027-06-30')
     await usuario.click(screen.getByRole('button', { name: 'Crear' }))
 
-    await waitFor(() => expect(routerRefresh).toHaveBeenCalled())
     expect(crearHorarioEquipo).toHaveBeenCalledWith(
       expect.objectContaining({ vigenteDesde: '2026-10-05', vigenteHasta: '2027-06-30' })
     )
@@ -269,7 +267,6 @@ describe('FormularioHorarioEquipo', () => {
     expect(screen.getByText(/ADULTOS 2 ya entrena el/)).toBeInTheDocument()
     await usuario.click(screen.getByRole('button', { name: 'Entrenan juntos' }))
 
-    await waitFor(() => expect(routerRefresh).toHaveBeenCalled())
     expect(crearHorarioEquipo).toHaveBeenCalledWith(expect.objectContaining({ compartirConId: 'horario-adultos-2' }))
   })
 
@@ -330,7 +327,6 @@ describe('FormularioHorarioEquipo', () => {
     expect(await screen.findByText('Coincide con otro horario del equipo')).toBeInTheDocument()
     await usuario.click(botonDelModalFusion('Son entrenamientos independientes'))
 
-    await waitFor(() => expect(routerRefresh).toHaveBeenCalled())
     expect(crearHorarioEquipo).toHaveBeenCalledWith(expect.objectContaining({ fusionarConId: null }))
   })
 
@@ -344,7 +340,6 @@ describe('FormularioHorarioEquipo', () => {
     await screen.findByText('Coincide con otro horario del equipo')
     await usuario.click(botonDelModalFusion('Es un único entrenamiento en dos pistas'))
 
-    await waitFor(() => expect(routerRefresh).toHaveBeenCalled())
     expect(crearHorarioEquipo).toHaveBeenCalledWith(
       expect.objectContaining({ fusionarConId: 'horario-otra-cancha' })
     )
@@ -383,7 +378,6 @@ describe('FormularioHorarioEquipo', () => {
 
     await usuario.click(screen.getByRole('button', { name: 'Crear' }))
 
-    await waitFor(() => expect(routerRefresh).toHaveBeenCalled())
     expect(confirm).toHaveBeenCalledWith(expect.stringContaining('en otra cancha que se solapa'))
     expect(screen.queryByText('Coincide con otro horario del equipo')).not.toBeInTheDocument()
     expect(crearHorarioEquipo).toHaveBeenCalledWith(expect.objectContaining({ fusionarConId: null }))
@@ -402,7 +396,6 @@ describe('FormularioHorarioEquipo', () => {
 
     await usuario.click(screen.getByRole('button', { name: 'Crear' }))
 
-    await waitFor(() => expect(routerRefresh).toHaveBeenCalled())
     expect(crearHorarioEquipo).toHaveBeenCalledWith(
       expect.objectContaining({
         equipoId: 'equipo-1',

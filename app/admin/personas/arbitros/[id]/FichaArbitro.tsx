@@ -1,7 +1,6 @@
 'use client'
 
 import { useState } from 'react'
-import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { ArrowLeft, User, ShieldCheck, Trash2, Whistle } from 'lucide-react'
 import PersonHeader from '@/components/ui/PersonHeader'
@@ -79,7 +78,6 @@ export default function FichaArbitro({
   puedeSuprimir?: boolean
 }) {
   const zona = useZonaClub()
-  const router = useRouter()
   const { arbitro, asignaciones, ediciones, invitacionEnviadaEn } = datos
   const [editando, setEditando] = useState(false)
   const [asignando, setAsignando] = useState(false)
@@ -95,7 +93,6 @@ export default function FichaArbitro({
       const resultado = await quitarAsignacionArbitroLiga(id)
       if (resultado.ok) {
         setMensaje({ ok: true, texto: 'Asignación quitada.' })
-        router.refresh()
       } else {
         setMensaje({ ok: false, texto: resultado.error })
       }
@@ -240,7 +237,6 @@ export default function FichaArbitro({
           onCerrar={() => setEditando(false)}
           onGuardado={() => {
             setEditando(false)
-            router.refresh()
           }}
         />
       )}
@@ -251,7 +247,6 @@ export default function FichaArbitro({
           onGuardado={(texto) => {
             setAsignando(false)
             setMensaje({ ok: true, texto })
-            router.refresh()
           }}
           onCerrar={() => setAsignando(false)}
         />

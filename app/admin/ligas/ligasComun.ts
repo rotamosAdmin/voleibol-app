@@ -1,4 +1,4 @@
-import { revalidatePath } from 'next/cache'
+import { refresh, revalidatePath } from 'next/cache'
 import type { PoolClient } from 'pg'
 import { conTransaccion } from '@/lib/db/conTransaccion'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
@@ -21,10 +21,11 @@ export async function autorizar(): Promise<{ ok: true; usuarioId: string } | { o
   return { ok: true, usuarioId }
 }
 
-/** La liga aparece también en «Organizadores» de Temporadas. */
+/** La liga aparece también en «Organizadores» de Temporadas. Solo desde una Server Action: `refresh()` lanza fuera de ella. */
 export function revalidar() {
   revalidatePath('/admin/ligas')
   revalidatePath('/admin/temporadas', 'layout')
+  refresh()
 }
 
 export type ResultadoEdicionLiga = { ok: true } | { ok: false; error: string; errores?: Record<string, string> }

@@ -1,5 +1,6 @@
 'use server'
 
+import { refresh } from 'next/cache'
 import { conTransaccion } from '@/lib/db/conTransaccion'
 import { comprobarPermiso, comprobarPermisoSobrePersonas } from '@/lib/auth/permisos'
 import { obtenerDatosExportablesPersona } from '@/lib/compliance/exportarDatosPersona'
@@ -99,6 +100,7 @@ export async function actualizarDatosPersona(
     }, usuarioId)
 
     if (!esAdmin) return { ok: false, error: ERROR_NO_ADMIN }
+    refresh()
     return { ok: true }
   } catch (error) {
     const pgError = error as { code?: string; message?: string; constraint?: string }
@@ -164,6 +166,7 @@ export async function alternarActivoPersona(id: string, activo: boolean): Promis
       }
 
       await client.query('update usuarios set activo = $1 where id = $2', [activo, id])
+      refresh()
       return { ok: true }
     }, usuarioId)
 
@@ -203,6 +206,7 @@ export async function alternarActivoFamilia(familiaId: string, activo: boolean):
     }, usuarioId)
 
     if (!esAdmin) return { ok: false, error: ERROR_NO_ADMIN }
+    refresh()
     return { ok: true }
   } catch (error) {
     return { ok: false, error: 'No se ha podido actualizar: ' + (error as Error).message }

@@ -183,7 +183,6 @@ describe('PanelPabellon (edición)', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Guardar cambios' }))
     await waitFor(() => expect(onCerrar).toHaveBeenCalled())
     expect(actualizarPabellon).toHaveBeenCalledWith('pabellon-1', 'Pabellón Norte', 'Calle Mayor, 1', false, null, null, 'exterior', 'Cancha al aire libre')
-    expect(routerRefresh).toHaveBeenCalled()
     expect(cambiarImagenPabellon).not.toHaveBeenCalled()
   })
 
@@ -239,7 +238,6 @@ describe('PanelPabellon (edición)', () => {
     await waitFor(() => expect(onCerrar).toHaveBeenCalled())
     expect(confirm).toHaveBeenCalledWith('¿Borrar el pabellón "Pabellón Norte" y sus canchas? Esta acción no se puede deshacer.')
     expect(borrarPabellon).toHaveBeenCalledWith('pabellon-1', 'Pabellón Norte')
-    expect(routerRefresh).toHaveBeenCalled()
   })
 
   it('borrar con error de FK: muestra el mensaje de la Server Action', async () => {
@@ -263,7 +261,6 @@ describe('PanelPabellon (edición)', () => {
     await userEvent.type(textareaJuntoAEtiqueta('Motivo del cierre'), 'Obras planificadas')
     await userEvent.click(within(cierre).getByRole('button', { name: 'Marcar no disponible' }))
     await waitFor(() => expect(cerrarPabellon).toHaveBeenCalledWith('pabellon-1', 'Obras planificadas', null))
-    expect(routerRefresh).toHaveBeenCalled()
   })
 
   it('pabellón no disponible: Estado Inactivo y, al volver a Activo, llama a reabrirPabellon(id)', async () => {
@@ -272,7 +269,6 @@ describe('PanelPabellon (edición)', () => {
     expect(screen.getByLabelText('Estado *')).toHaveValue('inactivo')
     await userEvent.selectOptions(screen.getByLabelText('Estado *'), 'activo')
     await waitFor(() => expect(reabrirPabellon).toHaveBeenCalledWith('pabellon-1'))
-    expect(routerRefresh).toHaveBeenCalled()
   })
 
   it('solo lectura: campos bloqueados, sin guardar, eliminar ni añadir cancha, pero con las canchas', () => {
@@ -373,7 +369,6 @@ describe('PanelPabellon (alta)', () => {
       'exterior',
       ''
     )
-    expect(routerRefresh).toHaveBeenCalled()
   })
 
   it('2 canchas: aparecen los campos de Cancha 2 y llama con dos canchas', async () => {

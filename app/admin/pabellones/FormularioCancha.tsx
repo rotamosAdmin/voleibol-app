@@ -1,7 +1,6 @@
 'use client'
 
 import { useId, useState } from 'react'
-import { useRouter } from 'next/navigation'
 import FormField from '@/components/ui/FormField'
 import PrimaryButton from '@/components/ui/PrimaryButton'
 import { crearCancha } from './canchasActions'
@@ -28,7 +27,6 @@ export default function FormularioCancha({
   const [nombre, setNombre] = useState('')
   const [textos, setTextos] = useState<TextosBalones>({})
   const [error, setError] = useState<string | null>(null)
-  const router = useRouter()
 
   async function anadirCancha(evento: React.FormEvent) {
     evento.preventDefault()
@@ -55,7 +53,6 @@ export default function FormularioCancha({
     setTextos({})
     setMostrar(false)
     setError(null)
-    router.refresh()
     onListo?.()
   }
 

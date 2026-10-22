@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import BotonDeshacerCancelacion from '@/app/entrenador/BotonDeshacerCancelacion'
 import { deshacerCancelacionCuadrante } from '@/app/entrenador/cuadrante/actions'
@@ -67,7 +67,6 @@ describe('BotonDeshacerCancelacion', () => {
     await abrirYElegirMotivo(usuario)
     await usuario.click(screen.getByRole('button', { name: 'OK' }))
 
-    await waitFor(() => expect(routerRefresh).toHaveBeenCalled())
     expect(deshacerCancelacionCuadrante).toHaveBeenCalledWith(
       { modo: 'sesion', sesionId: 's1' },
       'cancelado_por_error',

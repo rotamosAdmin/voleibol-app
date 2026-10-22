@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { rm, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import sharp from 'sharp'
-import { describe, it, expect, vi, afterAll } from 'vitest'
+import { describe, it, expect, afterAll } from 'vitest'
 import {
   anadirEquipoDeClubLiga,
   anadirParticipantePropioLiga,
@@ -26,7 +26,6 @@ import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
 // dentro de su club, borrado de partidos pendientes y de la liga, contra la BD
 // local real. Todo lo que se crea cuelga de una liga de prueba que la limpieza borra.
 
-vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }))
 
 const limpieza = registroDeLimpieza()
 afterAll(() => limpieza.limpiar())

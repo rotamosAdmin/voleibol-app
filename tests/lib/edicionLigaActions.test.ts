@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { describe, it, expect, vi, afterAll } from 'vitest'
+import { describe, it, expect, afterAll } from 'vitest'
 import {
   anadirPabellonDelClubLiga,
   anadirParticipantePropioLiga,
@@ -27,7 +27,6 @@ import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
 // se registra para borrarlo; las ediciones y sus filas caen antes que los
 // equipos y pabellones a los que apuntan (RESTRICT), como hace `limpiar()`.
 
-vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }))
 
 const limpieza = registroDeLimpieza()
 afterAll(() => limpieza.limpiar())

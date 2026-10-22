@@ -120,7 +120,6 @@ export default function PestanaAdministrador({ propia, equipo, emailProteccionDa
           onCerrar={() => setEditando(null)}
           onGuardado={() => {
             setEditando(null)
-            router.refresh()
           }}
         />
       )}

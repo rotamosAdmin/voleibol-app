@@ -1,5 +1,6 @@
 'use server'
 
+import { refresh } from 'next/cache'
 import type { PoolClient } from 'pg'
 import { conTransaccion } from '@/lib/db/conTransaccion'
 import { comprobarPermiso } from '@/lib/auth/permisos'
@@ -32,6 +33,7 @@ export async function añadirDeportistaAEquipo(equipoId: string, personaId: stri
     }, usuarioId)
 
     if (!esAdmin) return { ok: false, error: ERROR_NO_ADMIN }
+    refresh()
     return { ok: true }
   } catch (error) {
     const pgError = error as { code?: string; message?: string }
@@ -77,6 +79,7 @@ export async function guardarDorsalYPosicionesDeportista(
     }, usuarioId)
 
     if (!esAdmin) return { ok: false, error: ERROR_NO_ADMIN }
+    refresh()
     return { ok: true }
   } catch (error) {
     const pgError = error as { code?: string; message?: string }
@@ -110,6 +113,7 @@ export async function darDeBajaDeportista(equipoDeportistaId: string): Promise<R
     }, usuarioId)
 
     if (!esAdmin) return { ok: false, error: ERROR_NO_ADMIN }
+    refresh()
     return { ok: true }
   } catch (error) {
     return { ok: false, error: 'No se ha podido dar de baja: ' + (error as Error).message }

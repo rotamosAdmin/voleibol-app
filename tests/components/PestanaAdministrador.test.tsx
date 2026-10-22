@@ -144,7 +144,6 @@ describe('PestanaAdministrador', () => {
     expect(screen.getByLabelText('Correo electrónico')).toHaveValue('ana@club.test')
     expect(screen.getByText(/Pendiente de confirmar:/)).toHaveTextContent('nueva@club.test')
     expect(guardar()).toBeDisabled()
-    expect(routerRefresh).toHaveBeenCalled()
   })
 
   it('muestra el error del correo bajo el campo', async () => {
@@ -256,8 +255,7 @@ describe('PestanaAdministrador', () => {
       fireEvent.change(screen.getByLabelText('Email *'), { target: { value: 'nuevo@club.test' } })
       fireEvent.click(screen.getByRole('button', { name: 'Guardar' }))
       await waitFor(() => expect(guardarEmailProteccionDatos).toHaveBeenCalledWith('nuevo@club.test'))
-      await waitFor(() => expect(routerRefresh).toHaveBeenCalled())
-      expect(screen.queryByLabelText('Email *')).toBeNull()
+      await waitFor(() => expect(screen.queryByLabelText('Email *')).toBeNull())
     })
 
     it('muestra el error del servidor junto al campo y no cierra el modal', async () => {

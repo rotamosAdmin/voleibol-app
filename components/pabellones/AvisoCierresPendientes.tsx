@@ -1,7 +1,6 @@
 'use client'
 
 import { useState } from 'react'
-import { useRouter } from 'next/navigation'
 import { ClipboardCheck } from 'lucide-react'
 import PrimaryButton from '@/components/ui/PrimaryButton'
 import ChecklistCierreModal from '@/components/pabellones/ChecklistCierreModal'
@@ -15,14 +14,12 @@ import { formatearDiaCalendario } from '@/lib/formatoFecha'
  * hay ninguna.
  */
 export default function AvisoCierresPendientes({ cierres }: { cierres: CierrePendienteUsuario[] }) {
-  const router = useRouter()
   const [abierto, setAbierto] = useState<string | null>(null)
 
   if (cierres.length === 0) return null
 
   function alTerminar() {
     setAbierto(null)
-    router.refresh()
   }
 
   return (

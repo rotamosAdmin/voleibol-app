@@ -86,7 +86,6 @@ describe('FilaCancha', () => {
     await usuario.click(screen.getByRole('button', { name: 'Guardar' }))
 
     await screen.findByRole('button', { name: 'Editar' })
-    expect(routerRefresh).toHaveBeenCalled()
     expect(actualizarCancha).toHaveBeenCalledWith('cancha-1', 'Pista 1', { v4000: null, v5000: null })
   })
 
@@ -150,7 +149,6 @@ describe('FilaCancha', () => {
     await usuario.type(textareaJuntoAEtiqueta('Motivo del cierre'), 'Suelo dañado')
     await usuario.click(within(dialogo).getByRole('button', { name: 'Marcar no disponible' }))
 
-    expect(routerRefresh).toHaveBeenCalled()
     expect(cerrarCancha).toHaveBeenCalledWith('cancha-1', 'Suelo dañado', null)
   })
 
@@ -167,7 +165,6 @@ describe('FilaCancha', () => {
 
     await usuario.click(screen.getByRole('button', { name: 'Reabrir' }))
 
-    expect(routerRefresh).toHaveBeenCalled()
     expect(reabrirCancha).toHaveBeenCalledWith('cancha-1')
   })
 

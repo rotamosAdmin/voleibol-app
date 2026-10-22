@@ -1,5 +1,6 @@
 'use server'
 
+import { refresh } from 'next/cache'
 import { conTransaccion } from '@/lib/db/conTransaccion'
 import { comprobarPermiso } from '@/lib/auth/permisos'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
@@ -53,6 +54,7 @@ export async function guardarItemChecklist(
         [pabellonId, valido.valor, requiereFoto]
       )
     }
+    refresh()
     return { ok: true }
   })
 }
@@ -60,6 +62,7 @@ export async function guardarItemChecklist(
 export async function eliminarItemChecklist(pabellonId: string, itemId: string): Promise<ResultadoChecklist> {
   return comoAdmin(async (client) => {
     await client.query('delete from pabellon_checklist_items where id = $1 and pabellon_id = $2', [itemId, pabellonId])
+    refresh()
     return { ok: true }
   })
 }
@@ -79,6 +82,7 @@ export async function moverItemChecklist(pabellonId: string, itemId: string, sen
     for (let i = 0; i < ids.length; i++) {
       await client.query('update pabellon_checklist_items set orden = $2 where id = $1', [ids[i], i + 1])
     }
+    refresh()
     return { ok: true }
   })
 }

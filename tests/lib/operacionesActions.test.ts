@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto'
+import { refresh } from 'next/cache'
 import { describe, it, expect, afterAll, vi, beforeEach } from 'vitest'
 import {
   reasignarOperacion,
@@ -83,8 +84,10 @@ describe('reasignarOperacion', () => {
     expect(antes?.area_responsable).toBe('Administración')
     expect(antes?.responsable_id).toBeNull()
 
+    vi.mocked(refresh).mockClear()
     const resultado = await accionComo('admin', () => reasignarOperacion(operacionId, 'Material', idAdmin))
     expect(resultado).toEqual({ ok: true })
+    expect(refresh).toHaveBeenCalled()
 
     const { data: despues } = await admin.from('operaciones').select('area_responsable, responsable_id').eq('id', operacionId).single()
     expect(despues?.area_responsable).toBe('Material')
@@ -104,8 +107,10 @@ describe('reasignarOperacion', () => {
     const idAdmin = await idPerfilPorEmail('admin@test.local')
 
     await accionComo('admin', () => reasignarOperacion(operacionId, 'Material', idAdmin))
+    vi.mocked(refresh).mockClear()
     const resultado = await accionComo('admin', () => reasignarOperacion(operacionId, 'Material', null))
     expect(resultado).toEqual({ ok: true })
+    expect(refresh).toHaveBeenCalled()
 
     const { data } = await admin.from('operaciones').select('responsable_id').eq('id', operacionId).single()
     expect(data?.responsable_id).toBeNull()
@@ -117,16 +122,20 @@ describe('reasignarOperacion', () => {
   it('un entrenador (no admin) NO puede reasignar', async () => {
     const operacionId = await crearOperacionDePrueba()
 
+    vi.mocked(refresh).mockClear()
     const resultado = await accionComo('entrenadorPrincipal', () => reasignarOperacion(operacionId, 'Material', null))
     expect(resultado).toEqual({ ok: false, error: 'No tienes permiso para hacer esto.' })
+    expect(refresh).not.toHaveBeenCalled()
 
     const { data } = await admin.from('operaciones').select('area_responsable').eq('id', operacionId).single()
     expect(data?.area_responsable).toBe('Administración')
   })
 
   it('sin sesión de usuario devuelve "No autenticado"', async () => {
+    vi.mocked(refresh).mockClear()
     const resultado = await almacenCookiePeticion.run('', () => reasignarOperacion(randomUUID(), 'Material', null))
     expect(resultado).toEqual({ ok: false, error: 'No autenticado' })
+    expect(refresh).not.toHaveBeenCalled()
   })
 })
 
@@ -150,8 +159,10 @@ describe('actualizarEstadoIncidencia', () => {
   it('un admin puede cambiar el estado de una incidencia, y se propaga a "operaciones"', async () => {
     const operacionId = await crearOperacionDePrueba()
 
+    vi.mocked(refresh).mockClear()
     const resultado = await accionComo('admin', () => actualizarEstadoIncidencia(operacionId, 'resuelta'))
     expect(resultado).toEqual({ ok: true })
+    expect(refresh).toHaveBeenCalled()
 
     const { data } = await admin.from('incidencias').select('estado, resuelta_por').eq('id', operacionId).single()
     expect(data?.estado).toBe('resuelta')
@@ -172,16 +183,20 @@ describe('actualizarEstadoIncidencia', () => {
   it('un entrenador (no admin) NO puede cambiar el estado de una incidencia', async () => {
     const operacionId = await crearOperacionDePrueba()
 
+    vi.mocked(refresh).mockClear()
     const resultado = await accionComo('entrenadorPrincipal', () => actualizarEstadoIncidencia(operacionId, 'resuelta'))
     expect(resultado).toEqual({ ok: false, error: 'No tienes permiso para hacer esto.' })
+    expect(refresh).not.toHaveBeenCalled()
 
     const { data } = await admin.from('incidencias').select('estado').eq('id', operacionId).single()
     expect(data?.estado).toBe('abierta')
   })
 
   it('sin sesión de usuario devuelve "No autenticado"', async () => {
+    vi.mocked(refresh).mockClear()
     const resultado = await almacenCookiePeticion.run('', () => actualizarEstadoIncidencia(randomUUID(), 'resuelta'))
     expect(resultado).toEqual({ ok: false, error: 'No autenticado' })
+    expect(refresh).not.toHaveBeenCalled()
   })
 })
 
@@ -225,8 +240,10 @@ describe('crearTarea', () => {
   })
 
   it('con descripción vacía, devuelve error y no crea nada', async () => {
+    vi.mocked(refresh).mockClear()
     const resultado = await accionComo('admin', () => crearTarea({ descripcion: '   ', areaResponsable: 'Material', prioridad: null }))
     expect(resultado).toEqual({ ok: false, error: 'Describe la tarea.' })
+    expect(refresh).not.toHaveBeenCalled()
   })
 
   it('un entrenador (no admin) NO puede crear una tarea', async () => {
@@ -256,8 +273,10 @@ describe('actualizarEstadoOperacion', () => {
   it('un admin puede marcarla resuelta, dejando rastro en resuelta_en/resuelta_por', async () => {
     const operacionId = await crearTareaDePrueba()
 
+    vi.mocked(refresh).mockClear()
     const resultado = await accionComo('admin', () => actualizarEstadoOperacion(operacionId, 'resuelta'))
     expect(resultado).toEqual({ ok: true })
+    expect(refresh).toHaveBeenCalled()
 
     const { data } = await admin.from('operaciones').select('estado, resuelta_en, resuelta_por').eq('id', operacionId).single()
     expect(data?.estado).toBe('resuelta')
@@ -269,8 +288,10 @@ describe('actualizarEstadoOperacion', () => {
     const operacionId = await crearTareaDePrueba()
     await accionComo('admin', () => actualizarEstadoOperacion(operacionId, 'resuelta'))
 
+    vi.mocked(refresh).mockClear()
     const resultado = await accionComo('admin', () => actualizarEstadoOperacion(operacionId, 'abierta'))
     expect(resultado).toEqual({ ok: true })
+    expect(refresh).toHaveBeenCalled()
 
     const { data } = await admin.from('operaciones').select('estado, resuelta_en, resuelta_por').eq('id', operacionId).single()
     expect(data?.estado).toBe('abierta')
@@ -281,16 +302,20 @@ describe('actualizarEstadoOperacion', () => {
   it('un entrenador (no admin) NO puede cambiar el estado', async () => {
     const operacionId = await crearTareaDePrueba()
 
+    vi.mocked(refresh).mockClear()
     const resultado = await accionComo('entrenadorPrincipal', () => actualizarEstadoOperacion(operacionId, 'resuelta'))
     expect(resultado).toEqual({ ok: false, error: 'No tienes permiso para hacer esto.' })
+    expect(refresh).not.toHaveBeenCalled()
 
     const { data } = await admin.from('operaciones').select('estado').eq('id', operacionId).single()
     expect(data?.estado).toBe('abierta')
   })
 
   it('sin sesión de usuario devuelve "No autenticado"', async () => {
+    vi.mocked(refresh).mockClear()
     const resultado = await almacenCookiePeticion.run('', () => actualizarEstadoOperacion(randomUUID(), 'resuelta'))
     expect(resultado).toEqual({ ok: false, error: 'No autenticado' })
+    expect(refresh).not.toHaveBeenCalled()
   })
 })
 
@@ -309,8 +334,10 @@ describe('resolverOperacionesEnMasa (issue #567)', () => {
     const tareaId = await crearTareaDePrueba()
     const idAdmin = await idPerfilPorEmail('admin@test.local')
 
+    vi.mocked(refresh).mockClear()
     const resultado = await accionComo('admin', () => resolverOperacionesEnMasa([incidenciaId, tareaId]))
     expect(resultado).toEqual({ ok: true })
+    expect(refresh).toHaveBeenCalled()
 
     const { data: incidencia } = await admin.from('incidencias').select('estado').eq('id', incidenciaId).single()
     expect(incidencia?.estado).toBe('resuelta')
@@ -332,8 +359,10 @@ describe('resolverOperacionesEnMasa (issue #567)', () => {
     await accionComo('admin', () => actualizarEstadoOperacion(tareaId, 'resuelta'))
     const { data: antes } = await admin.from('operaciones').select('resuelta_en').eq('id', tareaId).single()
 
+    vi.mocked(refresh).mockClear()
     const resultado = await accionComo('admin', () => resolverOperacionesEnMasa([tareaId]))
     expect(resultado).toEqual({ ok: true })
+    expect(refresh).toHaveBeenCalled()
 
     const { data: despues } = await admin.from('operaciones').select('resuelta_en').eq('id', tareaId).single()
     expect(despues?.resuelta_en).toBe(antes?.resuelta_en)
@@ -342,16 +371,20 @@ describe('resolverOperacionesEnMasa (issue #567)', () => {
   it('un entrenador (no admin) NO puede resolver en masa', async () => {
     const tareaId = await crearTareaDePrueba()
 
+    vi.mocked(refresh).mockClear()
     const resultado = await accionComo('entrenadorPrincipal', () => resolverOperacionesEnMasa([tareaId]))
     expect(resultado).toEqual({ ok: false, error: 'No tienes permiso para hacer esto.' })
+    expect(refresh).not.toHaveBeenCalled()
 
     const { data } = await admin.from('operaciones').select('estado').eq('id', tareaId).single()
     expect(data?.estado).toBe('abierta')
   })
 
   it('sin sesión de usuario devuelve "No autenticado"', async () => {
+    vi.mocked(refresh).mockClear()
     const resultado = await almacenCookiePeticion.run('', () => resolverOperacionesEnMasa([randomUUID()]))
     expect(resultado).toEqual({ ok: false, error: 'No autenticado' })
+    expect(refresh).not.toHaveBeenCalled()
   })
 })
 
@@ -361,8 +394,10 @@ describe('eliminarOperacionesEnMasa (issue #567)', () => {
     const tareaId = await crearTareaDePrueba()
     await accionComo('admin', () => reasignarOperacion(incidenciaId, 'Material', null))
 
+    vi.mocked(refresh).mockClear()
     const resultado = await accionComo('admin', () => eliminarOperacionesEnMasa([incidenciaId, tareaId]))
     expect(resultado).toEqual({ ok: true })
+    expect(refresh).toHaveBeenCalled()
 
     const { data: incidencias } = await admin.from('incidencias').select('id').eq('id', incidenciaId)
     expect(incidencias).toHaveLength(0)
@@ -382,8 +417,10 @@ describe('eliminarOperacionesEnMasa (issue #567)', () => {
       .update({ foto_ruta: 'usuario-1/foto 1.jpg' })
       .eq('id', incidenciaId)
 
+    vi.mocked(refresh).mockClear()
     const resultado = await accionComo('admin', () => eliminarOperacionesEnMasa([incidenciaId]))
     expect(resultado).toEqual({ ok: true })
+    expect(refresh).toHaveBeenCalled()
 
     expect(storageFrom).toHaveBeenCalledWith('incidencias')
     expect(storageRemove).toHaveBeenCalledWith(['usuario-1/foto 1.jpg'])
@@ -397,8 +434,10 @@ describe('eliminarOperacionesEnMasa (issue #567)', () => {
       .update({ foto_ruta: 'usuario-1/foto.jpg' })
       .eq('id', incidenciaId)
 
+    vi.mocked(refresh).mockClear()
     const resultado = await accionComo('admin', () => eliminarOperacionesEnMasa([incidenciaId]))
     expect(resultado).toEqual({ ok: true })
+    expect(refresh).toHaveBeenCalled()
 
     const { data } = await admin.from('operaciones').select('id').eq('id', incidenciaId)
     expect(data).toHaveLength(0)
@@ -407,8 +446,10 @@ describe('eliminarOperacionesEnMasa (issue #567)', () => {
   it('un entrenador (no admin) NO puede eliminar en masa', async () => {
     const tareaId = await crearTareaDePrueba()
 
+    vi.mocked(refresh).mockClear()
     const resultado = await accionComo('entrenadorPrincipal', () => eliminarOperacionesEnMasa([tareaId]))
     expect(resultado).toEqual({ ok: false, error: 'Solo un administrador puede hacer esto.' })
+    expect(refresh).not.toHaveBeenCalled()
 
     const { data } = await admin.from('operaciones').select('id').eq('id', tareaId)
     expect(data).toHaveLength(1)
@@ -502,8 +543,10 @@ describe('director técnico (feature #603)', () => {
     const suya = await crearTareaEnArea('Dirección Técnica')
     const ajena = await crearTareaEnArea('Mantenimiento')
 
+    vi.mocked(refresh).mockClear()
     const resultado = await accionComo('directorTecnico', () => resolverOperacionesEnMasa([suya, ajena]))
     expect(resultado).toEqual({ ok: false, error: 'No tienes permiso para hacer esto.' })
+    expect(refresh).not.toHaveBeenCalled()
 
     const { data } = await admin.from('operaciones').select('estado').in('id', [suya, ajena])
     expect(data!.every((fila) => fila.estado === 'abierta')).toBe(true)
@@ -522,8 +565,10 @@ describe('director técnico (feature #603)', () => {
   it('no elimina operaciones, ni siquiera las de su área', async () => {
     const operacionId = await crearTareaEnArea('Dirección Técnica')
 
+    vi.mocked(refresh).mockClear()
     const resultado = await accionComo('directorTecnico', () => eliminarOperacionesEnMasa([operacionId]))
     expect(resultado).toEqual({ ok: false, error: 'Solo un administrador puede hacer esto.' })
+    expect(refresh).not.toHaveBeenCalled()
 
     const { data } = await admin.from('operaciones').select('id').eq('id', operacionId)
     expect(data).toHaveLength(1)
@@ -602,8 +647,10 @@ describe('responsable de material (feature #604)', () => {
 
   it('no elimina operaciones, ni siquiera las de su área', async () => {
     const operacionId = await crearTareaEnArea('Material')
+    vi.mocked(refresh).mockClear()
     const resultado = await accionComo('responsableMaterial', () => eliminarOperacionesEnMasa([operacionId]))
     expect(resultado).toEqual({ ok: false, error: 'Solo un administrador puede hacer esto.' })
+    expect(refresh).not.toHaveBeenCalled()
   })
 })
 

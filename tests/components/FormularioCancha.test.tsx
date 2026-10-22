@@ -56,7 +56,6 @@ describe('FormularioCancha', () => {
     await usuario.click(screen.getByRole('button', { name: 'Añadir' }))
 
     await screen.findByRole('button', { name: '+ Añadir otra cancha' })
-    expect(routerRefresh).toHaveBeenCalled()
     expect(crearCancha).toHaveBeenCalledWith('pabellon-1', 'Cancha 3', { v4000: 12, v5000: null })
   })
 

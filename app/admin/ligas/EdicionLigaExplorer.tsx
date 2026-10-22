@@ -2,7 +2,6 @@
 
 import { useState } from 'react'
 import Link from 'next/link'
-import { useRouter } from 'next/navigation'
 import { BarChart3, CalendarDays, ChevronLeft, MapPin, Pencil, Plus, Trash2, Users, Whistle } from 'lucide-react'
 import DataTable, { type DataTableColumna } from '@/components/ui/DataTable'
 import EmptyState from '@/components/ui/EmptyState'
@@ -98,7 +97,6 @@ export default function EdicionLigaExplorer({
   arbitros: ArbitroOpcion[]
   asignaciones: AsignacionEdicion[]
 }) {
-  const router = useRouter()
   const [abierto, setAbierto] = useState<Abierto | null>(null)
   const [mensaje, setMensaje] = useState<Mensaje | null>(null)
   const [resultadoId, setResultadoId] = useState<string | null>(null)
@@ -112,7 +110,6 @@ export default function EdicionLigaExplorer({
   function alGuardar(texto: string) {
     setAbierto(null)
     setMensaje({ ok: true, texto })
-    router.refresh()
   }
 
   const base = `/admin/ligas/${edicion.ligaId}/${edicion.temporadaId}`
@@ -315,7 +312,6 @@ export default function EdicionLigaExplorer({
           onConfirmada={(avisos) => {
             setAbierto(null)
             setMensaje({ ok: true, texto: 'Jornada creada.', avisos })
-            router.refresh()
           }}
           onCerrar={() => setAbierto(null)}
         />

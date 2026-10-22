@@ -1,7 +1,6 @@
 'use client'
 
 import { useCallback, useState } from 'react'
-import { useRouter } from 'next/navigation'
 import { borrarPabellon, cerrarPabellon, reabrirPabellon } from './actions'
 import FormularioCierre from './FormularioCierre'
 import type { PabellonPantalla } from './modelo'
@@ -16,7 +15,6 @@ export function useAccionesPabellon(pabellon: Pick<PabellonPantalla, 'id' | 'nom
   const [error, setError] = useState<string | null>(null)
   const [procesando, setProcesando] = useState(false)
   const [mostrandoCierre, setMostrandoCierre] = useState(false)
-  const router = useRouter()
   const limpiarError = useCallback(() => setError(null), [])
 
   async function reabrir() {
@@ -28,7 +26,6 @@ export function useAccionesPabellon(pabellon: Pick<PabellonPantalla, 'id' | 'nom
       setError(resultado.error)
       return
     }
-    router.refresh()
   }
 
   async function borrar() {
@@ -42,7 +39,6 @@ export function useAccionesPabellon(pabellon: Pick<PabellonPantalla, 'id' | 'nom
       return
     }
     onBorrado?.()
-    router.refresh()
   }
 
   const modalCierre = mostrandoCierre ? (
@@ -51,7 +47,6 @@ export function useAccionesPabellon(pabellon: Pick<PabellonPantalla, 'id' | 'nom
       alConfirmar={(motivo, fechaFin) => cerrarPabellon(pabellon.id, motivo, fechaFin)}
       onExito={() => {
         setMostrandoCierre(false)
-        router.refresh()
       }}
       onCerrar={() => setMostrandoCierre(false)}
     />

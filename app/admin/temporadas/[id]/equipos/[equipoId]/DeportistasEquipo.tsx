@@ -1,7 +1,6 @@
 'use client'
 
 import { useState } from 'react'
-import { useRouter } from 'next/navigation'
 import { Users } from 'lucide-react'
 import PrimaryButton from '@/components/ui/PrimaryButton'
 import SecondaryButton from '@/components/ui/SecondaryButton'
@@ -65,7 +64,6 @@ export default function DeportistasEquipo({
   const [editando, setEditando] = useState<Deportista | null>(null)
   // Feature #640: orden elegido pulsando las cabeceras; las bajas siempre al final.
   const [orden, setOrden] = useState<OrdenPlantilla | null>(null)
-  const router = useRouter()
 
   const activos = deportistas.filter((j) => !j.fechaBaja)
   const historicos = deportistas.filter((j) => j.fechaBaja)
@@ -90,7 +88,6 @@ export default function DeportistasEquipo({
     }
 
     setPersonaId('')
-    router.refresh()
   }
 
   async function darDeBaja(equipoDeportistaId: string) {
@@ -107,7 +104,6 @@ export default function DeportistasEquipo({
       return
     }
 
-    router.refresh()
   }
 
   const filasOrdenadas = [
@@ -222,7 +218,6 @@ export default function DeportistasEquipo({
           onCerrar={() => setEditando(null)}
           onGuardado={() => {
             setEditando(null)
-            router.refresh()
           }}
         />
       )}

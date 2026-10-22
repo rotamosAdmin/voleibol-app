@@ -416,7 +416,6 @@ describe('PersonasExplorer — acciones de fila', () => {
     expect(confirmSpy).toHaveBeenCalledWith(expect.stringMatching(/seguro.*desactivar.*familia/i))
     expect(alternarActivoFamilia).toHaveBeenCalledWith('fam-1', false)
     expect(alternarActivoPersona).not.toHaveBeenCalled()
-    expect(routerRefresh).toHaveBeenCalled()
     confirmSpy.mockRestore()
   })
 
@@ -457,7 +456,6 @@ describe('PersonasExplorer — acciones de fila', () => {
     await usuario.click(tabla().getByRole('button', { name: 'Desactivar' }))
 
     expect(alternarActivoPersona).toHaveBeenCalledWith('ent-1', false)
-    expect(routerRefresh).toHaveBeenCalled()
   })
 
   it('sobre una persona inactiva, la acción es Reactivar', async () => {

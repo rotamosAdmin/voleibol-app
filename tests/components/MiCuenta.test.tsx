@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import MiCuenta from '@/components/cuenta/MiCuenta'
 import type { CuentaPropia } from '@/lib/cuentaPropia'
@@ -111,7 +111,6 @@ describe('MiCuenta', () => {
     expect(screen.getByText('Tienes cambios sin guardar.')).toBeInTheDocument()
     await usuario.click(screen.getByRole('button', { name: /Guardar cambios/ }))
 
-    await waitFor(() => expect(routerRefresh).toHaveBeenCalled())
     expect(guardarDatosCuentaPropia).toHaveBeenCalledWith({
       nombre: 'Lucía',
       primerApellido: 'Ruiz',

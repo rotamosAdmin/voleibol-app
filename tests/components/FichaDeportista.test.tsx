@@ -304,7 +304,6 @@ describe('FichaDeportista · gestión del equipo (feature #638)', () => {
     await waitFor(() =>
       expect(asignarEquipoDeportista).toHaveBeenCalledWith('d1', 'eq2', 9, [{ posicion: 'central', esPrincipal: true }])
     )
-    expect(routerRefresh).toHaveBeenCalled()
   })
 
   it('sin equipos en la temporada activa no ofrece asignar', () => {
@@ -372,7 +371,6 @@ describe('FichaDeportista · gestión del equipo (feature #638)', () => {
     await usuario.click(botones[botones.length - 1])
 
     await waitFor(() => expect(darDeBajaDeportista).toHaveBeenCalledWith('ej1'))
-    expect(routerRefresh).toHaveBeenCalled()
   })
 
   it('"Editar dorsal y posiciones" abre el modal de la ficha del equipo', async () => {

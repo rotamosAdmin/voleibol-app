@@ -80,6 +80,7 @@ export default function BloqueProteccionDatos({
     setConfirmando(null)
     // Suprimida, la persona ya no tiene ficha (sin roles).
     if (eraSupresion && volverTrasSuprimir) router.push('/admin/personas')
+    // refresh-cliente: baja, reactivación y supresión comparten salida (`router.push` al suprimir); sus acciones no recargan
     else router.refresh()
   }
 
