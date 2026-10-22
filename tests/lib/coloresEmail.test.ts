@@ -50,14 +50,30 @@ describe('coloresEmail', () => {
   })
 })
 
+const EMAILS = [
+  'lib/email/plantilla.ts',
+  'lib/auth/invitacion.ts',
+  'lib/auth/recuperacion.ts',
+  'lib/auth/cambioEmail.ts',
+  'lib/notificarIncidencia.ts',
+]
+
 describe('plantillas de email', () => {
   it('ningún color fijo en línea: todos salen de coloresEmail()', () => {
-    const plantillas = ['lib/auth/invitacion.ts', 'lib/auth/recuperacion.ts', 'lib/notificarIncidencia.ts']
+    const plantillas = EMAILS
     const infracciones = plantillas.flatMap((archivo) =>
       (readFileSync(join(process.cwd(), archivo), 'utf8').match(/style="[^"]*#[0-9A-Fa-f]{3,8}\b[^"]*"/g) ?? []).map(
         (estilo) => `${archivo}: ${estilo}`,
       ),
     )
     expect(infracciones).toEqual([])
+  })
+
+  it('cabecera, contenedor y pie solo se escriben en la plantilla común', () => {
+    const repetidos = EMAILS.filter((archivo) => archivo !== 'lib/email/plantilla.ts').flatMap((archivo) => {
+      const codigo = readFileSync(join(process.cwd(), archivo), 'utf8')
+      return ['<h2', 'max-width: 480px', 'Enviado con'].filter((cadena) => codigo.includes(cadena)).map((c) => `${archivo}: ${c}`)
+    })
+    expect(repetidos).toEqual([])
   })
 })

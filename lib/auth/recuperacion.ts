@@ -4,7 +4,7 @@ import { origenActual } from '@/lib/origenPeticion'
 import { crearTransportador, remitente } from '@/lib/email/transportador'
 import { obtenerClubActual } from '@/lib/club'
 import { obtenerColoresEmail } from '@/lib/email/coloresEmail'
-import { pieEmail } from '@/lib/email/pieEmail'
+import { componerEmail, enlaceEmail, notaEmail, parrafoEmail } from '@/lib/email/plantilla'
 import {
   MARCADOR_SOLICITUD_RESTABLECIMIENTO,
   condicionSolicitudRestablecimiento,
@@ -107,9 +107,18 @@ export async function enviarEnlaceRecuperacion(personaId: string): Promise<boole
   const enlace = `${await origenActual()}/restablecer-contrasena?token=${token}`
   const club = await obtenerClubActual()
   const colores = await obtenerColoresEmail()
-  const pie = pieEmail(colores)
   const usuario = cuenta.username ? ` (usuario ${cuenta.username})` : ''
   const deQuien = destino.tipo === 'tutores' ? `de la cuenta de ${cuenta.nombre}${usuario}` : `de tu cuenta${usuario}`
+  const { text, html } = componerEmail({
+    colores,
+    titulo: 'Restablece tu contraseña',
+    texto: `Para crear una nueva contraseña ${deQuien}, abre este enlace (caduca en 1 hora):\n\n${enlace}\n\nSi nadie ha solicitado esto, ignora este email.`,
+    cuerpo: [
+      parrafoEmail(`Para crear una nueva contraseña ${deQuien}, abre este enlace (caduca en 1 hora):`, '0 0 16px'),
+      enlaceEmail(colores, enlace),
+      notaEmail(colores, 'Si nadie ha solicitado esto, ignora este email.'),
+    ].join('\n'),
+  })
   const transportador = crearTransportador()
 
   for (const email of destino.emails) {
@@ -117,23 +126,11 @@ export async function enviarEnlaceRecuperacion(personaId: string): Promise<boole
       from: remitente(club.nombre),
       to: email,
       subject: 'Restablece tu contraseña',
-      text: `Para crear una nueva contraseña ${deQuien}, abre este enlace (caduca en 1 hora):\n\n${enlace}\n\nSi nadie ha solicitado esto, ignora este email.${pie.text}`,
-      html: `
-      <div style="font-family: Arial, Helvetica, sans-serif; color: ${colores.texto}; max-width: 480px;">
-        <h2 style="color:${colores.primario}; margin:0 0 16px; font-size:18px;">Restablece tu contraseña</h2>
-        <p style="margin:0 0 16px; font-size:14px;">Para crear una nueva contraseña ${escaparHtml(deQuien)}, abre este enlace (caduca en 1 hora):</p>
-        <p style="margin:0 0 16px;"><a href="${enlace}" style="color:${colores.primario};">${enlace}</a></p>
-        <p style="margin:0; font-size:13px; color:${colores.textoSecundario};">Si nadie ha solicitado esto, ignora este email.</p>
-      </div>
-      ${pie.html}
-    `,
+      text,
+      html,
     })
   }
   return true
-}
-
-function escaparHtml(texto: string): string {
-  return texto.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 }
 
 /**

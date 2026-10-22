@@ -31,7 +31,7 @@ export function crearTransportador() {
 // usuario de acceso (SMTP_USER) no es la dirección remitente: SMTP_FROM es
 // la dirección verificada en el proveedor. El nombre visible es solo el del
 // club (feature #733: antes "Gestión {club}"); Rotamos va en el pie
-// (pieEmail.ts).
+// (plantilla.ts).
 export function remitente(nombreClub: string): string {
   return `"${nombreClub}" <${variableObligatoria('SMTP_FROM')}>`
 }

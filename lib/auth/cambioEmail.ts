@@ -3,7 +3,7 @@ import { origenActual } from '@/lib/origenPeticion'
 import { crearTransportador, remitente } from '@/lib/email/transportador'
 import { obtenerClubActual } from '@/lib/club'
 import { obtenerColoresEmail } from '@/lib/email/coloresEmail'
-import { pieEmail } from '@/lib/email/pieEmail'
+import { componerEmail, enlaceEmail, notaEmail, parrafoEmail } from '@/lib/email/plantilla'
 import { hashToken } from './tokenHash'
 import { consumirTokenCambioEmail, crearTokenCambioEmail } from './tokens'
 
@@ -45,39 +45,40 @@ export async function solicitarCambioEmail(usuarioId: string, emailEscrito: stri
   const enlace = `${await origenActual()}/confirmar-email?token=${token}`
   const club = await obtenerClubActual()
   const colores = await obtenerColoresEmail()
-  const pie = pieEmail(colores)
   const transportador = crearTransportador()
 
+  const confirmacion = componerEmail({
+    colores,
+    titulo: 'Confirma tu nuevo correo',
+    texto: `Para usar este correo en tu cuenta de ${club.nombre}, abre este enlace y confírmalo (caduca en 24 horas):\n\n${enlace}\n\nSi no has pedido este cambio, ignora este email.`,
+    cuerpo: [
+      parrafoEmail(`Para usar este correo en tu cuenta de ${club.nombre}, abre este enlace y confírmalo (caduca en 24 horas):`, '0 0 16px'),
+      enlaceEmail(colores, enlace),
+      notaEmail(colores, 'Si no has pedido este cambio, ignora este email.'),
+    ].join('\n'),
+  })
   await transportador.sendMail({
     from: remitente(club.nombre),
     to: emailNuevo,
     subject: 'Confirma tu nuevo correo',
-    text: `Para usar este correo en tu cuenta de ${club.nombre}, abre este enlace y confírmalo (caduca en 24 horas):\n\n${enlace}\n\nSi no has pedido este cambio, ignora este email.${pie.text}`,
-    html: `
-      <div style="font-family: Arial, Helvetica, sans-serif; color: ${colores.texto}; max-width: 480px;">
-        <h2 style="color:${colores.primario}; margin:0 0 16px; font-size:18px;">Confirma tu nuevo correo</h2>
-        <p style="margin:0 0 16px; font-size:14px;">Para usar este correo en tu cuenta de ${escaparHtml(club.nombre)}, abre este enlace y confírmalo (caduca en 24 horas):</p>
-        <p style="margin:0 0 16px;"><a href="${enlace}" style="color:${colores.primario};">${enlace}</a></p>
-        <p style="margin:0; font-size:13px; color:${colores.textoSecundario};">Si no has pedido este cambio, ignora este email.</p>
-      </div>
-      ${pie.html}
-    `,
+    ...confirmacion,
   })
 
   if (emailActual) {
+    const aviso = componerEmail({
+      colores,
+      titulo: 'Se ha pedido cambiar tu correo',
+      texto: `Se ha pedido cambiar el correo de tu cuenta de ${club.nombre} a ${emailNuevo}. No cambiará hasta que se confirme desde esa dirección.\n\nSi no has sido tú, avisa al club.`,
+      cuerpo: [
+        parrafoEmail(`Se ha pedido cambiar el correo de tu cuenta de ${club.nombre} a ${emailNuevo}. No cambiará hasta que se confirme desde esa dirección.`, '0 0 16px'),
+        notaEmail(colores, 'Si no has sido tú, avisa al club.'),
+      ].join('\n'),
+    })
     await transportador.sendMail({
       from: remitente(club.nombre),
       to: emailActual,
       subject: 'Se ha pedido cambiar tu correo',
-      text: `Se ha pedido cambiar el correo de tu cuenta de ${club.nombre} a ${emailNuevo}. No cambiará hasta que se confirme desde esa dirección.\n\nSi no has sido tú, avisa al club.${pie.text}`,
-      html: `
-      <div style="font-family: Arial, Helvetica, sans-serif; color: ${colores.texto}; max-width: 480px;">
-        <h2 style="color:${colores.primario}; margin:0 0 16px; font-size:18px;">Se ha pedido cambiar tu correo</h2>
-        <p style="margin:0 0 16px; font-size:14px;">Se ha pedido cambiar el correo de tu cuenta de ${escaparHtml(club.nombre)} a ${escaparHtml(emailNuevo)}. No cambiará hasta que se confirme desde esa dirección.</p>
-        <p style="margin:0; font-size:13px; color:${colores.textoSecundario};">Si no has sido tú, avisa al club.</p>
-      </div>
-      ${pie.html}
-    `,
+      ...aviso,
     })
   }
 
@@ -121,8 +122,4 @@ export async function confirmarCambioEmail(token: string): Promise<ResultadoCamb
     }
     throw error
   }
-}
-
-function escaparHtml(texto: string): string {
-  return texto.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 }
