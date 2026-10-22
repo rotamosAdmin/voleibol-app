@@ -1,7 +1,6 @@
 'use client'
 
 import { useState } from 'react'
-import { useRouter } from 'next/navigation'
 import Modal from '@/components/ui/Modal'
 import FormField from '@/components/ui/FormField'
 import SecondaryButton from '@/components/ui/SecondaryButton'
@@ -22,10 +21,9 @@ export default function ModalActivarTemporada({
 }: {
   candidatas: TemporadaResumen[]
   onCerrar: () => void
-  /** Por defecto, `router.refresh()`; el estado vacío navega a la recién activada. */
+  /** Por defecto la propia acción recarga la pantalla; el estado vacío navega a la recién activada. */
   onActivada?: (id: string) => void
 }) {
-  const router = useRouter()
   const [elegidaId, setElegidaId] = useState(candidatas[0]?.id ?? '')
   const [procesando, setProcesando] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -46,8 +44,7 @@ export default function ModalActivarTemporada({
     }
 
     onCerrar()
-    if (onActivada) onActivada(elegida.id)
-    else router.refresh()
+    onActivada?.(elegida.id)
   }
 
   return (

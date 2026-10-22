@@ -1,5 +1,6 @@
 'use server'
 
+import { refresh } from 'next/cache'
 import { conTransaccion } from '@/lib/db/conTransaccion'
 import { comprobarPermiso } from '@/lib/auth/permisos'
 import { errorTemporadaCerrada } from '@/lib/db/comprobarTemporadaAbierta'
@@ -34,6 +35,7 @@ export async function actualizarEntrenadoresEquipo(
 
     if (!conflictos) return { ok: false, error: ERROR_NO_ADMIN }
     notificarConflictosPartido(conflictos)
+    refresh()
     return { ok: true }
   } catch (error) {
     return { ok: false, error: 'No se ha podido guardar: ' + (error as Error).message }
@@ -75,6 +77,7 @@ export async function borrarEntrenamientoPuntual(sesionId: string): Promise<Resu
     // en el servidor, se llama directamente a notificarConflictoResuelto() en
     // vez de hacer fetch a /api/notificar-conflicto-resuelto.
     await avisarIncidenciasResueltas(incidenciasResueltas)
+    refresh()
     return { ok: true }
   } catch (error) {
     return { ok: false, error: 'No se ha podido borrar: ' + (error as Error).message }

@@ -71,7 +71,6 @@ export default function FichaDeportista({
 
   function trasGuardarEquipo() {
     cerrarModalEquipo()
-    router.refresh()
   }
 
   const tieneCuenta = deportista.usuarioId !== null
@@ -184,10 +183,7 @@ export default function FichaDeportista({
             mayorDe14SinFecha: deportista.mayor_de_14_sin_fecha,
           }}
           onCerrar={() => setEditando(false)}
-          onGuardado={() => {
-            setEditando(false)
-            router.refresh()
-          }}
+          onGuardado={() => setEditando(false)}
         />
       )}
 
@@ -239,6 +235,7 @@ export default function FichaDeportista({
           onCerrar={() => setCreandoCuenta(false)}
           onCreada={() => {
             setCreandoCuenta(false)
+            // refresh-cliente: viene de un `fetch` a un Route Handler; `refresh()` solo funciona dentro de una Server Action
             router.refresh()
           }}
         />

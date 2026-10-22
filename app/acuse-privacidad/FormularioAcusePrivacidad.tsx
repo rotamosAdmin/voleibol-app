@@ -38,6 +38,7 @@ export default function FormularioAcusePrivacidad({ textoLegalId, filas, hijos }
       // Versión nueva publicada entretanto: recargar para enseñarla y volver
       // a pedir la casilla, que se marcó para la versión anterior.
       setLeido(false)
+      // refresh-cliente: recarga tras un rechazo (versión nueva de la política publicada), no tras un éxito
       router.refresh()
       return
     }

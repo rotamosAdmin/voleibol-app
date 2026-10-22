@@ -1,7 +1,6 @@
 'use client'
 
 import { useState } from 'react'
-import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { ArrowLeft, User, ShieldCheck, ArrowRight, ChevronRight } from 'lucide-react'
 import PersonHeader from '@/components/ui/PersonHeader'
@@ -66,7 +65,6 @@ export default function FichaEntrenador({
   puedeSuprimir?: boolean
 }) {
   const zona = useZonaClub()
-  const router = useRouter()
   const { entrenador, equipos, historial, invitacionEnviadaEn } = datos
   const [editando, setEditando] = useState(false)
   const estadoLabel = entrenador.fecha_baja ? 'De baja' : entrenador.activo ? 'Activo' : 'Inactivo'
@@ -220,7 +218,6 @@ export default function FichaEntrenador({
           onCerrar={() => setEditando(false)}
           onGuardado={() => {
             setEditando(false)
-            router.refresh()
           }}
         />
       )}

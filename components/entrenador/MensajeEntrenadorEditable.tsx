@@ -32,7 +32,7 @@ type MensajeEntrenadorEditableProps = {
   comunicados: ComunicadoVigenteEntrenador[]
   /** Server Action `guardarMensajeMultiequipo` (app/entrenador/mensaje/actions.ts). */
   onGuardar: (datos: DatosGuardarMensajeEntrenador) => Promise<ResultadoGuardarMensajeEquipo>
-  /** Tras guardar con éxito — p. ej. `router.refresh()` para recargar `comunicados`. */
+  /** Tras guardar con éxito — p. ej. recargar `comunicados`. */
   onGuardado?: () => void
 }
 

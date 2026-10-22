@@ -1,7 +1,6 @@
 'use client'
 
 import { useState } from 'react'
-import { useRouter } from 'next/navigation'
 import Modal from '@/components/ui/Modal'
 import SecondaryButton from '@/components/ui/SecondaryButton'
 import PrimaryButton from '@/components/ui/PrimaryButton'
@@ -26,7 +25,6 @@ export default function ModalCerrarTemporada({
 }) {
   const [procesando, setProcesando] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const router = useRouter()
 
   async function confirmar() {
     setProcesando(true)
@@ -42,7 +40,6 @@ export default function ModalCerrarTemporada({
     }
 
     onCerrar()
-    router.refresh()
   }
 
   return (

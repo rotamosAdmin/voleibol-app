@@ -1,7 +1,6 @@
 'use client'
 
 import { useState } from 'react'
-import { useRouter } from 'next/navigation'
 import { borrarEntrenamientoPuntual } from '@/app/admin/temporadas/[id]/equipos/[equipoId]/actions'
 
 export default function BotonBorrarPuntual({
@@ -13,7 +12,6 @@ export default function BotonBorrarPuntual({
 }) {
   const [error, setError] = useState<string | null>(null)
   const [procesando, setProcesando] = useState(false)
-  const router = useRouter()
 
   async function borrar() {
     let mensaje = '¿Borrar este entrenamiento puntual?'
@@ -37,7 +35,6 @@ export default function BotonBorrarPuntual({
       return
     }
 
-    router.refresh()
   }
 
   return (

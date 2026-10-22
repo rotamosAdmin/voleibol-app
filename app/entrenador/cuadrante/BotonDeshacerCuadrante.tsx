@@ -1,7 +1,6 @@
 'use client'
 
 import { useState } from 'react'
-import { useRouter } from 'next/navigation'
 import { Undo2 } from 'lucide-react'
 import { MOTIVOS_DESHACER_CANCELACION } from '@/lib/motivosDeshacerCancelacion'
 import Modal from '@/components/ui/Modal'
@@ -28,7 +27,6 @@ export default function BotonDeshacerCuadrante({
   const [motivo, setMotivo] = useState('')
   const [procesando, setProcesando] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const router = useRouter()
 
   function cerrar() {
     setMostrarModal(false)
@@ -51,7 +49,6 @@ export default function BotonDeshacerCuadrante({
     }
 
     setMostrarModal(false)
-    router.refresh()
   }
 
   return (

@@ -1,5 +1,6 @@
 'use server'
 
+import { refresh } from 'next/cache'
 import { conTransaccion } from '@/lib/db/conTransaccion'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 import { obtenerIdentidad } from '@/lib/auth/roles'
@@ -88,6 +89,7 @@ export async function crearSolicitud(
         [AREA_POR_DEFECTO, texto, usuarioId, partidoId ?? null]
       )
     }, usuarioId)
+    refresh()
     return { ok: true }
   } catch (error) {
     return { ok: false, error: 'No se ha podido enviar la solicitud: ' + (error as Error).message }

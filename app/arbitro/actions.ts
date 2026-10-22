@@ -1,6 +1,6 @@
 'use server'
 
-import { revalidatePath } from 'next/cache'
+import { refresh, revalidatePath } from 'next/cache'
 import type { PoolClient } from 'pg'
 import { conTransaccion } from '@/lib/db/conTransaccion'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
@@ -62,11 +62,21 @@ async function conPermiso<T extends object = object>(
   }
 }
 
+/**
+ * La pantalla se recarga tras las acciones que cambian el partido de golpe. El
+ * marcador parcial (`guardarMarcadorLiga`, un toque por punto) no la recarga:
+ * el modal lo hace al cerrarse (`ModalResultadoPartidoLiga`).
+ */
+function refrescarSiOk<T extends { ok: boolean }>(resultado: T): T {
+  if (resultado.ok) refresh()
+  return resultado
+}
+
 /** Empezar (→ en curso), volver a pendiente, corregir un finalizado (→ en curso) o reabrir un anulado. */
 export async function cambiarEstadoPartidoLiga(partidoId: string, hacia: string): Promise<ResultadoPartidoLiga> {
   const estado = ESTADOS_PARTIDO_LIGA.find((e) => e === hacia) as EstadoPartidoLiga | undefined
   if (!estado) return { ok: false, error: 'Estado no válido.' }
-  return conPermiso(partidoId, (client, actor) => cambiarEstadoPartido(client, partidoId, estado, actor))
+  return refrescarSiOk(await conPermiso(partidoId, (client, actor) => cambiarEstadoPartido(client, partidoId, estado, actor)))
 }
 
 /**
@@ -86,7 +96,7 @@ export async function finalizarSetLiga(
   sets: unknown,
   aceptaIrregular?: boolean
 ): Promise<{ ok: true; decidido: boolean } | { ok: false; error: string }> {
-  return conPermiso(partidoId, (client) => finalizarSet(client, partidoId, sets, aceptaIrregular === true))
+  return refrescarSiOk(await conPermiso(partidoId, (client) => finalizarSet(client, partidoId, sets, aceptaIrregular === true)))
 }
 
 /** Acta del partido (feature #876): quién lo arbitró, horas, sets y correcciones. Mismos permisos que llevar el partido. */
@@ -103,12 +113,12 @@ export async function obtenerActaLiga(partidoId: string): Promise<{ ok: true; ac
 
 /** Finaliza un partido en curso con el marcador completo. */
 export async function finalizarPartidoLiga(partidoId: string, sets: unknown, aceptaIrregular?: boolean): Promise<ResultadoPartidoLiga> {
-  return conPermiso(partidoId, (client) => finalizarPartido(client, partidoId, sets, aceptaIrregular === true))
+  return refrescarSiOk(await conPermiso(partidoId, (client) => finalizarPartido(client, partidoId, sets, aceptaIrregular === true)))
 }
 
 /** No presentado: anular el partido o 0-2 al ausente. Solo el organizador. */
 export async function noPresentadoLiga(partidoId: string, ausente: string, decision: string): Promise<ResultadoPartidoLiga> {
   if (ausente !== 'local' && ausente !== 'visitante') return { ok: false, error: 'Indica quién no se presentó.' }
   if (decision !== 'anular' && decision !== 'derrota') return { ok: false, error: 'Indica qué hacer con el partido.' }
-  return conPermiso(partidoId, (client) => marcarNoPresentado(client, partidoId, ausente, decision as DecisionNoPresentado), { soloOrganizador: true })
+  return refrescarSiOk(await conPermiso(partidoId, (client) => marcarNoPresentado(client, partidoId, ausente, decision as DecisionNoPresentado), { soloOrganizador: true }))
 }

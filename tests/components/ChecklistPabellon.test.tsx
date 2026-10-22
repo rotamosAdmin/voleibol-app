@@ -50,7 +50,6 @@ describe('ChecklistPabellon (feature #450)', () => {
     await usuario.click(screen.getByRole('button', { name: 'Añadir' }))
 
     await waitFor(() => expect(guardarItemChecklist).toHaveBeenCalledWith('pab', null, 'Carro de balones completo', true))
-    expect(refresh).toHaveBeenCalled()
   })
 
   it('edita, elimina y reordena', async () => {

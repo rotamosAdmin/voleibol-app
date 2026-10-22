@@ -39,6 +39,7 @@ export function useReasignacionSesion({ sesion, entrenadores, usuarioId, bloquea
     const sigueTeniendoAcceso = usuarioId === sesion.entrenador_asignado_id || usuarioId === entrenadorElegido
     if (!sigueTeniendoAcceso) {
       router.push('/entrenador')
+      // refresh-cliente: va con `router.push` al salir de la pantalla: recargar desde la acción volvería a pintar una ficha a la que ya no se accede
       router.refresh()
       return
     }
@@ -66,6 +67,7 @@ export function useReasignacionSesion({ sesion, entrenadores, usuarioId, bloquea
     const sigueTeniendoAcceso = usuarioId === sesion.entrenador_asignado_id
     if (!sigueTeniendoAcceso) {
       router.push('/entrenador')
+      // refresh-cliente: va con `router.push` al salir de la pantalla: recargar desde la acción volvería a pintar una ficha a la que ya no se accede
       router.refresh()
       return
     }

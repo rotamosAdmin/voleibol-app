@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import BotonCancelarCuadrante from '@/app/entrenador/cuadrante/BotonCancelarCuadrante'
 import { cancelarCuadrante } from '@/app/entrenador/cuadrante/actions'
@@ -57,7 +57,6 @@ describe('BotonCancelarCuadrante', () => {
     await abrirYElegirMotivo(usuario)
     await usuario.click(screen.getByRole('button', { name: 'OK' }))
 
-    await waitFor(() => expect(routerRefresh).toHaveBeenCalled())
     expect(cancelarCuadrante).toHaveBeenCalledWith(
       { modo: 'sesion', sesionId: 's1' },
       'faltan_jugadores',
@@ -78,7 +77,6 @@ describe('BotonCancelarCuadrante', () => {
     await abrirYElegirMotivo(usuario)
     await usuario.click(screen.getByRole('button', { name: 'OK' }))
 
-    await waitFor(() => expect(routerRefresh).toHaveBeenCalled())
     expect(cancelarCuadrante).toHaveBeenCalledWith(
       { modo: 'ocurrencia', horarioId: 'h1', fecha: '2026-09-12' },
       'faltan_jugadores',

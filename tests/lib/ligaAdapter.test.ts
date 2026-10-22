@@ -17,7 +17,6 @@ import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
 // normal las vuelca en `partidos`, como las de una federación. Contra la BD
 // local real; todo lo que se crea se registra para borrarlo.
 
-vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }))
 vi.mock('@/lib/partidos/conflictosPartido', () => ({
   conflictosPartidoDeEstaTransaccion: vi.fn().mockResolvedValue(null),
   notificarConflictosPartido: vi.fn(),

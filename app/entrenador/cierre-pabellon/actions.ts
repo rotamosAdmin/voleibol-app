@@ -1,5 +1,6 @@
 'use server'
 
+import { refresh } from 'next/cache'
 import type { PoolClient } from 'pg'
 import { conTransaccion } from '@/lib/db/conTransaccion'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
@@ -217,6 +218,7 @@ export async function completarChecklistCierre(
     if (resultado === 'sobra') return { ok: false, error: 'Ya no hace falta pasar la checklist.' }
     if (resultado === 'cambio') return { ok: false, error: 'La checklist ha cambiado. Ábrela de nuevo.' }
     avisarIncidenciasBalones(incidenciaIds)
+    refresh()
     return { ok: true }
   } catch (error) {
     return { ok: false, error: 'No se ha podido completar la checklist: ' + (error as Error).message }
@@ -245,6 +247,7 @@ export async function reasignarChecklistCierre(objetivo: ObjetivoCierre, nuevoUs
       }
       incidenciaIds = await cerrarActividad(client, objetivo, resuelto)
       await asignarCierrePendiente(client, resuelto.ref, nuevoUsuarioId)
+      refresh()
       return { ok: true as const }
     }, usuarioId)
     avisarIncidenciasBalones(incidenciaIds)
@@ -274,6 +277,7 @@ export async function cerrarPartidoMaterial(
       const { requiere } = await necesitaChecklist(client, resuelto, objetivo)
       if (requiere) return { ok: false as const, error: 'Completa la checklist del pabellón para cerrar el partido.', requiereChecklist: true as const }
       incidenciaIds = await cerrarActividad(client, objetivo, resuelto)
+      refresh()
       return { ok: true as const }
     }, usuarioId)
     avisarIncidenciasBalones(incidenciaIds)

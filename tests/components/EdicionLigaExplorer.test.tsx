@@ -180,8 +180,7 @@ describe('EdicionLigaExplorer · clubs participantes', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Guardar' }))
 
     await waitFor(() => expect(acciones.anadirParticipantePropioLiga).toHaveBeenCalledWith('e-1', 'eq-2'))
-    await waitFor(() => expect(refrescar).toHaveBeenCalled())
-    expect(screen.getByText('Equipo añadido.')).toBeInTheDocument()
+    await waitFor(() => expect(screen.getByText('Equipo añadido.')).toBeInTheDocument())
   })
 
   it('un equipo externo se crea dentro de su club, sin teclear el club', async () => {
@@ -236,7 +235,6 @@ describe('EdicionLigaExplorer · clubs participantes', () => {
     expect(edicionId).toBe('e-1')
     expect(clubId).toBeNull()
     expect(formData.get('nombre')).toBe('Club Z')
-    await waitFor(() => expect(refrescar).toHaveBeenCalled())
   })
 
   it('un email mal escrito avisa junto al campo', async () => {
@@ -311,7 +309,6 @@ describe('EdicionLigaExplorer · pabellones', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Guardar' }))
 
     await waitFor(() => expect(acciones.anadirPabellonDelClubLiga).toHaveBeenCalledWith('e-1', 'pab-1', 'c-1', 'c-2'))
-    await waitFor(() => expect(refrescar).toHaveBeenCalled())
   })
 
   it('un pabellón externo propone «Cancha 1» y «Cancha 2» y exige nombre y dirección', async () => {
@@ -402,8 +399,7 @@ describe('EdicionLigaExplorer · jornadas', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Quitar' }))
 
     await waitFor(() => expect(acciones.eliminarJornadaLiga).toHaveBeenCalledWith('j-1'))
-    await waitFor(() => expect(refrescar).toHaveBeenCalled())
-    expect(screen.getByText('Jornada eliminada.')).toBeInTheDocument()
+    await waitFor(() => expect(screen.getByText('Jornada eliminada.')).toBeInTheDocument())
   })
 
   it('en una temporada cerrada es de solo consulta', () => {
@@ -449,8 +445,7 @@ describe('EdicionLigaExplorer · árbitros', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Guardar' }))
 
     await waitFor(() => expect(guardarArbitros).toHaveBeenCalledWith('edicion', 'e-1', ['a-1', 'a-2']))
-    await waitFor(() => expect(refrescar).toHaveBeenCalled())
-    expect(screen.getByText('Árbitros guardados.')).toBeInTheDocument()
+    await waitFor(() => expect(screen.getByText('Árbitros guardados.')).toBeInTheDocument())
   })
 
   it('asigna los de una jornada y enseña aparte los que la cubren por la edición', async () => {
@@ -517,8 +512,7 @@ describe('EdicionLigaExplorer · clasificación', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Guardar sorteo' }))
 
     await waitFor(() => expect(acciones.fijarSorteoLiga).toHaveBeenCalledWith('e-1', ['p-2', 'p-1']))
-    await waitFor(() => expect(refrescar).toHaveBeenCalled())
-    expect(screen.getByText('Sorteo guardado.')).toBeInTheDocument()
+    await waitFor(() => expect(screen.getByText('Sorteo guardado.')).toBeInTheDocument())
   })
 
   it('muestra el motivo si el servidor rechaza el sorteo', async () => {

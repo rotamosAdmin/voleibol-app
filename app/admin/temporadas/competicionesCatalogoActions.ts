@@ -1,5 +1,6 @@
 'use server'
 
+import { refresh } from 'next/cache'
 import { conTransaccion } from '@/lib/db/conTransaccion'
 import { comprobarPermiso } from '@/lib/auth/permisos'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
@@ -53,7 +54,9 @@ export async function actualizarCatalogoDeProveedor(proveedorId: string, tempora
 
     const { adaptador, nombre } = previo.proveedor
     const servicio = new CompetitionService(construirAdaptador(adaptador, previo.contexto))
-    return conEnlace(await servicio.actualizarCatalogo(proveedorId, nombre), adaptador, previo.contexto)
+    const resultado = conEnlace(await servicio.actualizarCatalogo(proveedorId, nombre), adaptador, previo.contexto)
+    if (resultado.ok) refresh()
+    return resultado
   } catch (error) {
     return { ok: false, error: 'No se ha podido actualizar el catálogo: ' + (error as Error).message }
   }
@@ -102,7 +105,9 @@ export async function buscarCompeticionPorIdAction(proveedorId: string, external
     if (!previo.adaptador) return { ok: false, error: 'El proveedor no existe o no está activo.' }
 
     const servicio = new CompetitionService(construirAdaptador(previo.adaptador))
-    return await servicio.buscarCompeticionPorId(proveedorId, idBuscado)
+    const resultado = await servicio.buscarCompeticionPorId(proveedorId, idBuscado)
+    if (resultado.ok) refresh()
+    return resultado
   } catch (error) {
     return { ok: false, error: 'No se ha podido buscar la competición: ' + (error as Error).message }
   }

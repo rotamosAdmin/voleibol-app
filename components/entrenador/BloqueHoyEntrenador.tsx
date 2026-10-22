@@ -100,6 +100,11 @@ export default function BloqueHoyEntrenador({
   entrenadores = [],
 }: BloqueHoyEntrenadorProps) {
   const router = useRouter()
+
+  // refresh-cliente: reasignar puede quitar el acceso al partido; la recarga decide qué sigue viéndose
+  function recargarTrasReasignar() {
+    router.refresh()
+  }
   // Por id, no la entrada en sí: tras reasignar o pedir el aplazamiento se
   // refresca la página y el detalle abierto debe reflejar los datos nuevos
   // (o cerrarse si la fila desaparece, p. ej. al ceder el partido a otro).
@@ -212,8 +217,7 @@ export default function BloqueHoyEntrenador({
                       entrenadorAsignadoId={abierta.reasignacion.entrenadorAsignadoId}
                       entrenadorRealId={abierta.reasignacion.entrenadorRealId}
                       entrenadores={entrenadores}
-                      onReasignado={() => router.refresh()}
-                      onAplazamientoSolicitado={() => router.refresh()}
+                      onReasignado={recargarTrasReasignar}
                     />
                   </>
                 )}

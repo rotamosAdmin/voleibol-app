@@ -101,6 +101,25 @@ consulta que reutiliza la conexión de `conLecturasAgrupadas` no cuenta.
 - Los datos de prueba base pueden dejar sin ejecutar ramas de una página (p. ej.
   canceladas con hueco libre): el límite cubre lo que la página abre con ellos.
 
+### Recarga de la pantalla desde las acciones (`refresh()`)
+
+`refresh()` y `revalidatePath()` de `next/cache` lanzan fuera de una petición
+real, así que `tests/setup/mockNextCache.ts` (setupFile del proyecto
+`integracion`) los sustituye por espías en todos los tests y los limpia antes
+de cada uno: **no hace falta `vi.mock('next/cache')` en cada fichero**.
+
+- Una acción que recarga la pantalla se prueba en su test de acción:
+  `vi.mocked(refresh).mockClear()` justo antes de la llamada (la preparación
+  del test puede haber llamado a otras acciones), y después
+  `expect(refresh).toHaveBeenCalled()` si salió bien o
+  `expect(refresh).not.toHaveBeenCalled()` si fue rechazada.
+- Los tests de componente (`tests/components`) ya no comprueban la recarga de
+  las acciones migradas: mockean la acción y el componente no recarga. Solo
+  comprueban `router.refresh` en los casos que lo conservan (tras un `fetch`,
+  con `router.push`…, los marcados con `refresh-cliente:`).
+- `tests/lib/refrescoDesdeAcciones.test.ts` falla si aparece un
+  `router.refresh()` sin su nota `// refresh-cliente: <motivo>`.
+
 ### Fechas relativas al reloj real
 
 Un test que guarde en la base o compare contra `now()`/`new Date()` una

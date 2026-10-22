@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto'
+import { refresh } from 'next/cache'
 import { describe, it, expect, vi, afterAll } from 'vitest'
 import {
   anadirPabellonDelClubLiga,
@@ -23,7 +24,6 @@ import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
 // jornadas, partidos de liga, eventos y partidos materializados) caen antes
 // que los equipos y pabellones, como hace `limpiar()`.
 
-vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }))
 // El aviso por email de un solape de entrenador no se envía en los tests.
 vi.mock('@/lib/partidos/conflictosPartido', () => ({
   conflictosPartidoDeEstaTransaccion: vi.fn().mockResolvedValue(null),
@@ -169,9 +169,11 @@ describe('confirmarJornadaLiga', () => {
     const e = await crearEscenario()
     const partidos = [{ localId: e.p1, visitanteId: e.x, franja: 0, cancha: 1 }]
 
+    vi.mocked(refresh).mockClear()
     const r = await accionComo('admin', () => confirmarJornadaLiga(e.edicionId, entrada(e, [e.p1, e.x]), partidos))
 
     expect(r).toMatchObject({ ok: true })
+    expect(refresh).toHaveBeenCalled()
     const lista = await jornadas(e.edicionId)
     expect(lista).toHaveLength(1)
     expect(lista[0]).toMatchObject({ numero: 1, fecha: FECHA, horaInicio: '10:00', duracionMin: 60 })
@@ -183,9 +185,11 @@ describe('confirmarJornadaLiga', () => {
     const e = await crearEscenario()
     const partidos = [{ localId: e.p1, visitanteId: e.x, franja: 0, cancha: 1 }]
 
+    vi.mocked(refresh).mockClear()
     const r = await accionComo('admin', () => confirmarJornadaLiga(e.edicionId, entrada(e, [e.p1, e.x], { ligaPabellonId: e.ligaPabellonExterno }), partidos))
 
     expect(r).toMatchObject({ ok: true, avisos: [] })
+    expect(refresh).toHaveBeenCalled()
     expect((await jornadas(e.edicionId))[0].partidos).toHaveLength(1)
   })
 
@@ -232,9 +236,11 @@ describe('confirmarJornadaLiga', () => {
       client.query(`insert into partidos (evento_id, rival, es_local) values ($1, 'Rival', true)`, [evento.rows[0].id])
     )
 
+    vi.mocked(refresh).mockClear()
     const r = await accionComo('admin', () => confirmarJornadaLiga(e.edicionId, entrada(e, [e.p1, e.x]), [{ localId: e.p1, visitanteId: e.x, franja: 0, cancha: 1 }]))
 
     expect(r).toMatchObject({ ok: true })
+    expect(refresh).toHaveBeenCalled()
     if (r.ok) expect(r.avisos.length).toBeGreaterThan(0)
     expect(await jornadas(e.edicionId)).toHaveLength(1)
   })

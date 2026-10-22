@@ -5,6 +5,7 @@ import { confirmarJornadaLiga } from '@/app/admin/ligas/jornadasLigaActions'
 import { guardarEdicionLiga } from '@/app/admin/ligas/actions'
 import { asignarArbitroLiga, guardarArbitrosDelObjetivoLiga, quitarAsignacionArbitroLiga } from '@/app/admin/ligas/arbitrosActions'
 import { cambiarEstadoPartidoLiga, finalizarPartidoLiga, finalizarSetLiga, guardarMarcadorLiga, noPresentadoLiga, obtenerActaLiga } from '@/app/arbitro/actions'
+import { refresh } from 'next/cache'
 import { conTransaccion } from '@/lib/db/conTransaccion'
 import { obtenerAsignacionesDeArbitro, obtenerAsignacionesEdicion, obtenerArbitros } from '@/lib/ligas/arbitrosLigaDb'
 import { crearSesion } from '@/lib/auth/sesion'
@@ -25,7 +26,6 @@ import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
 // cada escenario asigna al árbitro de prueba su edición completa (salvo los
 // de «asignaciones», que parten sin asignar).
 
-vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }))
 vi.mock('@/lib/partidos/conflictosPartido', () => ({
   conflictosPartidoDeEstaTransaccion: vi.fn().mockResolvedValue(null),
   notificarConflictosPartido: vi.fn(),
@@ -141,6 +141,28 @@ describe('flujo del árbitro', () => {
     expect(await comoArbitro(() => finalizarPartidoLiga(id, SETS_2_0))).toEqual({ ok: true })
     expect(await partidoDe(e, id)).toMatchObject({ estado: 'finalizado', setsLocal: 2, setsVisitante: 0, sets: SETS_2_0 })
     // El equipo propio es el local: sus sets son los del local.
+  })
+
+  it('recarga la pantalla al cambiar de estado o finalizar, pero no con cada punto anotado', async () => {
+    const e = await crearEscenario()
+    const id = await programar(e, e.propio, e.x)
+
+    vi.mocked(refresh).mockClear()
+    await comoArbitro(() => cambiarEstadoPartidoLiga(id, 'en_curso'))
+    expect(refresh).toHaveBeenCalledTimes(1)
+
+    // El modal acumula los toques del + y recarga al cerrarse (ModalResultadoPartidoLiga).
+    vi.mocked(refresh).mockClear()
+    await comoArbitro(() => guardarMarcadorLiga(id, [{ local: 1, visitante: 0 }]))
+    expect(refresh).not.toHaveBeenCalled()
+
+    await comoArbitro(() => finalizarPartidoLiga(id, SETS_2_0))
+    expect(refresh).toHaveBeenCalledTimes(1)
+
+    // Un rechazo (el partido ya está finalizado) no recarga.
+    vi.mocked(refresh).mockClear()
+    expect((await comoArbitro(() => finalizarPartidoLiga(id, SETS_2_0))).ok).toBe(false)
+    expect(refresh).not.toHaveBeenCalled()
   })
 
   it('el partido trae el escudo de cada club: el de Identidad en un equipo propio, el de la liga en uno externo', async () => {

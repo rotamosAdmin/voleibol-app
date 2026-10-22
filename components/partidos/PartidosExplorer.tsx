@@ -189,7 +189,6 @@ export default function PartidosExplorer({
       setErrorActualizar({ texto: resultado.error, enlace: resultado.enlace })
       return
     }
-    router.refresh()
   }
 
   function abrir(partido: PartidoAdmin) {
@@ -375,7 +374,6 @@ export default function PartidosExplorer({
           onCerrar={() => setPartidoGestionado(null)}
           onGuardado={() => {
             setPartidoGestionado(null)
-            router.refresh()
           }}
         />
       )}

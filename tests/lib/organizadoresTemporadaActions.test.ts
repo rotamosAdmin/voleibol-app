@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
-import { describe, it, expect, beforeAll, afterAll } from 'vitest'
+import { refresh } from 'next/cache'
+import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest'
 import { crearTemporada, actualizarTemporada, obtenerOrganizadoresParaNuevaTemporada } from '@/app/admin/temporadas/actions'
 import { accionComo } from '../setup/peticionComo'
 import { admin } from '../setup/seedUsuarios'
@@ -84,8 +85,10 @@ describe('organizadores de la temporada (feature #750)', () => {
     await actualizarOrganizadores(temporadaId, [{ proveedorId: FMVB, configuracion: { clubId: '21' } }])
 
     const { nombre, inicio, fin } = await datosDe(temporadaId)
+    vi.mocked(refresh).mockClear()
     const resultado = await accionComo('admin', () => actualizarTemporada(temporadaId, `${nombre} bis`, inicio, fin))
     expect(resultado).toEqual({ ok: true })
+    expect(refresh).toHaveBeenCalled()
     expect(await organizadoresDe(temporadaId)).toEqual({ [FMVB]: { clubId: '21' } })
   })
 

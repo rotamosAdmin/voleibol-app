@@ -1,5 +1,6 @@
 'use server'
 
+import { refresh } from 'next/cache'
 import { conTransaccion } from '@/lib/db/conTransaccion'
 import { notificarConflictoResuelto } from '@/lib/notificarIncidencia'
 import { notificarHuecoLiberado, notificarHuecoOcupado } from '@/lib/notificarSesion'
@@ -210,6 +211,7 @@ export async function deshacerCancelacionSesion(
     // libre ya no lo está — el entrenamiento finalmente sí se va a realizar.
     enSegundoPlano('notificarHuecoOcupado', () => notificarHuecoOcupado({ ...contexto, motivo, deshechoPorId: usuarioId }))
 
+    refresh()
     return { ok: true }
   } catch (error) {
     return { ok: false, error: 'No se ha podido deshacer: ' + (error as Error).message }

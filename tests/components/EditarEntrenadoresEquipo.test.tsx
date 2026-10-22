@@ -67,7 +67,6 @@ describe('EditarEntrenadoresEquipo', () => {
     await usuario.click(screen.getByRole('button', { name: 'Guardar' }))
 
     await screen.findByRole('button', { name: 'Editar entrenadores' })
-    expect(routerRefresh).toHaveBeenCalled()
     expect(actualizarEntrenadoresEquipo).toHaveBeenCalledWith('equipo-1', 'ent-1', 'ent-2')
   })
 

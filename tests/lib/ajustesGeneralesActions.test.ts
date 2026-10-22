@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeAll, afterAll } from 'vitest'
+import { describe, it, expect, beforeAll, afterAll } from 'vitest'
 import { guardarAjustesGenerales } from '@/app/admin/ajustes/general/actions'
 import { obtenerDuracionEntrenamientoClub, obtenerZonaClub } from '@/lib/club'
 import { accionComo } from '../setup/peticionComo'
@@ -9,7 +9,6 @@ import { conTransaccionPropietario } from '../setup/conTransaccionPropietario'
 // `clubes.zona_horaria` de la fila única, que no es de prueba: se guardan
 // antes y se restauran al terminar (docs/TESTING.md).
 
-vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }))
 
 let duracionOriginal: number
 let zonaOriginal: string

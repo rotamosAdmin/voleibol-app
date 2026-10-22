@@ -57,9 +57,8 @@ export function AccionesFilaPersona({
           disabled={enviando}
           onClick={async () => {
             setProcesandoId(persona.id)
-            const resultado = await alternarActivoPersona(cuentaId, !persona.activo)
+            await alternarActivoPersona(cuentaId, !persona.activo)
             setProcesandoId(null)
-            if (resultado.ok) router.refresh()
           }}
           className={`rounded-lg p-1.5 hover:bg-marfil disabled:opacity-50 ${persona.activo ? 'text-danger hover:text-danger' : 'text-success hover:text-success'}`}
           aria-label={persona.activo ? 'Desactivar' : 'Reactivar'}
@@ -97,9 +96,8 @@ export function AccionesFilaFamilia({ familia, procesandoId, setProcesandoId }: 
             return
           }
           setProcesandoId(familia.id)
-          const resultado = await alternarActivoFamilia(familia.id, !familia.activo)
+          await alternarActivoFamilia(familia.id, !familia.activo)
           setProcesandoId(null)
-          if (resultado.ok) router.refresh()
         }}
         className={`rounded-lg p-1.5 hover:bg-marfil disabled:opacity-50 ${familia.activo ? 'text-danger hover:text-danger' : 'text-success hover:text-success'}`}
         aria-label={familia.activo ? 'Desactivar' : 'Reactivar'}

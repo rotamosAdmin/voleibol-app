@@ -1,7 +1,6 @@
 'use client'
 
 import { useState } from 'react'
-import { useRouter } from 'next/navigation'
 import { borrarEntrenamientoPuntual } from './actions'
 
 export default function FilaEntrenamientoPuntual({
@@ -20,7 +19,6 @@ export default function FilaEntrenamientoPuntual({
 }) {
   const [error, setError] = useState<string | null>(null)
   const [procesando, setProcesando] = useState(false)
-  const router = useRouter()
 
   async function borrar() {
     let mensaje = '¿Borrar este entrenamiento puntual?'
@@ -44,7 +42,6 @@ export default function FilaEntrenamientoPuntual({
       return
     }
 
-    router.refresh()
   }
 
   return (

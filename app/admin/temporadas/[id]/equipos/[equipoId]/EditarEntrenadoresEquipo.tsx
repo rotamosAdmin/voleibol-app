@@ -1,7 +1,6 @@
 'use client'
 
 import { useState } from 'react'
-import { useRouter } from 'next/navigation'
 import { actualizarEntrenadoresEquipo } from './actions'
 
 type Entrenador = { id: string; nombre: string }
@@ -19,7 +18,6 @@ export default function EditarEntrenadoresEquipo({
   const [segundo, setSegundo] = useState(segundoActual ?? '')
   const [error, setError] = useState<string | null>(null)
   const [guardando, setGuardando] = useState(false)
-  const router = useRouter()
 
   async function guardar() {
     setGuardando(true)
@@ -35,7 +33,6 @@ export default function EditarEntrenadoresEquipo({
     }
 
     setEditando(false)
-    router.refresh()
   }
 
   if (!editando) {

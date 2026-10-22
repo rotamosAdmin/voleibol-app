@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
-import { describe, it, expect, afterAll } from 'vitest'
+import { refresh } from 'next/cache'
+import { describe, it, expect, afterAll, vi } from 'vitest'
 import { marcarContactoPrincipal, actualizarObservacionesFamilia, ficharComoDeportista } from '@/app/admin/personas/familias/[id]/actions'
 import { alternarActivoFamilia } from '@/app/admin/personas/actions'
 import { accionComo } from '../setup/peticionComo'
@@ -54,8 +55,10 @@ describe('marcarContactoPrincipal', () => {
   it('un admin puede pasar el contacto principal de un tutor a otro', async () => {
     const { familiaId, tutorUnoUsuarioId, tutorDosUsuarioId, tutorDosPersonaId } = await crearFamiliaConDosTutores()
 
+    vi.mocked(refresh).mockClear()
     const resultado = await accionComo('admin', () => marcarContactoPrincipal(familiaId, tutorDosPersonaId))
     expect(resultado).toEqual({ ok: true })
+    expect(refresh).toHaveBeenCalled()
 
     const { data: tutores } = await admin
       .from('familia_tutores')
@@ -89,8 +92,10 @@ describe('actualizarObservacionesFamilia', () => {
   it('un admin puede guardar observaciones de una familia', async () => {
     const { familiaId, tutorUnoUsuarioId, tutorDosUsuarioId } = await crearFamiliaConDosTutores()
 
+    vi.mocked(refresh).mockClear()
     const resultado = await accionComo('admin', () => actualizarObservacionesFamilia(familiaId, 'Familia muy colaboradora'))
     expect(resultado).toEqual({ ok: true })
+    expect(refresh).toHaveBeenCalled()
 
     const { data: familia } = await admin.from('familias').select('observaciones').eq('id', familiaId).single()
     expect(familia?.observaciones).toBe('Familia muy colaboradora')
@@ -102,8 +107,10 @@ describe('actualizarObservacionesFamilia', () => {
     const { familiaId, tutorUnoUsuarioId, tutorDosUsuarioId } = await crearFamiliaConDosTutores()
 
     await accionComo('admin', () => actualizarObservacionesFamilia(familiaId, 'Algo'))
+    vi.mocked(refresh).mockClear()
     const resultado = await accionComo('admin', () => actualizarObservacionesFamilia(familiaId, '   '))
     expect(resultado).toEqual({ ok: true })
+    expect(refresh).toHaveBeenCalled()
 
     const { data: familia } = await admin.from('familias').select('observaciones').eq('id', familiaId).single()
     expect(familia?.observaciones).toBeNull()
@@ -117,8 +124,10 @@ describe('ficharComoDeportista', () => {
     const { familiaId, tutorUnoUsuarioId, tutorUnoPersonaId, tutorDosUsuarioId } = await crearFamiliaConDosTutores()
     const equipoId = await crearEquipoDePrueba()
 
+    vi.mocked(refresh).mockClear()
     const resultado = await accionComo('admin', () => ficharComoDeportista(tutorUnoPersonaId, equipoId))
     expect(resultado).toEqual({ ok: true })
+    expect(refresh).toHaveBeenCalled()
 
     const { data: roles } = await admin.from('persona_roles').select('rol').eq('persona_id', tutorUnoPersonaId)
     expect(roles?.map((r) => r.rol).sort()).toEqual(['deportista', 'tutor'])
@@ -152,8 +161,10 @@ describe('alternarActivoFamilia', () => {
   it('desactivar una familia desactiva en cascada a todos sus tutores', async () => {
     const { familiaId, tutorUnoUsuarioId, tutorDosUsuarioId } = await crearFamiliaConDosTutores()
 
+    vi.mocked(refresh).mockClear()
     const resultado = await accionComo('admin', () => alternarActivoFamilia(familiaId, false))
     expect(resultado).toEqual({ ok: true })
+    expect(refresh).toHaveBeenCalled()
 
     const { data: familia } = await admin.from('familias').select('activo').eq('id', familiaId).single()
     expect(familia?.activo).toBe(false)

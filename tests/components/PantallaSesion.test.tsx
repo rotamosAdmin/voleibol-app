@@ -294,7 +294,6 @@ describe('PantallaSesion', () => {
     await usuario.selectOptions(screen.getByRole('combobox'), 'cancelado_por_error')
     await usuario.click(screen.getByRole('button', { name: 'OK' }))
 
-    await waitFor(() => expect(routerRefresh).toHaveBeenCalled())
     expect(deshacerCancelacionSesion).toHaveBeenCalledWith('s1', 'cancelado_por_error', CONTEXTO_ESPERADO)
   })
 

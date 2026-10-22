@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
-import { describe, it, expect, afterAll } from 'vitest'
+import { refresh } from 'next/cache'
+import { describe, it, expect, afterAll, vi } from 'vitest'
 import {
   crearPabellon,
   actualizarPabellon,
@@ -87,24 +88,32 @@ describe('crearPabellon / actualizarPabellon / borrarPabellon', () => {
       { tipo_balon: 'v5000', cantidad: 3 },
     ])
 
+    vi.mocked(refresh).mockClear()
     const editado = await accionComo('admin', () => actualizarPabellon(fila!.id, nombre, 'Calle Nueva 456'))
     expect(editado).toEqual({ ok: true })
+    expect(refresh).toHaveBeenCalled()
 
     const { data: filaEditada } = await admin.from('pabellones').select('direccion').eq('id', fila!.id).single()
     expect(filaEditada?.direccion).toBe('Calle Nueva 456')
 
+    vi.mocked(refresh).mockClear()
     const borrado = await accionComo('admin', () => borrarPabellon(fila!.id, nombre))
     expect(borrado).toEqual({ ok: true })
+    expect(refresh).toHaveBeenCalled()
   })
 
   it('rechaza un nombre vacío al crear y al editar, sin tocar la base (feature #844)', async () => {
     const { id, nombre } = await crearPabellonDePrueba()
 
+    vi.mocked(refresh).mockClear()
     const creado = await accionComo('admin', () => crearPabellon('   ', 'Calle Falsa 123', []))
     expect(creado).toEqual({ ok: false, error: 'El nombre no puede quedar vacío.' })
+    expect(refresh).not.toHaveBeenCalled()
 
+    vi.mocked(refresh).mockClear()
     const editado = await accionComo('admin', () => actualizarPabellon(id, '', 'Calle Nueva 456'))
     expect(editado).toEqual({ ok: false, error: 'El nombre no puede quedar vacío.' })
+    expect(refresh).not.toHaveBeenCalled()
     const { data } = await admin.from('pabellones').select('nombre').eq('id', id).single()
     expect(data?.nombre).toBe(nombre)
   })
@@ -219,14 +228,18 @@ describe('crearCancha / actualizarCancha / borrarCancha', () => {
     const { id: pabellonId } = await crearPabellonDePrueba()
     const nombre = `Cancha de prueba ${randomUUID()}`
 
+    vi.mocked(refresh).mockClear()
     const creada = await accionComo('admin', () => crearCancha(pabellonId, nombre, { v4000: 4, v5000: 2 }))
     expect(creada).toEqual({ ok: true })
+    expect(refresh).toHaveBeenCalled()
 
     const { data: fila } = await admin.from('canchas').select('id').eq('nombre', nombre).single()
     expect(fila).toBeTruthy()
 
+    vi.mocked(refresh).mockClear()
     const editada = await accionComo('admin', () => actualizarCancha(fila!.id, nombre, { v4000: 5, v5000: 0 }))
     expect(editada).toEqual({ ok: true })
+    expect(refresh).toHaveBeenCalled()
 
     // 0 es una cantidad configurada; null deja el tipo sin configurar.
     const leer = async () =>
@@ -239,8 +252,10 @@ describe('crearCancha / actualizarCancha / borrarCancha', () => {
     expect(await accionComo('admin', () => actualizarCancha(fila!.id, nombre, { v5000: null }))).toEqual({ ok: true })
     expect(await leer()).toEqual([{ tipo_balon: 'v4000', cantidad: 5 }])
 
+    vi.mocked(refresh).mockClear()
     const borrada = await accionComo('admin', () => borrarCancha(fila!.id, nombre))
     expect(borrada).toEqual({ ok: true })
+    expect(refresh).toHaveBeenCalled()
   })
 
   it('un entrenador (no admin) NO puede añadir, editar ni borrar una cancha', async () => {
@@ -294,8 +309,10 @@ describe('actualizarBalonesCancha', () => {
     const { id: pabellonId } = await crearPabellonDePrueba()
     const { id: canchaId } = await crearCanchaDePrueba(pabellonId)
 
+    vi.mocked(refresh).mockClear()
     const resultado = await accionComo(usuario, () => actualizarBalonesCancha(canchaId, { v4000: 99, v5000: 99 }))
     expect(resultado).toEqual({ ok: false, error: 'No tienes permiso para editar los balones.' })
+    expect(refresh).not.toHaveBeenCalled()
   })
 })
 
@@ -351,8 +368,10 @@ describe('cerrarPabellon / reabrirPabellon', () => {
       .insert({ equipo_id: equipoId, cancha_id: canchaId, dia_semana: 1, hora_inicio: '18:00' })
     if (errorHorario) throw errorHorario
 
+    vi.mocked(refresh).mockClear()
     const resultado = await accionComo('admin', () => cerrarPabellon(pabellonId, 'Obras planificadas', '2026-12-01'))
     expect(resultado).toEqual({ ok: true })
+    expect(refresh).toHaveBeenCalled()
 
     const { data: fila } = await admin
       .from('pabellones')
@@ -393,8 +412,10 @@ describe('cerrarPabellon / reabrirPabellon', () => {
   it('reabrir limpia el cierre pero no toca la incidencia ya generada', async () => {
     const { id: pabellonId } = await crearPabellonDePrueba()
 
+    vi.mocked(refresh).mockClear()
     const cerrado = await accionComo('admin', () => cerrarPabellon(pabellonId, 'Techo caído', null))
     expect(cerrado).toEqual({ ok: true })
+    expect(refresh).toHaveBeenCalled()
 
     const { data: incidenciaAntes } = await admin
       .from('incidencias')
@@ -403,8 +424,10 @@ describe('cerrarPabellon / reabrirPabellon', () => {
       .eq('tipo', 'cierre_recurso')
       .single()
 
+    vi.mocked(refresh).mockClear()
     const reabierto = await accionComo('admin', () => reabrirPabellon(pabellonId))
     expect(reabierto).toEqual({ ok: true })
+    expect(refresh).toHaveBeenCalled()
 
     const { data: fila } = await admin
       .from('pabellones')
@@ -439,8 +462,10 @@ describe('cerrarCancha / reabrirCancha', () => {
     const { id: pabellonId } = await crearPabellonDePrueba()
     const { id: canchaId } = await crearCanchaDePrueba(pabellonId)
 
+    vi.mocked(refresh).mockClear()
     const resultado = await accionComo('admin', () => cerrarCancha(canchaId, 'Suelo dañado', null))
     expect(resultado).toEqual({ ok: true })
+    expect(refresh).toHaveBeenCalled()
 
     const { data: fila } = await admin
       .from('canchas')
@@ -465,8 +490,10 @@ describe('cerrarCancha / reabrirCancha', () => {
     const { id: canchaId } = await crearCanchaDePrueba(pabellonId)
 
     await accionComo('admin', () => cerrarCancha(canchaId, 'Motivo', null))
+    vi.mocked(refresh).mockClear()
     const reabierta = await accionComo('admin', () => reabrirCancha(canchaId))
     expect(reabierta).toEqual({ ok: true })
+    expect(refresh).toHaveBeenCalled()
 
     const { data: fila } = await admin
       .from('canchas')

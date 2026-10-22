@@ -1,7 +1,6 @@
 'use client'
 
 import { useState } from 'react'
-import { useRouter } from 'next/navigation'
 import FormField from '@/components/ui/FormField'
 import PrimaryButton from '@/components/ui/PrimaryButton'
 import {
@@ -49,7 +48,6 @@ type FormularioCompeticionProps = {
  * (`actualizarReglasCompeticion`).
  */
 export default function FormularioCompeticion({ temporadaId, equipos, proveedores, catalogo, competicion, onCreado }: FormularioCompeticionProps) {
-  const router = useRouter()
   const [equipoId, setEquipoId] = useState(competicion?.equipoId ?? equipos[0]?.id ?? '')
   const [proveedorId, setProveedorId] = useState(competicion?.proveedorId ?? proveedores[0]?.id ?? '')
   const [tipoSeleccionado, setTipoSeleccionado] = useState(SIN_SELECCION)
@@ -99,7 +97,6 @@ export default function FormularioCompeticion({ temporadaId, equipos, proveedore
       setError(resultado.error)
       return
     }
-    router.refresh()
   }
 
   // Issue #524: al encontrar una competición con ExploradorCatalogoCompleto,
@@ -111,7 +108,6 @@ export default function FormularioCompeticion({ temporadaId, equipos, proveedore
     setTipoSeleccionado(competicionEncontrada.tipoCompeticion ?? SIN_SELECCION)
     setCatalogoSeleccionado(claveCatalogo(competicionEncontrada))
     setExploradorAbierto(false)
-    router.refresh()
   }
 
   function cambiarModalidad(nueva: Modalidad) {

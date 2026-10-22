@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto'
+import { refresh } from 'next/cache'
 import { describe, it, expect, vi, beforeEach, afterAll } from 'vitest'
 import nodemailer from 'nodemailer'
 import { guardarDatosCuentaPropia, enviarEnlaceCambioContrasena } from '@/lib/actions/cuentaPropia'
@@ -21,7 +22,6 @@ import { conTransaccionPropietario } from '../setup/conTransaccionPropietario'
 // crea sus propias cuentas (nunca toca las de USUARIOS_PRUEBA, que otros
 // ficheros usan para iniciar sesión) y las registra para borrarlas.
 
-vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }))
 vi.mock('nodemailer', () => ({ default: { createTransport: vi.fn() } }))
 vi.mock('@/lib/origenPeticion', () => ({
   origenActual: async () => 'https://club.test',
@@ -102,9 +102,11 @@ describe('guardarDatosCuentaPropia', () => {
     const cuenta = await crearCuenta()
     const antes = await leerCuenta(cuenta.usuarioId)
 
+    vi.mocked(refresh).mockClear()
     const resultado = await como(cuenta.usuarioId, () => guardarDatosCuentaPropia({ ...NOMBRE, email: cuenta.email! }))
 
     expect(resultado).toEqual({ ok: true, emailPendiente: null })
+    expect(refresh).toHaveBeenCalled()
     const despues = await leerCuenta(cuenta.usuarioId)
     expect(despues).toMatchObject({ nombre_pila: 'Lucía', primer_apellido: 'Martín', segundo_apellido: 'Gómez', email: cuenta.email })
     expect(despues.username).not.toBe(antes.username)
@@ -128,9 +130,11 @@ describe('guardarDatosCuentaPropia', () => {
     const cuenta = await crearCuenta()
     const nuevo = `nuevo-675-${randomUUID()}@test.local`
 
+    vi.mocked(refresh).mockClear()
     const resultado = await como(cuenta.usuarioId, () => guardarDatosCuentaPropia({ ...NOMBRE, email: `  ${nuevo} ` }))
 
     expect(resultado).toEqual({ ok: true, emailPendiente: nuevo })
+    expect(refresh).toHaveBeenCalled()
     expect((await leerCuenta(cuenta.usuarioId)).email).toBe(cuenta.email)
     expect(sendMail).toHaveBeenCalledTimes(2)
     expect(sendMail.mock.calls[0][0]).toMatchObject({ to: nuevo, subject: 'Confirma tu nuevo correo' })
@@ -147,9 +151,12 @@ describe('guardarDatosCuentaPropia', () => {
   ])('rechaza un correo %s', async (_caso, email, error) => {
     const cuenta = await crearCuenta()
 
+    vi.mocked(refresh).mockClear()
     const resultado = await como(cuenta.usuarioId, () => guardarDatosCuentaPropia({ ...NOMBRE, email }))
 
     expect(resultado).toEqual({ ok: false, error: 'El nombre se ha guardado, pero el correo no.', errorEmail: error })
+    // El nombre sí se guardó: la pantalla se recarga aunque el correo falle.
+    expect(refresh).toHaveBeenCalled()
     expect(sendMail).not.toHaveBeenCalled()
   })
 
@@ -157,18 +164,22 @@ describe('guardarDatosCuentaPropia', () => {
     const cuenta = await crearCuenta()
     const otra = await crearCuenta()
 
+    vi.mocked(refresh).mockClear()
     const resultado = await como(cuenta.usuarioId, () => guardarDatosCuentaPropia({ ...NOMBRE, email: otra.email!.toUpperCase() }))
 
     expect(resultado).toMatchObject({ ok: false, errorEmail: 'Ya existe otra cuenta con ese correo. Elige uno distinto.' })
+    expect(refresh).toHaveBeenCalled()
     expect(sendMail).not.toHaveBeenCalled()
   })
 
   it('el mismo correo con otras mayúsculas no es un cambio', async () => {
     const cuenta = await crearCuenta()
 
+    vi.mocked(refresh).mockClear()
     const resultado = await como(cuenta.usuarioId, () => guardarDatosCuentaPropia({ ...NOMBRE, email: cuenta.email!.toUpperCase() }))
 
     expect(resultado).toEqual({ ok: true, emailPendiente: null })
+    expect(refresh).toHaveBeenCalled()
     expect(sendMail).not.toHaveBeenCalled()
   })
 
@@ -178,9 +189,11 @@ describe('guardarDatosCuentaPropia', () => {
     async (rol) => {
       const cuenta = await crearCuenta({ rol })
 
+      vi.mocked(refresh).mockClear()
       const resultado = await como(cuenta.usuarioId, () => guardarDatosCuentaPropia({ ...NOMBRE, email: cuenta.email! }))
 
       expect(resultado).toEqual({ ok: true, emailPendiente: null })
+      expect(refresh).toHaveBeenCalled()
       expect(await leerCuenta(cuenta.usuarioId)).toMatchObject({ nombre_pila: 'Lucía', primer_apellido: 'Martín', segundo_apellido: 'Gómez' })
     }
   )
@@ -202,9 +215,11 @@ describe('guardarDatosCuentaPropia', () => {
     )
     const antes = await leerCuenta(cuenta.usuarioId)
 
+    vi.mocked(refresh).mockClear()
     const resultado = await como(cuenta.usuarioId, () => guardarDatosCuentaPropia({ ...NOMBRE, email: cuenta.email! }))
 
     expect(resultado).toEqual({ ok: false, error: 'Tu sesión ha caducado. Vuelve a iniciar sesión.' })
+    expect(refresh).not.toHaveBeenCalled()
     expect(await leerCuenta(cuenta.usuarioId)).toEqual(antes)
   })
 

@@ -2,7 +2,6 @@
 
 import { useState } from 'react'
 import { DURACION_ENTRENAMIENTO_MAXIMA_MINUTOS } from '@/lib/duracionEntrenamiento'
-import { useRouter } from 'next/navigation'
 import { nombreDia } from '@/lib/diasSemana'
 import { fechaHoyEnZonaClub } from '@/lib/zonaHoraria'
 import { errorVigenciaHorario, textoVigenciaHorario } from '@/lib/vigenciaHorario'
@@ -84,7 +83,6 @@ export default function FilaHorarioEquipo({
   const [entrenadorId, setEntrenadorId] = useState(horario.entrenador_habitual_id ?? '')
   const [error, setError] = useState<string | null>(null)
   const [procesando, setProcesando] = useState(false)
-  const router = useRouter()
   const { conflicto, pedirDecision, decidir } = useDecisionCambioEntrenador()
   const { propuesta, pedirDecisionFusion, decidirFusion, propuestaEntrenador, decidirEntrenadorFusion } = useDecisionFusionHorarios()
   const { propuestaComparticion, pedirDecisionComparticion, decidirComparticion } = useDecisionComparticion()
@@ -250,7 +248,6 @@ export default function FilaHorarioEquipo({
 
     setProcesando(false)
     setEditando(false)
-    router.refresh()
   }
 
   async function dividir() {
@@ -267,7 +264,6 @@ export default function FilaHorarioEquipo({
       return
     }
 
-    router.refresh()
   }
 
   async function borrar() {
@@ -290,7 +286,6 @@ export default function FilaHorarioEquipo({
       return
     }
 
-    router.refresh()
   }
 
   if (editando) {

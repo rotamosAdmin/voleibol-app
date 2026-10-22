@@ -1,7 +1,6 @@
 'use client'
 
 import { useMemo, useState } from 'react'
-import { useRouter } from 'next/navigation'
 import { Inbox, Info, Settings } from 'lucide-react'
 import AdminPageHeader from '@/components/ui/AdminPageHeader'
 import SegmentTabs from '@/components/ui/SegmentTabs'
@@ -58,7 +57,6 @@ export default function OperacionesExplorer({
   puedeAdministrar = true,
 }: OperacionesExplorerProps) {
   const zona = useZonaClub()
-  const router = useRouter()
   const [tipo, setTipo] = useState<string>(tipoInicial && tipoInicial in TIPO_INFO ? tipoInicial : TODOS)
   // Abiertas por defecto (issue #333, mismo criterio que tenía la antigua
   // /admin/incidencias): una bandeja de trabajo pendiente debe abrir
@@ -69,9 +67,9 @@ export default function OperacionesExplorer({
   const [modalNuevaTareaAbierto, setModalNuevaTareaAbierto] = useState(false)
   const [modalCriteriosAbierto, setModalCriteriosAbierto] = useState(false)
   const [modalConfigurarAlertasAbierto, setModalConfigurarAlertasAbierto] = useState(false)
-  // Copia local (feature #570): reabrir el modal justo después de guardar,
-  // antes de que `router.refresh()` traiga las props nuevas, no debe
-  // mostrar el estado anterior.
+  // Copia local (feature #570): `useState` no vuelve a leer la prop tras la
+  // recarga de la acción, así que reabrir el modal justo después de guardar
+  // no debe mostrar el estado anterior.
   const [configuracionAlertasActual, setConfiguracionAlertasActual] = useState(configuracionAlertas)
   const [seleccionadas, setSeleccionadas] = useState<string[]>([])
   const [confirmandoEliminar, setConfirmandoEliminar] = useState(false)
@@ -122,7 +120,6 @@ export default function OperacionesExplorer({
       return
     }
     setSeleccionadas([])
-    router.refresh()
   }
 
   const columnas = columnasOperaciones(zona)
@@ -240,7 +237,6 @@ export default function OperacionesExplorer({
           onCerrar={() => setOperacionSeleccionada(null)}
           onGuardado={() => {
             setOperacionSeleccionada(null)
-            router.refresh()
           }}
         />
       )}
@@ -250,7 +246,6 @@ export default function OperacionesExplorer({
           <ModalNuevaTarea
             onCreada={() => {
               setModalNuevaTareaAbierto(false)
-              router.refresh()
             }}
           />
         </Modal>
@@ -280,7 +275,6 @@ export default function OperacionesExplorer({
             onGuardado={(configuracion) => {
               setConfiguracionAlertasActual(configuracion)
               setModalConfigurarAlertasAbierto(false)
-              router.refresh()
             }}
           />
         </Modal>

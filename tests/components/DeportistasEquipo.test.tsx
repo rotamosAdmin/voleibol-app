@@ -87,7 +87,6 @@ describe('DeportistasEquipo', () => {
     expect(guardarDorsalYPosicionesDeportista).toHaveBeenCalledWith('ej-1', 7, [
       { posicion: 'central', esPrincipal: true },
     ], null)
-    expect(routerRefresh).toHaveBeenCalled()
   })
 
   it('solo ofrece "Dar de baja" a los deportistas activos', () => {
@@ -110,7 +109,6 @@ describe('DeportistasEquipo', () => {
 
     expect(añadirDeportistaAEquipo).toHaveBeenCalledWith('equipo-1', 'per-3')
     expect(await screen.findByText('Alta el 01/09/2026')).toBeInTheDocument()
-    expect(routerRefresh).toHaveBeenCalled()
   })
 
   it('sin ningún deportista seleccionado, no llama a la acción', async () => {
@@ -137,7 +135,6 @@ describe('DeportistasEquipo', () => {
 
     expect(confirm).toHaveBeenCalled()
     expect(darDeBajaDeportista).toHaveBeenCalledWith('ej-1')
-    expect(routerRefresh).toHaveBeenCalled()
   })
 
   it('si se cancela la confirmación, no llama a la acción', async () => {

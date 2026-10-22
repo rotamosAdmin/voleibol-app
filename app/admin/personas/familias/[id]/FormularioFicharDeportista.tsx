@@ -1,7 +1,6 @@
 'use client'
 
 import { useState } from 'react'
-import { useRouter } from 'next/navigation'
 import FormField from '@/components/ui/FormField'
 import PrimaryButton from '@/components/ui/PrimaryButton'
 import { ficharComoDeportista } from './actions'
@@ -20,7 +19,6 @@ export default function FormularioFicharDeportista({
   const [equipoId, setEquipoId] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [guardando, setGuardando] = useState(false)
-  const router = useRouter()
 
   async function fichar(evento: React.FormEvent) {
     evento.preventDefault()
@@ -41,7 +39,6 @@ export default function FormularioFicharDeportista({
       return
     }
 
-    router.refresh()
     onCerrar()
   }
 

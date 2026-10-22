@@ -1,7 +1,6 @@
 'use client'
 
 import { useState } from 'react'
-import { useRouter } from 'next/navigation'
 import Modal from '@/components/ui/Modal'
 import PrimaryButton from '@/components/ui/PrimaryButton'
 import type { AccionesGestionPartidos, OpcionesGestionPartidos } from '@/lib/partidos/gestionPartidos'
@@ -18,10 +17,9 @@ type NuevoPartidoProps = {
  * temporada): mismo botón que el alta de `AdminPageHeader` y el
  * `FormularioPartido` de siempre en un `Modal`. Sin equipos (no hay
  * temporada activa, está cerrada o no tiene equipos) no se muestra. Tras
- * crear, `router.refresh()` recarga la lista y la clasificación.
+ * crear, la propia acción recarga la lista y la clasificación.
  */
 export default function NuevoPartido({ acciones, opciones }: NuevoPartidoProps) {
-  const router = useRouter()
   const [abierto, setAbierto] = useState(false)
 
   if (opciones.equipos.length === 0) return null
@@ -41,7 +39,6 @@ export default function NuevoPartido({ acciones, opciones }: NuevoPartidoProps) 
             pabellones={opciones.pabellones}
             onCreado={() => {
               setAbierto(false)
-              router.refresh()
             }}
           />
         </Modal>

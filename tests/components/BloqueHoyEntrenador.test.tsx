@@ -271,9 +271,8 @@ describe('BloqueHoyEntrenador', () => {
       await waitFor(() => expect(reasignarPartido).toHaveBeenCalledWith('partido-1', null))
     })
 
-    it('solicitar aplazamiento desde el detalle refresca Hoy', async () => {
+    it('solicitar aplazamiento desde el detalle llama a crearSolicitud', async () => {
       vi.mocked(crearSolicitud).mockReset().mockResolvedValue({ ok: true })
-      routerRefresh.mockReset()
       render(<BloqueHoyEntrenador entradas={[entradaVisitante(datosPartido(), { reasignacion: REASIGNACION })]} entrenadores={ENTRENADORES} />)
 
       fireEvent.click(screen.getByRole('button', { name: /Ver/ }))
@@ -282,7 +281,6 @@ describe('BloqueHoyEntrenador', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Enviar solicitud' }))
 
       await waitFor(() => expect(crearSolicitud).toHaveBeenCalledWith('Coincide con un torneo', 'partido-1'))
-      await waitFor(() => expect(routerRefresh).toHaveBeenCalled())
     })
 
     it('finalizado: el detalle no lleva las acciones', () => {

@@ -100,9 +100,7 @@ export default function ModalResultadoPartidoLiga({
     setOcupado(false)
     if (!resultado.ok) {
       setError(resultado.error)
-      return
     }
-    router.refresh()
   }
 
   async function vaciarCola() {
@@ -180,7 +178,6 @@ export default function ModalResultadoPartidoLiga({
       setSets(siguiente)
       setIndice(siguiente.length - 1)
     }
-    router.refresh()
   }
 
   function irAlResumen() {
@@ -212,6 +209,7 @@ export default function ModalResultadoPartidoLiga({
   }
 
   function cerrar() {
+    // refresh-cliente: recarga diferida: `guardarMarcadorLiga` no recarga con cada punto, el modal lo hace al cerrarse
     if (hayCambiosSinRefrescar.current) router.refresh()
     onCerrar()
   }

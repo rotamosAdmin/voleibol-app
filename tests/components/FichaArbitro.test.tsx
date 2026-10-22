@@ -88,7 +88,6 @@ describe('FichaArbitro', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Quitar la asignación Jornada 2' }))
 
     await waitFor(() => expect(quitarAsignacionArbitroLiga).toHaveBeenCalledWith('as-2'))
-    await waitFor(() => expect(refrescar).toHaveBeenCalled())
   })
 
   it('muestra el error al quitar', async () => {
@@ -107,7 +106,6 @@ describe('FichaArbitro', () => {
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Asignar' }))
 
     await waitFor(() => expect(asignarArbitroLiga).toHaveBeenCalledWith('p-1', 'edicion', ['e-1']))
-    await waitFor(() => expect(refrescar).toHaveBeenCalled())
   })
 
   it('sin permiso de asignar (secretaría) es solo de consulta', () => {

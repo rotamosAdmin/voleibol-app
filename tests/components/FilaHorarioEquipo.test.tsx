@@ -122,7 +122,6 @@ describe('FilaHorarioEquipo — vigencia (feature #75)', () => {
     expect(screen.getByTitle('Hasta')).toHaveValue('2027-06-30')
     await usuario.click(screen.getByRole('button', { name: 'Guardar' }))
 
-    await waitFor(() => expect(routerRefresh).toHaveBeenCalled())
     expect(guardarHorarioEquipo).toHaveBeenCalledWith(
       'horario-1',
       expect.objectContaining({ vigenteDesde: '2026-09-01', vigenteHasta: '2027-06-30' })
@@ -189,7 +188,6 @@ describe('FilaHorarioEquipo — cambio de entrenador habitual', () => {
     await screen.findByText(/Carlos Pérez/)
     await usuario.click(botonDelModal('Cambiar también esta sesión'))
 
-    await waitFor(() => expect(routerRefresh).toHaveBeenCalled())
     expect(guardarHorarioEquipo).toHaveBeenCalledWith('horario-1', {
       diaSemana: 1,
       horaInicio: '18:00',
@@ -214,8 +212,7 @@ describe('FilaHorarioEquipo — cambio de entrenador habitual', () => {
 
     await usuario.click(screen.getByRole('button', { name: 'Guardar' }))
 
-    await waitFor(() => expect(routerRefresh).toHaveBeenCalled())
-    expect(screen.queryByText('Cambio de entrenador habitual')).not.toBeInTheDocument()
+    await waitFor(() => expect(screen.queryByText('Cambio de entrenador habitual')).not.toBeInTheDocument())
     expect(sincronizarEntrenadorSesionPlanificadaHoy).toHaveBeenCalledWith('horario-1', false)
   })
 
@@ -272,7 +269,6 @@ describe('FilaHorarioEquipo — fusión de canchas (issue #259)', () => {
     await screen.findByText('Coincide con otro horario del equipo')
     await usuario.click(botonDelModalFusion('Es un único entrenamiento en dos pistas'))
 
-    await waitFor(() => expect(routerRefresh).toHaveBeenCalled())
     expect(guardarHorarioEquipo).toHaveBeenCalledWith(
       'horario-1',
       expect.objectContaining({ fusionarConId: 'horario-pareja' })
@@ -310,7 +306,6 @@ describe('FilaHorarioEquipo — fusión de canchas (issue #259)', () => {
     await screen.findByText('¿Quién lleva el entrenamiento fusionado?')
     await usuario.click(screen.getByRole('button', { name: /Pedro Gómez/ }))
 
-    await waitFor(() => expect(routerRefresh).toHaveBeenCalled())
     expect(guardarHorarioEquipo).toHaveBeenCalledWith(
       'horario-1',
       expect.objectContaining({ fusionarConId: 'horario-pareja', entrenadorId: 'ent-nuevo' })
@@ -329,7 +324,6 @@ describe('FilaHorarioEquipo — fusión de canchas (issue #259)', () => {
     await usuario.click(screen.getByRole('button', { name: 'Editar' }))
     await usuario.click(screen.getByRole('button', { name: 'Guardar' }))
 
-    await waitFor(() => expect(routerRefresh).toHaveBeenCalled())
     expect(confirm).toHaveBeenCalled()
     expect(screen.queryByText('Coincide con otro horario del equipo')).not.toBeInTheDocument()
     expect(guardarHorarioEquipo).toHaveBeenCalledWith('horario-1', expect.objectContaining({ fusionarConId: null }))
@@ -364,7 +358,6 @@ describe('FilaHorarioEquipo — par fusionado (issue #261)', () => {
     await usuario.click(screen.getByRole('button', { name: 'Dividir' }))
 
     expect(confirm).toHaveBeenCalled()
-    await waitFor(() => expect(routerRefresh).toHaveBeenCalled())
     expect(dividirHorarioEquipo).toHaveBeenCalledWith('horario-1')
   })
 
@@ -389,7 +382,6 @@ describe('FilaHorarioEquipo — borrar', () => {
     await usuario.click(screen.getByRole('button', { name: 'Borrar' }))
 
     expect(confirm).toHaveBeenCalled()
-    await waitFor(() => expect(routerRefresh).toHaveBeenCalled())
     expect(borrarHorarioEquipo).toHaveBeenCalledWith('horario-1')
   })
 })

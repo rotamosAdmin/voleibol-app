@@ -93,7 +93,6 @@ describe('FichaFamilia', () => {
     await usuario.click(screen.getAllByRole('button', { name: 'Marcar como principal' })[0])
 
     expect(marcarContactoPrincipal).toHaveBeenCalledWith('f1', 'p2')
-    expect(routerRefresh).toHaveBeenCalled()
   })
 
   it('lista los hijos con enlace a su ficha de deportista', () => {
@@ -129,7 +128,6 @@ describe('FichaFamilia', () => {
     await usuario.click(screen.getByRole('button', { name: 'Guardar' }))
 
     expect(actualizarObservacionesFamilia).toHaveBeenCalledWith('f1', 'Nota actualizada')
-    expect(routerRefresh).toHaveBeenCalled()
   })
 
   it('abre el modal de añadir tutor al pulsar la acción del bloque Tutores', async () => {
@@ -163,7 +161,6 @@ describe('FichaFamilia', () => {
     await usuario.click(within(dialogo).getByRole('button', { name: 'Fichar como deportista' }))
 
     expect(ficharComoDeportista).toHaveBeenCalledWith('p1', 'e1')
-    expect(routerRefresh).toHaveBeenCalled()
   })
 
   // Feature #646: llave por tutor con cuenta activa — con email envía el

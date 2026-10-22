@@ -2,7 +2,6 @@
 
 import { useState } from 'react'
 import Link from 'next/link'
-import { useRouter } from 'next/navigation'
 import { ChevronLeft, Pencil, Trash2, Trophy, Users } from 'lucide-react'
 import AdminPageHeader from '@/components/ui/AdminPageHeader'
 import FilterBar from '@/components/ui/FilterBar'
@@ -50,7 +49,6 @@ export default function EquiposExplorer({
   filtrosIniciales: FiltrosBarra
   abrirAlta: boolean
 }) {
-  const router = useRouter()
   const [busqueda, setBusqueda] = useState('')
   const [filtros, setFiltros] = useState<FiltrosBarra>(filtrosIniciales)
   const [modalAlta, setModalAlta] = useState(abrirAlta && !temporada.cerrada)
@@ -68,7 +66,6 @@ export default function EquiposExplorer({
   function alGuardar() {
     setModalAlta(false)
     setEditando(null)
-    router.refresh()
   }
 
   function cerrarBorrado() {
@@ -87,7 +84,6 @@ export default function EquiposExplorer({
       return
     }
     setBorrando(null)
-    router.refresh()
   }
 
   // Feature #754: al listado de competiciones de la temporada filtrado por el equipo.

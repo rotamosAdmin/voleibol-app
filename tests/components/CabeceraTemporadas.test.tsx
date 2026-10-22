@@ -83,7 +83,6 @@ describe('MenuTemporada (feature #749)', () => {
     await usuario.click(screen.getByRole('button', { name: 'Activar temporada' }))
 
     expect(activarTemporada).toHaveBeenCalledWith('t-siguiente')
-    expect(refresh).toHaveBeenCalled()
   })
 
   it('Cerrar temporada abre la confirmación y llama a cerrarTemporada', async () => {

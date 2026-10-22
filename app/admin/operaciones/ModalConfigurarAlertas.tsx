@@ -8,7 +8,7 @@ import { guardarConfiguracionAlertas } from './actions'
 
 type ModalConfigurarAlertasProps = {
   configuracionInicial: ConfiguracionAlerta[]
-  /** Recibe lo guardado: quien monta el modal lo conserva sin esperar al `router.refresh()`. */
+  /** Recibe lo guardado: quien monta el modal lo conserva sin depender de que las props nuevas lleguen a este estado. */
   onGuardado: (configuracion: ConfiguracionAlerta[]) => void
   onCancelar: () => void
 }

@@ -75,12 +75,14 @@ export default function PantallaSesion({
     }
 
     router.push('/entrenador')
+    // refresh-cliente: va con `router.push` al salir de la pantalla: recargar desde la acción volvería a pintar una ficha a la que ya no se accede
     router.refresh()
   }
 
   function alCerrarConChecklist() {
     setMostrarChecklist(false)
     router.push('/entrenador')
+    // refresh-cliente: va con `router.push` al salir de la pantalla: recargar desde la acción volvería a pintar una ficha a la que ya no se accede
     router.refresh()
   }
 

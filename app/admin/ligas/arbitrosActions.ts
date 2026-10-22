@@ -1,6 +1,6 @@
 'use server'
 
-import { revalidatePath } from 'next/cache'
+import { refresh, revalidatePath } from 'next/cache'
 import type { PoolClient } from 'pg'
 import { conTransaccion } from '@/lib/db/conTransaccion'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
@@ -32,6 +32,7 @@ async function conPermiso(accion: (client: PoolClient) => Promise<ResultadoArbit
       revalidatePath('/admin/ligas', 'layout')
       revalidatePath('/admin/personas', 'layout')
       revalidatePath('/arbitro')
+      refresh()
     }
     return resultado
   } catch (error) {

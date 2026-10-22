@@ -1,5 +1,6 @@
 'use server'
 
+import { refresh } from 'next/cache'
 import { conTransaccion } from '@/lib/db/conTransaccion'
 import { comprobarPermiso } from '@/lib/auth/permisos'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
@@ -55,6 +56,7 @@ export async function actualizarEstadoIncidencia(id: string, nuevoEstado: string
     }, usuarioId)
 
     if (!esAdmin) return { ok: false, error: ERROR_SIN_PERMISO }
+    refresh()
     return { ok: true }
   } catch (error) {
     return { ok: false, error: 'No se ha podido actualizar: ' + (error as Error).message }
@@ -101,6 +103,7 @@ export async function reasignarOperacion(
         [operacionId, anterior.area_responsable, areaNueva, anterior.responsable_id, responsableNuevoId, usuarioId]
       )
 
+      refresh()
       return { ok: true }
     }, usuarioId)
   } catch (error) {
@@ -137,6 +140,7 @@ export async function crearTarea(datos: {
          returning id`,
         [datos.areaResponsable, datos.prioridad, datos.descripcion.trim(), usuarioId]
       )
+      refresh()
       return { ok: true, id: rows[0].id }
     }, usuarioId)
   } catch (error) {
@@ -173,6 +177,7 @@ export async function actualizarEstadoOperacion(id: string, nuevoEstado: string)
     }, usuarioId)
 
     if (!esAdmin) return { ok: false, error: ERROR_SIN_PERMISO }
+    refresh()
     return { ok: true }
   } catch (error) {
     return { ok: false, error: 'No se ha podido actualizar: ' + (error as Error).message }
@@ -208,6 +213,7 @@ export async function resolverOperacionesEnMasa(ids: string[]): Promise<Resultad
     }, usuarioId)
 
     if (!esAdmin) return { ok: false, error: ERROR_SIN_PERMISO }
+    refresh()
     return { ok: true }
   } catch (error) {
     return { ok: false, error: 'No se han podido resolver: ' + (error as Error).message }
@@ -259,6 +265,7 @@ export async function eliminarOperacionesEnMasa(ids: string[]): Promise<Resultad
     }
   }
 
+  refresh()
   return { ok: true }
 }
 
@@ -292,6 +299,7 @@ export async function guardarConfiguracionAlertas(configuracion: ConfiguracionAl
     }, usuarioId)
 
     if (!esAdmin) return { ok: false, error: 'Solo un administrador puede hacer esto.' }
+    refresh()
     return { ok: true }
   } catch (error) {
     return { ok: false, error: 'No se ha podido guardar: ' + (error as Error).message }

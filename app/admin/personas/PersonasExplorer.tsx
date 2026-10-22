@@ -123,6 +123,7 @@ export default function PersonasExplorer({
 
   function alCerrarAlta() {
     setModalAltaAbierto(false)
+    // refresh-cliente: viene de un `fetch` a un Route Handler; `refresh()` solo funciona dentro de una Server Action
     router.refresh()
   }
 

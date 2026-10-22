@@ -116,6 +116,7 @@ export default function BloqueConfiguracionPortable({ hayCambios }: { hayCambios
       setImportacion(null)
       setResultado({ texto: 'Configuración importada.', avisos: respuesta.avisos })
       // La pestaña, la cabecera y la paleta se vuelven a pintar con lo importado.
+      // refresh-cliente: viene de un `fetch` a un Route Handler; `refresh()` solo funciona dentro de una Server Action
       router.refresh()
     } catch {
       setErrorAplicar(ERROR_CONEXION_IMPORTAR)

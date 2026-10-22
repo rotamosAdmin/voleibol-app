@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
+import { render, screen, fireEvent, within, waitFor } from '@testing-library/react'
 import BloqueHoyEnElClub from '@/components/resumen/BloqueHoyEnElClub'
 import { actualizarResultadoPartidoAction } from '@/app/admin/temporadas/competicionesSincronizacionActions'
 import type { AgendaHoyEntrada } from '@/lib/resumen/obtenerAgendaHoy'
@@ -255,8 +255,7 @@ describe('BloqueHoyEnElClub', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Actualizar resultado' }))
 
       expect(actualizarResultadoPartidoAction).toHaveBeenCalledWith('partido-en-juego')
-      await waitFor(() => expect(refresh).toHaveBeenCalled())
-      expect(screen.queryByText('Información del partido')).not.toBeInTheDocument()
+      await waitFor(() => expect(screen.queryByText('Información del partido')).not.toBeInTheDocument())
     })
 
     it('si falla, muestra el error en el bloque', async () => {

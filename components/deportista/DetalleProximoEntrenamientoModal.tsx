@@ -94,6 +94,7 @@ export default function DetalleProximoEntrenamientoModal({
         return
       }
 
+      // refresh-cliente: viene de un `fetch` a un Route Handler; `refresh()` solo funciona dentro de una Server Action
       router.refresh()
       onCerrar()
     } catch {

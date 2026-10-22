@@ -1,7 +1,6 @@
 'use client'
 
 import { useId, useState } from 'react'
-import { useRouter } from 'next/navigation'
 import { Camera, ChevronDown, ChevronUp, ClipboardCheck, History, Plus, SquarePen, Trash2 } from 'lucide-react'
 import FormField from '@/components/ui/FormField'
 import Interruptor from '@/components/ui/Interruptor'
@@ -34,7 +33,6 @@ const CLASE_ICONO =
  */
 export default function ChecklistPabellon({ pabellonId, pabellonNombre, items, soloLectura }: Props) {
   const idPrefix = useId()
-  const router = useRouter()
   const [edicion, setEdicion] = useState<Edicion | null>(null)
   const [procesando, setProcesando] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -49,7 +47,6 @@ export default function ChecklistPabellon({ pabellonId, pabellonNombre, items, s
       setError(resultado.error)
       return false
     }
-    router.refresh()
     return true
   }
 

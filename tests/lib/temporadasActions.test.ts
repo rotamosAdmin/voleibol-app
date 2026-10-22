@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
-import { describe, it, expect, afterAll } from 'vitest'
+import { refresh } from 'next/cache'
+import { describe, it, expect, afterAll, vi } from 'vitest'
 import { crearTemporada, actualizarTemporada, activarTemporada, cerrarTemporada } from '@/app/admin/temporadas/actions'
 import { crearPartido, comprobarConflictoHorarioPartido } from '@/app/admin/temporadas/partidosActions'
 import { actualizarCatalogoDeProveedor } from '@/app/admin/temporadas/competicionesCatalogoActions'
@@ -43,8 +44,10 @@ describe('crearTemporada / actualizarTemporada', () => {
   it('un admin puede crear y editar una temporada; nace inactiva', async () => {
     const nombre = `Temporada de prueba ${randomUUID()}`
 
+    vi.mocked(refresh).mockClear()
     const creada = await accionComo('admin', () => crearTemporada(nombre, '2030-09-01', '2031-06-30'))
     expect(creada).toEqual({ ok: true })
+    expect(refresh).toHaveBeenCalled()
 
     const { data: fila } = await admin.from('temporadas').select('id, activa').eq('nombre', nombre).single()
     expect(fila).toBeTruthy()
@@ -119,8 +122,10 @@ describe('sincronizarTemporadaAction', () => {
   it('un admin puede lanzar la sincronización masiva de una temporada abierta', async () => {
     const { id: temporadaId } = await crearTemporadaDePrueba()
 
+    vi.mocked(refresh).mockClear()
     const resultado = await accionComo('admin', () => sincronizarTemporadaAction(temporadaId))
     expect(resultado).toEqual({ ok: true, sincronizadas: 0, errores: 0 })
+    expect(refresh).toHaveBeenCalled()
   })
 
   it('un entrenador (no admin) NO puede lanzar la sincronización masiva', async () => {
@@ -150,8 +155,10 @@ describe('activarTemporada', () => {
     const { id: temporadaId } = await crearTemporadaDePrueba()
 
     try {
+      vi.mocked(refresh).mockClear()
       const activada = await accionComo('admin', () => activarTemporada(temporadaId))
       expect(activada).toEqual({ ok: true })
+      expect(refresh).toHaveBeenCalled()
 
       const { data: activas } = await admin.from('temporadas').select('id').eq('activa', true)
       expect(activas).toHaveLength(1)
@@ -218,8 +225,10 @@ describe('cerrarTemporada', () => {
     const adminId = await idDe('admin')
     const { id: temporadaId } = await crearTemporadaDePrueba()
 
+    vi.mocked(refresh).mockClear()
     const cerrada = await accionComo('admin', () => cerrarTemporada(temporadaId))
     expect(cerrada).toEqual({ ok: true })
+    expect(refresh).toHaveBeenCalled()
 
     const { data: fila } = await admin
       .from('temporadas')
@@ -411,11 +420,13 @@ describe('crearCompeticion · organizadores habilitados', () => {
     const proveedorId = await idProveedorManual()
     await limpieza.organizador('manual', {}, temporadaId)
 
+    vi.mocked(refresh).mockClear()
     const resultado = await accionComo('admin', () => crearCompeticion(datosManual(equipoId, proveedorId)))
     const { data } = await admin.from('competiciones').select('id').eq('equipo_id', equipoId)
     for (const fila of data ?? []) limpieza.competicion(fila.id as string)
 
     expect(resultado).toEqual({ ok: true })
+    expect(refresh).toHaveBeenCalled()
     expect(data).toHaveLength(1)
   })
 
@@ -466,8 +477,10 @@ describe('crearCompeticion · organizadores habilitados', () => {
       .insert({ evento_id: evento.id, rival: 'Rival', es_local: true, competicion_id: competicionId, estado: 'finalizado' })
     if (errorPartido) throw errorPartido
 
+    vi.mocked(refresh).mockClear()
     const edicion = await accionComo('admin', () => actualizarCompeticion(competicionId, { ...datosManual(equipoId, proveedorId), nombre: 'Otro nombre' }))
     expect(edicion).toEqual({ ok: false, error: expect.stringMatching(/solo se pueden cambiar la modalidad, los sets y la fecha de fin/) })
+    expect(refresh).not.toHaveBeenCalled()
 
     const reglas = await accionComo('admin', () =>
       actualizarReglasCompeticion(competicionId, { modalidad: 'pista', setsPorPartido: null, fechaFin: '2031-05-31' })

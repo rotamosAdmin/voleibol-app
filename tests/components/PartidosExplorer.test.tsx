@@ -573,13 +573,12 @@ describe('PartidosExplorer', () => {
       expect(screen.getByText('Información del partido')).toBeInTheDocument()
     })
 
-    it('al pulsarlo actualiza ese partido y refresca; si falla, muestra el error', async () => {
+    it('al pulsarlo actualiza ese partido; si falla, muestra el error', async () => {
       vi.mocked(actualizarResultadoPartidoAction).mockResolvedValueOnce({ ok: true })
       renderizar({ partidos: [EN_JUEGO] })
 
       fireEvent.click(screen.getByRole('button', { name: 'Actualizar resultado' }))
-      await waitFor(() => expect(refresh).toHaveBeenCalled())
-      expect(actualizarResultadoPartidoAction).toHaveBeenCalledWith('en-juego')
+      await waitFor(() => expect(actualizarResultadoPartidoAction).toHaveBeenCalledWith('en-juego'))
 
       vi.mocked(actualizarResultadoPartidoAction).mockResolvedValueOnce({ ok: false, error: 'Espera unos minutos' })
       fireEvent.click(screen.getByRole('button', { name: 'Actualizar resultado' }))
@@ -650,7 +649,7 @@ describe('PartidosExplorer', () => {
       expect(screen.getByRole('button', { name: 'Gestionar partido' })).toBeInTheDocument()
     })
 
-    it('tras guardar, recarga la lista y la clasificación', async () => {
+    it('tras guardar, cierra el modal con lo guardado', async () => {
       GESTION.acciones.actualizar.mockResolvedValue({ ok: true })
       GESTION.acciones.comprobarConflicto.mockResolvedValue({ ok: true, conflictos: [] })
       renderizar({ partidos: [CADETE_EDITABLE], gestion: GESTION })
@@ -658,9 +657,8 @@ describe('PartidosExplorer', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Gestionar partido' }))
       fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Guardar' }))
 
-      await waitFor(() => expect(refresh).toHaveBeenCalled())
-      expect(GESTION.acciones.actualizar).toHaveBeenCalledWith('p1', expect.objectContaining({ rival: 'Leganés', competicion: 'Liga local', entrenadorId: 'ent-ana' }))
-      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+      await waitFor(() => expect(GESTION.acciones.actualizar).toHaveBeenCalledWith('p1', expect.objectContaining({ rival: 'Leganés', competicion: 'Liga local', entrenadorId: 'ent-ana' })))
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
     })
 
     it('no se ofrece en un partido de un equipo fuera de la temporada activa o abierta', () => {
@@ -773,7 +771,6 @@ describe('PartidosExplorer', () => {
         }
         fireEvent.click(within(modal).getByRole('button', { name: 'Guardar resultado' }))
 
-        await waitFor(() => expect(refresh).toHaveBeenCalled())
         expect(guardarResultado).toHaveBeenCalledWith('p1', {
           setsFavor: 3,
           setsContra: 0,

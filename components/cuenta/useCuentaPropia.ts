@@ -1,7 +1,6 @@
 'use client'
 
 import { useState } from 'react'
-import { useRouter } from 'next/navigation'
 import { faltaNombreApellidos, type ValorNombreApellidos } from '@/app/admin/personas/CamposNombreApellidos'
 import { useAvisoCambiosSinGuardar } from '@/lib/useAvisoCambiosSinGuardar'
 import { enviarEnlaceCambioContrasena, guardarDatosCuentaPropia } from '@/lib/actions/cuentaPropia'
@@ -27,7 +26,6 @@ const mismoNombre = (a: ValorNombreApellidos, b: ValorNombreApellidos) =>
  * ningún identificador.
  */
 export function useCuentaPropia(cuenta: CuentaPropia, avisoSalir: string) {
-  const router = useRouter()
   const [guardado, setGuardado] = useState({ nombre: nombreDe(cuenta), email: cuenta.email ?? '' })
   const [nombre, setNombreEstado] = useState(guardado.nombre)
   const [email, setEmailEstado] = useState(guardado.email)
@@ -85,12 +83,10 @@ export function useCuentaPropia(cuenta: CuentaPropia, avisoSalir: string) {
             ? `Cambios guardados. Te hemos enviado un enlace a ${respuesta.emailPendiente}: el correo no cambiará hasta que lo confirmes.`
             : 'Cambios guardados.',
         })
-        router.refresh()
       } else {
         if (respuesta.errorEmail) {
           setErrorEmail(respuesta.errorEmail)
           setGuardado((anterior) => ({ ...anterior, nombre }))
-          router.refresh()
         }
         setResultado({ ok: false, texto: respuesta.error })
       }

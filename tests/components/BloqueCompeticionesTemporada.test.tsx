@@ -135,7 +135,6 @@ describe('BloqueCompeticionesTemporada (feature #754)', () => {
     expect(sincronizarCompeticionAction).toHaveBeenCalledWith('6')
     expect(sincronizarCompeticionAction).toHaveBeenCalledWith('7')
     expect(await screen.findByRole('status')).toHaveTextContent('Liga compartida actualizada.')
-    expect(router.refresh).toHaveBeenCalled()
   })
 
   it('si falla la sincronización de una fila, muestra el error', async () => {

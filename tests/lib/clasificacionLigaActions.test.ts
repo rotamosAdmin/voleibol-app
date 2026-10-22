@@ -17,7 +17,6 @@ import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
 // empates, contra la BD local real. Los sorteos caen en cascada con la
 // edición, que `limpieza.liga()` borra antes que temporada y pabellón.
 
-vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }))
 vi.mock('@/lib/partidos/conflictosPartido', () => ({
   conflictosPartidoDeEstaTransaccion: vi.fn().mockResolvedValue(null),
   notificarConflictosPartido: vi.fn(),

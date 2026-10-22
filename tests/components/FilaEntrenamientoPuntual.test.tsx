@@ -112,7 +112,6 @@ describe('FilaEntrenamientoPuntual — borrar', () => {
 
     await screen.findByRole('button', { name: 'Borrar' })
     expect(borrarEntrenamientoPuntual).toHaveBeenCalledWith('sesion-1')
-    expect(routerRefresh).toHaveBeenCalled()
   })
 
   it('en error, muestra el mensaje y no refresca', async () => {

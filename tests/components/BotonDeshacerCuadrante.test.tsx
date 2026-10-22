@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import BotonDeshacerCuadrante from '@/app/entrenador/cuadrante/BotonDeshacerCuadrante'
 import TrainingCard from '@/components/ui/TrainingCard'
@@ -48,7 +48,6 @@ describe('BotonDeshacerCuadrante', () => {
     await abrirYElegirMotivo(usuario)
     await usuario.click(screen.getByRole('button', { name: 'OK' }))
 
-    await waitFor(() => expect(routerRefresh).toHaveBeenCalled())
     expect(deshacerCancelacionCuadrante).toHaveBeenCalledWith(
       { modo: 'sesion', sesionId: 's1' },
       'cancelado_por_error',
@@ -69,7 +68,6 @@ describe('BotonDeshacerCuadrante', () => {
     await abrirYElegirMotivo(usuario)
     await usuario.click(screen.getByRole('button', { name: 'OK' }))
 
-    await waitFor(() => expect(routerRefresh).toHaveBeenCalled())
     expect(deshacerCancelacionCuadrante).toHaveBeenCalledWith(
       { modo: 'ocurrencia', horarioId: 'h1', fecha: '2026-09-12' },
       'cancelado_por_error',
@@ -118,7 +116,6 @@ describe('BotonDeshacerCuadrante', () => {
     expect(dialogo.closest('.opacity-60')).toBeNull()
 
     await usuario.click(screen.getByRole('button', { name: 'OK' }))
-    await waitFor(() => expect(routerRefresh).toHaveBeenCalled())
     // El clic en el diálogo no llega a la tarjeta (no despliega su popover).
     expect(screen.getAllByRole('button', { expanded: false }).length).toBeGreaterThan(0)
   })

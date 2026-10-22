@@ -1,7 +1,6 @@
 'use client'
 
 import { useId, useState } from 'react'
-import { useRouter } from 'next/navigation'
 import { TriangleAlert } from 'lucide-react'
 import StatusBadge from '@/components/ui/StatusBadge'
 import { TIPOS_BALON } from '@/lib/pabellones/tiposBalon'
@@ -33,7 +32,6 @@ export default function FilaCancha({
   const [guardando, setGuardando] = useState(false)
   const [mostrandoCierre, setMostrandoCierre] = useState(false)
   const [procesandoCierre, setProcesandoCierre] = useState(false)
-  const router = useRouter()
 
   async function reabrir() {
     setProcesandoCierre(true)
@@ -44,7 +42,6 @@ export default function FilaCancha({
       setError(resultado.error)
       return
     }
-    router.refresh()
   }
 
   async function guardar() {
@@ -73,7 +70,6 @@ export default function FilaCancha({
       return
     }
     setEditando(false)
-    router.refresh()
   }
 
   function cancelar() {
@@ -91,7 +87,6 @@ export default function FilaCancha({
       setError(resultado.error)
       return
     }
-    router.refresh()
   }
 
   if (editando) {
@@ -229,7 +224,6 @@ export default function FilaCancha({
           alConfirmar={(motivo, fechaFin) => cerrarCancha(cancha.id, motivo, fechaFin)}
           onExito={() => {
             setMostrandoCierre(false)
-            router.refresh()
           }}
           onCerrar={() => setMostrandoCierre(false)}
         />

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, within } from '@testing-library/react'
+import { render, screen, within, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import ConfiguracionTemporada from '@/app/admin/temporadas/[id]/ConfiguracionTemporada'
 import { actualizarTemporada } from '@/app/admin/temporadas/actions'
@@ -119,8 +119,7 @@ describe('ConfiguracionTemporada (feature #749)', () => {
     expect(actualizarTemporada).toHaveBeenCalledWith('temporada-1', 'Temporada 2025/26', '2025-09-01', '2026-08-31', [
       { proveedorId: 'p-fmvb', configuracion: { clubId: '21' } },
     ])
-    expect(refresh).toHaveBeenCalled()
-    expect(screen.queryByRole('button', { name: 'Guardar' })).not.toBeInTheDocument()
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Guardar' })).not.toBeInTheDocument())
   })
 
   it('un error de persistencia se muestra y la edición sigue abierta', async () => {

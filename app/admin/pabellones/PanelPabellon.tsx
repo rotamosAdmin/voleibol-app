@@ -1,7 +1,6 @@
 'use client'
 
 import { useEffect, useId, useRef, useState } from 'react'
-import { useRouter } from 'next/navigation'
 import { Building2, MapPin } from 'lucide-react'
 import FormField from '@/components/ui/FormField'
 import Interruptor from '@/components/ui/Interruptor'
@@ -59,7 +58,6 @@ type Props = {
  */
 export default function PanelPabellon({ pabellon, proveedores, avisosBalones, soloLectura, soloBalones, enlaceOperaciones = false, atencionInicial = false, onCerrar }: Props) {
   const idPrefix = useId()
-  const router = useRouter()
   const creando = pabellon === null
   const bloqueado = soloLectura
 
@@ -179,14 +177,12 @@ export default function PanelPabellon({ pabellon, proveedores, avisosBalones, so
       const resultadoImagen = await cambiarImagenPabellon(id, formData)
       if (!resultadoImagen.ok) {
         setGuardando(false)
-        router.refresh()
         setError(`Los datos se han guardado, pero la imagen no: ${resultadoImagen.error}`)
         return
       }
     }
 
     setGuardando(false)
-    router.refresh()
     onCerrar()
   }
 

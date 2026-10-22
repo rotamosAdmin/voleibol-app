@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto'
+import { refresh } from 'next/cache'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import nodemailer from 'nodemailer'
 import { actualizarDatosPersona, alternarActivoPersona, obtenerDniPersona } from '@/app/admin/personas/actions'
@@ -264,9 +265,11 @@ describe('alternarActivoPersona', () => {
   it('un admin puede desactivar a otra persona', async () => {
     const { id } = await crearPersonaDePrueba()
 
+    vi.mocked(refresh).mockClear()
     const resultado = await accionComo('admin', () => alternarActivoPersona(id, false))
 
     expect(resultado).toEqual({ ok: true })
+    expect(refresh).toHaveBeenCalled()
     const { data: perfil } = await admin.from('usuarios').select('activo').eq('id', id).single()
     expect(perfil?.activo).toBe(false)
   })
@@ -414,9 +417,11 @@ describe('generarContrasenaTemporalPersona', () => {
     await conTransaccionPropietario((client) => client.query('update usuarios set activo = false where id = $1', [id]))
     const antes = await cuentaDe(id)
 
+    vi.mocked(refresh).mockClear()
     const resultado = await accionComo('admin', () => generarContrasenaTemporalPersona(personaId))
 
     expect(resultado).toEqual({ ok: false, error: 'Esta persona no tiene una cuenta activa.' })
+    expect(refresh).not.toHaveBeenCalled()
     expect(await cuentaDe(id)).toEqual(antes)
   })
 
@@ -424,27 +429,33 @@ describe('generarContrasenaTemporalPersona', () => {
     const { id, personaId } = await crearPersonaDePrueba()
     const antes = await cuentaDe(id)
 
+    vi.mocked(refresh).mockClear()
     const resultado = await accionComo(usuario, () => generarContrasenaTemporalPersona(personaId))
 
     expect(resultado).toEqual({ ok: false, error: 'No tienes permiso para hacer esto.' })
+    expect(refresh).not.toHaveBeenCalled()
     expect(await cuentaDe(id)).toEqual(antes)
   })
 
   it('sin sesión no la toca', async () => {
     const { personaId } = await crearPersonaDePrueba()
 
+    vi.mocked(refresh).mockClear()
     const resultado = await almacenCookiePeticion.run('', () => generarContrasenaTemporalPersona(personaId))
 
     expect(resultado).toEqual({ ok: false, error: 'No tienes permiso para hacer esto.' })
+    expect(refresh).not.toHaveBeenCalled()
   })
 
   it('una secretaria no puede generarla para un admin', async () => {
     const { id, personaId } = await crearPersonaDePrueba('admin')
     const antes = await cuentaDe(id)
 
+    vi.mocked(refresh).mockClear()
     const resultado = await accionComo('secretaria', () => generarContrasenaTemporalPersona(personaId))
 
     expect(resultado).toEqual({ ok: false, error: 'No tienes permiso para hacer esto.' })
+    expect(refresh).not.toHaveBeenCalled()
     expect(await cuentaDe(id)).toEqual(antes)
   })
 })

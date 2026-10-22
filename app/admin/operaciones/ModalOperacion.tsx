@@ -94,10 +94,9 @@ export default function ModalOperacion({ operacion, responsablesDisponibles, onC
       setErrorEstado(resultado.error)
       return
     }
-    // Cierra y refresca (en vez de solo actualizar el estado local, como
-    // hacía FilaIncidencia inline): `operacion` es una copia local pasada
-    // por prop — sin cerrar, quedaría desincronizada de la tabla tras un
-    // router.refresh() en segundo plano.
+    // Cierra (en vez de solo actualizar el estado local, como hacía
+    // FilaIncidencia inline): `operacion` es una copia local pasada por prop
+    // y, sin cerrar, quedaría desincronizada de la tabla recargada.
     onGuardado()
   }
 

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import BotonBorrarPuntual from '@/app/admin/cuadrante/BotonBorrarPuntual'
 import { borrarEntrenamientoPuntual } from '@/app/admin/temporadas/[id]/equipos/[equipoId]/actions'
@@ -59,7 +59,6 @@ describe('BotonBorrarPuntual', () => {
 
     await usuario.click(screen.getByRole('button', { name: 'Borrar' }))
 
-    await waitFor(() => expect(routerRefresh).toHaveBeenCalled())
     expect(borrarEntrenamientoPuntual).toHaveBeenCalledWith('s1')
   })
 

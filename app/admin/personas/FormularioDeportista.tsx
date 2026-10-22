@@ -62,6 +62,7 @@ export default function FormularioDeportista({ onAltaCompletada }: { onAltaCompl
 
   function completar(alta: AltaCompletada) {
     setPosiblesDuplicados([])
+    // refresh-cliente: viene de un `fetch` a un Route Handler; `refresh()` solo funciona dentro de una Server Action
     router.refresh()
     onAltaCompletada(alta)
   }

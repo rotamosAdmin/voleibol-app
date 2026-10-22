@@ -1,6 +1,6 @@
 'use server'
 
-import { revalidatePath } from 'next/cache'
+import { refresh, revalidatePath } from 'next/cache'
 import { conTransaccion } from '@/lib/db/conTransaccion'
 import { fijarSorteo } from '@/lib/ligas/clasificacionDb'
 import type { PartidoPropuesto } from '@/lib/ligas/generadorJornada'
@@ -103,6 +103,7 @@ export async function confirmarJornadaLiga(edicionId: string, entrada: unknown, 
     revalidatePath(`/admin/ligas`, 'layout')
     revalidatePath('/admin/cuadrante')
     revalidatePath('/admin/partidos')
+    refresh()
     return { ok: true, avisos: resultado.guardada.avisos }
   } catch {
     return { ok: false, error: ERROR_GENERICO }
