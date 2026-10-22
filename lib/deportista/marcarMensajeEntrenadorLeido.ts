@@ -6,11 +6,10 @@ import { conTransaccion } from '@/lib/db/conTransaccion'
  * sobre `(mensaje_id, usuario_id)`: si ya estaba marcado, no hace nada
  * (`leido_en` conserva la primera lectura).
  *
- * `mensajes_equipo_lecturas` tiene RLS deny-all, mismo criterio que
- * `asistencias_evento`/`mensajes_equipo`: la comprobación de que el
- * mensaje pertenece a un equipo donde el llamante tiene alta activa es la
- * única barrera de permisos real — sin ella, cualquier usuario autenticado
- * podría marcar como leído un mensaje de un equipo ajeno.
+ * Comprueba que el mensaje pertenece a un equipo donde el llamante tiene
+ * alta activa: el RLS de `mensajes_equipo_lecturas` solo exige que la marca
+ * sea suya (techdebt #982), así que sin esta comprobación podría marcar como
+ * leído un mensaje de un equipo ajeno.
  *
  * Desde la issue #507 (modelo N:M), un mensaje puede tener más de un
  * equipo destinatario: basta con que el llamante pertenezca a alguno de

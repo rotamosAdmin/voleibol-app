@@ -405,6 +405,9 @@ para `collado` y `dragons`. Restauración ensayada el 2026-10-21 (copia de
 - Sesiones, tokens e intentos de acceso (`sesiones_autenticacion`,
   `tokens_credencial`, `intentos_acceso`,
   `historial_intentos_acceso_bloqueado`): solo el camino de sistema.
+- Plantillas, posiciones, asistencias, convocatorias y mensajes del
+  entrenador: por equipo, rol y persona (la asistencia, solo la propia
+  deportista, su familia, el entrenador del equipo y admin/secretaría).
 - El resto de tablas, con una política permisiva (pendiente en
   issue #892). Data API de Supabase desactivada en Producción.
 

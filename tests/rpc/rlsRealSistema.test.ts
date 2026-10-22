@@ -1,10 +1,10 @@
 import { randomUUID } from 'node:crypto'
-import type { PoolClient } from 'pg'
 import { describe, it, expect, beforeAll, afterAll } from 'vitest'
-import { conTransaccion, conTransaccionSistema } from '@/lib/db/conTransaccion'
+import { conTransaccionSistema } from '@/lib/db/conTransaccion'
 import { crearPerfilDePrueba } from '../setup/seedUsuarios'
 import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
 import { conTransaccionPropietario } from '../setup/conTransaccionPropietario'
+import { comoUsuarioSinConfirmar, crearClubAjenoConAdmin } from '../setup/rlsDePrueba'
 
 // Techdebt #892 (fase 1): las tablas de credenciales y seguridad solo las
 // toca el camino de sistema. Un usuario con sesión, aunque sea admin, no
@@ -39,27 +39,8 @@ const marca = `rls-892-${randomUUID()}`
 let admin: string
 let secretaria: string
 let entrenador: string
-let clubB: string
 let adminB: string
-
-class Deshacer extends Error {
-  constructor(public resultado: unknown) {
-    super('deshacer')
-  }
-}
-
-/** Ejecuta `fn` como `usuarioId` y deshace la transacción al terminar. */
-async function comoUsuarioSinConfirmar<T>(usuarioId: string, fn: (client: PoolClient) => Promise<T>): Promise<T> {
-  try {
-    await conTransaccion(async (client) => {
-      throw new Deshacer(await fn(client))
-    }, usuarioId)
-  } catch (error) {
-    if (error instanceof Deshacer) return error.resultado as T
-    throw error
-  }
-  throw new Error('inalcanzable')
-}
+let borrarClubAjeno: () => Promise<void>
 
 async function fechaInvitacionVistaPor(usuarioId: string): Promise<string | null> {
   return comoUsuarioSinConfirmar(usuarioId, async (client) => {
@@ -89,39 +70,19 @@ beforeAll(async () => {
       marca,
       entrenador,
     ])
-
-    // Un admin de otro club (después de los usuarios del club propio: ver
-    // la nota de club_unico_id() en rlsReal.test.ts).
-    clubB = (
-      await client.query<{ id: string }>('insert into clubes (nombre, nombre_corto) values ($1, $1) returning id', [`Club RLS 892 ${randomUUID()}`])
-    ).rows[0].id
-    const personaAdminB = (
-      await client.query<{ id: string }>(`insert into personas (nombre_pila, primer_apellido, club_id) values ($1, '', $2) returning id`, [
-        `RLS 892 admin club B ${randomUUID()}`,
-        clubB,
-      ])
-    ).rows[0].id
-    adminB = (
-      await client.query<{ id: string }>('insert into usuarios (persona_id, email) values ($1, $2) returning id', [
-        personaAdminB,
-        `rls-892-admin-b-${randomUUID()}@test.local`,
-      ])
-    ).rows[0].id
-    await client.query("insert into persona_roles (persona_id, rol, club_id) values ($1, 'admin', $2)", [personaAdminB, clubB])
   })
+
+  const ajeno = await crearClubAjenoConAdmin()
+  adminB = ajeno.adminId
+  borrarClubAjeno = ajeno.borrar
 })
 
 afterAll(async () => {
   await conTransaccionPropietario(async (client) => {
     await client.query('delete from intentos_acceso where identificador_hash like $1', [`${marca}%`])
     await client.query('delete from historial_intentos_acceso_bloqueado where email like $1', [`${marca}%`])
-    await client.query('delete from usuarios where persona_id in (select id from personas where club_id = $1)', [clubB])
-    const { rows: personasB } = await client.query<{ id: string }>('select id from personas where club_id = $1', [clubB])
-    await client.query('delete from personas where club_id = $1', [clubB])
-    await client.query('delete from auditoria_datos_personales where persona_id = any($1::uuid[])', [personasB.map((p) => p.id)])
-    await client.query('delete from clubes where id = $1', [clubB])
-    await client.query('delete from auditoria_datos_personales where club_id = $1', [clubB])
   })
+  await borrarClubAjeno()
   await limpieza.limpiar()
 })
 

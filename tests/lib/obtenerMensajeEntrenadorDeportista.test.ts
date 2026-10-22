@@ -1,22 +1,28 @@
 import { randomUUID } from 'node:crypto'
 import { describe, it, expect, afterAll, beforeAll } from 'vitest'
 import { obtenerMensajeEntrenadorDeportista } from '@/lib/deportista/obtenerMensajeEntrenadorDeportista'
-import { admin, crearPerfilDePrueba, idDeUsuarioDePrueba } from '../setup/seedUsuarios'
+import { admin, crearPerfilDePrueba, personaIdDe } from '../setup/seedUsuarios'
 import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
-
-// Feature #583 (RLS real): las lecturas corren en nombre de un usuario del club.
-let usuarioPruebaId: string
-beforeAll(async () => {
-  usuarioPruebaId = await idDeUsuarioDePrueba('entrenadorPrincipal')
-})
 
 const limpieza = registroDeLimpieza()
 afterAll(() => limpieza.limpiar())
+
+// Feature #583 (RLS real): las lecturas corren en nombre de un usuario del
+// club; desde la techdebt #982, una deportista con alta en los equipos que
+// consulta (como en su dashboard), la única que ve sus mensajes.
+let usuarioPruebaId: string
+let personaPruebaId: string
+beforeAll(async () => {
+  usuarioPruebaId = limpieza.usuario(await crearPerfilDePrueba(`deportista-mensaje-${randomUUID()}@test.local`, { rol: 'deportista' }))
+  personaPruebaId = await personaIdDe(usuarioPruebaId)
+})
 
 async function crearEquipoDePrueba(): Promise<string> {
   const id = randomUUID()
   await admin.from('equipos').insert({ id, nombre: `Equipo de prueba ${id}` })
   limpieza.equipo(id)
+  const { error } = await admin.from('equipo_deportistas').insert({ persona_id: personaPruebaId, equipo_id: id })
+  if (error) throw new Error(`No se pudo dar de alta en el equipo de prueba: ${error.message}`)
   return id
 }
 
@@ -124,6 +130,7 @@ describe('obtenerMensajeEntrenadorDeportista', () => {
     await crearMensajeDePrueba({ equipoId })
     const usuarioId = await crearPerfilDePrueba(`deportista-mensaje-${randomUUID()}@test.local`, { rol: 'deportista' })
     limpieza.usuario(usuarioId)
+    await admin.from('equipo_deportistas').insert({ persona_id: await personaIdDe(usuarioId), equipo_id: equipoId })
 
     const mensaje = await obtenerMensajeEntrenadorDeportista([equipoId], usuarioId)
     expect(mensaje?.leido).toBe(false)
@@ -134,6 +141,7 @@ describe('obtenerMensajeEntrenadorDeportista', () => {
     await crearMensajeDePrueba({ equipoId })
     const usuarioId = await crearPerfilDePrueba(`deportista-mensaje-${randomUUID()}@test.local`, { rol: 'deportista' })
     limpieza.usuario(usuarioId)
+    await admin.from('equipo_deportistas').insert({ persona_id: await personaIdDe(usuarioId), equipo_id: equipoId })
 
     const primeraLectura = await obtenerMensajeEntrenadorDeportista([equipoId], usuarioId)
     await admin.from('mensajes_equipo_lecturas').insert({ mensaje_id: primeraLectura!.id, usuario_id: usuarioId })

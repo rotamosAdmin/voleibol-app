@@ -17,9 +17,11 @@ beforeAll(async () => {
 const limpieza = registroDeLimpieza()
 afterAll(() => limpieza.limpiar())
 
+// Equipos del entrenador que consulta, como en su dashboard: el RLS solo le
+// deja ver las asistencias de sus equipos (techdebt #982).
 async function crearEquipoDePrueba(): Promise<string> {
   const id = randomUUID()
-  await admin.from('equipos').insert({ id, nombre: `Equipo de prueba ${id}` })
+  await admin.from('equipos').insert({ id, nombre: `Equipo de prueba ${id}`, entrenador_principal_id: usuarioPruebaId })
   limpieza.equipo(id)
   return id
 }
