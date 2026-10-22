@@ -55,6 +55,11 @@ de cabecera; los componentes, en `docs/COMPONENTES.md`.
 - **Lectura:** una `page.tsx` de servidor obtiene la sesión, comprueba el permiso con `exigirPermiso` antes de cualquier consulta (el `layout.tsx` del área también lo comprueba, pero layout y página se renderizan en paralelo: la página no puede depender de él) y llama a funciones de `lib/<dominio>/` que reciben un `PoolClient` o abren su `conTransaccion(fn, usuarioId)`. Los componentes cliente reciben los datos por props.
 - **Escritura:** Server Actions (`'use server'`) que obtienen el usuario de la sesión, comprueban el permiso dentro de la misma transacción (`comprobarPermiso`) y devuelven `{ ok: true } | { ok: false, error }`. Sus argumentos son lo que mande el navegador, no lo que dicen sus tipos: los números se validan en la acción (p. ej. `esContadorBalonesValido`) y lo que puede deducirse en el servidor no se recibe del cliente (la pareja de un entrenamiento fusionado sale de `idSesionPareja`/`ocurrenciaPareja`, `lib/db/fusionHorarios.ts`). Las reglas que deben cumplirse aunque se salte el código viven en funciones SQL `SECURITY DEFINER` o en restricciones de la base.
 - **Base de datos:** todo acceso por `pg` con el rol `app_voleibol` (RLS). Sin usuario (login, crons, páginas públicas) se usa `conTransaccionSistema`, que debe poder encontrarse con `grep`.
+- **Transacciones por petición (techdebt #899):** cada transacción cuesta, como mínimo, tres viajes al pooler (`BEGIN` y el contexto juntos, la consulta y `COMMIT`), así que una página abre las menos posibles:
+  - Lo que piden a la vez el layout y la página se resuelve una vez por renderizado con `cache()` de React: `obtenerUsuarioActual()`, `obtenerIdentidad()`, `obtenerClubActual()` (la fila de `clubes` entera, de la que salen también `obtenerPaletaClub()`, `obtenerZonaClub()` y `obtenerDuracionEntrenamientoClub()`) y `obtenerPatrocinadoresAMostrar()`. `cache()` solo guarda dentro de un renderizado: en Server Actions, Route Handlers y `proxy.ts` cada llamada consulta, y nunca se comparte entre peticiones.
+  - Las lecturas de una página van en una sola transacción con `conLecturasAgrupadas(() => Promise.all([...]), usuarioId)` (`lib/db/conTransaccion.ts`): toda `conTransaccion(…, usuarioId)` del mismo usuario que se ejecute dentro reutiliza su conexión, también la de las funciones de `lib/` que no reciben `client`. Las de sistema y las de otro usuario abren la suya. Solo para lecturas: un fallo tumba las demás, y lo que escribe y después avisa desde otra conexión (`asegurarSesionesDeHoy`) va en `fueraDeLecturasAgrupadas()`. Lo usan el Resumen de admin, Partidos (admin y entrenador) y los inicios de Entrenador, Deportista y Familia.
+  - `proxy.ts` resuelve sesión, perfil y acuse pendiente en una sola transacción.
+  - La conexión de la app (`DATABASE_URL_APP`) va por el Transaction pooler de Supabase (puerto 6543): no hay estado de sesión (`set_config(…, true)` es local a la transacción; sin `SET`, `LISTEN/NOTIFY`, cursores ni sentencias preparadas con nombre). Las migraciones siguen por el Session pooler (5432).
 - **Storage:** solo con `crearClienteSupabaseAdmin()` (service role) desde el servidor; buckets privados con URL firmada.
 - **Datos del club en el cliente:** cada página cliente se divide en `page.tsx` de servidor (resuelve el club) + componente cliente (`docs/DECISIONES.md`). La zona horaria es la excepción: llega por contexto (ver «Zona horaria del club»).
 - **Errores y carga:** cada área (`admin`, `entrenador`, `deportista`, `familia`, `arbitro`) tiene `error.tsx` y `loading.tsx` propios; `app/error.tsx` cubre lo que queda fuera de un área y los fallos de los layouts de área (un `error.tsx` no captura el `layout.tsx` de su mismo nivel) y `app/global-error.tsx`, el layout raíz (lleva su propio `<html>`). Todos pintan `PantallaError` («Reintentar» llama al `retry` del límite de Next, que vuelve a pedir la pantalla; `reset` solo limpia el estado) y `EsqueletoCarga`. `redirect()` y `notFound()` no se capturan en `try/catch` propios. `app/admin/pabellones/loading.tsx` conserva el suyo con cabecera.
@@ -572,11 +577,13 @@ por extensión de archivo, cualquier estático servido desde `public/` o
 `app/` — `.png`, `.jpg`, `.jpeg`, `.svg`, `.ico`, `.webp`, `.gif` — para que
 imágenes como `escudo.png` o `icon.png` no se redirijan a `/login` cuando
 las pide un usuario sin sesión). Desde la sub-issue 120.2 (issue #178) resuelve la sesión con
-el mecanismo de identidad propia (`buscarSesionPorToken()`,
-`lib/auth/sesion.ts`) sobre la cookie `sesion_token` en vez de refrescar la
-sesión de Supabase — hashea el token de la cookie con `hashToken()`
-(`lib/auth/tokenHash.ts`, la misma función que usa `crearSesion()`) y aplica
-dos reglas:
+el mecanismo de identidad propia sobre la cookie `sesion_token` en vez de
+refrescar la sesión de Supabase — hashea el token de la cookie con
+`hashToken()` (`lib/auth/tokenHash.ts`, la misma función que usa
+`crearSesion()`) y, en una sola transacción (`resolverSesion()`, techdebt
+#899), lee la sesión con el perfil (`activo`, `debe_cambiar_contrasena`) y,
+si va a poder navegar, el acuse pendiente, este ya en nombre del usuario.
+Aplica dos reglas:
 
 - No autenticado + ruta no pública (`/login`, `/recuperar-contrasena`,
   `/restablecer-contrasena`) → redirige a `/login`, salvo que la ruta ni
@@ -1107,7 +1114,7 @@ Desde la feature #785 cada club tiene las suyas en `.env.local.<club>`
 - `SMTP_PASSWORD` (clave SMTP del proveedor)
 - `SMTP_FROM` (techdebt #586 — dirección remitente verificada en el proveedor; la usa `remitente()` de `lib/email/transportador.ts`)
 - `DATABASE_URL` (techdebt #149 — conexión Postgres como dueño (`postgres`). Desde la feature #583 solo la usan las migraciones (`node-pg-migrate`) y la siembra/limpieza de tests; la app usa `DATABASE_URL_APP`)
-- `DATABASE_URL_APP` (feature #583 — conexión de `lib/db/pool.ts` con el rol `app_voleibol`, no propietario y sujeto a RLS; obligatoria, sin fallback a `DATABASE_URL`. En Producción, por el pooler con usuario `app_voleibol.<ref>`; ver docs/CI.md)
+- `DATABASE_URL_APP` (feature #583 — conexión de `lib/db/pool.ts` con el rol `app_voleibol`, no propietario y sujeto a RLS; obligatoria, sin fallback a `DATABASE_URL`. En Producción, por el Transaction pooler (puerto 6543) con usuario `app_voleibol.<ref>`; ver docs/CI.md)
 - `FMVB_API_BASE_URL` (issue #360 — URL base de la API de intranet.fmvoley.com que consume `FMVBAdapter`, `lib/competiciones/proveedores/FMVBAdapter.ts`; API sin autenticación). Issue #460: también la usa `obtenerEscudoFMVB()` del mismo fichero (`GET /api/escudos/[proveedor]/[clubIdExterno]`).
 - `RFEVB_API_BASE_URL` (issue #505 — URL base de la API de rfevb.fontventa.com que consume `RFEVBAdapter`, `lib/competiciones/proveedores/RFEVBAdapter.ts`; API sin autenticación, mismo criterio que `FMVB_API_BASE_URL`). También la usa `obtenerEscudoRFEVB()` del mismo fichero.
 - `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` (issue #502 — acceso con Google; opcionales: sin ellas el botón no funciona. Las de desarrollo solo cubren `localhost`)

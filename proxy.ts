@@ -1,9 +1,9 @@
 import { NextResponse, type NextRequest } from 'next/server'
-import { conTransaccion, conTransaccionSistema } from '@/lib/db/conTransaccion'
-import { NOMBRE_COOKIE_SESION, buscarSesionPorToken } from '@/lib/auth/sesion'
+import { conTransaccionSistema } from '@/lib/db/conTransaccion'
+import { NOMBRE_COOKIE_SESION } from '@/lib/auth/sesion'
 import { hashToken } from '@/lib/auth/tokenHash'
 import { rutaExiste } from '@/lib/rutaExiste'
-import { consultarAcusePendiente } from '@/lib/acuseTextosLegales'
+import { consultarAcusePendiente, type AcusePendiente } from '@/lib/acuseTextosLegales'
 import { NOMBRE_CABECERA_CSP, generarNonce, politicaSeguridadContenido } from '@/lib/cabecerasSeguridad'
 
 // Nota: no hace falta declarar runtime Node.js aquí — un fichero llamado
@@ -66,10 +66,50 @@ function continuarConCsp(request: NextRequest) {
   return response
 }
 
+type Perfil = { activo: boolean; debe_cambiar_contrasena: boolean; acusePendiente: AcusePendiente | null }
+
+/**
+ * Sesión, perfil y acuse pendiente en una sola transacción (techdebt #899).
+ * Arranca como sistema (aún no se sabe quién es) y, para el acuse, pasa a
+ * correr en nombre del usuario, como cualquier consulta suya. `perfil` es
+ * null en las rutas públicas, que no lo necesitan, y si el usuario ya no
+ * existe. Un usuario desactivado pierde aquí mismo la sesión.
+ */
+async function resolverSesion(
+  tokenHash: string,
+  conPerfil: boolean
+): Promise<{ usuarioId: string | null; perfil: Perfil | null }> {
+  return conTransaccionSistema(async (client) => {
+    const { rows } = await client.query<{ usuario_id: string; activo: boolean | null; debe_cambiar_contrasena: boolean | null }>(
+      `select s.usuario_id, u.activo, u.debe_cambiar_contrasena
+         from sesiones_autenticacion s
+         left join usuarios u on u.id = s.usuario_id
+        where s.token_hash = $1 and s.expira_en > now()`,
+      [tokenHash]
+    )
+    const fila = rows[0]
+    if (!fila) return { usuarioId: null, perfil: null }
+    if (!conPerfil || fila.activo === null || fila.debe_cambiar_contrasena === null) {
+      return { usuarioId: fila.usuario_id, perfil: null }
+    }
+
+    if (!fila.activo) {
+      await client.query('delete from sesiones_autenticacion where token_hash = $1', [tokenHash])
+      return { usuarioId: fila.usuario_id, perfil: { activo: false, debe_cambiar_contrasena: fila.debe_cambiar_contrasena, acusePendiente: null } }
+    }
+
+    // Solo hace falta si va a poder navegar.
+    let acusePendiente: AcusePendiente | null = null
+    if (!fila.debe_cambiar_contrasena) {
+      await client.query(`select set_config('app.contexto', '', true), set_config('app.current_user_id', $1, true)`, [fila.usuario_id])
+      acusePendiente = await consultarAcusePendiente(client, fila.usuario_id)
+    }
+    return { usuarioId: fila.usuario_id, perfil: { activo: true, debe_cambiar_contrasena: fila.debe_cambiar_contrasena, acusePendiente } }
+  })
+}
+
 export async function proxy(request: NextRequest) {
   const token = request.cookies.get(NOMBRE_COOKIE_SESION)?.value
-  const usuarioId = token ? await buscarSesionPorToken(hashToken(token)) : null
-
   const esRutaPublica = RUTAS_PUBLICAS.some((ruta) => request.nextUrl.pathname.startsWith(ruta))
 
   // Un perfil desactivado a mitad de sesión pierde el acceso en su siguiente
@@ -80,24 +120,10 @@ export async function proxy(request: NextRequest) {
   // mensaje genérico específico — cerrar la sesión ya desde aquí les
   // rompería esa comprobación (p. ej. /restablecer-contrasena y
   // /aceptar-invitacion dependen de la sesión temporal del enlace).
-  if (usuarioId && !esRutaPublica) {
-    const perfil = await conTransaccion(async (client) => {
-      const { rows } = await client.query<{ activo: boolean; debe_cambiar_contrasena: boolean }>(
-        'select activo, debe_cambiar_contrasena from usuarios where id = $1',
-        [usuarioId]
-      )
-      if (!rows[0]) return null
-      // Misma transacción (una sola conexión) para no sumar otro viaje a la
-      // BD por petición; solo hace falta si va a poder navegar.
-      const acusePendiente =
-        rows[0].activo && !rows[0].debe_cambiar_contrasena ? await consultarAcusePendiente(client, usuarioId) : null
-      return { ...rows[0], acusePendiente }
-    }, usuarioId)
+  const { usuarioId, perfil } = token ? await resolverSesion(hashToken(token), !esRutaPublica) : { usuarioId: null, perfil: null }
 
+  if (usuarioId && !esRutaPublica) {
     if (perfil && !perfil.activo) {
-      await conTransaccionSistema(async (client) => {
-        await client.query('delete from sesiones_autenticacion where token_hash = $1', [hashToken(token!)])
-      })
       const response = NextResponse.redirect(new URL('/login', request.url))
       borrarCookieSesion(response)
       return response

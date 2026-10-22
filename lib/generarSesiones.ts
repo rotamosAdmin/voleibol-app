@@ -1,5 +1,5 @@
 import type { PoolClient } from 'pg'
-import { conTransaccion } from './db/conTransaccion'
+import { conTransaccion, fueraDeLecturasAgrupadas } from './db/conTransaccion'
 import { fechaHoyEnZonaClub, construirFechaHora, sumarDias } from './zonaHoraria'
 import { obtenerZonaClub, zonaClubDe } from './club'
 
@@ -204,6 +204,13 @@ export async function materializarOcurrencia(
  * misma cancha y horario.
  */
 export async function asegurarSesionesDeHoy(usuarioId: string) {
+  // Escribe y avisa por email de lo que acaba de escribir: necesita su propia
+  // transacción, ya confirmada, también desde una página que agrupa sus
+  // lecturas (`conLecturasAgrupadas`, techdebt #899).
+  return fueraDeLecturasAgrupadas(() => materializarSesionesDeHoy(usuarioId))
+}
+
+async function materializarSesionesDeHoy(usuarioId: string) {
   const zona = await obtenerZonaClub()
   const { fechaISO, diaSemana } = fechaHoyEnZonaClub(zona)
 

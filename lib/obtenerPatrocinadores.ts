@@ -1,3 +1,4 @@
+import { cache } from 'react'
 import type { PoolClient } from 'pg'
 import { conTransaccionSistema } from './db/conTransaccion'
 import { barajarPatrocinadores, type Patrocinador } from './patrocinadores'
@@ -49,11 +50,13 @@ export async function obtenerAjustesPatrocinadores(): Promise<{ patrocinadores: 
  * connection()`, fuera de su try/catch (si se captura, Next no se entera):
  * sin ello, el login (sin cookies ni sesión) se prerenderiza y el orden
  * «aleatorio» quedaría congelado hasta la siguiente revalidación.
+ * `cache()` (techdebt #899): la cabecera y el pie de una misma página hacen
+ * una sola lectura y muestran el mismo orden.
  */
-export async function obtenerPatrocinadoresAMostrar(): Promise<Patrocinador[]> {
+export const obtenerPatrocinadoresAMostrar = cache(async (): Promise<Patrocinador[]> => {
   const { patrocinadores, ordenAleatorio } = await conTransaccionSistema(async (client) => ({
     patrocinadores: await listarPatrocinadores(client, { soloActivos: true }),
     ordenAleatorio: await leerOrdenAleatorioPatrocinadores(client),
   }))
   return ordenAleatorio ? barajarPatrocinadores(patrocinadores) : patrocinadores
-}
+})

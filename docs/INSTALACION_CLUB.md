@@ -50,7 +50,7 @@ Docker ni el CLI global de Supabase: los scripts usan el de
 Usar siempre el **Session pooler**, nunca la "Direct connection"
 (`db.<ref>.supabase.co`): esa solo tiene DNS IPv6 y falla con `ENOTFOUND`
 en redes sin salida IPv6. Tampoco el pooler de transacciones (puerto 6543):
-no sirve para migrar.
+no sirve para migrar. Ese es el de la app (`DATABASE_URL_APP`, paso 5).
 
 ## 3. Crear `.env.local.<club>`
 
@@ -109,12 +109,18 @@ contraseña**: nunca van en una migración.
    al ponerla en la URL): `@`, `:`, `/`, `#`, `?` o `%` rompen la URL de
    conexión.
 2. En `.env.local.<club>`, `DATABASE_URL_APP` = la misma URL del pooler de
-   `DATABASE_URL`, cambiando el usuario por `app_voleibol.<ref>` y la
-   contraseña por la nueva:
+   `DATABASE_URL`, cambiando el usuario por `app_voleibol.<ref>`, el puerto
+   por **6543** (Transaction pooler) y la contraseña por la nueva:
 
    ```
-   DATABASE_URL_APP=postgresql://app_voleibol.<ref>:<secreta>@aws-1-<region>.pooler.supabase.com:5432/postgres
+   DATABASE_URL_APP=postgresql://app_voleibol.<ref>:<secreta>@aws-1-<region>.pooler.supabase.com:6543/postgres
    ```
+
+   La app no guarda estado de sesión en la conexión, así que va por el
+   pooler de transacciones: en Vercel cada instancia abre sus conexiones, y
+   las del Session pooler del plan gratuito se agotan en cuanto hay varias
+   instancias a la vez (`docs/ARCHITECTURE.md`, «Transacciones por
+   petición»).
 
    Nunca con el usuario `postgres`: la app iría sin RLS y `dev:club`
    aborta.

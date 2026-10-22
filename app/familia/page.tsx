@@ -1,4 +1,5 @@
 import { redirect } from 'next/navigation'
+import { conLecturasAgrupadas } from '@/lib/db/conTransaccion'
 import { CalendarDays, Trophy } from 'lucide-react'
 import PageHeader from '@/components/ui/PageHeader'
 import StatusBadge from '@/components/ui/StatusBadge'
@@ -141,10 +142,14 @@ export default async function PaginaFamilia({
     hrefSiguiente: `/familia?semana=${sumarDias(inicioSemana, 7)}`,
   }
 
-  const [bloquesClasificacion, bloquesAsistencia] = await Promise.all([
-    Promise.all(hijos.map((hijo) => bloqueClasificacionHijo(hijo, usuarioId))),
-    Promise.all(hijos.map((hijo) => (hijo.equipos.length > 0 ? bloqueAsistenciaHijo(hijo, usuarioId, semana) : null))),
-  ])
+  const [bloquesClasificacion, bloquesAsistencia] = await conLecturasAgrupadas(
+    () =>
+      Promise.all([
+        Promise.all(hijos.map((hijo) => bloqueClasificacionHijo(hijo, usuarioId))),
+        Promise.all(hijos.map((hijo) => (hijo.equipos.length > 0 ? bloqueAsistenciaHijo(hijo, usuarioId, semana) : null))),
+      ]),
+    usuarioId
+  )
 
   return (
     <div className="flex flex-col gap-6">

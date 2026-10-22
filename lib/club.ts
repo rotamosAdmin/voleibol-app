@@ -18,6 +18,24 @@ export type Club = {
 }
 
 /**
+ * La fila de `clubes` que se usa en cada petición (cabecera, paleta, zona
+ * horaria y duración por defecto), en una sola lectura cacheada por
+ * renderizado (techdebt #899): de aquí salen `obtenerClubActual()`,
+ * `obtenerPaletaClub()` y `obtenerDuracionEntrenamientoClub()`.
+ */
+const leerClub = cache(async () => {
+  return conTransaccionSistema(async (client) => {
+    const { rows } = await client.query<Club & { paleta: unknown; duracionEntrenamientoMinutos: number }>(
+      `select nombre, nombre_corto as "nombreCorto", escudo_url as "escudoUrl",
+              login_imagen_url as "loginImagenUrl", zona_horaria as "zonaHoraria",
+              paleta, duracion_entrenamiento_minutos as "duracionEntrenamientoMinutos"
+       from clubes limit 1`
+    )
+    return rows[0]
+  })
+})
+
+/**
  * Club único de la app (issue #240/#241, Fase 0 de la #239 — todavía sin
  * multi-tenant real, siempre hay exactamente una fila en `clubes`). Análoga
  * en estilo a obtenerUsuarioActual() (lib/auth/sesion.ts), pero sin sesión.
@@ -27,14 +45,8 @@ export type Club = {
  * aunque la pidan el layout, la página y `obtenerZonaClub()`.
  */
 export const obtenerClubActual = cache(async (): Promise<Club> => {
-  return conTransaccionSistema(async (client) => {
-    const { rows } = await client.query<Club>(
-      `select nombre, nombre_corto as "nombreCorto", escudo_url as "escudoUrl",
-              login_imagen_url as "loginImagenUrl", zona_horaria as "zonaHoraria"
-       from clubes limit 1`
-    )
-    return rows[0]
-  })
+  const { nombre, nombreCorto, escudoUrl, loginImagenUrl, zonaHoraria } = await leerClub()
+  return { nombre, nombreCorto, escudoUrl, loginImagenUrl, zonaHoraria }
 })
 
 /**
@@ -64,11 +76,8 @@ export async function zonaClubDe(client: PoolClient): Promise<string> {
  * `clubes.paleta` es NULL: app/layout.tsx no inyecta nada y manda `@theme`.
  */
 export async function obtenerPaletaClub(): Promise<{ paleta: PaletaClub; personalizada: boolean }> {
-  return conTransaccionSistema(async (client) => {
-    const { rows } = await client.query<{ paleta: unknown }>(`select paleta from clubes limit 1`)
-    const guardada = rows[0]?.paleta ?? null
-    return { paleta: paletaDesdeBD(guardada), personalizada: guardada !== null }
-  })
+  const guardada = (await leerClub())?.paleta ?? null
+  return { paleta: paletaDesdeBD(guardada), personalizada: guardada !== null }
 }
 
 /**
@@ -78,12 +87,7 @@ export async function obtenerPaletaClub(): Promise<{ paleta: PaletaClub; persona
  * lib/duracionEntrenamiento.ts).
  */
 export async function obtenerDuracionEntrenamientoClub(): Promise<number> {
-  return conTransaccionSistema(async (client) => {
-    const { rows } = await client.query<{ minutos: number }>(
-      `select duracion_entrenamiento_minutos as minutos from clubes limit 1`
-    )
-    return rows[0].minutos
-  })
+  return (await leerClub()).duracionEntrenamientoMinutos
 }
 
 export type IdentidadClub = DatosIdentidadClub & {

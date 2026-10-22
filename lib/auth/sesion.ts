@@ -1,5 +1,6 @@
 import { randomBytes } from 'node:crypto'
 import { cookies } from 'next/headers'
+import { cache } from 'react'
 import type { PoolClient } from 'pg'
 import { conTransaccionSistema } from '@/lib/db/conTransaccion'
 import { hashToken } from './tokenHash'
@@ -94,10 +95,16 @@ export async function buscarSesionPorToken(tokenHash: string): Promise<string | 
   })
 }
 
-export async function obtenerUsuarioActual(): Promise<string | null> {
+/**
+ * Usuario de la sesión de esta petición. `cache()` (techdebt #899): el
+ * layout, la página y `exigirPermiso()` la piden en el mismo renderizado y se
+ * resuelve una vez. Fuera de un renderizado (Server Actions, Route Handlers)
+ * `cache()` no guarda nada y cada llamada consulta.
+ */
+export const obtenerUsuarioActual = cache(async (): Promise<string | null> => {
   const almacen = await cookies()
   const token = almacen.get(NOMBRE_COOKIE_SESION)?.value
   if (!token) return null
 
   return buscarSesionPorToken(hashToken(token))
-}
+})

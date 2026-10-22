@@ -1,7 +1,5 @@
 import { ReactNode } from 'react'
 import { CalendarDays, MapPin, Moon, Sun, Sunrise, TriangleAlert, Users } from 'lucide-react'
-import { obtenerUsuarioActual } from '@/lib/auth/sesion'
-import { obtenerIdentidad } from '@/lib/auth/roles'
 import { horaAhoraEnZonaClub } from '@/lib/zonaHoraria'
 import { saludoPorHora, type FranjaHoraria } from '@/lib/saludoPorHora'
 import { obtenerAgendaHoy } from '@/lib/resumen/obtenerAgendaHoy'
@@ -19,6 +17,7 @@ import BloqueAccesosRapidos from '@/components/resumen/BloqueAccesosRapidos'
 import { exigirPermiso, puede } from '@/lib/auth/permisos'
 import { obtenerZonaClub } from '@/lib/club'
 import { fechaLarga } from '@/lib/formatoFecha'
+import { conLecturasAgrupadas } from '@/lib/db/conTransaccion'
 
 // Icono ya renderizado por franja (mismo criterio que AdminSidebar/BottomNav:
 // evita pasar la referencia al componente Lucide de un lado a otro).
@@ -51,20 +50,24 @@ function subtituloActividad(entrenamientos: number, partidos: number): string {
  * docs/pantallas/resumen.md para el detalle de cada bloque.
  */
 export default async function PaginaResumen() {
-  await exigirPermiso('gestionarDeportivo')
-  const usuarioId = await obtenerUsuarioActual()
-  const identidad = usuarioId ? await obtenerIdentidad(usuarioId) : null
+  const identidad = await exigirPermiso('gestionarDeportivo')
+  const { usuarioId } = identidad
 
   const zona = await obtenerZonaClub()
   const { texto: saludo, franja } = saludoPorHora(horaAhoraEnZonaClub(zona))
 
-  const [{ entradas }, { conteo }, { partidos }, { resumen }, { total: equiposActivos }] = await Promise.all([
-    obtenerAgendaHoy(usuarioId ?? undefined),
-    obtenerOperacionesPendientes(usuarioId ?? undefined),
-    obtenerProximosPartidos(usuarioId ?? undefined),
-    obtenerResumenSemanal(usuarioId ?? undefined),
-    obtenerEquiposActivos(usuarioId ?? undefined),
-  ])
+  // Todas las lecturas en una sola transacción (techdebt #899).
+  const [{ entradas }, { conteo }, { partidos }, { resumen }, { total: equiposActivos }] = await conLecturasAgrupadas(
+    () =>
+      Promise.all([
+        obtenerAgendaHoy(usuarioId),
+        obtenerOperacionesPendientes(usuarioId),
+        obtenerProximosPartidos(usuarioId),
+        obtenerResumenSemanal(usuarioId),
+        obtenerEquiposActivos(usuarioId),
+      ]),
+    usuarioId
+  )
 
   // KPIs "Actividad hoy"/"Pabellones utilizados hoy" (issue #385) se
   // derivan de la misma agenda que ya pinta BloqueHoyEnElClub, en vez de

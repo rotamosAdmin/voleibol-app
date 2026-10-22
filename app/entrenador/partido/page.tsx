@@ -1,4 +1,5 @@
 import { redirect } from 'next/navigation'
+import { conLecturasAgrupadas } from '@/lib/db/conTransaccion'
 import { Swords } from 'lucide-react'
 import CabeceraPartidos from '@/components/partidos/CabeceraPartidos'
 import PartidosExplorer from '@/components/partidos/PartidosExplorer'
@@ -42,13 +43,17 @@ export default async function PaginaPartidosEntrenador({ searchParams }: { searc
   const preferido = intervaloPreferido((await cookies()).get(COOKIE_INTERVALO_PARTIDOS)?.value)
   const intervalo = resolverIntervaloPartidos(sp.intervalo ?? preferido, sp.inicio, hoy)
 
-  const [{ partidos, equipos, temporada }, clasificacion] = await Promise.all([
-    obtenerPartidosEntrenador(
-      usuarioId,
-      rangoDelIntervalo(intervalo)
-    ),
-    obtenerClasificacionesPartidos(usuarioId, usuarioId),
-  ])
+  const [{ partidos, equipos, temporada }, clasificacion] = await conLecturasAgrupadas(
+    () =>
+      Promise.all([
+        obtenerPartidosEntrenador(
+          usuarioId,
+          rangoDelIntervalo(intervalo)
+        ),
+        obtenerClasificacionesPartidos(usuarioId, usuarioId),
+      ]),
+    usuarioId
+  )
 
   const sede = sp.sede === 'local' || sp.sede === 'visitante' ? sp.sede : 'todos'
 
