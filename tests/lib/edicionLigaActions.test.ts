@@ -3,12 +3,12 @@ import { describe, it, expect, vi, afterAll } from 'vitest'
 import {
   anadirPabellonDelClubLiga,
   anadirParticipantePropioLiga,
-  guardarEdicionLiga,
   guardarPabellonExternoLiga,
   guardarParticipanteExternoLiga,
   quitarPabellonDeLiga,
   quitarParticipanteLiga,
-} from '@/app/admin/ligas/actions'
+} from '@/app/admin/ligas/edicionLigaActions'
+import { guardarEdicionLiga } from '@/app/admin/ligas/actions'
 import {
   obtenerCabeceraEdicion,
   obtenerEquiposDisponibles,

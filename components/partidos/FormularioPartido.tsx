@@ -8,7 +8,7 @@ import { useOcupacionPartido } from '@/lib/partidos/useOcupacionPartido'
 import { entrenadorTrasCambiarEquipo, principalDelEquipo } from '@/lib/partidos/entrenadorPorDefecto'
 import { construirFechaHora } from '@/lib/zonaHoraria'
 import { DURACION_PARTIDO_MINUTOS_POR_DEFECTO } from '@/lib/duracionPartido'
-import type { DatosPartido } from '@/app/admin/temporadas/actions'
+import type { DatosPartido } from '@/app/admin/temporadas/partidosActions'
 import type { AccionesGestionPartidos, EquipoOpcion, EntrenadorOpcion, PabellonOpcion } from '@/lib/partidos/gestionPartidos'
 import { useZonaClub } from '@/components/ProveedorZonaClub'
 

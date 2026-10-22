@@ -14,7 +14,7 @@ import { TIPOS_PABELLON, etiquetaTipoPabellon } from '@/lib/pabellones/tipos'
 import MenuFilaPabellon from './MenuFilaPabellon'
 import type { PabellonPantalla } from './modelo'
 import PanelPabellon from './PanelPabellon'
-import type { ProveedorFederacionOpcion } from './actions'
+import type { ProveedorFederacionOpcion } from './pabellonesComun'
 
 type FilaLista = PabellonPantalla & { resumen: ResumenFaltantes | null }
 

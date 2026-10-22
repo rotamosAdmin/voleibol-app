@@ -3,14 +3,14 @@ import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import ModalPartido from '@/components/partidos/ModalPartido'
 import type { PartidoEditable, EquipoOpcion } from '@/lib/partidos/gestionPartidos'
-import { actualizarPartido, comprobarConflictoHorarioPartido, cambiarEstadoPartido } from '@/app/admin/temporadas/actions'
+import { actualizarPartido, comprobarConflictoHorarioPartido, cambiarEstadoPartido } from '@/app/admin/temporadas/partidosActions'
 
 // Issue #348: al editar, comprobar_conflicto_horario() no sabe que la fila
 // que devuelve ES el propio partido que se está editando — ModalPartido
 // debe descartarla de los conflictos antes de avisar, o cualquier edición
 // sin tocar cancha/hora mostraría un confirm() contra sí misma.
 
-vi.mock('@/app/admin/temporadas/actions', () => ({
+vi.mock('@/app/admin/temporadas/partidosActions', () => ({
   actualizarPartido: vi.fn(),
   comprobarConflictoHorarioPartido: vi.fn(),
   cambiarEstadoPartido: vi.fn(),

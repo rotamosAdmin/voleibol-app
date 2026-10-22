@@ -6,7 +6,7 @@ import StatusBadge from '@/components/ui/StatusBadge'
 import { arbitrosDelPartido } from '@/lib/ligas/arbitrosLiga'
 import type { AsignacionEdicion } from '@/lib/ligas/arbitrosLigaDb'
 import { ETIQUETA_ESTADO_PARTIDO_LIGA, TONO_ESTADO_PARTIDO_LIGA } from '@/lib/ligas/resultadoPartidoLiga'
-import type { PartidoLigaVista } from '@/lib/ligas/resultadosLigaDb'
+import type { PartidoLigaVista } from '@/lib/ligas/partidosLigaVista'
 import type { JornadaVista, PartidoJornadaVista } from '@/lib/ligas/jornadasLigaDb'
 import { formatearDiaCalendario } from '@/lib/formatoFecha'
 

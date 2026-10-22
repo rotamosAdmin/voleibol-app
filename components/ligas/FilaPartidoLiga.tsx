@@ -2,7 +2,7 @@
 
 import { ChevronRight, Clock, MapPin } from 'lucide-react'
 import StatusBadge from '@/components/ui/StatusBadge'
-import type { PartidoLigaVista } from '@/lib/ligas/resultadosLigaDb'
+import type { PartidoLigaVista } from '@/lib/ligas/partidosLigaVista'
 import { ETIQUETA_ESTADO_PARTIDO_LIGA, TONO_ESTADO_PARTIDO_LIGA } from '@/lib/ligas/resultadoPartidoLiga'
 import EscudoPartidoLiga from './EscudoPartidoLiga'
 import { textoParcialesLiga } from './textoPartidoLiga'

@@ -1,10 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { describe, it, expect, beforeAll, afterAll } from 'vitest'
-import {
-  crearTemporada,
-  actualizarTemporada,
-  obtenerOrganizadoresParaNuevaTemporada,
-} from '@/app/admin/temporadas/actions'
+import { crearTemporada, actualizarTemporada, obtenerOrganizadoresParaNuevaTemporada } from '@/app/admin/temporadas/actions'
 import { accionComo } from '../setup/peticionComo'
 import { admin } from '../setup/seedUsuarios'
 import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'

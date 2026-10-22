@@ -5,7 +5,7 @@ import { ChevronDown, ChevronUp } from 'lucide-react'
 import Modal from '@/components/ui/Modal'
 import PrimaryButton from '@/components/ui/PrimaryButton'
 import SecondaryButton from '@/components/ui/SecondaryButton'
-import { fijarSorteoLiga } from './actions'
+import { fijarSorteoLiga } from './jornadasLigaActions'
 
 type Empatado = { participanteId: string; nombre: string }
 

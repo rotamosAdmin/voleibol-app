@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event'
 import BloqueCompeticionesTemporada from '@/app/admin/temporadas/[id]/BloqueCompeticionesTemporada'
 import type { CompeticionRow } from '@/lib/temporadas/competicionesDeTemporada'
 import type { EquipoOpcion } from '@/lib/partidos/gestionPartidos'
-import { sincronizarCompeticionAction, sincronizarTemporadaAction } from '@/app/admin/temporadas/competicionesActions'
+import { sincronizarCompeticionAction, sincronizarTemporadaAction } from '@/app/admin/temporadas/competicionesSincronizacionActions'
 
 // Feature #754: columna «Competiciones de la temporada» (mockup
 // docs/mockups/seasons/Temporadas_Desktop.png).
@@ -12,7 +12,7 @@ import { sincronizarCompeticionAction, sincronizarTemporadaAction } from '@/app/
 const router = { refresh: vi.fn(), push: vi.fn() }
 vi.mock('next/navigation', () => ({ useRouter: () => router }))
 
-vi.mock('@/app/admin/temporadas/competicionesActions', () => ({
+vi.mock('@/app/admin/temporadas/competicionesSincronizacionActions', () => ({
   sincronizarCompeticionAction: vi.fn(),
   sincronizarTemporadaAction: vi.fn(),
 }))

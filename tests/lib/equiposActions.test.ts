@@ -1,18 +1,19 @@
 import { randomUUID } from 'node:crypto'
 import { describe, it, expect, afterAll } from 'vitest'
 import { crearEquipo, actualizarEquipo, borrarEquipo } from '@/app/admin/temporadas/[id]/equipos/actions'
+import { actualizarEntrenadoresEquipo, borrarEntrenamientoPuntual } from '@/app/admin/temporadas/[id]/equipos/[equipoId]/actions'
 import {
-  actualizarEntrenadoresEquipo,
   crearHorarioEquipo,
   guardarHorarioEquipo,
   borrarHorarioEquipo,
   dividirHorarioEquipo,
-  borrarEntrenamientoPuntual,
   comprobarSolapamientoHorarios,
+} from '@/app/admin/temporadas/[id]/equipos/[equipoId]/horariosActions'
+import {
   añadirDeportistaAEquipo,
   darDeBajaDeportista,
   guardarDorsalYPosicionesDeportista,
-} from '@/app/admin/temporadas/[id]/equipos/[equipoId]/actions'
+} from '@/app/admin/temporadas/[id]/equipos/[equipoId]/deportistasActions'
 import { accionComo } from '../setup/peticionComo'
 import { admin } from '../setup/seedUsuarios'
 import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'

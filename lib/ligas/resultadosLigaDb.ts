@@ -1,13 +1,10 @@
 import type { PoolClient } from 'pg'
-import { errorTemporadaCerradaPorId } from '@/lib/db/comprobarTemporadaAbierta'
-import { SQL_PARTIDO_ASIGNADO_AL_USUARIO } from './arbitrosLigaDb'
 import {
   puedeCambiarEstado,
   setsDeIncomparecencia,
   validarMarcadorFinal,
   validarMarcadorParcial,
   contarSets,
-  errorDeSet,
   validarFinalizarSet,
   avisoCambioPuntos,
   setsTerminados,
@@ -19,6 +16,7 @@ import {
   type SetLiga,
   type TipoAnotacionPuntos,
 } from './resultadoPartidoLiga'
+import { NUMEROS_SET, type PartidoLigaVista, type Resultado, partidoEditable } from './partidosLigaVista'
 
 /**
  * Resultados de los partidos de liga (feature #831). Los permisos
@@ -28,185 +26,6 @@ import {
  * sets. La liga no escribe en `partidos`: el club lo recibe al sincronizar
  * (`LigaAdapter`, feature #833).
  */
-
-type Resultado<T = object> = ({ ok: true } & T) | { ok: false; error: string }
-
-export type PartidoLigaVista = {
-  id: string
-  ligaId: string
-  ligaNombre: string
-  temporadaNombre: string
-  jornadaNumero: number
-  /** ISO. */
-  fechaHora: string
-  pabellonNombre: string
-  canchaNombre: string
-  localId: string
-  visitanteId: string
-  localNombre: string
-  visitanteNombre: string
-  /** Escudo del club de cada equipo (URL de Storage), `null` si no tiene. */
-  localEscudoUrl: string | null
-  visitanteEscudoUrl: string | null
-  estado: EstadoPartidoLiga
-  /** Sets ganados por cada lado; `null` sin marcador. */
-  setsLocal: number | null
-  setsVisitante: number | null
-  /** Puntos de cada set anotado, desde el local. */
-  sets: SetLiga[]
-  /** Participante que no se presentó (partido anulado o 0-2), si lo hubo. */
-  ausenteId: string | null
-  /** ISO. Hora a la que se empezó el partido (feature #876), `null` si no ha empezado. */
-  inicioEn: string | null
-  /** ISO. Hora a la que se finalizó, `null` mientras no lo esté. */
-  finEn: string | null
-  reglas: { setsPartido: number; puntosSet: number; puntosSetDecisivo: number; diferenciaMinima: number }
-}
-
-type FilaPartido = {
-  id: string
-  liga_id: string
-  liga_nombre: string
-  temporada_nombre: string
-  jornada_numero: number
-  fecha_hora: Date | string
-  pabellon_nombre: string
-  cancha_nombre: string
-  local_id: string
-  visitante_id: string
-  local_nombre: string
-  visitante_nombre: string
-  local_escudo_url: string | null
-  visitante_escudo_url: string | null
-  estado: EstadoPartidoLiga
-  sets_local: number | null
-  sets_visitante: number | null
-  ausente_id: string | null
-  inicio_en: Date | string | null
-  fin_en: Date | string | null
-  sets_partido: number
-  puntos_set: number
-  puntos_set_decisivo: number
-  diferencia_minima: number
-} & Record<`set${1 | 2 | 3 | 4 | 5}_${'local' | 'visitante'}`, number | null>
-
-const COLUMNAS_SETS = [1, 2, 3, 4, 5].flatMap((n) => [`lpa.set${n}_local`, `lpa.set${n}_visitante`]).join(', ')
-
-const CONSULTA_PARTIDOS = `
-  select lpa.id, e.proveedor_id as liga_id, pr.nombre as liga_nombre, t.nombre as temporada_nombre,
-         j.numero as jornada_numero, lpa.fecha_hora,
-         coalesce(p.nombre, lp.nombre) as pabellon_nombre,
-         case lpa.cancha when 1 then coalesce(c1.nombre, lp.cancha_1_nombre)
-                         else coalesce(c2.nombre, lp.cancha_2_nombre) end as cancha_nombre,
-         lpa.local_id, lpa.visitante_id,
-         coalesce(el.nombre, pl.nombre) as local_nombre,
-         coalesce(ev.nombre, pv.nombre) as visitante_nombre,
-         case when pl.equipo_id is not null then cl.escudo_url else lcl.escudo_url end as local_escudo_url,
-         case when pv.equipo_id is not null then cv.escudo_url else lcv.escudo_url end as visitante_escudo_url,
-         lpa.estado, lpa.sets_local, lpa.sets_visitante, lpa.ausente_id, lpa.inicio_en, lpa.fin_en, ${COLUMNAS_SETS},
-         e.sets_partido, e.puntos_set, e.puntos_set_decisivo, e.diferencia_minima
-    from liga_partidos lpa
-    join liga_ediciones e on e.id = lpa.edicion_id
-    join proveedores_competicion pr on pr.id = e.proveedor_id
-    join temporadas t on t.id = e.temporada_id
-    join liga_jornadas j on j.id = lpa.jornada_id
-    join liga_pabellones lp on lp.id = j.liga_pabellon_id
-    left join pabellones p on p.id = lp.pabellon_id
-    left join canchas c1 on c1.id = lp.cancha_1_id
-    left join canchas c2 on c2.id = lp.cancha_2_id
-    join liga_participantes pl on pl.id = lpa.local_id
-    left join equipos el on el.id = pl.equipo_id
-    join liga_clubes lcl on lcl.id = pl.liga_club_id
-    left join clubes cl on cl.id = pl.club_id
-    join liga_participantes pv on pv.id = lpa.visitante_id
-    left join equipos ev on ev.id = pv.equipo_id
-    join liga_clubes lcv on lcv.id = pv.liga_club_id
-    left join clubes cv on cv.id = pv.club_id`
-
-function aVista(f: FilaPartido): PartidoLigaVista {
-  const sets: SetLiga[] = []
-  for (const n of [1, 2, 3, 4, 5] as const) {
-    const local = f[`set${n}_local`]
-    const visitante = f[`set${n}_visitante`]
-    if (local === null || visitante === null) break
-    sets.push({ local, visitante })
-  }
-  return {
-    id: f.id,
-    ligaId: f.liga_id,
-    ligaNombre: f.liga_nombre,
-    temporadaNombre: f.temporada_nombre,
-    jornadaNumero: f.jornada_numero,
-    fechaHora: new Date(f.fecha_hora).toISOString(),
-    pabellonNombre: f.pabellon_nombre,
-    canchaNombre: f.cancha_nombre,
-    localId: f.local_id,
-    visitanteId: f.visitante_id,
-    localNombre: f.local_nombre,
-    visitanteNombre: f.visitante_nombre,
-    localEscudoUrl: f.local_escudo_url,
-    visitanteEscudoUrl: f.visitante_escudo_url,
-    estado: f.estado,
-    setsLocal: f.sets_local,
-    setsVisitante: f.sets_visitante,
-    sets,
-    ausenteId: f.ausente_id,
-    inicioEn: f.inicio_en ? new Date(f.inicio_en).toISOString() : null,
-    finEn: f.fin_en ? new Date(f.fin_en).toISOString() : null,
-    reglas: {
-      setsPartido: f.sets_partido,
-      puntosSet: f.puntos_set,
-      puntosSetDecisivo: f.puntos_set_decisivo,
-      diferenciaMinima: f.diferencia_minima,
-    },
-  }
-}
-
-/**
- * Partidos de todas las ligas en temporadas abiertas, por fecha, o los de
- * una edición (cualquiera que sea su temporada). Solo los
- * datos del partido (equipos por nombre): nada de personas. Con
- * `soloAsignados` (feature #875), solo los que cubre una asignación del
- * usuario de la sesión: lo que ve un árbitro.
- */
-export async function obtenerPartidosLiga(
-  client: PoolClient,
-  edicionId?: string,
-  { soloAsignados = false }: { soloAsignados?: boolean } = {}
-): Promise<PartidoLigaVista[]> {
-  const { rows } = await client.query<FilaPartido>(
-    `${CONSULTA_PARTIDOS}
-      where ${edicionId ? 'lpa.edicion_id = $1' : 'not t.cerrada'}${soloAsignados ? ` and ${SQL_PARTIDO_ASIGNADO_AL_USUARIO}` : ''}
-      order by lpa.fecha_hora, j.numero, lpa.cancha`,
-    edicionId ? [edicionId] : []
-  )
-  return rows.map(aVista)
-}
-
-/** Un partido por id, o `null`. Con `bloquear`, bloquea su fila para el resto de la transacción. */
-async function obtenerPartido(client: PoolClient, partidoId: string, bloquear = false): Promise<{ vista: PartidoLigaVista; temporadaId: string } | null> {
-  if (bloquear) {
-    // `for update` no admite los joins externos de la consulta: se bloquea la fila aparte.
-    await client.query('select 1 from liga_partidos where id = $1 for update', [partidoId])
-  }
-  const { rows } = await client.query<FilaPartido & { temporada_id: string }>(
-    `${CONSULTA_PARTIDOS.replace('select lpa.id,', 'select lpa.id, e.temporada_id,')} where lpa.id = $1`,
-    [partidoId]
-  )
-  const fila = rows[0]
-  return fila ? { vista: aVista(fila), temporadaId: fila.temporada_id } : null
-}
-
-const ERROR_NO_EXISTE = 'El partido ya no existe. Recarga la página.'
-
-/** Partido bloqueado y comprobado: existe y su temporada sigue abierta. */
-async function partidoEditable(client: PoolClient, partidoId: string): Promise<Resultado<{ partido: PartidoLigaVista }>> {
-  const encontrado = await obtenerPartido(client, partidoId, true)
-  if (!encontrado) return { ok: false, error: ERROR_NO_EXISTE }
-  const errorTemporada = await errorTemporadaCerradaPorId(client, encontrado.temporadaId)
-  if (errorTemporada) return { ok: false, error: errorTemporada }
-  return { ok: true, partido: encontrado.vista }
-}
 
 /** Columnas que escribe un resultado, en el orden de `valoresDeResultado`. */
 const COLUMNAS_RESULTADO = [
@@ -244,8 +63,6 @@ function errorIndiceUnico(error: unknown): boolean {
 
 /** Persona del usuario de la sesión (quien arbitra), `null` si su usuario no tiene persona. */
 const PERSONA_ACTUAL = '(select u.persona_id from usuarios u where u.id = app_current_user_id())'
-
-const NUMEROS_SET = [1, 2, 3, 4, 5] as const
 
 /** Todas las columnas del acta (feature #876), para dejarlas a `null`. */
 const COLUMNAS_ACTA = ['inicio_en', 'fin_en', 'arbitro_inicia_id', 'arbitro_finaliza_id', ...NUMEROS_SET.flatMap((n) => [`set${n}_inicio_en`, `set${n}_fin_en`])]
@@ -499,107 +316,3 @@ export async function marcarNoPresentado(
   await limpiarActa(client, partido.id)
   return { ok: true }
 }
-
-/** Acta de un partido (feature #876): quién lo arbitró, las horas, los sets y las correcciones. */
-export type ActaPartidoLiga = {
-  inicioEn: string | null
-  finEn: string | null
-  /** Nombre de quien lo empezó. */
-  arbitroInicia: string | null
-  /** Nombre de quien lo finalizó, solo si no es quien lo empezó. */
-  arbitroFinaliza: string | null
-  sets: {
-    local: number
-    visitante: number
-    inicioEn: string | null
-    finEn: string | null
-    /**
-     * Cómo se fueron sumando los puntos (marcador tras cada anotación), solo
-     * si se anotaron con el + y el −; vacío si solo se escribió el contaje final.
-     */
-    puntos: { tipo: TipoAnotacionPuntos; local: number; visitante: number; en: string; irregular: boolean }[]
-    /**
-     * Puntos irregulares aceptados por el árbitro (feature #876): el set
-     * terminó incumpliendo las reglas de la edición (22-20 en un set a 25) o
-     * alguna anotación no se puede dar jugando (27-20, un punto tras terminar).
-     */
-    irregular: boolean
-  }[]
-  /** Nombre (`null` si la persona ya no existe) y hora de cada corrección posterior a la finalización, de la más antigua a la más reciente. */
-  correcciones: { nombre: string | null; en: string }[]
-}
-
-type FilaActa = { inicio_en: Date | string | null; fin_en: Date | string | null; arbitro_inicia: string | null; arbitro_finaliza: string | null } & Record<
-  `set${1 | 2 | 3 | 4 | 5}_${'local' | 'visitante' | 'inicio_en' | 'fin_en'}`,
-  number | Date | string | null
->
-
-/** Instante de una columna `timestamptz` (según el parser del pool llega como `Date` o como texto) en ISO, o `null`. */
-function iso(valor: Date | string | number | null): string | null {
-  return typeof valor === 'number' || valor === null ? null : new Date(valor).toISOString()
-}
-
-/** Acta de un partido de liga por id, o `null` si no existe. El permiso lo comprueba el llamante. */
-export async function obtenerActaPartido(client: PoolClient, partidoId: string): Promise<ActaPartidoLiga | null> {
-  const encontrado = await obtenerPartido(client, partidoId)
-  if (!encontrado) return null
-  const reglas = encontrado.vista.reglas
-  const columnasSet = NUMEROS_SET.flatMap((n) => [`lpa.set${n}_local`, `lpa.set${n}_visitante`, `lpa.set${n}_inicio_en`, `lpa.set${n}_fin_en`]).join(', ')
-  const { rows } = await client.query<FilaActa>(
-    `select lpa.inicio_en, lpa.fin_en, pi.nombre as arbitro_inicia, pf.nombre as arbitro_finaliza, ${columnasSet}
-       from liga_partidos lpa
-       left join personas pi on pi.id = lpa.arbitro_inicia_id
-       left join personas pf on pf.id = lpa.arbitro_finaliza_id
-      where lpa.id = $1`,
-    [partidoId]
-  )
-  const fila = rows[0]
-  if (!fila) return null
-  const sets: ActaPartidoLiga['sets'] = []
-  for (const n of NUMEROS_SET) {
-    const local = fila[`set${n}_local`]
-    const visitante = fila[`set${n}_visitante`]
-    if (typeof local !== 'number' || typeof visitante !== 'number') break
-    const finEn = iso(fila[`set${n}_fin_en`])
-    // Un set sin hora de fin sigue en juego: un 10-8 no es irregular, está sin terminar.
-    sets.push({ local, visitante, inicioEn: iso(fila[`set${n}_inicio_en`]), finEn, puntos: [], irregular: finEn !== null && errorDeSet(reglas, n - 1, { local, visitante }) !== null })
-  }
-  const { rows: anotaciones } = await client.query<{ set_numero: number; tipo: TipoAnotacionPuntos; puntos_local: number; puntos_visitante: number; creado_en: Date | string }>(
-    'select set_numero, tipo, puntos_local, puntos_visitante, creado_en from liga_partidos_puntos where partido_id = $1 order by set_numero, id',
-    [partidoId]
-  )
-  for (const a of anotaciones) {
-    const set = sets[a.set_numero - 1]
-    if (!set) continue
-    const previa = set.puntos.at(-1) ?? { local: 0, visitante: 0 }
-    const irregular =
-      avisoCambioPuntos(reglas, a.set_numero - 1, previa, { local: a.puntos_local, visitante: a.puntos_visitante }, a.tipo === 'manual' ? 'manual' : 'paso') !== null
-    set.puntos.push({ tipo: a.tipo, local: a.puntos_local, visitante: a.puntos_visitante, en: new Date(a.creado_en).toISOString(), irregular })
-  }
-  // Irregular es cómo queda el set, no cómo pasó por él: si se corrigió y la última anotación es regular, deja de estarlo.
-  for (const set of sets) {
-    if (!set.irregular && set.puntos.at(-1)?.irregular) set.irregular = true
-    if (!set.irregular) for (const p of set.puntos) p.irregular = false
-  }
-  // Un set solo escrito a mano no tiene evolución que contar: el acta refleja su contaje final.
-  for (const set of sets) {
-    if (!set.puntos.some((p) => p.tipo !== 'manual')) set.puntos = []
-  }
-  const { rows: correcciones } = await client.query<{ nombre: string | null; creada_en: Date | string }>(
-    `select p.nombre, c.creada_en
-       from liga_partidos_correcciones c
-       left join personas p on p.id = c.persona_id
-      where c.partido_id = $1
-      order by c.creada_en`,
-    [partidoId]
-  )
-  return {
-    inicioEn: iso(fila.inicio_en),
-    finEn: iso(fila.fin_en),
-    arbitroInicia: fila.arbitro_inicia,
-    arbitroFinaliza: fila.arbitro_finaliza,
-    sets,
-    correcciones: correcciones.map((c) => ({ nombre: c.nombre, en: new Date(c.creada_en).toISOString() })),
-  }
-}
-

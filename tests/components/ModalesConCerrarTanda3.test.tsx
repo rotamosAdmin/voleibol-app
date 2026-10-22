@@ -11,7 +11,7 @@ import type { PartidoEditable, EquipoOpcion } from '@/lib/partidos/gestionPartid
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ refresh: vi.fn(), push: vi.fn() }),
 }))
-vi.mock('@/app/admin/temporadas/actions', () => ({
+vi.mock('@/app/admin/temporadas/partidosActions', () => ({
   actualizarPartido: vi.fn(),
   comprobarConflictoHorarioPartido: vi.fn(),
   cambiarEstadoPartido: vi.fn(),

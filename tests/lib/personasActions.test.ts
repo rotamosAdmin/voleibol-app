@@ -1,13 +1,8 @@
 import { randomUUID } from 'node:crypto'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import nodemailer from 'nodemailer'
-import {
-  actualizarDatosPersona,
-  alternarActivoPersona,
-  enviarEnlaceRestablecerContrasenaPersona,
-  generarContrasenaTemporalPersona,
-  obtenerDniPersona,
-} from '@/app/admin/personas/actions'
+import { actualizarDatosPersona, alternarActivoPersona, obtenerDniPersona } from '@/app/admin/personas/actions'
+import { enviarEnlaceRestablecerContrasenaPersona, generarContrasenaTemporalPersona } from '@/app/admin/personas/cuentaPersonaActions'
 import { verificarContrasena } from '@/lib/auth/contrasena'
 import { claveLogin } from '@/lib/auth/limiteIntentos'
 import { buscarSesionPorToken, crearSesion } from '@/lib/auth/sesion'

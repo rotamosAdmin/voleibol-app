@@ -1218,7 +1218,7 @@ duración usada para posicionar la tarjeta es una estimación fija
   sincronizado y de competición con proveedor activo no manual lleva un
   icono "Actualizar resultado" que resincroniza con la federación solo la
   competición de ese partido (`actualizarResultadoPartidoAction(partidoId)`
-  en `app/admin/temporadas/competicionesActions.ts`, misma sincronización
+  en `app/admin/temporadas/competicionesSincronizacionActions.ts`, misma sincronización
   que "Sincronizar ahora") y refresca el bloque. Contra abusos, no hay
   actualización masiva y la acción —que vuelve a comprobar en servidor
   permiso `gestionarDeportivo`, temporada abierta y todas las condiciones
@@ -1489,7 +1489,7 @@ no la lleva.
   `actualizarPartido` y `cambiarEstadoPartido` rechazan una temporada
   cerrada (`errorTemporadaCerrada`). La fecha "por confirmar" de un partido
   sincronizado (feature #689) no se edita en el formulario
-- Las Server Actions siguen en `app/admin/temporadas/actions.ts` y llegan
+- Las Server Actions siguen en `app/admin/temporadas/partidosActions.ts` y llegan
   por props (`AccionesGestionPartidos`, `lib/partidos/gestionPartidos.ts`):
   `PartidosExplorer` no puede importarlas por la web pública (feature
   #728). Opciones de los formularios (equipos de la temporada activa con su
@@ -2007,7 +2007,7 @@ organizador que no se puede deshabilitar (`?organizador=`):
 - Las 5 tablas del modelo de datos de Competiciones siguen en deny-all
   explícito para PostgREST (decisión confirmada al abordar esta issue): la
   única barrera real es el chequeo `es_admin()` en código
-  (`competicionesActions.ts`), mismo criterio que el resto de la app desde
+  (`competicionesCrudActions.ts` y sus hermanas `competicionesCatalogoActions.ts` y `competicionesSincronizacionActions.ts`), mismo criterio que el resto de la app desde
   la épica #120 — admin nunca opera sobre estas tablas vía PostgREST
 
 ---

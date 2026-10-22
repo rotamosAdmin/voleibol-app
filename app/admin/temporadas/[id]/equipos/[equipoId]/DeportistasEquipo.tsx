@@ -13,7 +13,7 @@ import DistintivoCapitania from '@/components/ui/DistintivoCapitania'
 import type { Capitania } from '@/lib/capitaniaEquipo'
 import { esCriterioPlantilla, ordenarPlantilla, type DatosOrdenPlantilla, type OrdenPlantilla } from '@/lib/ordenPlantilla'
 import { POSICIONES } from '@/lib/posicionesDeportista'
-import { añadirDeportistaAEquipo, darDeBajaDeportista } from './actions'
+import { añadirDeportistaAEquipo, darDeBajaDeportista } from './deportistasActions'
 import ModalDorsalPosiciones, { type PosicionDeportista } from './ModalDorsalPosiciones'
 import type { DeportistaSeleccionable as PersonaDeportista } from '@/lib/personas/listadoPersonas'
 

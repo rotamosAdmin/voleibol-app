@@ -30,18 +30,22 @@ const acciones = {
   confirmarJornadaLiga: vi.fn(),
   fijarSorteoLiga: vi.fn(),
 }
-vi.mock('@/app/admin/ligas/actions', () => ({
+vi.mock('@/app/admin/ligas/edicionLigaActions', () => ({
   anadirParticipantePropioLiga: (...a: unknown[]) => acciones.anadirParticipantePropioLiga(...a),
   anadirEquipoDeClubLiga: (...a: unknown[]) => acciones.anadirEquipoDeClubLiga(...a),
   renombrarEquipoDeClubLiga: (...a: unknown[]) => acciones.renombrarEquipoDeClubLiga(...a),
-  guardarClubLiga: (...a: unknown[]) => acciones.guardarClubLiga(...a),
-  eliminarClubDeLiga: (...a: unknown[]) => acciones.eliminarClubDeLiga(...a),
-  eliminarPartidoDeLiga: (...a: unknown[]) => acciones.eliminarPartidoDeLiga(...a),
   guardarParticipanteExternoLiga: (...a: unknown[]) => acciones.guardarParticipanteExternoLiga(...a),
   quitarParticipanteLiga: (...a: unknown[]) => acciones.quitarParticipanteLiga(...a),
   anadirPabellonDelClubLiga: (...a: unknown[]) => acciones.anadirPabellonDelClubLiga(...a),
   guardarPabellonExternoLiga: (...a: unknown[]) => acciones.guardarPabellonExternoLiga(...a),
   quitarPabellonDeLiga: (...a: unknown[]) => acciones.quitarPabellonDeLiga(...a),
+}))
+vi.mock('@/app/admin/ligas/clubesLigaActions', () => ({
+  guardarClubLiga: (...a: unknown[]) => acciones.guardarClubLiga(...a),
+  eliminarClubDeLiga: (...a: unknown[]) => acciones.eliminarClubDeLiga(...a),
+}))
+vi.mock('@/app/admin/ligas/jornadasLigaActions', () => ({
+  eliminarPartidoDeLiga: (...a: unknown[]) => acciones.eliminarPartidoDeLiga(...a),
   eliminarJornadaLiga: (...a: unknown[]) => acciones.eliminarJornadaLiga(...a),
   proponerJornadaLiga: (...a: unknown[]) => acciones.proponerJornadaLiga(...a),
   confirmarJornadaLiga: (...a: unknown[]) => acciones.confirmarJornadaLiga(...a),

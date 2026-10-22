@@ -6,15 +6,8 @@ import { conTransaccion } from '@/lib/db/conTransaccion'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 import { comprobarPermiso } from '@/lib/auth/permisos'
 import { usuarioArbitraPartido } from '@/lib/ligas/arbitrosLigaDb'
-import {
-  cambiarEstadoPartido,
-  finalizarPartido,
-  finalizarSet,
-  guardarMarcadorParcial,
-  marcarNoPresentado,
-  obtenerActaPartido,
-  type ActaPartidoLiga,
-} from '@/lib/ligas/resultadosLigaDb'
+import { cambiarEstadoPartido, finalizarPartido, finalizarSet, guardarMarcadorParcial, marcarNoPresentado } from '@/lib/ligas/resultadosLigaDb'
+import { obtenerActaPartido, type ActaPartidoLiga } from '@/lib/ligas/actaPartidoLigaDb'
 import { ESTADOS_PARTIDO_LIGA, type Actor, type DecisionNoPresentado, type EstadoPartidoLiga } from '@/lib/ligas/resultadoPartidoLiga'
 
 /**

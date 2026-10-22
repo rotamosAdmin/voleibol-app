@@ -3,7 +3,7 @@ import PartidosLigaExplorer from '@/components/ligas/PartidosLigaExplorer'
 import VolleyballIcon from '@/components/ui/VolleyballIcon'
 import { conTransaccion } from '@/lib/db/conTransaccion'
 import { comprobarPermiso, exigirPermiso } from '@/lib/auth/permisos'
-import { obtenerPartidosLiga } from '@/lib/ligas/resultadosLigaDb'
+import { obtenerPartidosLiga } from '@/lib/ligas/partidosLigaVista'
 
 /**
  * Área del árbitro (feature #831): los partidos de las ligas, con la ventana

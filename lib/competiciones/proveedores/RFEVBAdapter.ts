@@ -11,8 +11,8 @@ import type {
   PartidoCompeticionDTO,
   ResultadoDTO,
 } from './CompetitionProvider'
+import { ClienteFontventa } from './ClienteFontventa'
 import {
-  ClienteFontventa,
   obtenerEscudoFederacion,
   obtenerPabellonesClubFederacion,
   obtenerPabellonesDeClub,
@@ -20,7 +20,7 @@ import {
   temporadaFederacionActual,
   type ConfigFederacion,
   type PartidoFederacion,
-} from './ClienteFontventa'
+} from './fontventaApoyo'
 import { datoClubOrganizador } from './datoClubOrganizador'
 
 /**

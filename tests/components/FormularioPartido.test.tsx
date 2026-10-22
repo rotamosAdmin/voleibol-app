@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event'
 import FormularioPartido from '@/components/partidos/FormularioPartido'
 import { construirFechaHora, ZONA_HORARIA_POR_DEFECTO } from '@/lib/zonaHoraria'
 import { DURACION_PARTIDO_MINUTOS_POR_DEFECTO } from '@/lib/duracionPartido'
-import { crearPartido, comprobarConflictoHorarioPartido } from '@/app/admin/temporadas/actions'
+import { crearPartido, comprobarConflictoHorarioPartido } from '@/app/admin/temporadas/partidosActions'
 
 // Zona del club de prueba (la que tiene `clubes.zona_horaria` por defecto).
 const zona = ZONA_HORARIA_POR_DEFECTO
@@ -13,7 +13,7 @@ const zona = ZONA_HORARIA_POR_DEFECTO
 // local — mismo patrón de test que PaginaEntrenamientoPuntual.test.tsx
 // (aviso no bloqueante vía confirm(), sin bloquear el guardado).
 
-vi.mock('@/app/admin/temporadas/actions', () => ({
+vi.mock('@/app/admin/temporadas/partidosActions', () => ({
   crearPartido: vi.fn(),
   comprobarConflictoHorarioPartido: vi.fn(),
 }))

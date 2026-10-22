@@ -8,7 +8,8 @@ import SecondaryButton from '@/components/ui/SecondaryButton'
 import type { ClubLiga } from '@/lib/ligas/clubesLiga'
 import type { EquipoOpcion, ParticipanteLiga } from '@/lib/ligas/edicionLiga'
 import { validarParticipanteExterno } from '@/lib/ligas/participantesLiga'
-import { anadirEquipoDeClubLiga, anadirParticipantePropioLiga, renombrarEquipoDeClubLiga, type ResultadoEdicionLiga } from './actions'
+import { anadirEquipoDeClubLiga, anadirParticipantePropioLiga, renombrarEquipoDeClubLiga } from './edicionLigaActions'
+import { type ResultadoEdicionLiga } from './ligasComun'
 
 const CLASE_CAMPO =
   'h-11 w-full rounded-lg border bg-surface px-3 text-sm font-body text-ink focus:border-club focus:outline-none'

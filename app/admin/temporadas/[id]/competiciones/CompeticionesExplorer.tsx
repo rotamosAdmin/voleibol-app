@@ -29,7 +29,7 @@ import {
   type ProveedorOpcion,
 } from '@/lib/temporadas/competicionesDeTemporada'
 import type { EquipoOpcion } from '@/lib/partidos/gestionPartidos'
-import { sincronizarCompeticionAction, sincronizarTemporadaAction } from '../../competicionesActions'
+import { sincronizarCompeticionAction, sincronizarTemporadaAction } from '../../competicionesSincronizacionActions'
 import FormularioCompeticion from '../FormularioCompeticion'
 import ModalCompeticion from '../ModalCompeticion'
 

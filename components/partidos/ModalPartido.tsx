@@ -12,7 +12,7 @@ import { useOcupacionPartido } from '@/lib/partidos/useOcupacionPartido'
 import { entrenadorTrasCambiarEquipo } from '@/lib/partidos/entrenadorPorDefecto'
 import { construirFechaHora, fechaHoyEnZonaClub, horaAhoraEnZonaClub } from '@/lib/zonaHoraria'
 import { DURACION_PARTIDO_MINUTOS_POR_DEFECTO } from '@/lib/duracionPartido'
-import type { DatosPartido } from '@/app/admin/temporadas/actions'
+import type { DatosPartido } from '@/app/admin/temporadas/partidosActions'
 import { ESTADOS_PARTIDO, ETIQUETA_ESTADO_PARTIDO, TONO_ESTADO_PARTIDO } from '@/lib/estadosPartido'
 import {
   textoFechaPartido,

@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
 import ModalResultadoPartidoLiga from '@/components/ligas/ModalResultadoPartidoLiga'
-import type { PartidoLigaVista } from '@/lib/ligas/resultadosLigaDb'
+import type { PartidoLigaVista } from '@/lib/ligas/partidosLigaVista'
 
 // Feature #876: flujo guiado del partido del árbitro (detalle → set en curso →
 // resumen) del mockup docs/mockups/league/Referee_Match_Detail_Mobile.png. Las

@@ -1,7 +1,7 @@
 import type { PoolClient } from 'pg'
 import { conTransaccionSistema } from '@/lib/db/conTransaccion'
 import { obtenerClasificacionEdicion } from '@/lib/ligas/clasificacionDb'
-import { obtenerActaPartido } from '@/lib/ligas/resultadosLigaDb'
+import { obtenerActaPartido } from '@/lib/ligas/actaPartidoLigaDb'
 import type { ActaLigaClub } from '@/lib/partidos/actaLiga'
 import type {
   CampoConfiguracionOrganizador,

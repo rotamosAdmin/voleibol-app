@@ -6,7 +6,6 @@ import { Clock } from 'lucide-react'
 import Modal from '@/components/ui/Modal'
 import PrimaryButton from '@/components/ui/PrimaryButton'
 import SecondaryButton from '@/components/ui/SecondaryButton'
-import StatusBadge from '@/components/ui/StatusBadge'
 import {
   cambiarEstadoPartidoLiga,
   finalizarPartidoLiga,
@@ -15,10 +14,8 @@ import {
   noPresentadoLiga,
   type ResultadoPartidoLiga,
 } from '@/app/arbitro/actions'
-import type { PartidoLigaVista } from '@/lib/ligas/resultadosLigaDb'
+import type { PartidoLigaVista } from '@/lib/ligas/partidosLigaVista'
 import {
-  ETIQUETA_ESTADO_PARTIDO_LIGA,
-  TONO_ESTADO_PARTIDO_LIGA,
   avisoCambioPuntos,
   contarSets,
   errorDeReglasDelSet,
@@ -29,12 +26,12 @@ import {
   type SetLiga,
 } from '@/lib/ligas/resultadoPartidoLiga'
 import AvisoPuntosIrregulares from './AvisoPuntosIrregulares'
-import EscudoPartidoLiga from './EscudoPartidoLiga'
+import DetallePartidoLiga from './DetallePartidoLiga'
 import MarcadorSetEnCurso from './MarcadorSetEnCurso'
 import ModalActaPartidoLiga from './ModalActaPartidoLiga'
 import ResumenFinalizarPartidoLiga from './ResumenFinalizarPartidoLiga'
-import TablaSetsLiga from './TablaSetsLiga'
-import { horaEnZona, diaHora } from '@/lib/formatoFecha'
+import PanelNoPresentadoLiga from './PanelNoPresentadoLiga'
+import { horaEnZona } from '@/lib/formatoFecha'
 import { useZonaClub } from '@/components/ProveedorZonaClub'
 
 type Vista = 'detalle' | 'set' | 'resumen'
@@ -94,8 +91,6 @@ export default function ModalResultadoPartidoLiga({
   const mostrarTerminar = decididoPorServidor && partidoDecidido(reglas, sets)
   const ganados = contarSets(decididoPorServidor ? sets : setsTerminados(reglas, sets))
   const hayIrregulares = sets.some((set, i) => errorDeReglasDelSet(reglas, i, set) !== null)
-  const ausenteNombre = partido.ausenteId === partido.localId ? local : partido.ausenteId === partido.visitanteId ? visitante : null
-  const ultimoSet = partido.sets.length > 0 ? partido.sets[partido.sets.length - 1] : null
 
   async function ejecutar(accion: () => Promise<ResultadoPartidoLiga>) {
     if (ocupado) return
@@ -229,36 +224,18 @@ export default function ModalResultadoPartidoLiga({
   )
 
   const panelNoPresentado = noPresentado && (
-    <div className="flex flex-col gap-3 rounded-lg border border-line p-3">
-      <p className="font-body text-sm font-medium text-ink">¿Quién no se presentó?</p>
-      <div className="flex flex-col gap-1">
-        {(['local', 'visitante'] as const).map((lado) => (
-          <label key={lado} className="flex items-center gap-2 font-body text-sm text-ink">
-            <input type="radio" name="ausente" checked={ausente === lado} onChange={() => setAusente(lado)} />
-            {lado === 'local' ? local : visitante}
-          </label>
-        ))}
-      </div>
-      <p className="font-body text-sm font-medium text-ink">¿Qué se hace con el partido?</p>
-      <div className="flex flex-col gap-1">
-        <label className="flex items-center gap-2 font-body text-sm text-ink">
-          <input type="radio" name="decision" checked={decision === 'anular'} onChange={() => setDecision('anular')} />
-          Anular el partido (no puntúa y el cruce queda libre)
-        </label>
-        <label className="flex items-center gap-2 font-body text-sm text-ink">
-          <input type="radio" name="decision" checked={decision === 'derrota'} onChange={() => setDecision('derrota')} />
-          Dar el partido 0-2 al ausente ({reglas.puntosSet}-0, {reglas.puntosSet}-0)
-        </label>
-      </div>
-      <div className="flex justify-end gap-2">
-        <SecondaryButton type="button" onClick={() => setNoPresentado(false)} disabled={ocupado}>
-          Cancelar
-        </SecondaryButton>
-        <PrimaryButton type="button" tono="peligro" disabled={ocupado} onClick={() => ejecutar(() => noPresentadoLiga(partido.id, ausente, decision))}>
-          Confirmar
-        </PrimaryButton>
-      </div>
-    </div>
+    <PanelNoPresentadoLiga
+      local={local}
+      visitante={visitante}
+      puntosSet={reglas.puntosSet}
+      ausente={ausente}
+      decision={decision}
+      ocupado={ocupado}
+      onAusente={setAusente}
+      onDecision={setDecision}
+      onCancelar={() => setNoPresentado(false)}
+      onConfirmar={() => ejecutar(() => noPresentadoLiga(partido.id, ausente, decision))}
+    />
   )
 
   const mensajeError = error && (
@@ -349,91 +326,23 @@ export default function ModalResultadoPartidoLiga({
   }
 
   // Detalle: pendiente, finalizado o anulado.
-  const hayMarcador = partido.setsLocal !== null && partido.setsVisitante !== null
   return (
     <>
       <Modal titulo={titulo} onCerrar={cerrar} ancho="md" conCerrar>
-        <div className="flex flex-col gap-4 pr-8">
-          {cabeceraPartido}
-
-          <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-start gap-3">
-            <div className="flex min-w-0 flex-col items-center gap-1 text-center">
-              <EscudoPartidoLiga url={partido.localEscudoUrl} nombre={local} tamano="detalle" />
-              <p className="max-w-full truncate font-display text-base font-bold uppercase text-ink">{local}</p>
-              <p className="font-display text-4xl font-bold leading-none text-ink">{ultimoSet ? ultimoSet.local : '-'}</p>
-              <p className="font-body text-xs text-text-secondary">{hayMarcador ? partido.setsLocal : 0} Sets</p>
-            </div>
-            <p className="pt-24 font-display text-2xl font-bold text-text-secondary">-</p>
-            <div className="flex min-w-0 flex-col items-center gap-1 text-center">
-              <EscudoPartidoLiga url={partido.visitanteEscudoUrl} nombre={visitante} tamano="detalle" />
-              <p className="max-w-full truncate font-display text-base font-bold uppercase text-ink">{visitante}</p>
-              <p className="font-display text-4xl font-bold leading-none text-ink">{ultimoSet ? ultimoSet.visitante : '-'}</p>
-              <p className="font-body text-xs text-text-secondary">{hayMarcador ? partido.setsVisitante : 0} Sets</p>
-            </div>
-          </div>
-
-          <TablaSetsLiga sets={partido.sets} totalSets={reglas.setsPartido} localNombre={local} visitanteNombre={visitante} />
-
-          <div className="flex flex-wrap items-center gap-2">
-            <StatusBadge label={ETIQUETA_ESTADO_PARTIDO_LIGA[estado]} tono={TONO_ESTADO_PARTIDO_LIGA[estado]} />
-            {ausenteNombre && <span className="font-body text-xs text-text-secondary">No se presentó {ausenteNombre}</span>}
-          </div>
-
-          {estado === 'no_jugado' && (
-            <p className="font-body text-sm text-text-secondary">Partido anulado: no puntúa y su cruce queda libre para otra jornada.</p>
-          )}
-
-          {verDetalles && (
-            <dl className="flex flex-col gap-1 rounded-lg border border-line p-3 font-body text-sm text-ink">
-              <div>
-                <dt className="inline text-text-secondary">Fecha: </dt>
-                <dd className="inline">{diaHora(partido.fechaHora, zona)}</dd>
-              </div>
-              <div>
-                <dt className="inline text-text-secondary">Pabellón: </dt>
-                <dd className="inline">{partido.pabellonNombre}</dd>
-              </div>
-              <div>
-                <dt className="inline text-text-secondary">Cancha: </dt>
-                <dd className="inline">{partido.canchaNombre}</dd>
-              </div>
-              <div>
-                <dt className="inline text-text-secondary">Temporada: </dt>
-                <dd className="inline">{partido.temporadaNombre}</dd>
-              </div>
-            </dl>
-          )}
-
-          {mensajeError}
-          {panelNoPresentado}
-
-          <div className="flex flex-col gap-2">
-            {estado === 'pendiente' && (
-              <PrimaryButton type="button" disabled={ocupado} onClick={() => ejecutar(() => cambiarEstadoPartidoLiga(partido.id, 'en_curso'))}>
-                Iniciar partido
-              </PrimaryButton>
-            )}
-            {estado === 'finalizado' && (
-              <SecondaryButton type="button" disabled={ocupado} onClick={() => ejecutar(() => cambiarEstadoPartidoLiga(partido.id, 'en_curso'))}>
-                Corregir resultado
-              </SecondaryButton>
-            )}
-            {estado === 'no_jugado' && puedeAnular && (
-              <SecondaryButton type="button" disabled={ocupado} onClick={() => ejecutar(() => cambiarEstadoPartidoLiga(partido.id, 'pendiente'))}>
-                Reabrir partido
-              </SecondaryButton>
-            )}
-            {partido.inicioEn && (
-              <SecondaryButton type="button" onClick={() => setVerActa(true)}>
-                Ver acta
-              </SecondaryButton>
-            )}
-            <SecondaryButton type="button" aria-expanded={verDetalles} onClick={() => setVerDetalles((v) => !v)}>
-              {verDetalles ? 'Ocultar detalles' : 'Ver detalles'}
-            </SecondaryButton>
-            {botonNoPresentado}
-          </div>
-        </div>
+        <DetallePartidoLiga
+          partido={partido}
+          zona={zona}
+          puedeAnular={puedeAnular}
+          ocupado={ocupado}
+          verDetalles={verDetalles}
+          cabecera={cabeceraPartido}
+          mensajeError={mensajeError}
+          panelNoPresentado={panelNoPresentado}
+          botonNoPresentado={botonNoPresentado}
+          onAlternarDetalles={() => setVerDetalles((v) => !v)}
+          onVerActa={() => setVerActa(true)}
+          onCambiarEstado={(nuevo) => ejecutar(() => cambiarEstadoPartidoLiga(partido.id, nuevo))}
+        />
       </Modal>
       {verActa && <ModalActaPartidoLiga partido={partido} onCerrar={() => setVerActa(false)} />}
     </>

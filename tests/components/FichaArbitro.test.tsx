@@ -11,6 +11,8 @@ vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: refrescar }) })
 vi.mock('@/app/admin/personas/actions', () => ({
   actualizarDatosPersona: vi.fn(),
   obtenerDniPersona: vi.fn(),
+}))
+vi.mock('@/app/admin/personas/cuentaPersonaActions', () => ({
   enviarEnlaceRestablecerContrasenaPersona: vi.fn(),
   generarContrasenaTemporalPersona: vi.fn(),
 }))

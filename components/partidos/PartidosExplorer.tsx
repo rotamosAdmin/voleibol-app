@@ -1,52 +1,31 @@
 'use client'
 
-import { useMemo, useState, type ReactNode } from 'react'
+import { useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import Link from 'next/link'
-import { CalendarDays, ChevronDown, RefreshCw } from 'lucide-react'
-import FilterBar, { CampoFilterBar, CLASE_SELECT_FILTRO } from '@/components/ui/FilterBar'
-import WeekSelector from '@/components/ui/WeekSelector'
-import EmptyState from '@/components/ui/EmptyState'
+import { RefreshCw } from 'lucide-react'
+import FilterBar, { CampoFilterBar } from '@/components/ui/FilterBar'
 import SecondaryButton from '@/components/ui/SecondaryButton'
-import VolleyballIcon from '@/components/ui/VolleyballIcon'
-import SelectorSemanaCuadrante from '@/components/cuadrante/SelectorSemanaCuadrante'
 import DetalleProximoPartidoModal from '@/components/deportista/DetalleProximoPartidoModal'
 import DetallePartidoJugadoModal from '@/components/deportista/DetallePartidoJugadoModal'
-import EnlaceIrATemporada from '@/components/competiciones/EnlaceIrATemporada'
 import { puedeActualizarResultadoPartido } from '@/lib/partidos/puedeActualizarResultadoPartido'
-import {
-  INTERVALO_POR_DEFECTO,
-  guardarIntervaloPreferido,
-  type IntervaloPartidos,
-} from '@/lib/partidos/intervaloPartidos'
+import { guardarIntervaloPreferido, type IntervaloPartidos } from '@/lib/partidos/intervaloPartidos'
 import { compararJornadas, jornadaActual, jornadasDePartidos, jornadasVecinas } from '@/lib/partidos/jornadaPartidos'
 import { puedeGuardarEnCalendario } from '@/lib/partidos/eventoCalendario'
+import { TODOS, coincideFiltros, hrefPartidos, opcionesFiltrosPartidos, partidoEditableDe } from '@/lib/partidos/filtrosPartidos'
 import { fechaHoyEnZonaClub } from '@/lib/zonaHoraria'
 import type { EntrenadorFiltroPartidos, EquipoFiltroPartidos, PartidoAdmin } from '@/lib/partidos/obtenerPartidosAdmin'
 import type { ClasificacionDeEquipo } from '@/lib/competiciones/obtenerClasificaciones'
 import type { AccionesGestionPartidos, OpcionesGestionPartidos, PartidoEditable } from '@/lib/partidos/gestionPartidos'
-import FilaPartidoModulo from './FilaPartidoModulo'
 import PanelClasificacionPartidos from './PanelClasificacionPartidos'
 import FiltrosPartidosMovil from './FiltrosPartidosMovil'
 import ModalPartido from './ModalPartido'
 import GuardarEnCalendario from './GuardarEnCalendario'
+import { construirNavegacionPeriodo, PeriodoMovil, SelectorPeriodo } from './PeriodoPartidos'
+import SeccionListaPartidos from './SeccionListaPartidos'
 import { useZonaClub } from '@/components/ProveedorZonaClub'
-
-const TODOS = 'todos'
-
-/** Valor del filtro "Entrenador" para los partidos sin responsable (feature #636). */
-const SIN_ENTRENADOR = 'sin-asignar'
 
 /** Filas que se pintan de entrada y que añade cada "Mostrar más" (una temporada entera son cientos). */
 const FILAS_POR_TANDA = 30
-
-/** Feature #807: Jornada, la primera. */
-const OPCIONES_INTERVALO: { id: IntervaloPartidos; etiqueta: string }[] = [
-  { id: 'jornada', etiqueta: 'Jornada' },
-  { id: 'semana', etiqueta: 'Semana' },
-  { id: 'mes', etiqueta: 'Mes' },
-  { id: 'temporada', etiqueta: 'Temporada' },
-]
 
 type PartidosExplorerProps = {
   /**
@@ -100,15 +79,6 @@ type PartidosExplorerProps = {
   nombreClub?: string
 }
 
-function coincideFiltros(p: PartidoAdmin, filtros: Record<string, string>): boolean {
-  return (
-    (filtros.equipo === TODOS || p.equipoId === filtros.equipo) &&
-    (filtros.jornada === TODOS || p.jornada === filtros.jornada) &&
-    (filtros.sede === TODOS || p.esLocal === (filtros.sede === 'local')) &&
-    (filtros.entrenador === TODOS || (p.entrenadorId ?? SIN_ENTRENADOR) === filtros.entrenador)
-  )
-}
-
 /**
  * Módulo Partidos (feature #632 en Admin; feature #704, épica #703, en
  * Entrenador · mockup `docs/mockups/matches/Partidos_Entrenador_Desktop.png`):
@@ -136,7 +106,7 @@ function coincideFiltros(p: PartidoAdmin, filtros: Record<string, string>): bool
  * En móvil (feature #741), en vez de la `FilterBar`, `FiltrosPartidosMovil`:
  * barra plegada "Filtros (n)" con los filtros en un panel, que se aplican
  * de una vez con "Aplicar"; el periodo y su navegación van fuera del panel,
- * bajo la barra (`periodoMovil`, feature #810).
+ * bajo la barra (`PeriodoMovil`, feature #810).
  */
 export default function PartidosExplorer({
   modo,
@@ -174,14 +144,7 @@ export default function PartidosExplorer({
     valores: Record<string, string> = filtros,
     jugados: boolean = mostrarJugados
   ): string {
-    const params = new URLSearchParams()
-    const nuevoIntervalo = cambios.intervalo ?? intervalo
-    if (nuevoIntervalo !== INTERVALO_POR_DEFECTO) params.set('intervalo', nuevoIntervalo)
-    if (cambios.inicio) params.set('inicio', cambios.inicio)
-    for (const id of idsFiltro) if (valores[id] !== TODOS) params.set(id, valores[id])
-    if (jugados) params.set('jugados', 'mostrar')
-    const query = params.toString()
-    return `${ruta}${query ? `?${query}` : ''}`
+    return hrefPartidos({ ruta, intervalo, idsFiltro, valores, jugados, cambios })
   }
 
   /**
@@ -237,34 +200,8 @@ export default function PartidosExplorer({
     setPartidoAbierto(partido)
   }
 
-  /** Partido tal como lo edita `ModalPartido`, o `null` si no se puede gestionar desde aquí (ver `gestion`). */
-  function editable(partido: PartidoAdmin): PartidoEditable | null {
-    if (!esAdmin || !gestion || !partido.edicion || !gestion.opciones.equipos.some((e) => e.id === partido.equipoId)) return null
-    return {
-      id: partido.id,
-      equipoId: partido.equipoId,
-      rival: partido.rival,
-      fechaHora: partido.fechaHora,
-      fechaPorConfirmar: partido.fechaPorConfirmar ?? false,
-      esLocal: partido.esLocal,
-      ocupacion: partido.edicion.ocupacion,
-      lugar: partido.lugar,
-      direccion: partido.direccion,
-      jornada: partido.jornada,
-      competicion: partido.edicion.competicionLibre,
-      entrenadorId: partido.edicion.entrenadorAsignadoId,
-      estado: partido.estado,
-      setsFavor: partido.setsFavor,
-      setsContra: partido.setsContra,
-      detalleSets: partido.detalleSets,
-      setsPorPartido: partido.edicion.setsPorPartido,
-      resultadoManual: partido.resultadoManual ?? false,
-      sincronizado: partido.origen === 'sincronizado',
-    }
-  }
-
   function pieGestion(partido: PartidoAdmin) {
-    const datos = editable(partido)
+    const datos = partidoEditableDe(partido, esAdmin, gestion?.opciones)
     if (!datos) return undefined
     return (
       <>
@@ -302,20 +239,6 @@ export default function PartidosExplorer({
     return { lista, actual, vista, ...jornadasVecinas(lista, vista) }
   }, [enJornada, partidos, filtros, zona])
 
-  const opcionesEquipo = useMemo(() => {
-    const lista = [...equipos]
-    if (filtros.equipo !== TODOS && !lista.some((e) => e.id === filtros.equipo)) lista.push({ id: filtros.equipo, nombre: 'Equipo seleccionado' })
-    return lista
-  }, [equipos, filtros.equipo])
-
-  const opcionesEntrenador = useMemo(() => {
-    const lista = [...entrenadores]
-    if (filtros.entrenador !== TODOS && filtros.entrenador !== SIN_ENTRENADOR && !lista.some((e) => e.id === filtros.entrenador)) {
-      lista.push({ id: filtros.entrenador, nombre: 'Entrenador seleccionado' })
-    }
-    return lista
-  }, [entrenadores, filtros.entrenador])
-
   const partidosFiltrados = useMemo(() => {
     // Con Jornada y ninguna jornada en la temporada, ningún partido (no todos).
     const efectivos = navegacionJornada ? { ...filtros, jornada: navegacionJornada.vista ?? '' } : filtros
@@ -331,32 +254,7 @@ export default function PartidosExplorer({
   // Feature #799: casilla de posición en todas las filas si alguna la tiene, para que los equipos queden alineados.
   const conPosicion = partidosVisibles.some((p) => p.posicionPropia != null || p.posicionRival != null)
 
-  const filtrosConJornada = [
-    { id: 'equipo', etiqueta: 'Equipo', opciones: [{ value: TODOS, label: 'Todos' }, ...opcionesEquipo.map((e) => ({ value: e.id, label: e.nombre }))] },
-    { id: 'jornada', etiqueta: 'Jornada', opciones: [{ value: TODOS, label: 'Todas' }, ...jornadas.map((j) => ({ value: j, label: `Jornada ${j}` }))] },
-    {
-      id: 'sede',
-      etiqueta: 'Sede',
-      opciones: [
-        { value: TODOS, label: 'Todos' },
-        { value: 'local', label: 'Local' },
-        { value: 'visitante', label: 'Visitante' },
-      ],
-    },
-    ...(esAdmin
-      ? [
-          {
-            id: 'entrenador',
-            etiqueta: 'Entrenador',
-            opciones: [
-              { value: TODOS, label: 'Todos' },
-              { value: SIN_ENTRENADOR, label: 'Sin asignar' },
-              ...opcionesEntrenador.map((e) => ({ value: e.id, label: e.nombre })),
-            ],
-          },
-        ]
-      : []),
-  ]
+  const filtrosConJornada = opcionesFiltrosPartidos({ equipos, entrenadores, jornadas, filtros, esAdmin })
   // Con el periodo Jornada, la jornada se elige en `‹ Jornada N ›`, no en el desplegable (feature #807).
   const filtrosBarra = enJornada ? filtrosConJornada.filter((f) => f.id !== 'jornada') : filtrosConJornada
 
@@ -387,126 +285,14 @@ export default function PartidosExplorer({
 
   const sinTemporada = (intervalo === 'temporada' || enJornada) && !temporadaNombre
 
-  // Feature #704: Periodo y semana/mes con la misma anatomía que los
-  // filtros (rótulo + campo de 44 px con borde), no píldoras.
-  const selectorPeriodo = (
-    <CampoFilterBar etiqueta="Periodo">
-      <select
-        aria-label="Periodo"
-        value={intervalo}
-        onChange={(e) => cambiarIntervalo(e.target.value as IntervaloPartidos)}
-        className={CLASE_SELECT_FILTRO}
-      >
-        {OPCIONES_INTERVALO.map((opcion) => (
-          <option key={opcion.id} value={opcion.id}>
-            {opcion.etiqueta}
-          </option>
-        ))}
-      </select>
-    </CampoFilterBar>
-  )
-
-  /**
-   * Navegación del periodo mostrado: rótulo («Semana», «Mes», «Jornada» o
-   * «Temporada»), «Hoy» y campo (`‹ Semana ›`/`‹ Mes ›`/`‹ Jornada N ›`, o
-   * «Temporada X» sin flechas). En escritorio va junto a Periodo en la
-   * `FilterBar`; en móvil (feature #810), fuera del panel «Filtros», con el
-   * rótulo convertido en el selector de periodo. `null` sin temporada activa
-   * (Temporada y Jornada).
-   */
-  function navegacionPeriodo(): {
-    etiqueta: string
-    hoy: ((clase: string) => ReactNode) | null
-    campo: (fluido: boolean) => ReactNode
-  } | null {
-    if (navegacion) {
-      const unidad = intervalo === 'mes' ? 'Mes' : 'Semana'
-      return {
-        etiqueta: unidad,
-        hoy: (clase) => (
-          <Link href={href({})} className={clase}>
-            Hoy
-          </Link>
-        ),
-        campo: (fluido) => (
-          <SelectorSemanaCuadrante
-            rangoTexto={navegacion.rangoTexto}
-            hrefAnterior={href({ inicio: navegacion.inicioAnterior })}
-            hrefSiguiente={href({ inicio: navegacion.inicioSiguiente })}
-            hrefHoy={href({})}
-            unidad={unidad}
-            variante="campo"
-            fluido={fluido}
-          />
-        ),
-      }
-    }
-    if (!temporadaNombre) return null
-    if (navegacionJornada) {
-      return {
-        etiqueta: 'Jornada',
-        hoy: (clase) => (
-          <button type="button" onClick={() => cambiarFiltro('jornada', TODOS)} className={clase}>
-            Hoy
-          </button>
-        ),
-        campo: (fluido) => (
-          <WeekSelector
-            rangoTexto={navegacionJornada.vista ? `Jornada ${navegacionJornada.vista}` : 'Sin jornadas'}
-            onAnterior={() => navegacionJornada.anterior && cambiarFiltro('jornada', navegacionJornada.anterior)}
-            onSiguiente={() => navegacionJornada.siguiente && cambiarFiltro('jornada', navegacionJornada.siguiente)}
-            sinAnterior={!navegacionJornada.anterior}
-            sinSiguiente={!navegacionJornada.siguiente}
-            unidad="Jornada"
-            variante="campo"
-            fluido={fluido}
-          />
-        ),
-      }
-    }
-    return {
-      etiqueta: 'Temporada',
-      hoy: null,
-      campo: () => (
-        <span className="flex h-11 min-w-0 items-center gap-2 rounded-lg border border-line bg-surface px-3 font-body text-sm text-ink">
-          <CalendarDays size={16} strokeWidth={1.75} className="shrink-0 text-club" aria-hidden="true" />
-          <span className="truncate">Temporada {temporadaNombre}</span>
-        </span>
-      ),
-    }
-  }
-
-  const periodo = navegacionPeriodo()
-
-  /**
-   * Periodo en móvil (feature #810): fuera del panel «Filtros», que solo
-   * cuenta y aplica filtros. El rótulo del campo de navegación es el propio
-   * selector de periodo («Semana ▾», más visible que un rótulo y sin un
-   * desplegable más), con «Hoy» a la derecha y el campo debajo.
-   */
-  const periodoMovil = (
-    <div className="flex flex-col gap-1">
-      <div className="flex items-center">
-        <span className="relative flex items-center">
-          <select
-            aria-label="Periodo"
-            value={intervalo}
-            onChange={(e) => cambiarIntervalo(e.target.value as IntervaloPartidos)}
-            className="h-11 cursor-pointer appearance-none bg-transparent pr-6 [field-sizing:content] font-body text-[15px] font-semibold text-ink focus-visible:outline-2 focus-visible:outline-club"
-          >
-            {OPCIONES_INTERVALO.map((opcion) => (
-              <option key={opcion.id} value={opcion.id}>
-                {opcion.etiqueta}
-              </option>
-            ))}
-          </select>
-          <ChevronDown size={18} strokeWidth={1.75} className="pointer-events-none absolute right-0 text-club" aria-hidden="true" />
-        </span>
-        {periodo?.hoy && <span className="ml-auto pl-3">{periodo.hoy('flex h-11 items-center font-body text-sm font-medium text-club hover:underline')}</span>}
-      </div>
-      {periodo?.campo(true)}
-    </div>
-  )
+  const periodo = construirNavegacionPeriodo({
+    intervalo,
+    navegacion,
+    navegacionJornada,
+    temporadaNombre,
+    href,
+    cambiarJornada: (jornada) => cambiarFiltro('jornada', jornada),
+  })
 
   return (
     <div className="flex flex-col gap-6">
@@ -514,7 +300,7 @@ export default function PartidosExplorer({
         <FilterBar
           inicio={
             <>
-              {selectorPeriodo}
+              <SelectorPeriodo intervalo={intervalo} onCambiar={(nuevo) => cambiarIntervalo(nuevo)} />
               {periodo && (
                 <CampoFilterBar etiqueta={periodo.etiqueta} accion={periodo.hoy?.('font-body text-xs font-medium text-club hover:underline')}>
                   {periodo.campo(false)}
@@ -532,7 +318,7 @@ export default function PartidosExplorer({
       <div className="md:hidden">
         <FiltrosPartidosMovil
           intervalo={intervalo}
-          periodo={periodoMovil}
+          periodo={<PeriodoMovil intervalo={intervalo} onCambiar={(nuevo) => cambiarIntervalo(nuevo)} periodo={periodo} />}
           filtros={sinTemporada ? [] : filtrosConJornada}
           valores={filtros}
           resultados={sinTemporada ? undefined : partidosVisibles.length}
@@ -541,96 +327,21 @@ export default function PartidosExplorer({
       </div>
 
       <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_26rem]">
-        <section className="min-w-0 rounded-lg border border-line bg-surface p-4 md:p-6">
-          <div className="flex flex-wrap items-center gap-x-3 pb-2">
-            <CalendarDays size={28} strokeWidth={1.75} className="shrink-0 text-club" aria-hidden="true" />
-            <h2 className="font-body text-base font-bold text-ink">Partidos</h2>
-            {/* Feature #807: fuera de la barra de filtros, para que no crezca; igual en escritorio y móvil. */}
-            {!sinTemporada && partidos.length > 0 && (
-              <label className="ml-auto flex min-h-11 cursor-pointer items-center gap-2 font-body text-sm text-ink">
-                <input
-                  type="checkbox"
-                  checked={!mostrarJugados}
-                  onChange={(e) => cambiarJugados(!e.target.checked)}
-                  className="h-4 w-4 shrink-0 accent-club"
-                />
-                Ocultar partidos jugados
-              </label>
-            )}
-          </div>
-
-          {errorActualizar && (
-            <p role="alert" className="pb-2 font-body text-sm text-danger">
-              {errorActualizar.texto}
-              {errorActualizar.enlace && (
-                <>
-                  {' '}
-                  <EnlaceIrATemporada href={errorActualizar.enlace} />
-                </>
-              )}
-            </p>
-          )}
-
-          {sinTemporada ? (
-            <EmptyState
-              compacta
-              icono={<VolleyballIcon size={32} className="text-club" />}
-              titulo="Sin temporada activa"
-              descripcion="No hay ninguna temporada activa de la que mostrar partidos."
-            />
-          ) : partidos.length === 0 ? (
-            <EmptyState
-              compacta
-              icono={<VolleyballIcon size={32} className="text-club" />}
-              titulo="Sin partidos"
-              descripcion="No hay partidos en este intervalo."
-            />
-          ) : partidosFiltrados.length === 0 ? (
-            // Feature #758: hay partidos, pero los filtros los ocultan todos.
-            // Texto mínimo (no se leen instrucciones) y quitarlos de un clic.
-            <EmptyState
-              compacta
-              icono={<VolleyballIcon size={32} className="text-club" />}
-              titulo="Demasiados filtros"
-              descripcion="No hay partidos con estos filtros."
-              primario={{ label: 'Quitar filtros', onClick: () => aplicarFiltros(Object.fromEntries(idsFiltro.map((id) => [id, TODOS]))) }}
-            />
-          ) : partidosVisibles.length === 0 ? (
-            // Feature #807: solo quedan partidos jugados, ocultos por la casilla.
-            <EmptyState
-              compacta
-              icono={<VolleyballIcon size={32} className="text-club" />}
-              titulo="Sin partidos pendientes"
-              descripcion="Los partidos de este periodo ya se han jugado."
-              primario={{ label: 'Mostrar jugados', onClick: () => cambiarJugados(true) }}
-            />
-          ) : (
-            <>
-              <ul>
-                {partidosVisibles.slice(0, filasVisibles).map((partido) => (
-                  <li key={partido.id} className="border-b border-line last:border-b-0">
-                    <FilaPartidoModulo
-                      partido={partido}
-                      onAbrir={() => abrir(partido)}
-                      acciones={accionesFila(partido)}
-                      huecoAcciones
-                      conPosicion={conPosicion}
-                    />
-                  </li>
-                ))}
-              </ul>
-              {partidosVisibles.length > filasVisibles && (
-                <button
-                  type="button"
-                  onClick={() => setFilasVisibles((n) => n + FILAS_POR_TANDA)}
-                  className="mt-3 w-full rounded-lg border border-line py-2 font-body text-sm font-medium text-club hover:bg-marfil"
-                >
-                  Mostrar más ({partidosVisibles.length - filasVisibles})
-                </button>
-              )}
-            </>
-          )}
-        </section>
+        <SeccionListaPartidos
+          total={partidos.length}
+          filtrados={partidosFiltrados.length}
+          visibles={partidosVisibles}
+          filasVisibles={filasVisibles}
+          sinTemporada={sinTemporada}
+          mostrarJugados={mostrarJugados}
+          conPosicion={conPosicion}
+          errorActualizar={errorActualizar}
+          onCambiarJugados={cambiarJugados}
+          onQuitarFiltros={() => aplicarFiltros(Object.fromEntries(idsFiltro.map((id) => [id, TODOS])))}
+          onMostrarMas={() => setFilasVisibles((n) => n + FILAS_POR_TANDA)}
+          onAbrir={abrir}
+          accionesFila={accionesFila}
+        />
 
         <PanelClasificacionPartidos
           clasificaciones={clasificaciones}

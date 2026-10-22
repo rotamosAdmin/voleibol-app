@@ -3,15 +3,13 @@ import { describe, it, expect, vi, afterAll } from 'vitest'
 import {
   anadirPabellonDelClubLiga,
   anadirParticipantePropioLiga,
-  confirmarJornadaLiga,
-  eliminarJornadaLiga,
-  guardarEdicionLiga,
   guardarPabellonExternoLiga,
   guardarParticipanteExternoLiga,
-  proponerJornadaLiga,
   quitarPabellonDeLiga,
   quitarParticipanteLiga,
-} from '@/app/admin/ligas/actions'
+} from '@/app/admin/ligas/edicionLigaActions'
+import { confirmarJornadaLiga, eliminarJornadaLiga, proponerJornadaLiga } from '@/app/admin/ligas/jornadasLigaActions'
+import { guardarEdicionLiga } from '@/app/admin/ligas/actions'
 import { obtenerCabeceraEdicion, obtenerParticipantes, obtenerPabellonesLiga } from '@/lib/ligas/edicionLiga'
 import { obtenerJornadas } from '@/lib/ligas/jornadasLigaDb'
 import { REGLAS_LIGA_POR_DEFECTO } from '@/lib/ligas/reglasLiga'

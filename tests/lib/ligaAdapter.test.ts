@@ -1,12 +1,8 @@
 import { randomUUID } from 'node:crypto'
 import { describe, it, expect, vi, afterAll } from 'vitest'
-import {
-  anadirPabellonDelClubLiga,
-  anadirParticipantePropioLiga,
-  confirmarJornadaLiga,
-  guardarEdicionLiga,
-  guardarParticipanteExternoLiga,
-} from '@/app/admin/ligas/actions'
+import { anadirPabellonDelClubLiga, anadirParticipantePropioLiga, guardarParticipanteExternoLiga } from '@/app/admin/ligas/edicionLigaActions'
+import { confirmarJornadaLiga } from '@/app/admin/ligas/jornadasLigaActions'
+import { guardarEdicionLiga } from '@/app/admin/ligas/actions'
 import { CompetitionService } from '@/lib/competiciones/CompetitionService'
 import { LigaAdapter } from '@/lib/competiciones/proveedores/LigaAdapter'
 import type { ContextoOrganizador } from '@/lib/competiciones/proveedores/CompetitionProvider'

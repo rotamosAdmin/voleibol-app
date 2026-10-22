@@ -4,7 +4,7 @@ import { useId, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import FormField from '@/components/ui/FormField'
 import PrimaryButton from '@/components/ui/PrimaryButton'
-import { crearCancha } from './actions'
+import { crearCancha } from './canchasActions'
 import CamposBalones, { balonesDeTextos, type TextosBalones } from './CamposBalones'
 
 const CAMPO_CLASE = 'h-9 rounded-lg border border-line bg-surface px-2.5 text-xs font-body text-ink focus:border-club focus:outline-none'

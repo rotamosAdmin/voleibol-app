@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import { KeyRound } from 'lucide-react'
 import ModalContrasenaTemporal from './ModalContrasenaTemporal'
-import { enviarEnlaceRestablecerContrasenaPersona, generarContrasenaTemporalPersona } from './actions'
+import { enviarEnlaceRestablecerContrasenaPersona, generarContrasenaTemporalPersona } from './cuentaPersonaActions'
 
 type BotonRestablecerContrasenaProps = {
   personaId: string

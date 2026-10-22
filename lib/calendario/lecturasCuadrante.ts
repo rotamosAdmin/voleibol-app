@@ -1,6 +1,6 @@
 import type { PoolClient } from 'pg'
 import { construirFechaHora, sumarDias } from '@/lib/zonaHoraria'
-import type { FilaPartidoCuadrante, FilaPuntualCuadrante } from './construirSemanaCuadrante'
+import type { FilaPartidoCuadrante, FilaPuntualCuadrante } from './tiposSemanaCuadrante'
 
 /*
  * Lecturas de la semana de los cuadrantes de Admin y Entrenador que no

@@ -4,16 +4,18 @@ import {
   crearPabellon,
   actualizarPabellon,
   borrarPabellon,
+  cerrarPabellon,
+  reabrirPabellon,
+  obtenerPabellonesExternos,
+} from '@/app/admin/pabellones/actions'
+import {
   crearCancha,
   actualizarCancha,
   actualizarBalonesCancha,
   borrarCancha,
-  cerrarPabellon,
-  reabrirPabellon,
   cerrarCancha,
   reabrirCancha,
-  obtenerPabellonesExternos,
-} from '@/app/admin/pabellones/actions'
+} from '@/app/admin/pabellones/canchasActions'
 import { accionComo } from '../setup/peticionComo'
 import { admin, USUARIOS_PRUEBA } from '../setup/seedUsuarios'
 import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'

@@ -6,15 +6,13 @@ import { describe, it, expect, vi, afterAll } from 'vitest'
 import {
   anadirEquipoDeClubLiga,
   anadirParticipantePropioLiga,
-  eliminarClubDeLiga,
-  eliminarLigaDeClub,
-  eliminarPartidoDeLiga,
-  guardarClubLiga,
-  guardarEdicionLiga,
   guardarPabellonExternoLiga,
   quitarParticipanteLiga,
   renombrarEquipoDeClubLiga,
-} from '@/app/admin/ligas/actions'
+} from '@/app/admin/ligas/edicionLigaActions'
+import { eliminarClubDeLiga, guardarClubLiga } from '@/app/admin/ligas/clubesLigaActions'
+import { eliminarLigaDeClub, guardarEdicionLiga } from '@/app/admin/ligas/actions'
+import { eliminarPartidoDeLiga } from '@/app/admin/ligas/jornadasLigaActions'
 import { obtenerClubesLiga } from '@/lib/ligas/clubesLiga'
 import { obtenerEscudoParticipanteLiga } from '@/lib/ligas/escudoParticipanteLiga'
 import { obtenerCabeceraEdicion, obtenerParticipantes } from '@/lib/ligas/edicionLiga'

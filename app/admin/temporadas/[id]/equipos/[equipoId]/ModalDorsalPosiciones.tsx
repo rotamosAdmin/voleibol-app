@@ -6,7 +6,7 @@ import FormField from '@/components/ui/FormField'
 import PrimaryButton from '@/components/ui/PrimaryButton'
 import SecondaryButton from '@/components/ui/SecondaryButton'
 import CamposDorsalPosiciones, { useDorsalPosiciones, type PosicionDeportista } from './CamposDorsalPosiciones'
-import { guardarDorsalYPosicionesDeportista } from './actions'
+import { guardarDorsalYPosicionesDeportista } from './deportistasActions'
 import { CAPITANIAS, esCapitania, etiquetaCapitania, type Capitania } from '@/lib/capitaniaEquipo'
 
 export type { PosicionDeportista }

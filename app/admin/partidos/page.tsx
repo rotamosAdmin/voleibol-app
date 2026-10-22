@@ -18,7 +18,7 @@ import {
 import { obtenerPartidosAdmin } from '@/lib/partidos/obtenerPartidosAdmin'
 import { obtenerClasificacionesPartidos } from '@/lib/partidos/obtenerClasificacionesPartidos'
 import { obtenerOpcionesGestionPartidos } from '@/lib/partidos/obtenerOpcionesGestionPartidos'
-import { actualizarResultadoPartidoAction } from '@/app/admin/temporadas/competicionesActions'
+import { actualizarResultadoPartidoAction } from '@/app/admin/temporadas/competicionesSincronizacionActions'
 import {
   actualizarPartido,
   cambiarEstadoPartido,
@@ -26,7 +26,7 @@ import {
   crearPartido,
   guardarResultadoPartido,
   quitarResultadoPartido,
-} from '@/app/admin/temporadas/actions'
+} from '@/app/admin/temporadas/partidosActions'
 import type { AccionesGestionPartidos } from '@/lib/partidos/gestionPartidos'
 
 const ACCIONES_GESTION: AccionesGestionPartidos = {

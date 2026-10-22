@@ -13,7 +13,7 @@ import {
 import { obtenerArbitros, obtenerAsignacionesEdicion } from '@/lib/ligas/arbitrosLigaDb'
 import { obtenerClasificacionEdicion } from '@/lib/ligas/clasificacionDb'
 import { obtenerCrucesPrevios, obtenerDuracionPartidoEdicion, obtenerJornadas } from '@/lib/ligas/jornadasLigaDb'
-import { obtenerPartidosLiga } from '@/lib/ligas/resultadosLigaDb'
+import { obtenerPartidosLiga } from '@/lib/ligas/partidosLigaVista'
 import EdicionLigaExplorer from '../../EdicionLigaExplorer'
 
 const RE_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i

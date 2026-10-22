@@ -16,7 +16,7 @@ import {
   type ErroresClubLiga,
 } from '@/lib/ligas/clubesLigaValidacion'
 import BloqueImagenClub from '../ajustes/identidad/BloqueImagenClub'
-import { guardarClubLiga } from './actions'
+import { guardarClubLiga } from './clubesLigaActions'
 
 const CLASE_CAMPO =
   'h-11 w-full rounded-lg border bg-surface px-3 text-sm font-body text-ink focus:border-club focus:outline-none'

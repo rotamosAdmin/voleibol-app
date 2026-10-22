@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import FormField from '@/components/ui/FormField'
-import { explorarCatalogoAction, buscarCompeticionPorIdAction, type NivelCatalogoCompleto } from '../competicionesActions'
+import { explorarCatalogoAction, buscarCompeticionPorIdAction, type NivelCatalogoCompleto } from '../competicionesCatalogoActions'
 import type { CompeticionCatalogoDTO, OpcionCatalogoExterno } from '@/lib/competiciones/proveedores/CompetitionProvider'
 
 type ExploradorCatalogoCompletoProps = {
