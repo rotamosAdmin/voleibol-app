@@ -485,7 +485,12 @@ para `collado` y `dragons`. Restauración ensayada el 2026-10-21 (copia de
   persona (contacto, DNI, cuentas, roles, vínculos, equipos, asistencias y
   acuses) para los derechos de acceso y portabilidad.
 - **Purga** de los plazos de `compliance/09` (`purgar_datos_vencidos()` +
-  fotos de incidencias y de la checklist de cierre en Storage), por `POST /api/purgar-datos-vencidos`
+  fotos de incidencias y de la checklist de cierre en Storage): cada tabla
+  que crece tiene su regla. Las operaciones resueltas de hace 2 temporadas
+  se resumen por temporada (`operaciones_resumen_temporada`) y se borran; las
+  alertas resueltas, a los 3 meses; los historiales técnicos, a las 2
+  temporadas; y se anonimizan incidencias, cierres de pabellón y árbitros de
+  liga. Por `POST /api/purgar-datos-vencidos`
   con `CRON_SECRET`; el workflow solo tiene `workflow_dispatch` hasta el
   despliegue (#571).
 - **Alerta "Invitación no aceptada"** en Operaciones (área Administración):
@@ -3181,6 +3186,11 @@ con permiso `gestionarDeportivo` (admin y director técnico; el entrenador no).
   (`textos_legales`: la vigente con el email antiguo sustituido, `version`
   siguiente), así que todas las personas tienen que volver a acusarla; el
   modal lo avisa. Sin cambios no publica nada. Solo `gestionarClub`.
+  **Uso del almacenamiento (techdebt #914):** bloque de solo lectura con
+  lo que ocupan la base de datos y los archivos (Storage) frente al plan
+  gratuito (500 MB y 1 GB; desde el 80 %, en rojo y «Cerca del límite») y
+  lo que más ocupa: las tablas más grandes con sus filas y cada bucket con
+  sus archivos (`uso_almacenamiento()`). Sin Storage, «No disponible».
   **Equipo de administración:** el
   resto de personas de alta con rol admin, secretaría, dirección técnica,
   material o tesorería — no tenían ninguna pantalla en la que editarse —,

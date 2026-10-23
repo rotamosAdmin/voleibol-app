@@ -67,10 +67,17 @@ const SECRETARIA = persona({
   privilegios: { puede: ['Entrar en Administración', 'Personas: altas, datos de contacto y DNI'], noPuede: ['Ajustes del club, pabellones y alertas'] },
 })
 
+const USO: DatosAjustesAdministrador['uso'] = {
+  baseBytes: 12.5 * 1024 * 1024,
+  tablas: [{ tabla: 'operaciones', bytes: 2 * 1024 * 1024, filas: 1500 }],
+  buckets: [{ bucket: 'incidencias', bytes: 900 * 1024 * 1024, archivos: 1200 }],
+}
+
 function montar(datos: Partial<DatosAjustesAdministrador> = {}) {
   return render(
     <PestanaAdministrador propia={{ ...persona(), emailPendiente: null, ...datos.propia }} equipo={datos.equipo ?? [SECRETARIA]}
       emailProteccionDatos={'emailProteccionDatos' in datos ? datos.emailProteccionDatos! : 'datos@club.test'}
+      uso={datos.uso ?? USO}
     />
   )
 }
@@ -265,6 +272,22 @@ describe('PestanaAdministrador', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Guardar' }))
       expect(await screen.findByText('Email no válido.')).toBeTruthy()
       expect(routerRefresh).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('uso del almacenamiento (techdebt #914)', () => {
+    it('muestra la base y los archivos frente al límite, y lo que más ocupa', () => {
+      montar()
+      expect(screen.getByText('12,5 MB de 500 MB · 3 %')).toBeTruthy()
+      expect(screen.getByText('900 MB de 1 GB · 88 % · Cerca del límite')).toBeTruthy()
+      expect(screen.getByText('operaciones')).toBeTruthy()
+      expect(screen.getByText('2 MB · 1500 filas')).toBeTruthy()
+      expect(screen.getByText('Archivos · incidencias')).toBeTruthy()
+    })
+
+    it('sin Storage, los archivos salen como «No disponible»', () => {
+      montar({ uso: { ...USO, buckets: null } })
+      expect(screen.getByText('No disponible')).toBeTruthy()
     })
   })
 })

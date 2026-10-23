@@ -13,6 +13,7 @@ import CambiarContrasenaCuenta from '@/components/cuenta/CambiarContrasenaCuenta
 import ResumenCuenta from '@/components/cuenta/ResumenCuenta'
 import { AvisoCambiosCuenta, BotonesGuardarCuenta } from '@/components/cuenta/GuardarCuentaPropia'
 import BloqueProteccionDatosClub from './BloqueProteccionDatosClub'
+import BloqueUsoAlmacenamiento from './BloqueUsoAlmacenamiento'
 import type { DatosAjustesAdministrador, PersonaAdministracion } from './datos'
 
 const AVISO_SALIR = 'Tienes cambios sin guardar en Administración. ¿Salir y descartarlos?'
@@ -26,9 +27,10 @@ const AVISO_SALIR = 'Tienes cambios sin guardar en Administración. ¿Salir y de
  * "Cambiar contraseña" solo si la cuenta tiene contraseña local. Debajo, el
  * equipo de administración (secretaría, dirección técnica, material…), que
  * no tiene otra pantalla en la que editarse; pulsar una persona muestra su
- * resumen, con sus privilegios, en la columna derecha.
+ * resumen, con sus privilegios, en la columna derecha. Entre los dos, el
+ * contacto de protección de datos y el uso del almacenamiento.
  */
-export default function PestanaAdministrador({ propia, equipo, emailProteccionDatos }: DatosAjustesAdministrador) {
+export default function PestanaAdministrador({ propia, equipo, emailProteccionDatos, uso }: DatosAjustesAdministrador) {
   const router = useRouter()
   const cuenta = useCuentaPropia(propia, AVISO_SALIR)
   const [seleccionadaId, setSeleccionadaId] = useState<string | null>(null)
@@ -80,6 +82,8 @@ export default function PestanaAdministrador({ propia, equipo, emailProteccionDa
         </div>
 
         <BloqueProteccionDatosClub email={emailProteccionDatos} />
+
+        <BloqueUsoAlmacenamiento uso={uso} />
 
         <EquipoAdministracion
           equipo={equipo}
