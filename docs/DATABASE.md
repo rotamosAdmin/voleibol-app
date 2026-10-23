@@ -440,7 +440,13 @@ de las pantallas deportivas (ver "Funciones"); `puede_ver_estadisticas()`
 (admin, director técnico o responsable de material, feature #604,
 `verEstadisticas`), la de `estadisticas_entrenadores()`. Desde la feature #583 se aplican de verdad, y
 además por club (ver "Row Level Security"); el código sigue comprobando
-los permisos por su cuenta.
+los permisos por su cuenta. `es_personal_del_club()` es quien entra en
+Administración o es entrenador, y `puede_acceder_operaciones()`,
+`accederOperaciones`. `tests/rpc/matrizPermisosSql.test.ts` (techdebt #895)
+crea un usuario por rol y comprueba que cada una de estas funciones responde
+lo mismo que `tienePermiso()`, y que los roles de `persona_roles_rol_check`
+son los de `PERMISOS_POR_ROL`: un permiso cambiado en un solo lado hace
+fallar la suite. Una función de permisos nueva se añade a su tabla.
 
 Bugfix #652 (auditoría #650): toda Server Action comprueba el permiso por
 sí misma — `proxy.ts` solo exige sesión y una acción se puede invocar por su
