@@ -151,6 +151,18 @@ describe('obtenerProximosPartidos', () => {
     expect(partidos.find((p) => p.equipoNombre === nombreEquipo)).toBeUndefined()
   })
 
+  it('un partido contra «DESCANSA» no aparece y no ocupa uno de los dos huecos', async () => {
+    const idAdmin = await idPerfilPorEmail('admin@test.local')
+    const canchaId = await crearCanchaDePrueba()
+    const { id: equipoId, nombre: nombreEquipo } = await crearEquipoDePrueba()
+    await crearPartidoDePrueba({ equipoId, canchaId, fechaHoraISO: fechaEnMinutosDesdeAhora(5), rival: 'DESCANSA' })
+    await crearPartidoDePrueba({ equipoId, canchaId, fechaHoraISO: fechaEnMinutosDesdeAhora(6), rival: 'Descansa 4' })
+
+    const { partidos } = await obtenerProximosPartidos(idAdmin)
+
+    expect(partidos.filter((p) => p.equipoNombre === nombreEquipo)).toEqual([])
+  })
+
   it('devuelve como máximo los dos próximos, ordenados cronológicamente', async () => {
     const idAdmin = await idPerfilPorEmail('admin@test.local')
     const canchaId = await crearCanchaDePrueba()

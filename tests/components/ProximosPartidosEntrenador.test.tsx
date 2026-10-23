@@ -64,6 +64,14 @@ describe('ProximosPartidosEntrenador', () => {
     expect(screen.queryByRole('combobox')).not.toBeInTheDocument()
   })
 
+  it('un descanso (rival «DESCANSA») no cuenta como próximo partido: lo ocupa el siguiente real', () => {
+    render(<ProximosPartidosEntrenador partidos={[partido('d', 'Cadete Negro', 'DESCANSA', 1), ...PARTIDOS]} />)
+
+    expect(screen.queryByText(/Descansa esta jornada/)).not.toBeInTheDocument()
+    expect(screen.getByText('Cadete Negro vs Leganés')).toBeInTheDocument()
+    expect(screen.getByText('Juvenil Verde vs Torrejón')).toBeInTheDocument()
+  })
+
   it('abre el detalle de un partido futuro sin el bloque "¿Asistirás?"', () => {
     render(<ProximosPartidosEntrenador partidos={PARTIDOS} />)
 

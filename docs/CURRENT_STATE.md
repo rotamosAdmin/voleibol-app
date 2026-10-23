@@ -1248,8 +1248,13 @@ duración usada para posicionar la tarjeta es una estimación fija
 - "Operaciones pendientes" (issue #381): conteo por tipo (incidencia,
   alerta, solicitud, tarea) de lo abierto, cada fila enlaza a
   `/admin/operaciones?tipo=<tipo>`.
-- "Próximos partidos" (issue #382): los dos siguientes partidos del club,
-  cada fila enlaza a la semana del partido en la pantalla de Partidos
+- "Próximos partidos" (issue #382): los dos siguientes partidos del club
+  (sin cancelados ni descansos: un rival «DESCANSA» no se juega, así que no
+  es «próximo» aquí ni en «Próximo partido» / «Tus próximos partidos» de
+  Deportista, Familia y Entrenador; sí sale en Partidos, el calendario
+  completo y el detalle del día). La casilla de fecha va rellena
+  (`bg-club/10`, sin borde, textos `text-club`) como el día actual de
+  «Esta semana»; cada fila enlaza a la semana del partido en la pantalla de Partidos
   (`/admin/partidos?inicio=<día>`, feature #755; antes, issue #385, a la
   ficha de su temporada) — ahí vive "Gestionar partido" (`ModalPartido`),
   sin auto-abrir el detalle. "Ver todos" enlaza a la pantalla de Partidos

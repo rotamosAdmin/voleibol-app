@@ -143,9 +143,12 @@ no cuentan.
   temporada activa. Cada fila: chip de fecha (día de la semana corto +
   día + mes corto, sin icono, tal como el mockup), equipo vs rival, hora
   (`Clock`) e instalación (`MapPin`, pabellón+cancha si es local, `lugar`
-  libre si es visitante) y el badge de tipo al final. Solo los dos próximos
-  partidos del club (sin filtrar por equipo), excluyendo `estado =
-  'cancelado'` — `obtenerProximosPartidos` (`lib/resumen/`) ya acota el
+  libre si es visitante) y el badge de tipo al final. La casilla de fecha
+  va rellena (`bg-club/10`, sin borde, los tres textos en `text-club`),
+  como el día actual de `BloqueResumenSemanal` y `CalendarioPartidosCard`.
+  Solo los dos próximos partidos del club (sin filtrar por equipo),
+  excluyendo `estado = 'cancelado'` y los descansos (rival «DESCANSA»,
+  `SQL_RIVAL_NO_DESCANSA` de `lib/partidos/descanso.ts`: no se juegan) — `obtenerProximosPartidos` (`lib/resumen/`) ya acota el
   límite, el componente no filtra nada por su cuenta. Integrado en
   `app/admin/page.tsx` (issue #385): cada fila enlaza además a la semana
   del partido en `/admin/partidos?inicio=<día>` (feature #755; antes a la

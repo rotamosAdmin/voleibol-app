@@ -9,6 +9,7 @@ import type { PartidoCalendarioDeportista } from '@/lib/deportista/obtenerCalend
 import DetallePartidoAbierto, { ESTADOS_NO_PROXIMOS, LineaHoraLugarJornada } from './DetallePartidoAbierto'
 import DetalleCalendarioPartidosModal from './DetalleCalendarioPartidosModal'
 import { textoEnfrentamiento } from '@/lib/partidos/posicionEquipo'
+import { esEquipoDescanso } from '@/lib/partidos/descanso'
 import EnlaceActa from '@/components/partidos/EnlaceActa'
 import { partesFechaCaja } from '@/lib/formatoFecha'
 import { useZonaClub } from '@/components/ProveedorZonaClub'
@@ -144,7 +145,8 @@ export default function CalendarioPartidosCard({
   // renders.
   const [ahora] = useState(() => Date.now())
 
-  const proximos = partidos.filter((p) => !ESTADOS_NO_PROXIMOS.includes(p.estado) && new Date(p.fechaHora).getTime() >= ahora)
+  // Un descanso no se juega: no es «próximo» (sí sale en el calendario completo).
+  const proximos = partidos.filter((p) => !ESTADOS_NO_PROXIMOS.includes(p.estado) && !esEquipoDescanso(p.rival) && new Date(p.fechaHora).getTime() >= ahora)
   const historicos = partidos.filter((p) => p.estado === 'finalizado').slice().reverse()
   const lista = soloResultados ? historicos : proximos.length > 0 ? proximos : historicos
   const listaVisible = limite ? lista.slice(0, limite) : lista

@@ -5,6 +5,7 @@ import { TEXTO_FECHA_POR_CONFIRMAR } from '@/lib/partidos/fechaPorConfirmar'
 import { fechaHoyEnZonaClub } from '@/lib/zonaHoraria'
 import { partesFechaCaja } from '@/lib/formatoFecha'
 import { obtenerZonaClub } from '@/lib/club'
+import { SQL_RIVAL_NO_DESCANSA } from '@/lib/partidos/descanso'
 
 // fecha_hora (timestamptz) llega como texto — lib/db/pool.ts.
 type FilaProximoPartido = {
@@ -47,8 +48,9 @@ export type ProximoPartido = {
  * Próximos dos partidos del club para el bloque "Próximos partidos" del
  * Resumen de Administración (issue #382, épica #377). Mismo criterio
  * admin-only que `obtenerAgendaHoy`/`obtenerOperacionesPendientes`. Se
- * excluyen los partidos `estado = 'cancelado'` — no tiene sentido incluirlos
- * en "los siguientes partidos a jugar". El límite inferior usa `now()` (un
+ * excluyen los partidos `estado = 'cancelado'` y los de descanso (rival
+ * «DESCANSA») — no tiene sentido incluirlos en "los siguientes partidos a
+ * jugar". El límite inferior usa `now()` (un
  * instante, no un literal de día) en vez de `construirFechaHora`: la regla
  * de zona horaria de CLAUDE.md aplica a límites de RANGO de día, no a este
  * caso.
@@ -74,7 +76,7 @@ export async function obtenerProximosPartidos(usuarioId?: string): Promise<{ par
        join equipos eq on eq.id = e.equipo_id
        left join canchas ca on ca.id = e.cancha_id
        left join pabellones pa on pa.id = pabellon_efectivo(e.cancha_id, e.pabellon_id)
-       where e.fecha_hora >= now() and p.estado <> 'cancelado'
+       where e.fecha_hora >= now() and p.estado <> 'cancelado' and ${SQL_RIVAL_NO_DESCANSA}
        order by e.fecha_hora asc
        limit 2`
     )
