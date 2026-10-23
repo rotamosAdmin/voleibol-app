@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises'
 import path from 'node:path'
 import sharp from 'sharp'
 import { crearClienteSupabaseAdmin } from './supabaseAdmin'
+import { aJpegSinMetadatos, formatoRealDeImagen } from './recodificarImagen'
 import type { ImagenConfiguracion } from './configuracionPortable'
 import { CONFIGURACION_IMAGEN, TAMANO_MAXIMO_REDUCIDA_KB, type TipoImagenAlmacenada, type TipoImagenClub } from './formatoImagenClub'
 
@@ -50,27 +51,19 @@ export async function procesarImagenClub(
  * (feature #677) con las imágenes iniciales de `public/`, más grandes.
  */
 export async function recodificarImagenClub(entrada: Buffer, tipo: TipoImagenAlmacenada): Promise<ImagenProcesada | null> {
-  let formato: string | undefined
-  try {
-    formato = (await sharp(entrada).metadata()).format
-  } catch {
-    formato = undefined
-  }
+  const formato = await formatoRealDeImagen(entrada)
   if (!formato || !FORMATOS_RECONOCIDOS.has(formato)) return null
 
   const { ladoMaximo, formatoSalida } = CONFIGURACION_IMAGEN[tipo]
-  const base = sharp(entrada)
+  if (formatoSalida === 'image/jpeg') {
+    return { contenido: await aJpegSinMetadatos(entrada, ladoMaximo), tipo: 'image/jpeg', extension: 'jpg' }
+  }
+  const contenido = await sharp(entrada)
     .rotate()
     .resize(ladoMaximo, ladoMaximo, { fit: 'inside', withoutEnlargement: true })
-  const imagen: ImagenProcesada =
-    formatoSalida === 'image/png'
-      ? { contenido: await base.png({ compressionLevel: 9 }).toBuffer(), tipo: 'image/png', extension: 'png' }
-      : {
-          contenido: await base.flatten({ background: '#ffffff' }).jpeg({ quality: 82, mozjpeg: true }).toBuffer(),
-          tipo: 'image/jpeg',
-          extension: 'jpg',
-        }
-  return imagen
+    .png({ compressionLevel: 9 })
+    .toBuffer()
+  return { contenido, tipo: 'image/png', extension: 'png' }
 }
 
 /** Sube la imagen con un nombre nuevo (la URL cambia, así no hay caché vieja) y devuelve su URL pública. */

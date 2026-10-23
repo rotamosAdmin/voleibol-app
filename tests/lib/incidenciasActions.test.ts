@@ -6,6 +6,8 @@ import { accionComo, construirCookieSesion } from '../setup/peticionComo'
 import { almacenCookiePeticion } from '../setup/mockNextHeaders'
 import { admin, crearPerfilDePrueba } from '../setup/seedUsuarios'
 import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
+import { dimensiones, jpegConExif, pngDePrueba, tieneExif } from '../setup/fotosDePrueba'
+import { ERROR_FOTO_NO_VALIDA } from '@/lib/fotoIncidenciaSubida'
 
 const limpieza = registroDeLimpieza()
 afterAll(() => limpieza.limpiar())
@@ -23,6 +25,11 @@ vi.mock('@/lib/supabaseAdmin', () => ({
     storage: { from: () => ({ upload: storageUpload, remove: storageRemove }) },
   }),
 }))
+
+// Techdebt #906: el servidor decide por el contenido de la foto, no por el tipo declarado.
+async function fotoValida() {
+  return new File([new Uint8Array(await jpegConExif(800, 600))], 'foto.jpg', { type: 'image/jpeg' })
+}
 
 beforeEach(() => {
   storageUpload.mockReset().mockResolvedValue({ error: null })
@@ -283,7 +290,7 @@ describe('crearIncidencia — subida de foto (issue #181)', () => {
   // Techdebt #590: bucket privado — se guarda la ruta del objeto (la misma
   // que se sube), nunca una URL pública.
   it('subida correcta: guarda en foto_ruta la ruta subida y no hay aviso', async () => {
-    const foto = new File(['contenido'], 'foto.jpg', { type: 'image/jpeg' })
+    const foto = await fotoValida()
 
     const resultado = await crearIncidenciaGeneralConFoto({ foto, fotoErrorPrevio: null })
 
@@ -298,7 +305,7 @@ describe('crearIncidencia — subida de foto (issue #181)', () => {
 
   it('Storage falla al subir: la incidencia se crea igualmente con foto_error y un aviso', async () => {
     storageUpload.mockResolvedValue({ error: { message: 'fallo de red' } })
-    const foto = new File(['contenido'], 'foto.jpg', { type: 'image/jpeg' })
+    const foto = await fotoValida()
 
     const resultado = await crearIncidenciaGeneralConFoto({ foto, fotoErrorPrevio: null })
 
@@ -406,7 +413,7 @@ describe('bugfix #652 — autorización y validación de la foto', () => {
 
   it.each(['deportista', 'tutor'] as const)('un %s no puede crear una incidencia general ni subir su foto', async (rol) => {
     const pabellonId = await pabellonDePrueba()
-    const foto = new File(['contenido'], 'foto.jpg', { type: 'image/jpeg' })
+    const foto = await fotoValida()
 
     const resultado = await comoPerfilDePrueba(rol, () => crearIncidencia(datosGenerales(pabellonId, foto)))
 
@@ -439,13 +446,13 @@ describe('bugfix #652 — autorización y validación de la foto', () => {
     expect(resultado).toEqual({ ok: true, id: expect.any(String), avisoFoto: null })
   })
 
-  it('rechaza en el servidor una foto de formato no admitido, sin subirla ni crear la incidencia', async () => {
+  it('rechaza en el servidor un fichero que no es imagen, aunque declare image/jpeg, sin subirlo ni crear la incidencia', async () => {
     const pabellonId = await pabellonDePrueba()
-    const foto = new File(['%PDF'], 'foto.jpg', { type: 'application/pdf' })
+    const foto = new File(['%PDF-1.4 no soy una foto'], 'foto.jpg', { type: 'image/jpeg' })
 
     const resultado = await accionComo('entrenadorAjeno', () => crearIncidencia(datosGenerales(pabellonId, foto)))
 
-    expect(resultado).toEqual({ ok: false, error: 'Formato no admitido (application/pdf). Usa JPG, PNG, WEBP o HEIC.' })
+    expect(resultado).toEqual({ ok: false, error: ERROR_FOTO_NO_VALIDA })
     expect(storageUpload).not.toHaveBeenCalled()
     expect(await incidenciasDelPabellon(pabellonId)).toBe(0)
   })
@@ -461,19 +468,36 @@ describe('bugfix #652 — autorización y validación de la foto', () => {
     expect(await incidenciasDelPabellon(pabellonId)).toBe(0)
   })
 
-  it('la extensión del objeto sale del tipo de la foto, no del nombre que manda el cliente', async () => {
+  it('la extensión y el tipo del objeto salen de la foto recodificada, no del nombre ni del tipo que manda el cliente', async () => {
     const pabellonId = await pabellonDePrueba()
-    const foto = new File(['contenido'], 'malicioso.html', { type: 'image/png' })
+    const foto = new File([new Uint8Array(await pngDePrueba())], 'malicioso.html', { type: 'image/png' })
 
     const resultado = await accionComo('entrenadorAjeno', () => crearIncidencia(datosGenerales(pabellonId, foto)))
 
     expect(resultado.ok).toBe(true)
-    expect(storageUpload.mock.calls[0][0]).toMatch(/\.png$/)
+    expect(storageUpload.mock.calls[0][0]).toMatch(/\.jpg$/)
+    expect(storageUpload.mock.calls[0][2]).toEqual({ contentType: 'image/jpeg' })
+  })
+
+  it('techdebt #906: sube la foto sin EXIF (GPS) y reducida a 1600 px', async () => {
+    const pabellonId = await pabellonDePrueba()
+    const original = await jpegConExif(3000, 2000)
+    const foto = new File([new Uint8Array(original)], 'foto.jpg', { type: 'image/jpeg' })
+    // Un 3000×2000 liso pesa poco: cabe en el límite de 1 MB del servidor.
+    expect(foto.size).toBeLessThan(1024 * 1024)
+    expect(await tieneExif(original)).toBe(true)
+
+    const resultado = await accionComo('entrenadorAjeno', () => crearIncidencia(datosGenerales(pabellonId, foto)))
+
+    expect(resultado.ok).toBe(true)
+    const subido = storageUpload.mock.calls[0][1] as Buffer
+    expect(await tieneExif(subido)).toBe(false)
+    expect(await dimensiones(subido)).toEqual({ ancho: 1600, alto: 1067, formato: 'jpeg' })
   })
 
   it('si la incidencia no llega a crearse tras subir la foto, la borra de Storage', async () => {
     const pabellonId = await pabellonDePrueba()
-    const foto = new File(['contenido'], 'foto.jpg', { type: 'image/jpeg' })
+    const foto = await fotoValida()
 
     // Cancha inexistente: el insert falla por la clave foránea.
     const resultado = await accionComo('entrenadorAjeno', () =>

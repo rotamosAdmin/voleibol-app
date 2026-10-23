@@ -5,7 +5,8 @@ import { ArrowRight, Camera, CircleCheck, ClipboardCheck, X } from 'lucide-react
 import Modal from '@/components/ui/Modal'
 import PrimaryButton from '@/components/ui/PrimaryButton'
 import SecondaryButton from '@/components/ui/SecondaryButton'
-import { FORMATOS_FOTO_ADMITIDOS, FORMATOS_FOTO_ETIQUETA, TAMANO_MAXIMO_FOTO_MB, motivoFotoNoValida } from '@/lib/formatoFotoIncidencia'
+import { FORMATOS_FOTO_ADMITIDOS, FORMATOS_FOTO_ETIQUETA, TAMANO_MAXIMO_ORIGINAL_FOTO_MB, motivoFotoNoValida } from '@/lib/formatoFotoIncidencia'
+import { reducirFoto } from '@/lib/reducirImagen'
 import { itemsSinCompletar, type MarcaChecklist } from '@/lib/pabellones/checklist'
 import {
   cargarChecklistCierre,
@@ -80,10 +81,18 @@ export default function ChecklistCierreModal({ objetivo, onCerrar, onCompletado,
       return
     }
     setSubiendo(itemId)
+    // Techdebt #906: se reduce en el navegador (JPEG, 1600 px) para caber en
+    // el envío; el servidor la recodifica sin EXIF.
+    const reducida = await reducirFoto(archivo)
+    if (!reducida.ok) {
+      setSubiendo(null)
+      setErrorFoto({ itemId, mensaje: reducida.error })
+      return
+    }
     const formData = new FormData()
     formData.set('pabellonId', datos.pabellonId)
     formData.set('fecha', datos.fecha)
-    formData.set('foto', archivo)
+    formData.set('foto', reducida.foto)
     const resultado = await subirFotoChecklist(formData)
     setSubiendo(null)
     if (!resultado.ok) {
@@ -245,7 +254,7 @@ export default function ChecklistCierreModal({ objetivo, onCerrar, onCompletado,
                         ) : (
                           !foto && (
                             <p className="mt-1 font-body text-xs text-text-secondary">
-                              {FORMATOS_FOTO_ETIQUETA} · máximo {TAMANO_MAXIMO_FOTO_MB} MB
+                              {FORMATOS_FOTO_ETIQUETA} · máximo {TAMANO_MAXIMO_ORIGINAL_FOTO_MB} MB
                             </p>
                           )
                         )}

@@ -15,6 +15,10 @@ vi.mock('@/app/entrenador/cierre-pabellon/actions', () => ({
   subirFotoChecklist: (...args: unknown[]) => subirFoto(...args),
 }))
 
+// jsdom no tiene createImageBitmap ni lienzo: la reducción en el navegador se mockea.
+const reducirFoto = vi.fn()
+vi.mock('@/lib/reducirImagen', () => ({ reducirFoto: (...args: unknown[]) => reducirFoto(...args) }))
+
 const DATOS = {
   ok: true as const,
   pabellonId: 'pab-1',
@@ -39,6 +43,7 @@ beforeEach(() => {
   completar.mockResolvedValue({ ok: true })
   reasignar.mockResolvedValue({ ok: true })
   subirFoto.mockResolvedValue({ ok: true, ruta: 'cierres/pab-1/2026-10-18/1-x.jpg', subidaEn: '2026-10-18T20:41:00.000Z' })
+  reducirFoto.mockImplementation(async () => ({ ok: true, foto: new File(['reducida'], 'foto.jpg', { type: 'image/jpeg' }) }))
 })
 
 describe('ChecklistCierreModal (feature #450)', () => {
@@ -69,6 +74,31 @@ describe('ChecklistCierreModal (feature #450)', () => {
         i2: { marcado: true, fotoRuta: null },
       }
     )
+  })
+
+  it('techdebt #906: sube la foto reducida en el navegador, no la original', async () => {
+    const usuario = userEvent.setup()
+    abrir()
+    await screen.findByText('Puerta cerrada')
+    const original = new File(['x'.repeat(5000)], 'IMG_0001.heic', { type: 'image/heic' })
+    await usuario.upload(screen.getByLabelText('Foto de Puerta cerrada'), original)
+    await screen.findByText(/foto subida/i)
+
+    expect(reducirFoto).toHaveBeenCalledWith(original)
+    const enviado = (subirFoto.mock.calls[0][0] as FormData).get('foto') as File
+    expect(enviado.name).toBe('foto.jpg')
+    expect(enviado.type).toBe('image/jpeg')
+  })
+
+  it('techdebt #906: si el navegador no puede leer la foto, avisa y no la sube', async () => {
+    reducirFoto.mockResolvedValue({ ok: false, error: 'No se ha podido leer la imagen. Prueba con otro archivo.' })
+    const usuario = userEvent.setup()
+    abrir()
+    await screen.findByText('Puerta cerrada')
+    await usuario.upload(screen.getByLabelText('Foto de Puerta cerrada'), new File(['x'], 'a.heic', { type: 'image/heic' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(/no se ha podido leer la imagen/i)
+    expect(subirFoto).not.toHaveBeenCalled()
   })
 
   it('rechaza una foto con formato no admitido sin subirla', async () => {

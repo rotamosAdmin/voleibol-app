@@ -9,7 +9,7 @@ import { enSegundoPlano } from '@/lib/segundoPlano'
 import { ordenarPabellonesConCanchas } from '@/lib/ordenarCanchas'
 import { crearClienteSupabaseAdmin } from '@/lib/supabaseAdmin'
 import { BUCKET_FOTOS_INCIDENCIAS } from '@/lib/fotoIncidencia'
-import { extensionFotoIncidencia, motivoFotoNoValida } from '@/lib/formatoFotoIncidencia'
+import { procesarFotoIncidencia } from '@/lib/fotoIncidenciaSubida'
 import type { ContextoEntrenamientoIncidencia, PabellonIncidencia } from '@/components/ui/IncidentForm'
 import { ErrorDeNegocio, datosSeguros } from '@/lib/actions/erroresBD'
 
@@ -151,29 +151,29 @@ export async function crearIncidencia(datos: {
   if (!previo.ok) return previo
   const { usuarioId } = previo
 
-  // El formulario ya valida la foto, pero la acción se puede llamar sin él.
-  if (datos.foto) {
-    const motivo = motivoFotoNoValida(datos.foto)
-    if (motivo) return { ok: false, error: motivo }
-  }
+  // El formulario ya valida y reduce la foto, pero la acción se puede llamar
+  // sin él: aquí se comprueba el contenido real y se recodifica (techdebt
+  // #906), antes de subir nada.
+  const procesada = datos.foto ? await procesarFotoIncidencia(datos.foto) : null
+  if (procesada && !procesada.ok) return procesada
 
   let fotoRuta: string | null = null
   let fotoError: string | null = datos.fotoErrorPrevio
   const supabaseAdmin = crearClienteSupabaseAdmin()
 
-  if (datos.foto) {
+  if (procesada) {
     // Subida a Storage vía service role (sub-issue 120.5, issue #181): la
     // policy de INSERT de storage.objects exige auth.role() = 'authenticated',
     // algo que ningún cliente del navegador puede satisfacer desde que la
     // 120.2 retiró la sesión real de Supabase Auth — antes se subía desde el
     // cliente con supabase.auth.getUser() para nombrar la ruta, y esa llamada
     // ya devolvía siempre null, así que la subida llevaba fallando en
-    // silencio desde entonces. La extensión sale del tipo ya validado, nunca
-    // del nombre que manda el cliente.
-    const ruta = `${usuarioId}/${randomUUID()}.${extensionFotoIncidencia(datos.foto.type)}`
+    // silencio desde entonces. Tipo y extensión salen de la foto recodificada,
+    // nunca del nombre ni del tipo que manda el cliente.
+    const ruta = `${usuarioId}/${randomUUID()}.${procesada.foto.extension}`
     const { error: errorSubida } = await supabaseAdmin.storage
       .from(BUCKET_FOTOS_INCIDENCIAS)
-      .upload(ruta, datos.foto, { contentType: datos.foto.type })
+      .upload(ruta, procesada.foto.contenido, { contentType: procesada.foto.tipo })
 
     if (errorSubida) {
       console.error('Error al subir la foto de la incidencia:', datosSeguros(errorSubida))

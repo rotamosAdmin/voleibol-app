@@ -141,7 +141,7 @@ export async function cargarChecklistCierre(
   )
 }
 
-/** Sube una foto de un elemento nada más elegirla (una por petición: el cuerpo de una Server Action admite 1 MB). */
+/** Sube una foto de un elemento nada más elegirla, ya reducida en el navegador (una por petición: el cuerpo de una Server Action admite 1 MB). */
 export async function subirFotoChecklist(
   formData: FormData
 ): Promise<{ ok: true; ruta: string; subidaEn: string } | { ok: false; error: string }> {
