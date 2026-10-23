@@ -43,5 +43,4 @@ Este documento ya no contiene tareas. Sirve solo para orientarse.
 | Sugerir dividir canchas fusionadas | #930 |
 | Condición de carrera en entrenamientos puntuales | #897 |
 | Revisar el alcance de la #207 | Obsoleta (#207 cerrada) |
-| Extender el RLS real al resto de tablas | #892 |
 | Caché en disco de Turbopack | #931 |

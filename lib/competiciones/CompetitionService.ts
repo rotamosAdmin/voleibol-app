@@ -56,12 +56,10 @@ const SELECT_COMPETICION =
  * adelante, sin cambiar esta clase) — quién construye qué adaptador para
  * qué proveedor es responsabilidad del llamante, no de este servicio.
  *
- * Autenticación resuelta internamente (`obtenerUsuarioActual()` + comprobar
- * `es_admin()`), igual que `crearPartido`/`crearTemporada`
- * (app/admin/temporadas/actions.ts): las tablas de competiciones no tienen
- * política RLS de admin propia todavía (siguen en deny-all total,
- * migrations/1790013705627_357-modelo-datos-competiciones.sql — llegará con
- * #359), así que esta comprobación explícita es la única barrera real.
+ * Autenticación resuelta internamente (`obtenerUsuarioActual()` +
+ * `gestionarDeportivo`), igual que `crearPartido`/`crearTemporada`
+ * (app/admin/temporadas/actions.ts); el RLS de las tablas de competiciones
+ * pide lo mismo (techdebt #985) y es la segunda barrera.
  */
 export class CompetitionService {
   constructor(private readonly provider: CompetitionProvider) {}

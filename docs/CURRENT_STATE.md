@@ -414,8 +414,11 @@ para `collado` y `dragons`. Restauración ensayada el 2026-10-21 (copia de
 - Lo deportivo y las ligas: lo ve todo el club; lo escribe la gestión
   deportiva, el personal (sesiones y partidos), el equipo (al materializar
   un entrenamiento) o el árbitro asignado (resultados de liga).
-- El resto de tablas, con una política permisiva (pendiente en
-  issue #892). Data API de Supabase desactivada en Producción.
+- Catálogo y configuración: lo ve todo el club; lo escribe quien lo
+  gestiona (el admin, el responsable de material los balones, la gestión
+  deportiva equipos, temporadas y competiciones). Ninguna tabla queda con
+  una política que lo permita todo (techdebt #892). Data API de Supabase
+  desactivada en Producción.
 
 ### Archivos principales
 

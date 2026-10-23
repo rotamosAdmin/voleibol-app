@@ -65,9 +65,8 @@ export type DatosCompeticion = {
 /**
  * Alta de competición (issue #359, pantalla dentro de `/admin/temporadas/[id]`)
  * — mismo criterio que `crearPartido` (app/admin/temporadas/actions.ts):
- * `es_admin()` es la única barrera real, las 5 tablas de Competiciones siguen
- * en deny-all para PostgREST (docs/DATABASE.md, decisión confirmada al
- * abordar esta issue: no aporta nada real, admin opera vía `lib/db/`).
+ * comprueba `gestionarDeportivo`, lo mismo que pide el RLS de las tablas de
+ * competiciones (techdebt #985).
  * `competiciones.external_id` es `NOT NULL`: un alta manual (sin proveedor
  * con catálogo) no tiene uno real, así que se genera uno sintético que no se
  * muestra en ningún sitio de la interfaz.
