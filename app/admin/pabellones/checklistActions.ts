@@ -1,9 +1,9 @@
 'use server'
 
 import { refresh } from 'next/cache'
-import { conTransaccion } from '@/lib/db/conTransaccion'
-import { comprobarPermiso } from '@/lib/auth/permisos'
-import { obtenerUsuarioActual } from '@/lib/auth/sesion'
+import type { PoolClient } from 'pg'
+import { accionConPermiso } from '@/lib/actions/accion'
+import { datosSeguros } from '@/lib/actions/erroresBD'
 import { validarTextoItemChecklist } from '@/lib/pabellones/checklist'
 import { cierresDePabellon, type DiaCierresPabellon, type ItemCierreDia } from '@/lib/pabellones/cierrePabellon'
 import { firmarUrlFotoCierre } from '@/lib/pabellones/fotosCierre'
@@ -16,19 +16,12 @@ export type ResultadoChecklist = { ok: true } | { ok: false; error: string }
 
 const ERROR_NO_ADMIN = 'Solo un administrador puede hacer esto.'
 
-async function comoAdmin(
-  fn: (client: Parameters<Parameters<typeof conTransaccion>[0]>[0]) => Promise<ResultadoChecklist>
-): Promise<ResultadoChecklist> {
-  const usuarioId = await obtenerUsuarioActual()
-  if (!usuarioId) return { ok: false, error: 'No autenticado' }
-  try {
-    return await conTransaccion(async (client) => {
-      if (!(await comprobarPermiso(client, 'gestionarClub'))) return { ok: false as const, error: ERROR_NO_ADMIN }
-      return fn(client)
-    }, usuarioId)
-  } catch (error) {
-    return { ok: false, error: 'No se ha podido guardar: ' + (error as Error).message }
-  }
+function comoAdmin(fn: (client: PoolClient) => Promise<ResultadoChecklist>): Promise<ResultadoChecklist> {
+  return accionConPermiso('gestionarClub', (client) => fn(client), {
+    contexto: 'Error al guardar la checklist:',
+    errorGenerico: 'No se ha podido guardar. Inténtalo de nuevo.',
+    errorSinPermiso: ERROR_NO_ADMIN,
+  })
 }
 
 /** Alta (`itemId` null) o edición de un elemento. Un alta va al final de la lista. */
@@ -101,15 +94,14 @@ export type DiaCierresConFotos = Omit<DiaCierresPabellon, 'cierre'> & {
 export async function cargarCierresPabellon(
   pabellonId: string
 ): Promise<{ ok: true; dias: DiaCierresConFotos[] } | { ok: false; error: string }> {
-  const usuarioId = await obtenerUsuarioActual()
-  if (!usuarioId) return { ok: false, error: 'No autenticado' }
+  const lectura = await accionConPermiso<{ ok: true; dias: DiaCierresPabellon[] } | { ok: false; error: string }>(
+    'verPabellones',
+    async (client) => ({ ok: true, dias: await cierresDePabellon(client, pabellonId) }),
+    { contexto: 'Error al cargar los cierres:', errorGenerico: 'No se han podido cargar los cierres. Inténtalo de nuevo.', errorSinPermiso: 'No tienes permiso para ver los cierres.' }
+  )
+  if (!lectura.ok) return lectura
+  const { dias } = lectura
   try {
-    const dias = await conTransaccion(async (client) => {
-      if (!(await comprobarPermiso(client, 'verPabellones'))) return null
-      return cierresDePabellon(client, pabellonId)
-    }, usuarioId)
-    if (!dias) return { ok: false, error: 'No tienes permiso para ver los cierres.' }
-
     const conFotos = await Promise.all(
       dias.map(async (dia) => ({
         ...dia,
@@ -123,6 +115,7 @@ export async function cargarCierresPabellon(
     )
     return { ok: true, dias: conFotos }
   } catch (error) {
-    return { ok: false, error: 'No se han podido cargar los cierres: ' + (error as Error).message }
+    console.error('Error al firmar las fotos de los cierres:', datosSeguros(error))
+    return { ok: false, error: 'No se han podido cargar los cierres. Inténtalo de nuevo.' }
   }
 }
