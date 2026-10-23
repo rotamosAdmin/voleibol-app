@@ -1,7 +1,9 @@
 'use client'
 
 import { useState } from 'react'
+import { Trophy } from 'lucide-react'
 import Modal from '@/components/ui/Modal'
+import EmptyState from '@/components/ui/EmptyState'
 import PrimaryButton from '@/components/ui/PrimaryButton'
 import SecondaryButton from '@/components/ui/SecondaryButton'
 import FormField from '@/components/ui/FormField'
@@ -81,7 +83,7 @@ export default function ModalAsignarArbitro({
     <Modal titulo="Asignar competición" onCerrar={() => !procesando && onCerrar()} conCerrar>
       <div className="flex flex-col gap-4">
         {ediciones.length === 0 ? (
-          <p className="font-body text-sm text-text-secondary">No hay ediciones de liga en temporadas abiertas a las que asignar al árbitro.</p>
+          <EmptyState sinMarco compacta icono={<Trophy size={32} className="text-club" aria-hidden="true" />} titulo="Sin ediciones" descripcion="No hay ediciones de liga en temporadas abiertas a las que asignar al árbitro." />
         ) : (
           <>
             <FormField label="Edición *" htmlFor="asignar-edicion">

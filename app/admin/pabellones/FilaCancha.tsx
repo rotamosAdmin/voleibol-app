@@ -3,6 +3,7 @@
 import { useId, useState } from 'react'
 import { TriangleAlert } from 'lucide-react'
 import StatusBadge from '@/components/ui/StatusBadge'
+import { useConfirmacion } from '@/components/ui/ModalConfirmacion'
 import { TIPOS_BALON } from '@/lib/pabellones/tiposBalon'
 import { actualizarBalonesCancha, actualizarCancha, borrarCancha, cerrarCancha, reabrirCancha } from './canchasActions'
 import CamposBalones, { balonesDeTextos, textosDeBalones, type TextosBalones } from './CamposBalones'
@@ -26,6 +27,7 @@ export default function FilaCancha({
 }) {
   const idPrefix = useId()
   const [editando, setEditando] = useState(false)
+  const { confirmar, modal: modalConfirmacion } = useConfirmacion()
   const [nombre, setNombre] = useState(cancha.nombre)
   const [textos, setTextos] = useState<TextosBalones>(() => textosDeBalones(cancha.balones))
   const [error, setError] = useState<string | null>(null)
@@ -82,7 +84,7 @@ export default function FilaCancha({
   }
 
   async function borrar() {
-    if (!confirm(`¿Borrar la cancha "${cancha.nombre}"?`)) return
+    if (!(await confirmar({ mensaje: `¿Borrar la cancha "${cancha.nombre}"?`, accion: 'Borrar' }))) return
     const resultado = await borrarCancha(cancha.id, cancha.nombre)
     if (!resultado.ok) {
       setError(resultado.error)
@@ -228,6 +230,7 @@ export default function FilaCancha({
           onCerrar={() => setMostrandoCierre(false)}
         />
       )}
+      {modalConfirmacion}
     </div>
   )
 }

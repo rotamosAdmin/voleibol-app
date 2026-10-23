@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { hayConfirmacion, mensajeDeConfirmacion, responderConfirmacion } from '../setup/confirmacion'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import ModalPartido from '@/components/partidos/ModalPartido'
@@ -8,7 +9,7 @@ import { actualizarPartido, comprobarConflictoHorarioPartido, cambiarEstadoParti
 // Issue #348: al editar, comprobar_conflicto_horario() no sabe que la fila
 // que devuelve ES el propio partido que se está editando — ModalPartido
 // debe descartarla de los conflictos antes de avisar, o cualquier edición
-// sin tocar cancha/hora mostraría un confirm() contra sí misma.
+// sin tocar cancha/hora mostraría una confirmación contra sí misma.
 
 vi.mock('@/app/admin/temporadas/partidosActions', () => ({
   actualizarPartido: vi.fn(),
@@ -59,7 +60,6 @@ describe('ModalPartido (issue #348 — conflicto de horario al editar)', () => {
 
   it('descarta el propio partido de los conflictos: guarda sin pedir confirmación', async () => {
     const usuario = userEvent.setup()
-    vi.stubGlobal('confirm', vi.fn(() => false)) // si se llamara, el test fallaría igualmente al esperar el guardado
     const onGuardado = vi.fn()
     render(
       <ModalPartido partido={PARTIDO} acciones={ACCIONES} equipos={[EQUIPO]} entrenadores={[]} pabellones={[PABELLON]} onCerrar={vi.fn()} onGuardado={onGuardado} />
@@ -75,13 +75,12 @@ describe('ModalPartido (issue #348 — conflicto de horario al editar)', () => {
     await usuario.click(screen.getByRole('button', { name: 'Guardar' }))
 
     await waitFor(() => expect(onGuardado).toHaveBeenCalled())
-    expect(confirm).not.toHaveBeenCalled()
+    expect(hayConfirmacion()).toBe(false)
     expect(actualizarPartido).toHaveBeenCalled()
   })
 
   it('un conflicto de OTRO partido/entrenamiento sí pide confirmación', async () => {
     const usuario = userEvent.setup()
-    vi.stubGlobal('confirm', vi.fn(() => true))
     const onGuardado = vi.fn()
     render(
       <ModalPartido partido={PARTIDO} acciones={ACCIONES} equipos={[EQUIPO]} entrenadores={[]} pabellones={[PABELLON]} onCerrar={vi.fn()} onGuardado={onGuardado} />
@@ -95,8 +94,9 @@ describe('ModalPartido (issue #348 — conflicto de horario al editar)', () => {
 
     await usuario.click(screen.getByRole('button', { name: 'Guardar' }))
 
+    expect(await mensajeDeConfirmacion()).toContain('Infantil B a las 18:00')
+    await responderConfirmacion(true)
     await waitFor(() => expect(onGuardado).toHaveBeenCalled())
-    expect(confirm).toHaveBeenCalledWith(expect.stringContaining('Infantil B a las 18:00'))
     expect(actualizarPartido).toHaveBeenCalled()
   })
 })

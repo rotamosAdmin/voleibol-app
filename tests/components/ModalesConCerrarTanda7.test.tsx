@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest'
 import { render, screen, fireEvent } from '@testing-library/react'
-import ModalCompartirEntrenamiento from '@/app/admin/horarios/ModalCompartirEntrenamiento'
+import ModalCompartirEntrenamiento from '@/app/admin/temporadas/[id]/equipos/[equipoId]/ModalCompartirEntrenamiento'
 import ModalQuitarLiga from '@/app/admin/ligas/ModalQuitarLiga'
 import GuardarEnCalendario from '@/components/partidos/GuardarEnCalendario'
 import type { DatosEventoPartido } from '@/lib/partidos/eventoCalendario'

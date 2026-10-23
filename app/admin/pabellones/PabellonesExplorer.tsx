@@ -194,7 +194,7 @@ export default function PabellonesExplorer({
       <PageHeader
         titulo="Pabellones y canchas"
         subtitulo="Gestiona los pabellones y canchas de tu club."
-        icono={<MapPin size={36} strokeWidth={2} className="text-club" aria-hidden="true" />}
+        icono={<MapPin size={36} strokeWidth={1.75} className="text-club" aria-hidden="true" />}
         tipografiaTitulo="texto"
         sinSeparador
       />

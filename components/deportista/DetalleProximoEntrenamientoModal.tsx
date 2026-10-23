@@ -73,6 +73,7 @@ export default function DetalleProximoEntrenamientoModal({
   })
 
   return (
+    <>
     <Modal onCerrar={respuesta.cerrar} conCerrar>
       <div className="flex items-start gap-3 pr-8">
         <div className="flex w-14 shrink-0 flex-col items-center justify-center rounded-lg border border-line bg-marfil py-2 font-body">
@@ -134,5 +135,7 @@ export default function DetalleProximoEntrenamientoModal({
         }
       />
     </Modal>
+    {respuesta.modalConfirmacion}
+    </>
   )
 }

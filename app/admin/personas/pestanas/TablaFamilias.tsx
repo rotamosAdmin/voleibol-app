@@ -1,6 +1,8 @@
 'use client'
 
 import DataTable, { type DataTableColumna } from '@/components/ui/DataTable'
+import { Users } from 'lucide-react'
+import EmptyState from '@/components/ui/EmptyState'
 import StatusBadge from '@/components/ui/StatusBadge'
 import type { Familia } from '@/lib/personas/listadoPersonas'
 import { AccionesFilaFamilia, type EstadoProcesando } from './AccionesFila'
@@ -25,7 +27,7 @@ export default function TablaFamilias({ filas, procesandoId, setProcesandoId }: 
       accionesPorFila={acciones}
       filaHref={(f) => `/admin/personas/familias/${f.id}`}
       renderMobile={(f) => <TarjetaMovilFamilia familia={f} acciones={acciones(f)} />}
-      estadoVacio={<p className="text-sm font-body text-text-secondary">No hay familias que coincidan con la búsqueda o los filtros.</p>}
+      estadoVacio={<EmptyState sinMarco compacta icono={<Users size={32} className="text-club" aria-hidden="true" />} titulo="Sin resultados" descripcion="Ninguna familia coincide con la búsqueda o los filtros." />}
     />
   )
 }

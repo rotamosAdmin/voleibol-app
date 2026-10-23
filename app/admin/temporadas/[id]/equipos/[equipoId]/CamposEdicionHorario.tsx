@@ -1,3 +1,5 @@
+import SecondaryButton from '@/components/ui/SecondaryButton'
+import PrimaryButton from '@/components/ui/PrimaryButton'
 import { DIAS_SEMANA } from '@/lib/diasSemana'
 import type { Pabellon } from '@/lib/pabellonCancha'
 import SelectorPabellonCancha from '@/components/ui/SelectorPabellonCancha'
@@ -53,10 +55,10 @@ export default function CamposEdicionHorario(p: Props) {
       </select>
       <input type="date" value={p.vigenteDesde} onChange={(e) => p.onVigenteDesde(e.target.value)} className={CLASE} title="Desde" />
       <input type="date" value={p.vigenteHasta} max={p.finTemporada} onChange={(e) => p.onVigenteHasta(e.target.value)} className={CLASE} title="Hasta" />
-      <button onClick={p.onGuardar} disabled={p.procesando} className="text-xs bg-club text-white hover:bg-club/90 transition-colors rounded-md px-3 py-2 disabled:opacity-50">
+      <PrimaryButton type="button" onClick={p.onGuardar} disabled={p.procesando}>
         Guardar
-      </button>
-      <button onClick={p.onCancelar} className="text-xs text-text-secondary">Cancelar</button>
+      </PrimaryButton>
+      <SecondaryButton type="button" onClick={p.onCancelar}>Cancelar</SecondaryButton>
     </div>
   )
 }

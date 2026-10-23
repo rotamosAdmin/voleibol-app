@@ -1,6 +1,8 @@
 'use client'
 
 import DataTable, { type DataTableColumna } from '@/components/ui/DataTable'
+import { Users } from 'lucide-react'
+import EmptyState from '@/components/ui/EmptyState'
 import StatusBadge from '@/components/ui/StatusBadge'
 import { CATEGORIAS, etiquetaDe } from '@/lib/clasificacionEquipos'
 import { formatoFecha } from '@/lib/formatoFecha'
@@ -43,7 +45,7 @@ export default function TablaDeportistas({ filas, procesandoId, setProcesandoId 
           acciones={acciones(d)}
         />
       )}
-      estadoVacio={<p className="text-sm font-body text-text-secondary">No hay deportistas que coincidan con la búsqueda o los filtros.</p>}
+      estadoVacio={<EmptyState sinMarco compacta icono={<Users size={32} className="text-club" aria-hidden="true" />} titulo="Sin resultados" descripcion="Ningún deportista coincide con la búsqueda o los filtros." />}
     />
   )
 }

@@ -1,7 +1,7 @@
 'use client'
 
 import { Fragment, useEffect, useRef, useState } from 'react'
-import { BarChart3, ChevronRight, Info, Shield } from 'lucide-react'
+import { BarChart3, ChevronRight, Info, Shield, Trophy } from 'lucide-react'
 import EmptyState from '@/components/ui/EmptyState'
 import Modal from '@/components/ui/Modal'
 import TextoRecortado from '@/components/ui/TextoRecortado'
@@ -221,7 +221,7 @@ export function TablaClasificacionCompacta({
   significados?: Record<string, string>
 }) {
   if (filas.length === 0) {
-    return <p className="font-body text-sm text-text-secondary">Sin clasificación.</p>
+    return <EmptyState sinMarco compacta icono={<Trophy size={32} className="text-club" aria-hidden="true" />} titulo="Sin clasificación" descripcion="Todavía no hay clasificación para esta competición." />
   }
 
   const columnas = (expandida ? COLUMNAS_CLASIFICACION : COLUMNAS_COMPACTA).map((c) =>

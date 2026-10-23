@@ -1,4 +1,6 @@
 import Link from 'next/link'
+import { Zap } from 'lucide-react'
+import EmptyState from '@/components/ui/EmptyState'
 import { notFound } from 'next/navigation'
 import { conTransaccion } from '@/lib/db/conTransaccion'
 import { obtenerPosicionesDeAltas } from '@/lib/db/equipoDeportistas'
@@ -225,7 +227,7 @@ export default async function PaginaDetalleEquipo({ params }: { params: Promise<
       <p className="text-sm font-medium mb-2">Entrenamientos puntuales</p>
       <div className="bg-surface border border-line rounded-lg divide-y divide-line">
         {(!puntuales || puntuales.length === 0) && (
-          <p className="p-4 text-sm text-text-secondary">No hay entrenamientos puntuales registrados para este equipo.</p>
+          <EmptyState sinMarco compacta icono={<Zap size={32} className="text-club" aria-hidden="true" />} titulo="Sin entrenamientos puntuales" descripcion="No hay entrenamientos puntuales registrados para este equipo." />
         )}
         {puntuales?.map((s) => {
           const etiqueta = ETIQUETA_ESTADO[s.estado] ?? { texto: s.estado, clase: 'bg-line/40 text-text-secondary' }

@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { mensajeDeConfirmacion, responderConfirmacion } from '../setup/confirmacion'
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import FormularioPartido from '@/components/partidos/FormularioPartido'
@@ -11,7 +12,7 @@ const zona = ZONA_HORARIA_POR_DEFECTO
 
 // Issue #348: comprobación de conflicto de cancha al dar de alta un partido
 // local — mismo patrón de test que PaginaEntrenamientoPuntual.test.tsx
-// (aviso no bloqueante vía confirm(), sin bloquear el guardado).
+// (aviso no bloqueante vía ModalConfirmacion, sin bloquear el guardado).
 
 vi.mock('@/app/admin/temporadas/partidosActions', () => ({
   crearPartido: vi.fn(),
@@ -102,7 +103,6 @@ describe('FormularioPartido (issue #348 — conflicto de horario)', () => {
 
   it('partido local con conflicto y se confirma: crea igualmente el partido', async () => {
     const usuario = userEvent.setup()
-    vi.stubGlobal('confirm', vi.fn(() => true))
     const onCreado = vi.fn()
     render(<FormularioPartido acciones={ACCIONES} equipos={[EQUIPO]} entrenadores={[]} pabellones={[PABELLON]} onCreado={onCreado} />)
     await completarFormularioLocalValido(usuario)
@@ -115,8 +115,9 @@ describe('FormularioPartido (issue #348 — conflicto de horario)', () => {
 
     await usuario.click(screen.getByRole('button', { name: 'Crear partido' }))
 
+    expect(await mensajeDeConfirmacion()).toContain('Infantil B a las 18:00')
+    await responderConfirmacion(true)
     await waitFor(() => expect(onCreado).toHaveBeenCalled())
-    expect(confirm).toHaveBeenCalledWith(expect.stringContaining('Infantil B a las 18:00'))
     expect(crearPartido).toHaveBeenCalled()
   })
 
@@ -166,7 +167,6 @@ describe('FormularioPartido (issue #348 — conflicto de horario)', () => {
 
   it('partido local con conflicto y se cancela: no crea nada', async () => {
     const usuario = userEvent.setup()
-    vi.stubGlobal('confirm', vi.fn(() => false))
     const onCreado = vi.fn()
     render(<FormularioPartido acciones={ACCIONES} equipos={[EQUIPO]} entrenadores={[]} pabellones={[PABELLON]} onCreado={onCreado} />)
     await completarFormularioLocalValido(usuario)
@@ -178,7 +178,8 @@ describe('FormularioPartido (issue #348 — conflicto de horario)', () => {
 
     await usuario.click(screen.getByRole('button', { name: 'Crear partido' }))
 
-    await waitFor(() => expect(confirm).toHaveBeenCalled())
+    await mensajeDeConfirmacion()
+    await responderConfirmacion(false)
     expect(crearPartido).not.toHaveBeenCalled()
     expect(onCreado).not.toHaveBeenCalled()
   })

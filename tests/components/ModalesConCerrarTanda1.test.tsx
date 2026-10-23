@@ -1,4 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
+import { mensajeDeConfirmacion, responderConfirmacion } from '../setup/confirmacion'
 import { render, screen, fireEvent } from '@testing-library/react'
 import DetalleCalendarioPartidosModal from '@/components/deportista/DetalleCalendarioPartidosModal'
 import DetalleMiEquipoModal from '@/components/deportista/DetalleMiEquipoModal'
@@ -97,14 +98,13 @@ describe('Tanda 1 de la X de cerrar (#782)', () => {
     expect(onCerrar).toHaveBeenCalledTimes(1)
   })
 
-  it('DetalleProximoEntrenamientoModal: la X pide el mismo aviso de cambios sin guardar que el fondo', () => {
+  it('DetalleProximoEntrenamientoModal: la X pide el mismo aviso de cambios sin guardar que el fondo', async () => {
     const onCerrar = vi.fn()
-    const confirmar = vi.spyOn(window, 'confirm').mockReturnValue(false)
     render(<DetalleProximoEntrenamientoModal entrenamiento={ENTRENAMIENTO} estadoInicial="rechazado" onCerrar={onCerrar} />)
     pulsarX()
-    expect(confirmar).toHaveBeenCalledTimes(1)
+    await mensajeDeConfirmacion()
+    await responderConfirmacion(false)
     expect(onCerrar).not.toHaveBeenCalled()
-    confirmar.mockRestore()
   })
 
   it('DetalleDiaSemanaModal', () => {

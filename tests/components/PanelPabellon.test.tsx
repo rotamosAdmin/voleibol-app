@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { mensajeDeConfirmacion, responderConfirmacion } from '../setup/confirmacion'
 import { render, screen, within, fireEvent, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import PanelPabellon from '@/app/admin/pabellones/PanelPabellon'
@@ -223,28 +224,28 @@ describe('PanelPabellon (edición)', () => {
     expect(reducirImagenClub).not.toHaveBeenCalled()
   })
 
-  it('borrar con confirm() cancelado: no llama a la Server Action', async () => {
-    vi.stubGlobal('confirm', vi.fn(() => false))
+  it('borrar cancelado en la confirmación: no llama a la Server Action', async () => {
     montar()
     await userEvent.click(screen.getByRole('button', { name: 'Eliminar' }))
+    await responderConfirmacion(false)
     expect(borrarPabellon).not.toHaveBeenCalled()
   })
 
   it('borrar confirmado: llama a borrarPabellon(id, nombre), refresca y cierra', async () => {
-    vi.stubGlobal('confirm', vi.fn(() => true))
     vi.mocked(borrarPabellon).mockResolvedValue({ ok: true })
     const { onCerrar } = montar()
     await userEvent.click(screen.getByRole('button', { name: 'Eliminar' }))
+    expect(await mensajeDeConfirmacion()).toBe('¿Borrar el pabellón "Pabellón Norte" y sus canchas? Esta acción no se puede deshacer.')
+    await responderConfirmacion(true)
     await waitFor(() => expect(onCerrar).toHaveBeenCalled())
-    expect(confirm).toHaveBeenCalledWith('¿Borrar el pabellón "Pabellón Norte" y sus canchas? Esta acción no se puede deshacer.')
     expect(borrarPabellon).toHaveBeenCalledWith('pabellon-1', 'Pabellón Norte')
   })
 
   it('borrar con error de FK: muestra el mensaje de la Server Action', async () => {
-    vi.stubGlobal('confirm', vi.fn(() => true))
     vi.mocked(borrarPabellon).mockResolvedValue({ ok: false, error: 'No se puede borrar: tiene equipos' })
     montar()
     await userEvent.click(screen.getByRole('button', { name: 'Eliminar' }))
+    await responderConfirmacion(true)
     expect(await screen.findByText('No se puede borrar: tiene equipos')).toBeInTheDocument()
   })
 

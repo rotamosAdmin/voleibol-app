@@ -34,6 +34,7 @@ export default function FormularioPartido({ acciones, equipos, entrenadores, pab
   })
 
   return (
+    <>
     <form onSubmit={formulario.enviarFormulario} className="flex max-h-[75vh] flex-col gap-3 overflow-y-auto pr-1">
       <CamposPartido formulario={formulario} equipos={equipos} entrenadores={entrenadores} pabellones={pabellones} idPrefix="partido-" conAyudas />
 
@@ -43,5 +44,7 @@ export default function FormularioPartido({ acciones, equipos, entrenadores, pab
         {formulario.guardando ? 'Creando…' : 'Crear partido'}
       </PrimaryButton>
     </form>
+    {formulario.modalConfirmacion}
+    </>
   )
 }

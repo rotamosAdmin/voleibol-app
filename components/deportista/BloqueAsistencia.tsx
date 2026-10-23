@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import { Check, CircleX } from 'lucide-react'
 import FormField from '@/components/ui/FormField'
 import PrimaryButton from '@/components/ui/PrimaryButton'
+import { useConfirmacion } from '@/components/ui/ModalConfirmacion'
 import { MENSAJE_CAMBIOS_SIN_GUARDAR, hayRespuestaSinGuardar } from './respuestaSinGuardar'
 
 export type EstadoAsistencia = 'confirmado' | 'rechazado'
@@ -48,6 +49,7 @@ export function useRespuestaAsistencia({
   const [estado, setEstado] = useState<EstadoAsistencia | null>(estadoInicial ?? respuestaActual?.estado ?? null)
   const [motivo, setMotivo] = useState(respuestaActual?.motivo ?? '')
   const [guardando, setGuardando] = useState(false)
+  const { confirmar, modal: modalConfirmacion } = useConfirmacion()
   const [error, setError] = useState<string | null>(null)
   const router = useRouter()
 
@@ -80,13 +82,13 @@ export function useRespuestaAsistencia({
     }
   }
 
-  function cerrar() {
+  async function cerrar() {
     const hayCambios = hayRespuestaSinGuardar(estado, motivo, respuestaActual)
-    if (!sinConfirmarCambios && hayCambios && !confirm(MENSAJE_CAMBIOS_SIN_GUARDAR)) return
+    if (!sinConfirmarCambios && hayCambios && !(await confirmar({ titulo: 'Salir sin guardar', mensaje: MENSAJE_CAMBIOS_SIN_GUARDAR, accion: 'Salir', tono: 'club' }))) return
     onCerrar()
   }
 
-  return { estado, setEstado, motivo, setMotivo, guardando, error, guardar, cerrar }
+  return { estado, setEstado, motivo, setMotivo, guardando, error, guardar, cerrar, modalConfirmacion }
 }
 
 /**
@@ -131,7 +133,7 @@ export default function BloqueAsistencia({
             estado === 'confirmado' ? 'bg-club text-white' : 'border border-club/30 bg-club/5 text-club hover:bg-club/10'
           }`}
         >
-          <Check size={16} strokeWidth={2} aria-hidden="true" />
+          <Check size={16} strokeWidth={1.75} aria-hidden="true" />
           Sí asistiré
         </button>
         <button
@@ -142,7 +144,7 @@ export default function BloqueAsistencia({
             estado === 'rechazado' ? 'bg-danger text-white' : 'border border-danger/30 bg-danger/5 text-danger hover:bg-danger/10'
           }`}
         >
-          <CircleX size={16} strokeWidth={2} aria-hidden="true" />
+          <CircleX size={16} strokeWidth={1.75} aria-hidden="true" />
           No puedo ir
         </button>
       </div>

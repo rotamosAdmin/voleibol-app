@@ -299,7 +299,7 @@ describe('ModalOperacion — historial', () => {
   it('sin historial previo, muestra el mensaje vacío', async () => {
     renderModal()
 
-    expect(await screen.findByText('Sin reasignaciones previas.')).toBeInTheDocument()
+    expect(await screen.findByText('Sin reasignaciones previas')).toBeInTheDocument()
   })
 })
 

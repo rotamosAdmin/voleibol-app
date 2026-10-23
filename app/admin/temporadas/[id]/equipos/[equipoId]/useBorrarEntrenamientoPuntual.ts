@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import { useConfirmacion } from '@/components/ui/ModalConfirmacion'
 import { borrarEntrenamientoPuntual } from './actions'
 
 /**
@@ -12,6 +13,7 @@ import { borrarEntrenamientoPuntual } from './actions'
 export function useBorrarEntrenamientoPuntual(sesionId: string, balonesPerdidos: number, incidenciasAbiertas: number) {
   const [error, setError] = useState<string | null>(null)
   const [procesando, setProcesando] = useState(false)
+  const { confirmar, modal: modalConfirmacion } = useConfirmacion()
 
   async function borrar() {
     let mensaje = '¿Borrar este entrenamiento puntual?'
@@ -21,7 +23,7 @@ export function useBorrarEntrenamientoPuntual(sesionId: string, balonesPerdidos:
       if (incidenciasAbiertas > 0) partes.push(`${incidenciasAbiertas} incidencia(s) abierta(s)`)
       mensaje = `Este entrenamiento tiene ${partes.join(' y ')}. Al borrarlo se perderá también ese historial. ¿Borrar de todas formas?`
     }
-    if (!confirm(mensaje)) return
+    if (!(await confirmar({ mensaje, accion: 'Borrar' }))) return
 
     setProcesando(true)
     setError(null)
@@ -35,5 +37,5 @@ export function useBorrarEntrenamientoPuntual(sesionId: string, balonesPerdidos:
     }
   }
 
-  return { borrar, procesando, error }
+  return { borrar, procesando, error, modalConfirmacion }
 }

@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { mensajeDeConfirmacion, responderConfirmacion } from '../setup/confirmacion'
 import type { ComponentProps } from 'react'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -70,33 +71,33 @@ describe('FilaEntrenamientoPuntual — borrar', () => {
 
   it('sin balones perdidos ni incidencias, pide confirmación simple', async () => {
     const usuario = userEvent.setup()
-    vi.stubGlobal('confirm', vi.fn(() => false))
     renderFila()
 
     await usuario.click(screen.getByRole('button', { name: 'Borrar' }))
 
-    expect(confirm).toHaveBeenCalledWith('¿Borrar este entrenamiento puntual?')
+    expect(await mensajeDeConfirmacion()).toBe('¿Borrar este entrenamiento puntual?')
+    await responderConfirmacion(false)
     expect(borrarEntrenamientoPuntual).not.toHaveBeenCalled()
   })
 
   it('con balones perdidos e incidencias abiertas, refuerza el mensaje de confirmación', async () => {
     const usuario = userEvent.setup()
-    vi.stubGlobal('confirm', vi.fn(() => false))
     renderFila({ balonesPerdidos: 2, incidenciasAbiertas: 1 })
 
     await usuario.click(screen.getByRole('button', { name: 'Borrar' }))
 
-    expect(confirm).toHaveBeenCalledWith(
+    expect(await mensajeDeConfirmacion()).toBe(
       'Este entrenamiento tiene 2 balón(es) perdido(s) registrado(s) y 1 incidencia(s) abierta(s). Al borrarlo se perderá también ese historial. ¿Borrar de todas formas?'
     )
+    await responderConfirmacion(false)
   })
 
   it('sin confirmar, no llama a la Server Action', async () => {
     const usuario = userEvent.setup()
-    vi.stubGlobal('confirm', vi.fn(() => false))
     renderFila()
 
     await usuario.click(screen.getByRole('button', { name: 'Borrar' }))
+    await responderConfirmacion(false)
 
     expect(borrarEntrenamientoPuntual).not.toHaveBeenCalled()
     expect(routerRefresh).not.toHaveBeenCalled()
@@ -104,11 +105,11 @@ describe('FilaEntrenamientoPuntual — borrar', () => {
 
   it('camino feliz: llama a borrarEntrenamientoPuntual(sesionId) y refresca', async () => {
     const usuario = userEvent.setup()
-    vi.stubGlobal('confirm', vi.fn(() => true))
     vi.mocked(borrarEntrenamientoPuntual).mockResolvedValue({ ok: true })
     renderFila()
 
     await usuario.click(screen.getByRole('button', { name: 'Borrar' }))
+    await responderConfirmacion(true)
 
     await screen.findByRole('button', { name: 'Borrar' })
     expect(borrarEntrenamientoPuntual).toHaveBeenCalledWith('sesion-1')
@@ -116,7 +117,6 @@ describe('FilaEntrenamientoPuntual — borrar', () => {
 
   it('en error, muestra el mensaje y no refresca', async () => {
     const usuario = userEvent.setup()
-    vi.stubGlobal('confirm', vi.fn(() => true))
     vi.mocked(borrarEntrenamientoPuntual).mockResolvedValue({
       ok: false,
       error: 'No se ha podido borrar: fallo de red',
@@ -124,6 +124,7 @@ describe('FilaEntrenamientoPuntual — borrar', () => {
     renderFila()
 
     await usuario.click(screen.getByRole('button', { name: 'Borrar' }))
+    await responderConfirmacion(true)
 
     expect(await screen.findByText('No se ha podido borrar: fallo de red')).toBeInTheDocument()
     expect(routerRefresh).not.toHaveBeenCalled()

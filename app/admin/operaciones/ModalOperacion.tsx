@@ -1,8 +1,9 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { Camera } from 'lucide-react'
+import { Camera, ArrowRight } from 'lucide-react'
 import Modal from '@/components/ui/Modal'
+import EmptyState from '@/components/ui/EmptyState'
 import FormField from '@/components/ui/FormField'
 import PrimaryButton from '@/components/ui/PrimaryButton'
 import SecondaryButton from '@/components/ui/SecondaryButton'
@@ -226,7 +227,7 @@ export default function ModalOperacion({ operacion, responsablesDisponibles, onC
         <div className="border-t border-line pt-3">
           <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-text-secondary">Historial de reasignaciones</p>
           {historial === null && <p className="text-xs text-text-secondary">Cargando…</p>}
-          {historial?.length === 0 && <p className="text-xs text-text-secondary">Sin reasignaciones previas.</p>}
+          {historial?.length === 0 && <EmptyState sinMarco compacta icono={<ArrowRight size={24} className="text-club" aria-hidden="true" />} titulo="Sin reasignaciones previas" descripcion="Esta operación no se ha reasignado." />}
           {historial && historial.length > 0 && (
             <ul className="flex flex-col gap-2">
               {historial.map((h) => (

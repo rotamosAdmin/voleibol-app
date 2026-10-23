@@ -75,6 +75,7 @@ export default function ModalPartido({ partido, acciones, equipos, entrenadores,
   }
 
   return (
+    <>
     <Modal titulo="Gestionar partido" onCerrar={onCerrar} conCerrar>
       <div className="flex max-h-[75vh] flex-col gap-4 overflow-y-auto pr-1">
         <div className="flex flex-wrap items-center gap-2">
@@ -127,5 +128,7 @@ export default function ModalPartido({ partido, acciones, equipos, entrenadores,
         </form>
       </div>
     </Modal>
+    {formulario.modalConfirmacion}
+    </>
   )
 }

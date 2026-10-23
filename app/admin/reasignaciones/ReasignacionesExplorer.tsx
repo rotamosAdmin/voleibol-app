@@ -100,7 +100,7 @@ export default function ReasignacionesExplorer({
         columnas={columnasHistorial}
         filas={historial}
         claveFila={(f) => f.id}
-        estadoVacio={<p className="text-sm font-body text-text-secondary">No hay reasignaciones con estos filtros.</p>}
+        estadoVacio={<EmptyState sinMarco compacta icono={<ArrowRight size={32} className="text-club" aria-hidden="true" />} titulo="Sin reasignaciones" descripcion="No hay reasignaciones con estos filtros." />}
       />
     </>
   )

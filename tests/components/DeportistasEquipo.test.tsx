@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { responderConfirmacion } from '../setup/confirmacion'
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import DeportistasEquipo from '@/app/admin/temporadas/[id]/equipos/[equipoId]/DeportistasEquipo'
@@ -57,7 +58,6 @@ describe('DeportistasEquipo', () => {
     vi.mocked(añadirDeportistaAEquipo).mockReset()
     vi.mocked(darDeBajaDeportista).mockReset()
     vi.mocked(guardarDorsalYPosicionesDeportista).mockReset()
-    vi.stubGlobal('confirm', vi.fn(() => true))
   })
 
   it('muestra a los deportistas activos con su fecha de alta y a los de baja con su fecha de baja', () => {
@@ -132,17 +132,17 @@ describe('DeportistasEquipo', () => {
     renderComponente()
 
     await usuario.click(screen.getByRole('button', { name: 'Dar de baja' }))
+    await responderConfirmacion(true)
 
-    expect(confirm).toHaveBeenCalled()
     expect(darDeBajaDeportista).toHaveBeenCalledWith('ej-1')
   })
 
   it('si se cancela la confirmación, no llama a la acción', async () => {
     const usuario = userEvent.setup()
-    vi.stubGlobal('confirm', vi.fn(() => false))
     renderComponente()
 
     await usuario.click(screen.getByRole('button', { name: 'Dar de baja' }))
+    await responderConfirmacion(false)
 
     expect(darDeBajaDeportista).not.toHaveBeenCalled()
   })

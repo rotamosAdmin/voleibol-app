@@ -1,5 +1,6 @@
 'use client'
 
+import PrimaryButton from '@/components/ui/PrimaryButton'
 import { useState } from 'react'
 import { MOTIVOS_DESHACER_CANCELACION } from '@/lib/motivosDeshacerCancelacion'
 import { deshacerCancelacionCuadrante } from '@/app/entrenador/cuadrante/actions'
@@ -64,13 +65,9 @@ export default function BotonDeshacerCancelacion({
             <option key={m.valor} value={m.valor}>{m.etiqueta}</option>
           ))}
         </select>
-        <button
-          onClick={confirmar}
-          disabled={!motivo || procesando}
-          className="text-xs bg-club text-white rounded-lg px-2 py-1 hover:bg-club/90 disabled:opacity-50"
-        >
+        <PrimaryButton type="button" onClick={confirmar} disabled={!motivo || procesando} className="px-3">
           {procesando ? '…' : 'OK'}
-        </button>
+        </PrimaryButton>
       </div>
       <button onClick={() => { setMostrarSelector(false); setMotivo('') }} className="text-[10px] text-text-secondary hover:underline">
         Volver

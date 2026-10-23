@@ -1,6 +1,6 @@
 'use client'
 
-import { ClipboardCheck, CalendarX, TriangleAlert, ArrowRight } from 'lucide-react'
+import { ClipboardCheck, CalendarX, TriangleAlert, ArrowRight, Check } from 'lucide-react'
 import KpiCard from '@/components/ui/KpiCard'
 import StatusBadge from '@/components/ui/StatusBadge'
 import RankingBar from '@/components/ui/RankingBar'
@@ -170,7 +170,7 @@ export default function EstadisticasExplorer({
           filas={rankingCumplimiento}
           claveFila={(f) => f.entrenador_id}
           estadoVacio={
-            <p className="text-sm font-body text-text-secondary">Todo el mundo ha registrado sus sesiones en este periodo.</p>
+            <EmptyState sinMarco compacta icono={<Check size={32} className="text-club" aria-hidden="true" />} titulo="Todo al día" descripcion="Todo el mundo ha registrado sus sesiones en este periodo." />
           }
         />
       </div>

@@ -274,7 +274,7 @@ export default function CompeticionesExplorer({
           accionesPorFila={accionesFila}
           renderMobile={tarjetaMovil}
           pageSize={20}
-          estadoVacio={<p className="font-body text-sm text-text-secondary">Ninguna competición coincide con la búsqueda o los filtros.</p>}
+          estadoVacio={<EmptyState sinMarco compacta icono={<Trophy size={32} className="text-club" aria-hidden="true" />} titulo="Sin resultados" descripcion="Ninguna competición coincide con la búsqueda o los filtros." />}
         />
       )}
 

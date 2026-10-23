@@ -9,10 +9,11 @@ import { textoVigenciaHorario } from '@/lib/vigenciaHorario'
 import { usePabellonCancha, type Pabellon } from '@/lib/pabellonCancha'
 import { useDecisionCambioEntrenador, sincronizarEntrenadorSesionDeHoy } from '@/lib/sincronizarEntrenadorHorario'
 import { useDecisionFusionHorarios } from '@/lib/decisionFusionHorarios'
-import ModalConflictoEntrenadorHabitual from '@/app/admin/horarios/ModalConflictoEntrenadorHabitual'
-import ModalFusionCanchas from '@/app/admin/horarios/ModalFusionCanchas'
-import ModalEntrenadorFusion from '@/app/admin/horarios/ModalEntrenadorFusion'
-import ModalCompartirEntrenamiento from '@/app/admin/horarios/ModalCompartirEntrenamiento'
+import { useConfirmacion } from '@/components/ui/ModalConfirmacion'
+import ModalConflictoEntrenadorHabitual from './ModalConflictoEntrenadorHabitual'
+import ModalFusionCanchas from './ModalFusionCanchas'
+import ModalEntrenadorFusion from './ModalEntrenadorFusion'
+import ModalCompartirEntrenamiento from './ModalCompartirEntrenamiento'
 import { useDecisionComparticion } from '@/lib/decisionComparticionHorarios'
 import { canchaConPareja, parejaCompartible } from '@/lib/comparticionHorarios'
 import CamposEdicionHorario from './CamposEdicionHorario'
@@ -75,6 +76,7 @@ export default function FilaHorarioEquipo({
   const [entrenadorId, setEntrenadorId] = useState(horario.entrenador_habitual_id ?? '')
   const [error, setError] = useState<string | null>(null)
   const [procesando, setProcesando] = useState(false)
+  const { confirmar, modal: modalConfirmacion } = useConfirmacion()
   const { conflicto, pedirDecision, decidir } = useDecisionCambioEntrenador()
   const { propuesta, pedirDecisionFusion, decidirFusion, propuestaEntrenador, decidirEntrenadorFusion } = useDecisionFusionHorarios()
   const { propuestaComparticion, pedirDecisionComparticion, decidirComparticion } = useDecisionComparticion()
@@ -163,9 +165,11 @@ export default function FilaHorarioEquipo({
       }
     } else if (conflictosEquipo.length > 1) {
       const lista = conflictosEquipo.map((c) => `${nombreDia(c.dia_semana)} a las ${c.hora_inicio.slice(0, 5)}`).join(', ')
-      const seguro = confirm(
-        `Este equipo ya tiene otro horario planificado en otra cancha que se solapa: ${lista}.\n\n¿Seguro que quieres guardar igualmente este?`
-      )
+      const seguro = await confirmar({
+        mensaje: `Este equipo ya tiene otro horario planificado en otra cancha que se solapa: ${lista}.\n\n¿Seguro que quieres guardar igualmente este?`,
+        accion: 'Guardar igualmente',
+        tono: 'club',
+      })
       if (!seguro) {
         setProcesando(false)
         return
@@ -220,7 +224,12 @@ export default function FilaHorarioEquipo({
   }
 
   async function dividir() {
-    if (!confirm('¿Dividir este entrenamiento fusionado? Las dos pistas volverán a ser independientes, cada una con su propio entrenador editable por separado.')) return
+    const seguro = await confirmar({
+      mensaje: '¿Dividir este entrenamiento fusionado? Las dos pistas volverán a ser independientes, cada una con su propio entrenador editable por separado.',
+      accion: 'Dividir',
+      tono: 'club',
+    })
+    if (!seguro) return
     setProcesando(true)
     setError(null)
 
@@ -239,7 +248,7 @@ export default function FilaHorarioEquipo({
     const mensaje = horario.fusionado_con_id
       ? '¿Borrar este entrenamiento fusionado? Se borrarán las DOS pistas. Las sesiones ya registradas no se ven afectadas.'
       : '¿Borrar este horario planificado? Las sesiones ya registradas no se ven afectadas.'
-    if (!confirm(mensaje)) return
+    if (!(await confirmar({ mensaje, accion: 'Borrar' }))) return
     setProcesando(true)
     setError(null)
 
@@ -285,6 +294,7 @@ export default function FilaHorarioEquipo({
           onCancelar={() => setEditando(false)}
         />
         {error && <p className="text-xs text-danger mt-2">{error}</p>}
+        {modalConfirmacion}
         {conflicto && (
           <ModalConflictoEntrenadorHabitual nombreActual={conflicto.nombreActual} onDecision={decidir} />
         )}
@@ -334,6 +344,7 @@ export default function FilaHorarioEquipo({
         )}
         <button onClick={borrar} disabled={procesando} className="text-xs text-danger hover:underline disabled:opacity-50">Borrar</button>
       </div>
+      {modalConfirmacion}
     </div>
   )
 }

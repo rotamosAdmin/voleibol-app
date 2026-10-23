@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { ChevronRight, Shield, Users } from 'lucide-react'
 import VolleyballIcon from '@/components/ui/VolleyballIcon'
+import EmptyState from '@/components/ui/EmptyState'
 import SegmentTabs from '@/components/ui/SegmentTabs'
 import { InfoBlockCampo } from '@/components/ui/InfoBlock'
 import { CATEGORIAS, GENEROS, TIPOS_LIGA, etiquetaDe } from '@/lib/clasificacionEquipos'
@@ -197,7 +198,7 @@ export default function MiEquipoCard({ equipo }: MiEquipoCardProps) {
 
 function FilaAvatares({ jugadores, limite }: { jugadores: MiEquipoDeportista['jugadores']; limite: number }) {
   if (jugadores.length === 0) {
-    return <p className="font-body text-sm text-text-secondary">Todavía no hay jugadores dados de alta.</p>
+    return <EmptyState sinMarco compacta icono={<Users size={32} className="text-club" aria-hidden="true" />} titulo="Sin jugadores" descripcion="Todavía no hay jugadores dados de alta." />
   }
 
   // esYo primero (issue #504); `Array.prototype.sort` es estable, así que el
@@ -237,7 +238,7 @@ function FilaAvatares({ jugadores, limite }: { jugadores: MiEquipoDeportista['ju
 
 function FilaCuerpoTecnico({ cuerpoTecnico }: { cuerpoTecnico: MiEquipoDeportista['cuerpoTecnico'] }) {
   if (cuerpoTecnico.length === 0) {
-    return <p className="font-body text-sm text-text-secondary">Todavía no hay entrenadores asignados.</p>
+    return <EmptyState sinMarco compacta icono={<Users size={32} className="text-club" aria-hidden="true" />} titulo="Sin entrenadores" descripcion="Todavía no hay entrenadores asignados." />
   }
 
   return (

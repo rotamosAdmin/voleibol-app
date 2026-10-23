@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { responderConfirmacion } from '../setup/confirmacion'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import MenuFilaPabellon from '@/app/admin/pabellones/MenuFilaPabellon'
@@ -35,7 +36,6 @@ const PABELLON: PabellonPantalla = {
 
 beforeEach(() => {
   vi.clearAllMocks()
-  vi.spyOn(window, 'confirm').mockReturnValue(true)
   vi.mocked(borrarPabellon).mockResolvedValue({ ok: false, error: ERROR_BORRADO })
 })
 
@@ -49,6 +49,7 @@ async function borrarConError() {
   )
   await usuario.click(screen.getByRole('button', { name: 'Más opciones de Benlliure' }))
   await usuario.click(screen.getByRole('menuitem', { name: 'Eliminar' }))
+  await responderConfirmacion(true)
   expect(await screen.findByRole('alert')).toHaveTextContent(ERROR_BORRADO)
   return usuario
 }

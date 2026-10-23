@@ -2,6 +2,7 @@
 
 import { useRouter } from 'next/navigation'
 import { Pencil, Trash2, RotateCcw } from 'lucide-react'
+import { useConfirmacion } from '@/components/ui/ModalConfirmacion'
 import type { Familia } from '@/lib/personas/listadoPersonas'
 import { alternarActivoPersona, alternarActivoFamilia } from '../actions'
 import BotonRestablecerContrasena from '../BotonRestablecerContrasena'
@@ -78,6 +79,7 @@ export function AccionesFilaPersona({
 export function AccionesFilaFamilia({ familia, procesandoId, setProcesandoId }: { familia: Familia } & EstadoProcesando) {
   const router = useRouter()
   const enviando = procesandoId === familia.id
+  const { confirmar, modal: modalConfirmacion } = useConfirmacion()
   return (
     <>
       <button
@@ -92,7 +94,13 @@ export function AccionesFilaFamilia({ familia, procesandoId, setProcesandoId }: 
         type="button"
         disabled={enviando}
         onClick={async () => {
-          if (familia.activo && !confirm(`¿Seguro que quieres desactivar la familia "${familia.nombre}"? Se desactivará también el acceso de todos sus tutores.`)) {
+          if (
+            familia.activo &&
+            !(await confirmar({
+              mensaje: `¿Seguro que quieres desactivar la familia "${familia.nombre}"? Se desactivará también el acceso de todos sus tutores.`,
+              accion: 'Desactivar',
+            }))
+          ) {
             return
           }
           setProcesandoId(familia.id)
@@ -105,6 +113,7 @@ export function AccionesFilaFamilia({ familia, procesandoId, setProcesandoId }: 
       >
         {familia.activo ? <Trash2 size={16} /> : <RotateCcw size={16} />}
       </button>
+      {modalConfirmacion}
     </>
   )
 }

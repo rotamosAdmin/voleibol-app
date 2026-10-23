@@ -110,24 +110,16 @@ const notaExtra =
   esComoSegundo || laHeCedido || laEstoyCubriendo || esTemporal ? (
     <>
       {esComoSegundo && (
-        <p className="inline-block rounded-full px-2.5 py-0.5 text-xs bg-line/40 text-text-secondary">
-          Lleva: {sesion.entrenador_real?.nombre ?? '—'}
-        </p>
+        <StatusBadge tono="neutral" label={`Lleva: ${sesion.entrenador_real?.nombre ?? '—'}`} />
       )}
       {laHeCedido && (
-        <p className="inline-block rounded-full px-2.5 py-0.5 text-xs bg-competicion/20 text-ink">
-          Reasignado a {sesion.entrenador_real?.nombre ?? 'otra persona'}
-        </p>
+        <StatusBadge tono="advertencia" label={`Reasignado a ${sesion.entrenador_real?.nombre ?? 'otra persona'}`} />
       )}
       {laEstoyCubriendo && (
-        <p className="inline-block rounded-full px-2.5 py-0.5 text-xs bg-competicion/20 text-ink">
-          Sustituyes a {sesion.entrenador_asignado?.nombre ?? 'otro entrenador'}
-        </p>
+        <StatusBadge tono="advertencia" label={`Sustituyes a ${sesion.entrenador_asignado?.nombre ?? 'otro entrenador'}`} />
       )}
       {esTemporal && !laHeCedido && !laEstoyCubriendo && (
-        <p className="inline-block rounded-full px-2.5 py-0.5 text-xs bg-line/40 text-text-secondary">
-          Entrenador temporal
-        </p>
+        <StatusBadge tono="neutral" label="Entrenador temporal" />
       )}
     </>
   ) : undefined
@@ -180,19 +172,13 @@ export function entradaPartido(partido: PartidoHoyEntrenador, { usuarioId, zona 
     esComoSegundo || laHeCedido || laEstoyCubriendo ? (
       <>
         {esComoSegundo && (
-          <p className="inline-block rounded-full px-2.5 py-0.5 text-xs bg-line/40 text-text-secondary">
-            Lleva: {responsableNombre ?? '—'}
-          </p>
+          <StatusBadge tono="neutral" label={`Lleva: ${responsableNombre ?? '—'}`} />
         )}
         {laHeCedido && (
-          <p className="inline-block rounded-full px-2.5 py-0.5 text-xs bg-competicion/20 text-ink">
-            Reasignado a {partido.entrenador_real_nombre ?? 'otra persona'}
-          </p>
+          <StatusBadge tono="advertencia" label={`Reasignado a ${partido.entrenador_real_nombre ?? 'otra persona'}`} />
         )}
         {laEstoyCubriendo && (
-          <p className="inline-block rounded-full px-2.5 py-0.5 text-xs bg-competicion/20 text-ink">
-            Sustituyes a {partido.entrenador_asignado_nombre ?? 'otro entrenador'}
-          </p>
+          <StatusBadge tono="advertencia" label={`Sustituyes a ${partido.entrenador_asignado_nombre ?? 'otro entrenador'}`} />
         )}
       </>
     ) : undefined

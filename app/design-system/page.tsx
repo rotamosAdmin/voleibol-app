@@ -759,9 +759,7 @@ export default function PaginaDesignSystem() {
                   canchaNombre: 'Pista 2',
                   entrenadorEtiqueta: 'Entrenador: Laura Sánchez',
                   contenidoExtra: (
-                    <p className="inline-block rounded-full px-2.5 py-0.5 text-xs bg-competicion/20 text-ink">
-                      Sustituyes a Marcos Díaz
-                    </p>
+                    <StatusBadge tono="advertencia" label="Sustituyes a Marcos Díaz" />
                   ),
                   estadoBadge: <StatusBadge label="En curso" tono="exito" solido />,
                   colorBorde: 'border-l-info',

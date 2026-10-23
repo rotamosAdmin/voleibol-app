@@ -1,15 +1,18 @@
 'use client'
 
 import { useState } from 'react'
+import PrimaryButton from '@/components/ui/PrimaryButton'
+import SecondaryButton from '@/components/ui/SecondaryButton'
+import { useConfirmacion } from '@/components/ui/ModalConfirmacion'
 import { DURACION_ENTRENAMIENTO_POR_DEFECTO_MINUTOS } from '@/lib/duracionEntrenamiento'
 import { DIAS_SEMANA, nombreDia } from '@/lib/diasSemana'
 import { fechaHoyEnZonaClub } from '@/lib/zonaHoraria'
 import { useHorasHorario, validarVigenciaYDuracion, buscarConflictosHorario } from '@/lib/formularioHorarioEquipo'
 import { usePabellonCancha, type Pabellon } from '@/lib/pabellonCancha'
 import { useDecisionFusionHorarios } from '@/lib/decisionFusionHorarios'
-import ModalFusionCanchas from '@/app/admin/horarios/ModalFusionCanchas'
-import ModalEntrenadorFusion from '@/app/admin/horarios/ModalEntrenadorFusion'
-import ModalCompartirEntrenamiento from '@/app/admin/horarios/ModalCompartirEntrenamiento'
+import ModalFusionCanchas from './ModalFusionCanchas'
+import ModalEntrenadorFusion from './ModalEntrenadorFusion'
+import ModalCompartirEntrenamiento from './ModalCompartirEntrenamiento'
 import { useDecisionComparticion } from '@/lib/decisionComparticionHorarios'
 import { parejaCompartible } from '@/lib/comparticionHorarios'
 import SelectorPabellonCancha from '@/components/ui/SelectorPabellonCancha'
@@ -43,6 +46,7 @@ export default function FormularioHorarioEquipo({
   const [entrenadorId, setEntrenadorId] = useState(entrenadorPrincipalId ?? '')
   const [error, setError] = useState<string | null>(null)
   const [guardando, setGuardando] = useState(false)
+  const { confirmar, modal: modalConfirmacion } = useConfirmacion()
   const { propuesta, pedirDecisionFusion, decidirFusion, propuestaEntrenador, decidirEntrenadorFusion } = useDecisionFusionHorarios()
   const { propuestaComparticion, pedirDecisionComparticion, decidirComparticion } = useDecisionComparticion()
 
@@ -131,9 +135,11 @@ export default function FormularioHorarioEquipo({
           minutosAHora(aMinutos(c.hora_inicio.slice(0, 5)) + (c.duracion_minutos ?? DURACION_ENTRENAMIENTO_POR_DEFECTO_MINUTOS))
         }`)
         .join(', ')
-      const seguro = confirm(
-        `Este equipo ya tiene otro horario planificado en otra cancha que se solapa: ${lista}.\n\n¿Seguro que quieres crear igualmente este?`
-      )
+      const seguro = await confirmar({
+        mensaje: `Este equipo ya tiene otro horario planificado en otra cancha que se solapa: ${lista}.\n\n¿Seguro que quieres crear igualmente este?`,
+        accion: 'Crear igualmente',
+        tono: 'club',
+      })
       if (!seguro) {
         setGuardando(false)
         return
@@ -231,12 +237,12 @@ export default function FormularioHorarioEquipo({
           <input type="date" value={vigenteHasta} max={finTemporada} onChange={(e) => setVigenteHasta(e.target.value)} className="border border-line rounded-md px-2 py-1.5 text-sm" />
         </div>
 
-        <button type="submit" disabled={guardando} className="text-sm bg-club text-white hover:bg-club/90 transition-colors rounded-md px-3 py-2 disabled:opacity-50">
+        <PrimaryButton type="submit" disabled={guardando}>
           {guardando ? 'Comprobando…' : 'Crear'}
-        </button>
-        <button type="button" onClick={() => setMostrar(false)} className="text-xs text-text-secondary">
+        </PrimaryButton>
+        <SecondaryButton type="button" onClick={() => setMostrar(false)}>
           Cancelar
-        </button>
+        </SecondaryButton>
       </div>
       {entrenadorPrincipalId && (
         <p className="text-xs text-text-secondary mt-2">
@@ -254,6 +260,7 @@ export default function FormularioHorarioEquipo({
           onDecision={decidirEntrenadorFusion}
         />
       )}
+      {modalConfirmacion}
     </form>
   )
 }

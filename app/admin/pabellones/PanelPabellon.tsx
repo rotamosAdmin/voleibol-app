@@ -358,7 +358,7 @@ export default function PanelPabellon({ pabellon, proveedores, avisosBalones, so
         </div>
       </Modal>
 
-      {acciones.modalCierre}
+      {acciones.modales}
 
       {mostrandoSelector && (
         <SelectorDireccionFederacion

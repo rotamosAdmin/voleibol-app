@@ -1,9 +1,6 @@
 'use client'
 
-import { useState } from 'react'
-import Modal from '@/components/ui/Modal'
-import PrimaryButton from '@/components/ui/PrimaryButton'
-import SecondaryButton from '@/components/ui/SecondaryButton'
+import ModalConfirmacion from '@/components/ui/ModalConfirmacion'
 import type { ResultadoEdicionLiga } from './ligasComun'
 
 /**
@@ -30,45 +27,20 @@ export default function ModalQuitarLiga({
   accion?: string
   mensajeHecho?: string
 }) {
-  const [procesando, setProcesando] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-
-  async function confirmar() {
-    if (procesando) return
-    setProcesando(true)
-    setError(null)
-    try {
-      const resultado = await quitar()
-      if (resultado.ok) {
-        onQuitado(mensajeHecho)
-        return
-      }
-      setError(resultado.error)
-    } catch {
-      setError('No se han podido guardar los cambios. Comprueba la conexión e inténtalo de nuevo.')
-    } finally {
-      setProcesando(false)
-    }
-  }
-
   return (
-    <Modal titulo={titulo} onCerrar={() => !procesando && onCerrar()} conCerrar>
-      <div className="flex flex-col gap-4">
-        <p className="font-body text-sm text-ink">{pregunta}</p>
-        {error && (
-          <p role="alert" className="font-body text-sm text-danger">
-            {error}
-          </p>
-        )}
-        <div className="flex justify-end gap-2">
-          <SecondaryButton type="button" onClick={onCerrar} disabled={procesando}>
-            Cancelar
-          </SecondaryButton>
-          <PrimaryButton type="button" tono="peligro" onClick={confirmar} disabled={procesando}>
-            {procesando ? `${accion.replace(/r$/, 'ndo')}…` : accion}
-          </PrimaryButton>
-        </div>
-      </div>
-    </Modal>
+    <ModalConfirmacion
+      titulo={titulo}
+      mensaje={pregunta}
+      accion={accion}
+      onCerrar={onCerrar}
+      onConfirmar={async () => {
+        const resultado = await quitar()
+        if (resultado.ok) {
+          onQuitado(mensajeHecho)
+          return
+        }
+        return { error: resultado.error }
+      }}
+    />
   )
 }

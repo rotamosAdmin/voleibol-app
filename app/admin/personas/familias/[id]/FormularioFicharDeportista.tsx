@@ -1,7 +1,9 @@
 'use client'
 
 import { useState } from 'react'
+import { Users } from 'lucide-react'
 import FormField from '@/components/ui/FormField'
+import EmptyState from '@/components/ui/EmptyState'
 import PrimaryButton from '@/components/ui/PrimaryButton'
 import { ficharComoDeportista } from './actions'
 
@@ -43,7 +45,7 @@ export default function FormularioFicharDeportista({
   }
 
   if (equiposDisponibles.length === 0) {
-    return <p className="text-sm font-body text-text-secondary">Todavía no hay ningún equipo dado de alta.</p>
+    return <EmptyState sinMarco compacta icono={<Users size={32} className="text-club" aria-hidden="true" />} titulo="Sin equipos" descripcion="Todavía no hay ningún equipo dado de alta." />
   }
 
   return (

@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { mensajeDeConfirmacion, responderConfirmacion } from '../setup/confirmacion'
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import PaginaEntrenamientoPuntual from '@/app/entrenador/puntual/PantallaEntrenamientoPuntual'
@@ -226,7 +227,6 @@ describe('PaginaEntrenamientoPuntual', () => {
 
   it('si hay conflicto de horario y se confirma, crea el entrenamiento', async () => {
     const usuario = userEvent.setup()
-    vi.stubGlobal('confirm', vi.fn(() => true))
     const { container } = await cargarPagina()
     await completarFormularioValido(usuario, container)
 
@@ -238,14 +238,14 @@ describe('PaginaEntrenamientoPuntual', () => {
 
     await usuario.click(screen.getByRole('button', { name: 'Crear entrenamiento' }))
 
+    expect(await mensajeDeConfirmacion()).toContain('Infantil B a las 10:00')
+    await responderConfirmacion(true)
     await waitFor(() => expect(routerPush).toHaveBeenCalledWith('/entrenador'))
-    expect(confirm).toHaveBeenCalledWith(expect.stringContaining('Infantil B a las 10:00'))
     expect(crearEntrenamientoPuntual).toHaveBeenCalled()
   })
 
   it('si hay conflicto de horario y se cancela, no crea nada', async () => {
     const usuario = userEvent.setup()
-    vi.stubGlobal('confirm', vi.fn(() => false))
     const { container } = await cargarPagina()
     await completarFormularioValido(usuario, container)
 
@@ -256,14 +256,14 @@ describe('PaginaEntrenamientoPuntual', () => {
 
     await usuario.click(screen.getByRole('button', { name: 'Crear entrenamiento' }))
 
-    await waitFor(() => expect(confirm).toHaveBeenCalled())
+    await mensajeDeConfirmacion()
+    await responderConfirmacion(false)
     expect(crearEntrenamientoPuntual).not.toHaveBeenCalled()
     expect(routerPush).not.toHaveBeenCalled()
   })
 
   it('issue #164: si el conflicto es porque el propio equipo ya entrena en otra cancha (motivo "equipo"), avisa sin mencionar "esa cancha"', async () => {
     const usuario = userEvent.setup()
-    vi.stubGlobal('confirm', vi.fn(() => true))
     const { container } = await cargarPagina()
     await completarFormularioValido(usuario, container)
 
@@ -275,9 +275,11 @@ describe('PaginaEntrenamientoPuntual', () => {
 
     await usuario.click(screen.getByRole('button', { name: 'Crear entrenamiento' }))
 
+    const mensaje = await mensajeDeConfirmacion()
+    expect(mensaje).toContain('Este equipo ya tiene otro entrenamiento a las 10:00 en otra cancha')
+    expect(mensaje).not.toContain('en esa cancha')
+    await responderConfirmacion(true)
     await waitFor(() => expect(routerPush).toHaveBeenCalledWith('/entrenador'))
-    expect(confirm).toHaveBeenCalledWith(expect.stringContaining('Este equipo ya tiene otro entrenamiento a las 10:00 en otra cancha'))
-    expect(confirm).not.toHaveBeenCalledWith(expect.stringContaining('en esa cancha'))
     expect(crearEntrenamientoPuntual).toHaveBeenCalled()
   })
 
