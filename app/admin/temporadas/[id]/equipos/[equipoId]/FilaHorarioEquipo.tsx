@@ -1,10 +1,11 @@
 'use client'
 
 import { useState } from 'react'
-import { DURACION_ENTRENAMIENTO_POR_DEFECTO_MINUTOS, errorDuracionEntrenamiento } from '@/lib/duracionEntrenamiento'
+import { DURACION_ENTRENAMIENTO_POR_DEFECTO_MINUTOS } from '@/lib/duracionEntrenamiento'
+import { useHorasHorario, validarVigenciaYDuracion, buscarConflictosHorario } from '@/lib/formularioHorarioEquipo'
 import { nombreDia } from '@/lib/diasSemana'
 import { fechaHoyEnZonaClub } from '@/lib/zonaHoraria'
-import { errorVigenciaHorario, textoVigenciaHorario } from '@/lib/vigenciaHorario'
+import { textoVigenciaHorario } from '@/lib/vigenciaHorario'
 import { usePabellonCancha, type Pabellon } from '@/lib/pabellonCancha'
 import { useDecisionCambioEntrenador, sincronizarEntrenadorSesionDeHoy } from '@/lib/sincronizarEntrenadorHorario'
 import { useDecisionFusionHorarios } from '@/lib/decisionFusionHorarios'
@@ -15,9 +16,9 @@ import ModalCompartirEntrenamiento from '@/app/admin/horarios/ModalCompartirEntr
 import { useDecisionComparticion } from '@/lib/decisionComparticionHorarios'
 import { canchaConPareja, parejaCompartible } from '@/lib/comparticionHorarios'
 import CamposEdicionHorario from './CamposEdicionHorario'
-import { comprobarSolapamientoHorarios, guardarHorarioEquipo, borrarHorarioEquipo, dividirHorarioEquipo } from './horariosActions'
+import { guardarHorarioEquipo, borrarHorarioEquipo, dividirHorarioEquipo } from './horariosActions'
 import { useZonaClub } from '@/components/ProveedorZonaClub'
-import { aMinutos, minutosAHora, duracionEnMinutos, seSolapanHorarios } from '@/lib/minutosHorario'
+import { aMinutos, minutosAHora } from '@/lib/minutosHorario'
 
 type Entrenador = { id: string; nombre: string }
 
@@ -37,7 +38,7 @@ type Horario = {
 
 export default function FilaHorarioEquipo({
   horario, equipoId, equipo, pabellones, entrenadores, nombreCancha, nombrePabellon, nombreEntrenador,
-  horarioPareja, equipoCompartido, finTemporada,
+  horarioPareja, equipoCompartido, finTemporada, duracionPorDefectoMinutos,
 }: {
   horario: Horario
   equipoId: string
@@ -56,28 +57,19 @@ export default function FilaHorarioEquipo({
   equipoCompartido?: string | null
   /** Feature #75: fin de la temporada del equipo (YYYY-MM-DD): fecha de fin por defecto y tope. */
   finTemporada: string
+  /** Ajustes › General (feature #674): solo propone la hora de fin al mover el inicio sin fin; no cambia la duración de un horario existente. */
+  duracionPorDefectoMinutos: number
 }) {
   const zona = useZonaClub()
   const [editando, setEditando] = useState(false)
   const [vigenteDesde, setVigenteDesde] = useState(horario.vigente_desde)
   const [vigenteHasta, setVigenteHasta] = useState(horario.vigente_hasta ?? finTemporada)
   const [diaSemana, setDiaSemana] = useState(String(horario.dia_semana))
-  const [hora, setHora] = useState(horario.hora_inicio.slice(0, 5))
-  const [horaFin, setHoraFin] = useState(
-    minutosAHora(aMinutos(horario.hora_inicio.slice(0, 5)) + (horario.duracion_minutos ?? DURACION_ENTRENAMIENTO_POR_DEFECTO_MINUTOS))
+  const { hora, horaFin, setHoraFin, cambiarHoraInicio } = useHorasHorario(
+    horario.hora_inicio.slice(0, 5),
+    minutosAHora(aMinutos(horario.hora_inicio.slice(0, 5)) + (horario.duracion_minutos ?? DURACION_ENTRENAMIENTO_POR_DEFECTO_MINUTOS)),
+    duracionPorDefectoMinutos
   )
-
-  function cambiarHoraInicio(nuevaHora: string) {
-    const horaAnterior = hora
-    setHora(nuevaHora)
-
-    if (!horaFin) {
-      setHoraFin(minutosAHora(aMinutos(nuevaHora) + 90))
-    } else if (horaAnterior) {
-      const duracionActual = aMinutos(horaFin) - aMinutos(horaAnterior)
-      setHoraFin(minutosAHora(aMinutos(nuevaHora) + duracionActual))
-    }
-  }
 
   const { pabellonId, canchaId, cambiarPabellon, setCanchaId } = usePabellonCancha(pabellones, horario.cancha_id)
   const [entrenadorId, setEntrenadorId] = useState(horario.entrenador_habitual_id ?? '')
@@ -93,19 +85,12 @@ export default function FilaHorarioEquipo({
       return
     }
 
-    const errorVigencia = errorVigenciaHorario(vigenteDesde, vigenteHasta, finTemporada)
-    if (errorVigencia) {
-      setError(errorVigencia)
+    const validacion = validarVigenciaYDuracion(hora, horaFin, vigenteDesde, vigenteHasta, finTemporada)
+    if (!validacion.ok) {
+      setError(validacion.error)
       return
     }
-
-    const duracionNum = duracionEnMinutos(hora, horaFin)
-
-    const errorDuracion = errorDuracionEntrenamiento(duracionNum)
-    if (errorDuracion) {
-      setError(errorDuracion)
-      return
-    }
+    const duracionNum = validacion.duracionMinutos
 
     setError(null)
     setProcesando(true)
@@ -113,27 +98,15 @@ export default function FilaHorarioEquipo({
     const { fechaISO: hoy } = fechaHoyEnZonaClub(zona)
     const diaSemanaNum = Number(diaSemana)
 
-    // Un horario que cruza la medianoche puede solaparse con otro del día
-    // anterior o del siguiente, no solo del mismo día de la semana (bug #10).
-    const resultadoConsulta = await comprobarSolapamientoHorarios(canchaId, diaSemanaNum, horario.id, equipoId)
-
-    if (!resultadoConsulta.ok) {
+    const busqueda = await buscarConflictosHorario({
+      canchaId, diaSemana: diaSemanaNum, hora, duracionMinutos: duracionNum, hoy, equipoId, horarioIdExcluir: horario.id,
+    })
+    if (!busqueda.ok) {
       setProcesando(false)
-      setError(resultadoConsulta.error)
+      setError(busqueda.error)
       return
     }
-    const existentes = resultadoConsulta.existentes
-
-    const inicioNuevo = aMinutos(hora)
-    const finNuevo = inicioNuevo + duracionNum
-
-    const conflictos = (existentes ?? []).filter((h) => {
-      const activo = h.vigente_desde <= hoy && (!h.vigente_hasta || h.vigente_hasta >= hoy)
-      if (!activo) return false
-      const inicioExistente = aMinutos(h.hora_inicio.slice(0, 5))
-      const finExistente = inicioExistente + (h.duracion_minutos ?? DURACION_ENTRENAMIENTO_POR_DEFECTO_MINUTOS)
-      return seSolapanHorarios(diaSemanaNum, inicioNuevo, finNuevo, h.dia_semana, inicioExistente, finExistente)
-    })
+    const conflictos = busqueda.conflictos
 
     const conflictosCancha = conflictos.filter((c) => c.motivo === 'cancha')
     // Feature #827: si sigue coincidiendo con la pareja con la que ya

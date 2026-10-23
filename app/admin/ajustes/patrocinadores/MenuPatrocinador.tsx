@@ -1,36 +1,11 @@
 'use client'
 
-import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { ArrowDown, ArrowUp, MoreVertical, Trash2 } from 'lucide-react'
+import { useState } from 'react'
+import { ArrowDown, ArrowUp, Trash2 } from 'lucide-react'
 import Modal from '@/components/ui/Modal'
+import MenuAcciones, { OpcionMenu } from '@/components/ui/MenuAcciones'
 import PrimaryButton from '@/components/ui/PrimaryButton'
 import SecondaryButton from '@/components/ui/SecondaryButton'
-
-function OpcionMenu({
-  icono,
-  children,
-  onClick,
-  peligro = false,
-}: {
-  icono: ReactNode
-  children: ReactNode
-  onClick: () => void
-  peligro?: boolean
-}) {
-  return (
-    <button
-      type="button"
-      role="menuitem"
-      onClick={onClick}
-      className={`flex w-full items-center gap-2 px-3 py-2 text-left font-body text-sm hover:bg-marfil ${peligro ? 'text-danger' : 'text-ink'}`}
-    >
-      <span className={peligro ? 'text-danger' : 'text-text-secondary'} aria-hidden="true">
-        {icono}
-      </span>
-      {children}
-    </button>
-  )
-}
 
 type MenuPatrocinadorProps = {
   nombre: string
@@ -44,32 +19,14 @@ type MenuPatrocinadorProps = {
 
 /**
  * Menú `⋮` de cada patrocinador en Ajustes › Patrocinadores (feature #812,
- * mismo patrón que `MenuTemporada`): «Subir» y «Bajar» cambian su posición
- * en el orden (el de la modal y los carruseles) y «Eliminar» pide
- * confirmación en un `Modal`.
+ * mismo patrón que `MenuTemporada`, con `MenuAcciones`): «Subir» y «Bajar»
+ * cambian su posición en el orden (el de la modal y los carruseles) y
+ * «Eliminar» pide confirmación en un `Modal`.
  */
 export default function MenuPatrocinador({ nombre, esPrimero, esUltimo, ocupado, onMover, onEliminar }: MenuPatrocinadorProps) {
-  const [abierto, setAbierto] = useState(false)
   const [confirmando, setConfirmando] = useState(false)
   const [eliminando, setEliminando] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const contenedor = useRef<HTMLDivElement>(null)
-
-  useEffect(() => {
-    if (!abierto) return
-    function alPulsarFuera(evento: MouseEvent) {
-      if (!contenedor.current?.contains(evento.target as Node)) setAbierto(false)
-    }
-    function alPulsarTecla(evento: KeyboardEvent) {
-      if (evento.key === 'Escape') setAbierto(false)
-    }
-    document.addEventListener('mousedown', alPulsarFuera)
-    document.addEventListener('keydown', alPulsarTecla)
-    return () => {
-      document.removeEventListener('mousedown', alPulsarFuera)
-      document.removeEventListener('keydown', alPulsarTecla)
-    }
-  }, [abierto])
 
   async function eliminar() {
     setEliminando(true)
@@ -81,59 +38,46 @@ export default function MenuPatrocinador({ nombre, esPrimero, esUltimo, ocupado,
   }
 
   return (
-    <div ref={contenedor} className="relative">
-      <button
-        type="button"
-        aria-label={`Más opciones de ${nombre}`}
-        aria-haspopup="menu"
-        aria-expanded={abierto}
-        disabled={ocupado}
-        onClick={() => setAbierto((a) => !a)}
-        className="flex h-8 w-8 items-center justify-center rounded-lg border border-line bg-surface text-text-secondary hover:bg-marfil disabled:opacity-50"
-      >
-        <MoreVertical size={16} aria-hidden="true" />
-      </button>
-
-      {abierto && (
-        <div
-          role="menu"
-          className="absolute right-0 top-full z-20 mt-1 w-44 overflow-hidden rounded-lg border border-line bg-surface py-1 shadow-lg"
-        >
-          {!esPrimero && (
+    <>
+      <MenuAcciones etiqueta={`Más opciones de ${nombre}`} compacto ancho="w-44" deshabilitado={ocupado}>
+        {(cerrar) => (
+          <>
+            {!esPrimero && (
+              <OpcionMenu
+                icono={<ArrowUp size={16} />}
+                onClick={() => {
+                  cerrar()
+                  onMover('subir')
+                }}
+              >
+                Subir
+              </OpcionMenu>
+            )}
+            {!esUltimo && (
+              <OpcionMenu
+                icono={<ArrowDown size={16} />}
+                onClick={() => {
+                  cerrar()
+                  onMover('bajar')
+                }}
+              >
+                Bajar
+              </OpcionMenu>
+            )}
             <OpcionMenu
-              icono={<ArrowUp size={16} />}
+              peligro
+              icono={<Trash2 size={16} />}
               onClick={() => {
-                setAbierto(false)
-                onMover('subir')
+                cerrar()
+                setError(null)
+                setConfirmando(true)
               }}
             >
-              Subir
+              Eliminar
             </OpcionMenu>
-          )}
-          {!esUltimo && (
-            <OpcionMenu
-              icono={<ArrowDown size={16} />}
-              onClick={() => {
-                setAbierto(false)
-                onMover('bajar')
-              }}
-            >
-              Bajar
-            </OpcionMenu>
-          )}
-          <OpcionMenu
-            peligro
-            icono={<Trash2 size={16} />}
-            onClick={() => {
-              setAbierto(false)
-              setError(null)
-              setConfirmando(true)
-            }}
-          >
-            Eliminar
-          </OpcionMenu>
-        </div>
-      )}
+          </>
+        )}
+      </MenuAcciones>
 
       {confirmando && (
         <Modal titulo="Eliminar patrocinador" onCerrar={() => !eliminando && setConfirmando(false)} conCerrar>
@@ -158,6 +102,6 @@ export default function MenuPatrocinador({ nombre, esPrimero, esUltimo, ocupado,
           </div>
         </Modal>
       )}
-    </div>
+    </>
   )
 }

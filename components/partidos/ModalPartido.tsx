@@ -6,13 +6,9 @@ import FormField from '@/components/ui/FormField'
 import PrimaryButton from '@/components/ui/PrimaryButton'
 import SecondaryButton from '@/components/ui/SecondaryButton'
 import StatusBadge from '@/components/ui/StatusBadge'
-import SelectorOcupacionPartido from './SelectorOcupacionPartido'
+import CamposPartido from './CamposPartido'
 import BloqueResultadoManual from './BloqueResultadoManual'
-import { useOcupacionPartido } from '@/lib/partidos/useOcupacionPartido'
-import { entrenadorTrasCambiarEquipo } from '@/lib/partidos/entrenadorPorDefecto'
-import { construirFechaHora, fechaHoyEnZonaClub, horaAhoraEnZonaClub } from '@/lib/zonaHoraria'
-import { DURACION_PARTIDO_MINUTOS_POR_DEFECTO } from '@/lib/duracionPartido'
-import type { DatosPartido } from '@/app/admin/temporadas/partidosActions'
+import { useFormularioPartido } from '@/lib/partidos/useFormularioPartido'
 import { ESTADOS_PARTIDO, ETIQUETA_ESTADO_PARTIDO, TONO_ESTADO_PARTIDO } from '@/lib/estadosPartido'
 import {
   textoFechaPartido,
@@ -24,17 +20,6 @@ import {
 } from '@/lib/partidos/gestionPartidos'
 import { useZonaClub } from '@/components/ProveedorZonaClub'
 import { CampoSelect } from '@/components/ui/Campo'
-
-const SIN_ENTRENADOR = ''
-
-// `partido.fechaHora` llega como texto plano de `pg` (techdebt #173, p. ej.
-// "2030-11-15 17:30:00+00", en UTC) — no se puede recortar el texto
-// directamente para obtener la fecha/hora local del club: cerca de
-// medianoche el día en la zona del club puede no coincidir con el de UTC.
-function fechaHoraLocal(iso: string, zona: string) {
-  const fecha = new Date(iso)
-  return { fecha: fechaHoyEnZonaClub(zona, fecha).fechaISO, hora: horaAhoraEnZonaClub(zona, fecha) }
-}
 
 type ModalPartidoProps = {
   partido: PartidoEditable
@@ -59,21 +44,15 @@ type ModalPartidoProps = {
  */
 export default function ModalPartido({ partido, acciones, equipos, entrenadores, pabellones, onCerrar, onGuardado }: ModalPartidoProps) {
   const zona = useZonaClub()
-  const inicial = fechaHoraLocal(partido.fechaHora, zona)
-
-  const [equipoId, setEquipoId] = useState(partido.equipoId)
-  const [rival, setRival] = useState(partido.rival)
-  const [fecha, setFecha] = useState(inicial.fecha)
-  const [hora, setHora] = useState(inicial.hora)
-  const [esLocal, setEsLocal] = useState(partido.esLocal)
-  const seleccionOcupacion = useOcupacionPartido(pabellones, partido.ocupacion)
-  const [lugar, setLugar] = useState(partido.lugar ?? '')
-  const [direccion, setDireccion] = useState(partido.direccion ?? '')
-  const [jornada, setJornada] = useState(partido.jornada ?? '')
-  const [competicion, setCompeticion] = useState(partido.competicion ?? '')
-  const [entrenadorId, setEntrenadorId] = useState(partido.entrenadorId ?? SIN_ENTRENADOR)
-  const [error, setError] = useState<string | null>(null)
-  const [guardando, setGuardando] = useState(false)
+  const formulario = useFormularioPartido({
+    equipos,
+    pabellones,
+    comprobarConflicto: acciones.comprobarConflicto,
+    partido,
+    textoConfirmar: 'guardar igualmente',
+    enviar: (datos) => acciones.actualizar(partido.id, datos),
+    alTerminar: onGuardado,
+  })
 
   // Feature #799: el bloque «Resultado», solo si el partido ya ha empezado.
   const [empezado] = useState(() => new Date(partido.fechaHora).getTime() <= Date.now())
@@ -81,90 +60,6 @@ export default function ModalPartido({ partido, acciones, equipos, entrenadores,
   const [nuevoEstado, setNuevoEstado] = useState(partido.estado)
   const [errorEstado, setErrorEstado] = useState<string | null>(null)
   const [cambiandoEstado, setCambiandoEstado] = useState(false)
-
-  function cambiarEquipo(nuevoEquipoId: string) {
-    setEntrenadorId(entrenadorTrasCambiarEquipo(equipos, equipoId, nuevoEquipoId, entrenadorId))
-    setEquipoId(nuevoEquipoId)
-  }
-
-  async function guardar(evento: React.FormEvent) {
-    evento.preventDefault()
-
-    if (!equipoId || !rival.trim() || !fecha || !hora) {
-      setError('Completa equipo, rival, fecha y hora.')
-      return
-    }
-    const ocupacion = esLocal ? seleccionOcupacion.ocupacion() : null
-    if (esLocal && !ocupacion) {
-      setError(seleccionOcupacion.pabellonId ? 'Selecciona al menos una cancha.' : 'Selecciona el pabellón donde se juega.')
-      return
-    }
-    if (!esLocal && !lugar.trim()) {
-      setError('Indica el lugar donde se juega.')
-      return
-    }
-
-    setError(null)
-    setGuardando(true)
-
-    // Aviso no bloqueante (issue #348, mismo patrón que FormularioPartido) —
-    // se descarta el propio partido de los conflictos (comprobar_conflicto_
-    // horario no sabe que esta fila es la que se está editando).
-    if (esLocal) {
-      const resultadoConflicto = await acciones.comprobarConflicto(
-        seleccionOcupacion.canchasAComprobar(),
-        construirFechaHora(zona, fecha, hora),
-        DURACION_PARTIDO_MINUTOS_POR_DEFECTO,
-        equipoId
-      )
-      if (!resultadoConflicto.ok) {
-        setGuardando(false)
-        setError(resultadoConflicto.error)
-        return
-      }
-      const conflictosAjenos = resultadoConflicto.conflictos.filter((c) => c.sesion_id !== partido.id)
-      if (conflictosAjenos.length > 0) {
-        const deCancha = conflictosAjenos.filter((c) => c.motivo === 'cancha')
-        const deEquipo = conflictosAjenos.filter((c) => c.motivo === 'equipo')
-        const avisos: string[] = []
-        if (deCancha.length > 0) {
-          avisos.push(
-            `Ya hay algo programado en esa cancha que se solapa: ${deCancha.map((c) => `${c.equipo_nombre} a las ${c.hora_texto}`).join(', ')}.`
-          )
-        }
-        if (deEquipo.length > 0) {
-          avisos.push(`Este equipo ya tiene otro compromiso a las ${deEquipo.map((c) => c.hora_texto).join(', ')} en otro sitio.`)
-        }
-        const seguro = confirm(`${avisos.join('\n')}\n\n¿Seguro que quieres guardar igualmente?`)
-        if (!seguro) {
-          setGuardando(false)
-          return
-        }
-      }
-    }
-
-    const datos: DatosPartido = {
-      equipoId,
-      rival: rival.trim(),
-      fechaHoraISO: construirFechaHora(zona, fecha, hora),
-      esLocal,
-      ocupacion,
-      lugar: esLocal ? null : lugar.trim(),
-      direccion: esLocal ? null : direccion.trim() || null,
-      jornada: jornada.trim() || null,
-      competicion: competicion.trim() || null,
-      entrenadorId: entrenadorId || null,
-    }
-
-    const resultado = await acciones.actualizar(partido.id, datos)
-    setGuardando(false)
-
-    if (!resultado.ok) {
-      setError(resultado.error)
-      return
-    }
-    onGuardado()
-  }
 
   async function guardarEstado() {
     setCambiandoEstado(true)
@@ -216,151 +111,17 @@ export default function ModalPartido({ partido, acciones, equipos, entrenadores,
           />
         )}
 
-        <form onSubmit={guardar} className="flex flex-col gap-3">
-          <FormField label="Equipo" htmlFor="editar-partido-equipo">
-            <CampoSelect
-              id="editar-partido-equipo"
-              value={equipoId}
-              onChange={(e) => cambiarEquipo(e.target.value)}
-            >
-              {equipos.map((eq) => (
-                <option key={eq.id} value={eq.id}>
-                  {eq.nombre}
-                </option>
-              ))}
-            </CampoSelect>
-          </FormField>
+        <form onSubmit={formulario.enviarFormulario} className="flex flex-col gap-3">
+          <CamposPartido formulario={formulario} equipos={equipos} entrenadores={entrenadores} pabellones={pabellones} idPrefix="editar-partido-" />
 
-          <FormField label="Rival" htmlFor="editar-partido-rival">
-            <input
-              id="editar-partido-rival"
-              type="text"
-              value={rival}
-              onChange={(e) => setRival(e.target.value)}
-              className="h-11 w-full rounded-lg border border-line px-3 text-sm font-body focus:border-club focus:outline-none"
-            />
-          </FormField>
-
-          <div className="flex gap-3">
-            <div className="min-w-0 flex-1">
-              <FormField label="Fecha" htmlFor="editar-partido-fecha">
-                <input
-                  id="editar-partido-fecha"
-                  type="date"
-                  value={fecha}
-                  onChange={(e) => setFecha(e.target.value)}
-                  className="h-11 w-full rounded-lg border border-line px-3 text-sm font-body focus:border-club focus:outline-none"
-                />
-              </FormField>
-            </div>
-            <div className="min-w-0 flex-1">
-              <FormField label="Hora" htmlFor="editar-partido-hora">
-                <input
-                  id="editar-partido-hora"
-                  type="time"
-                  step={60}
-                  value={hora}
-                  onChange={(e) => setHora(e.target.value)}
-                  className="h-11 w-full rounded-lg border border-line px-3 text-sm font-body focus:border-club focus:outline-none"
-                />
-              </FormField>
-            </div>
-          </div>
-
-          <FormField label="Sede" htmlFor="editar-partido-sede">
-            <CampoSelect
-              id="editar-partido-sede"
-              value={esLocal ? 'local' : 'visitante'}
-              onChange={(e) => setEsLocal(e.target.value === 'local')}
-            >
-              <option value="local">Local</option>
-              <option value="visitante">Visitante</option>
-            </CampoSelect>
-          </FormField>
-
-          {esLocal ? (
-            <SelectorOcupacionPartido
-              pabellones={pabellones}
-              pabellonId={seleccionOcupacion.pabellonId}
-              modo={seleccionOcupacion.modo}
-              canchaIds={seleccionOcupacion.canchaIds}
-              onChangePabellon={seleccionOcupacion.cambiarPabellon}
-              onChangeModo={seleccionOcupacion.setModo}
-              onAlternarCancha={seleccionOcupacion.alternarCancha}
-              idPrefix="editar-partido-"
-            />
-          ) : (
-            <>
-              <FormField label="Lugar" htmlFor="editar-partido-lugar">
-                <input
-                  id="editar-partido-lugar"
-                  type="text"
-                  value={lugar}
-                  onChange={(e) => setLugar(e.target.value)}
-                  className="h-11 w-full rounded-lg border border-line px-3 text-sm font-body focus:border-club focus:outline-none"
-                />
-              </FormField>
-              <FormField label="Dirección (opcional)" htmlFor="editar-partido-direccion">
-                <input
-                  id="editar-partido-direccion"
-                  type="text"
-                  value={direccion}
-                  onChange={(e) => setDireccion(e.target.value)}
-                  placeholder="Para el enlace 'Cómo llegar' del deportista"
-                  className="h-11 w-full rounded-lg border border-line px-3 text-sm font-body focus:border-club focus:outline-none"
-                />
-              </FormField>
-            </>
-          )}
-
-          <div className="flex gap-3">
-            <div className="min-w-0 flex-1">
-              <FormField label="Jornada" htmlFor="editar-partido-jornada">
-                <input
-                  id="editar-partido-jornada"
-                  type="text"
-                  value={jornada}
-                  onChange={(e) => setJornada(e.target.value)}
-                  className="h-11 w-full rounded-lg border border-line px-3 text-sm font-body focus:border-club focus:outline-none"
-                />
-              </FormField>
-            </div>
-            <div className="min-w-0 flex-1">
-              <FormField label="Competición" htmlFor="editar-partido-competicion">
-                <input
-                  id="editar-partido-competicion"
-                  type="text"
-                  value={competicion}
-                  onChange={(e) => setCompeticion(e.target.value)}
-                  className="h-11 w-full rounded-lg border border-line px-3 text-sm font-body focus:border-club focus:outline-none"
-                />
-              </FormField>
-            </div>
-          </div>
-
-          <FormField label="Entrenador" htmlFor="editar-partido-entrenador">
-            <CampoSelect
-              id="editar-partido-entrenador"
-              value={entrenadorId}
-              onChange={(e) => setEntrenadorId(e.target.value)}
-            >
-              <option value={SIN_ENTRENADOR}>Sin asignar</option>
-              {entrenadores.map((en) => (
-                <option key={en.id} value={en.id}>
-                  {en.nombre}
-                </option>
-              ))}
-            </CampoSelect>
-          </FormField>
-
-          {error && <p className="text-sm font-body text-danger">{error}</p>}
+          {formulario.error && <p className="text-sm font-body text-danger">{formulario.error}</p>}
 
           <div className="flex justify-end gap-2">
-            <SecondaryButton type="button" onClick={onCerrar} disabled={guardando}>
+            <SecondaryButton type="button" onClick={onCerrar} disabled={formulario.guardando}>
               Cerrar
             </SecondaryButton>
-            <PrimaryButton type="submit" disabled={guardando}>
-              {guardando ? 'Guardando…' : 'Guardar'}
+            <PrimaryButton type="submit" disabled={formulario.guardando}>
+              {formulario.guardando ? 'Guardando…' : 'Guardar'}
             </PrimaryButton>
           </div>
         </form>

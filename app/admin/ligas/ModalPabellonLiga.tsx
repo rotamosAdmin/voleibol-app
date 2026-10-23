@@ -2,9 +2,7 @@
 
 import { useState } from 'react'
 import FormField from '@/components/ui/FormField'
-import Modal from '@/components/ui/Modal'
-import PrimaryButton from '@/components/ui/PrimaryButton'
-import SecondaryButton from '@/components/ui/SecondaryButton'
+import ModalFormularioGuardado, { useEnvioModal } from '@/components/ui/ModalFormularioGuardado'
 import type { PabellonClubOpcion, PabellonLiga } from '@/lib/ligas/edicionLiga'
 import {
   CANCHA_1_POR_DEFECTO,
@@ -49,8 +47,7 @@ export default function ModalPabellonLiga({
   const [cancha1Nombre, setCancha1Nombre] = useState(pabellon?.canchas[0] ?? CANCHA_1_POR_DEFECTO)
   const [cancha2Nombre, setCancha2Nombre] = useState(pabellon?.canchas[1] ?? CANCHA_2_POR_DEFECTO)
   const [errores, setErrores] = useState<ErroresPabellonExterno>({})
-  const [guardando, setGuardando] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const { guardando, error, setError, enviar } = useEnvioModal()
 
   const elegido = pabellonesClub.find((p) => p.id === pabellonId)
 
@@ -89,20 +86,12 @@ export default function ModalPabellonLiga({
       }
       envio = () => guardarPabellonExternoLiga(edicionId, pabellon?.id ?? null, validacion.pabellon)
     }
-    setGuardando(true)
-    try {
-      const respuesta = await envio()
-      if (respuesta.ok) {
-        onGuardado(pabellon ? 'Pabellón actualizado.' : 'Pabellón añadido.')
-        return
-      }
-      setError(respuesta.error)
-      if (respuesta.errores) setErrores(respuesta.errores)
-    } catch {
-      setError('No se han podido guardar los cambios. Comprueba la conexión e inténtalo de nuevo.')
-    } finally {
-      setGuardando(false)
-    }
+    await enviar(envio, {
+      alExito: () => onGuardado(pabellon ? 'Pabellón actualizado.' : 'Pabellón añadido.'),
+      alFallo: (respuesta) => {
+        if (respuesta.errores) setErrores(respuesta.errores)
+      },
+    })
   }
 
   function campoTexto(id: string, etiqueta: string, campo: keyof ErroresPabellonExterno, valor: string, poner: (valor: string) => void) {
@@ -121,80 +110,72 @@ export default function ModalPabellonLiga({
   const sinPabellonesClub = origen === 'club' && pabellonesClub.length === 0
 
   return (
-    <Modal titulo={pabellon ? 'Editar pabellón' : 'Añadir pabellón'} onCerrar={() => !guardando && onCerrar()} ancho="md" conCerrar>
-      <form onSubmit={guardar} noValidate className="flex flex-col gap-4">
-        {!pabellon && (
-          <FormField label="Tipo de pabellón *" htmlFor="pabellon-origen">
-            <CampoSelect id="pabellon-origen" value={origen} onChange={(e) => setOrigen(e.target.value as Origen)}>
-              <option value="club">Pabellón del club</option>
-              <option value="externo">Pabellón externo</option>
+    <ModalFormularioGuardado
+      titulo={pabellon ? 'Editar pabellón' : 'Añadir pabellón'}
+      ancho="md"
+      guardando={guardando}
+      error={error}
+      onSubmit={guardar}
+      onCerrar={onCerrar}
+      guardarDeshabilitado={sinPabellonesClub}
+    >
+      {!pabellon && (
+        <FormField label="Tipo de pabellón *" htmlFor="pabellon-origen">
+          <CampoSelect id="pabellon-origen" value={origen} onChange={(e) => setOrigen(e.target.value as Origen)}>
+            <option value="club">Pabellón del club</option>
+            <option value="externo">Pabellón externo</option>
+          </CampoSelect>
+        </FormField>
+      )}
+
+      {origen === 'club' ? (
+        <>
+          <FormField
+            label="Pabellón *"
+            htmlFor="pabellon-club"
+            helper={sinPabellonesClub ? 'El club no tiene pabellones dados de alta.' : 'Los de Administración › Pabellones.'}
+          >
+            <CampoSelect
+              id="pabellon-club"
+              value={pabellonId}
+              disabled={sinPabellonesClub}
+              onChange={(e) => elegirPabellon(e.target.value)}
+            >
+              {pabellonesClub.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.nombre}
+                </option>
+              ))}
             </CampoSelect>
           </FormField>
-        )}
-
-        {origen === 'club' ? (
-          <>
-            <FormField
-              label="Pabellón *"
-              htmlFor="pabellon-club"
-              helper={sinPabellonesClub ? 'El club no tiene pabellones dados de alta.' : 'Los de Administración › Pabellones.'}
-            >
-              <CampoSelect
-                id="pabellon-club"
-                value={pabellonId}
-                disabled={sinPabellonesClub}
-                onChange={(e) => elegirPabellon(e.target.value)}
-              >
-                {pabellonesClub.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.nombre}
-                  </option>
-                ))}
-              </CampoSelect>
-            </FormField>
-            <FormField label="Primera cancha *" htmlFor="pabellon-cancha-1">
-              <CampoSelect id="pabellon-cancha-1" value={cancha1Id} onChange={(e) => setCancha1Id(e.target.value)}>
-                {(elegido?.canchas ?? []).map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.nombre}
-                  </option>
-                ))}
-              </CampoSelect>
-            </FormField>
-            <FormField label="Segunda cancha" htmlFor="pabellon-cancha-2" helper="Opcional si el pabellón tiene una sola pista.">
-              <CampoSelect id="pabellon-cancha-2" value={cancha2Id} onChange={(e) => setCancha2Id(e.target.value)}>
-                <option value="">Sin segunda cancha</option>
-                {(elegido?.canchas ?? []).map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.nombre}
-                  </option>
-                ))}
-              </CampoSelect>
-            </FormField>
-          </>
-        ) : (
-          <>
-            {campoTexto('pabellon-nombre', 'Nombre', 'nombre', nombre, setNombre)}
-            {campoTexto('pabellon-direccion', 'Dirección', 'direccion', direccion, setDireccion)}
-            {campoTexto('pabellon-cancha1', 'Primera cancha', 'cancha1Nombre', cancha1Nombre, setCancha1Nombre)}
-            {campoTexto('pabellon-cancha2', 'Segunda cancha', 'cancha2Nombre', cancha2Nombre, setCancha2Nombre)}
-          </>
-        )}
-
-        {error && (
-          <p role="alert" className="text-sm font-body text-danger">
-            {error}
-          </p>
-        )}
-        <div className="flex justify-end gap-2">
-          <SecondaryButton type="button" onClick={onCerrar} disabled={guardando}>
-            Cancelar
-          </SecondaryButton>
-          <PrimaryButton type="submit" disabled={guardando || sinPabellonesClub}>
-            {guardando ? 'Guardando…' : 'Guardar'}
-          </PrimaryButton>
-        </div>
-      </form>
-    </Modal>
+          <FormField label="Primera cancha *" htmlFor="pabellon-cancha-1">
+            <CampoSelect id="pabellon-cancha-1" value={cancha1Id} onChange={(e) => setCancha1Id(e.target.value)}>
+              {(elegido?.canchas ?? []).map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.nombre}
+                </option>
+              ))}
+            </CampoSelect>
+          </FormField>
+          <FormField label="Segunda cancha" htmlFor="pabellon-cancha-2" helper="Opcional si el pabellón tiene una sola pista.">
+            <CampoSelect id="pabellon-cancha-2" value={cancha2Id} onChange={(e) => setCancha2Id(e.target.value)}>
+              <option value="">Sin segunda cancha</option>
+              {(elegido?.canchas ?? []).map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.nombre}
+                </option>
+              ))}
+            </CampoSelect>
+          </FormField>
+        </>
+      ) : (
+        <>
+          {campoTexto('pabellon-nombre', 'Nombre', 'nombre', nombre, setNombre)}
+          {campoTexto('pabellon-direccion', 'Dirección', 'direccion', direccion, setDireccion)}
+          {campoTexto('pabellon-cancha1', 'Primera cancha', 'cancha1Nombre', cancha1Nombre, setCancha1Nombre)}
+          {campoTexto('pabellon-cancha2', 'Segunda cancha', 'cancha2Nombre', cancha2Nombre, setCancha2Nombre)}
+        </>
+      )}
+    </ModalFormularioGuardado>
   )
 }

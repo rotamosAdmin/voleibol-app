@@ -176,6 +176,10 @@ jobs:
         if: ${{ !cancelled() }}
         run: npm run lint -- --max-warnings 0
 
+      - name: Comprobar la duplicación de código (techdebt #908)
+        if: ${{ !cancelled() }}
+        run: npm run duplicacion
+
 
   # ============================================================
   # Tipos y compilación (techdebt #902)

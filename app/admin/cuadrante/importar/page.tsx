@@ -1,49 +1,12 @@
 'use client'
 
-import { useState } from 'react'
 import Link from 'next/link'
 import PageHeader from '@/components/ui/PageHeader'
-import PrimaryButton from '@/components/ui/PrimaryButton'
 import SecondaryButton from '@/components/ui/SecondaryButton'
-import ResultadoImportacionCSV, { type ResultadoImportacion } from '@/components/ui/ResultadoImportacionCSV'
+import SubidaCSV from '@/components/ui/SubidaCSV'
 import { descargarCSV } from '@/lib/csv'
 
 export default function PaginaImportarHorarios() {
-  const [archivo, setArchivo] = useState<File | null>(null)
-  const [procesando, setProcesando] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-  const [resultado, setResultado] = useState<ResultadoImportacion | null>(null)
-
-  async function importar(evento: React.FormEvent) {
-    evento.preventDefault()
-    if (!archivo) {
-      setError('Elige un archivo CSV.')
-      return
-    }
-
-    setError(null)
-    setResultado(null)
-    setProcesando(true)
-
-    const contenidoCSV = await archivo.text()
-
-    const respuesta = await fetch('/api/importar-horarios', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ contenidoCSV }),
-    })
-
-    const datos = await respuesta.json()
-    setProcesando(false)
-
-    if (!respuesta.ok) {
-      setError(datos.error ?? 'No se ha podido procesar el archivo.')
-      return
-    }
-
-    setResultado(datos)
-  }
-
   function descargarPlantillaEjemplo() {
     const cabecera = 'equipo;dia_semana;hora_inicio;hora_fin;pabellon;cancha;entrenador'
     const ejemplo1 = 'Infantil A ADS;Martes;17:00;18:30;Pabellón Norte;Pista 1;Ana Ruiz'
@@ -83,27 +46,7 @@ export default function PaginaImportarHorarios() {
         </SecondaryButton>
       </div>
 
-      <form onSubmit={importar} className="rounded-lg border border-line bg-surface p-4">
-        <label className="mb-3 block w-full cursor-pointer rounded-lg border border-dashed border-line px-3 py-4 text-center text-sm font-body text-text-secondary hover:border-club hover:bg-marfil">
-          {archivo ? (
-            <span className="font-medium text-club">{archivo.name}</span>
-          ) : (
-            'Haz clic aquí para elegir el archivo CSV'
-          )}
-          <input
-            type="file"
-            accept=".csv,text/csv"
-            onChange={(e) => setArchivo(e.target.files?.[0] ?? null)}
-            className="hidden"
-          />
-        </label>
-        {error && <p className="mb-3 text-sm font-body text-danger">{error}</p>}
-        <PrimaryButton type="submit" disabled={procesando || !archivo} className="h-9 px-4 text-sm">
-          {procesando ? 'Procesando…' : 'Importar'}
-        </PrimaryButton>
-      </form>
-
-      {resultado && <ResultadoImportacionCSV resultado={resultado} />}
+      <SubidaCSV url="/api/importar-horarios" />
     </div>
   )
 }

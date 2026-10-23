@@ -1,6 +1,7 @@
 import { ReactNode } from 'react'
-import { ChevronRight, MapPin, Mail, Phone, Pencil, MoreHorizontal, Users, CalendarDays, FileText } from 'lucide-react'
+import { ChevronRight, Pencil, MoreHorizontal, Users, CalendarDays, FileText } from 'lucide-react'
 import StatusBadge from './StatusBadge'
+import ContactoPersona from './ContactoPersona'
 import VolleyballIcon from './VolleyballIcon'
 
 type PersonHeaderProps = {
@@ -88,26 +89,7 @@ export default function PersonHeader({
             <p className="mt-1 font-display text-2xl font-bold leading-tight text-ink">{nombre}</p>
             {subtitulo && <p className="font-body text-sm text-text-secondary">{subtitulo}</p>}
 
-            <div className="mt-2 flex flex-col gap-1">
-              {telefono && (
-                <a href={`tel:${telefono}`} className="flex items-center gap-1.5 font-body text-sm text-text-secondary hover:text-ink">
-                  <Phone size={16} className="shrink-0" aria-hidden="true" />
-                  {telefono}
-                </a>
-              )}
-              {email && (
-                <a href={`mailto:${email}`} className="flex items-center gap-1.5 font-body text-sm text-text-secondary hover:text-ink">
-                  <Mail size={16} className="shrink-0" aria-hidden="true" />
-                  {email}
-                </a>
-              )}
-              {direccion && (
-                <span className="flex items-center gap-1.5 font-body text-sm text-text-secondary">
-                  <MapPin size={16} className="shrink-0" aria-hidden="true" />
-                  {direccion}
-                </span>
-              )}
-            </div>
+            <ContactoPersona telefono={telefono} email={email} direccion={direccion} />
           </div>
         </div>
 

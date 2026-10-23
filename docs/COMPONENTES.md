@@ -54,6 +54,11 @@ Convenciones de ubicación:
 | `SelectorPabellonCancha` | Pabellón → cancha en cascada. `variante` (`formulario`, `con-etiqueta`, `sin-etiqueta`), `ocultarCanchaSiUnica`, `disposicion="en-fila"`. En partidos se usa `SelectorOcupacionPartido`. | #198 |
 | `DetalleDiaSemanaModal` | Detalle de un día de la semana (entrenamientos y partidos). | #618 |
 | `ResultadoImportacionCSV` | Recuento y detalle fila a fila de una importación CSV; campo opcional `contrasena` por fila. | #637, #647 |
+| `SubidaCSV` | Selector de archivo CSV, «Importar» a una ruta (`url`) y `ResultadoImportacionCSV`; cada pantalla de importación pone encima sus columnas y su plantilla. | #908 |
+| `MenuAcciones`, `OpcionMenu` | Menú `⋮` (`MoreVertical`) con menú flotante: `etiqueta`, `compacto` (32 px en una fila), `ancho`, `deshabilitado`; las opciones reciben `cerrar`. Ver `docs/DESIGN.md` §«Menú `⋮`». | #749, #812, #908 |
+| `FiltrosPorFechas` | Filtros Desde/Hasta + selects de `FilterBar` que navegan con query params (Estadísticas, Reasignaciones). | #408, #908 |
+| `ModalFormularioGuardado`, `useEnvioModal` | Modal con formulario que se guarda (título, campos, error general, «Cancelar»/«Guardar») y el estado de envío con `try/catch/finally`. Modales de ligas y de patrocinadores. | #908 |
+| `ContactoPersona` | Teléfono, email y dirección de una persona, con su icono (dentro de `DataCard` completa y `PersonHeader`). | #908 |
 | `DistintivoCapitania` | «C»/«SC» junto al nombre de un deportista. | #640 |
 | `TextoRecortado` | Texto con «…» que, solo si no cabe, se lee entero en un popover (ratón o toque). | #797 |
 | `Interruptor` | `role="switch"`; actúa al momento (p. ej. «Activo» de un patrocinador). | #812 |

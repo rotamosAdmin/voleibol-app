@@ -1,16 +1,14 @@
 'use client'
 
 import { useState } from 'react'
-import Link from 'next/link'
-import { ArrowLeft, User, ShieldCheck, Trash2, Whistle } from 'lucide-react'
-import PersonHeader from '@/components/ui/PersonHeader'
-import InfoBlock, { InfoBlockCampo } from '@/components/ui/InfoBlock'
+import { Trash2, Whistle } from 'lucide-react'
+import InfoBlock from '@/components/ui/InfoBlock'
 import EmptyState from '@/components/ui/EmptyState'
 import StatusBadge from '@/components/ui/StatusBadge'
 import ModalEditarDatosPersonales from '../../ModalEditarDatosPersonales'
 import BloqueProteccionDatos from '../../BloqueProteccionDatos'
-import BotonRestablecerContrasena from '../../BotonRestablecerContrasena'
-import { formatoFecha, diaMesHora } from '@/lib/formatoFecha'
+import { VolverALaLista, CabeceraFichaPersona, BloqueDatosPersonalesCuenta, BloqueAdministracionCuenta, type PersonaConCuenta } from '../../BloquesFichaPersona'
+import { diaMesHora } from '@/lib/formatoFecha'
 import { ETIQUETA_NIVEL } from '@/lib/ligas/arbitrosLiga'
 import type { AsignacionDeArbitro, EdicionAsignable } from '@/lib/ligas/arbitrosLigaDb'
 import { quitarAsignacionArbitroLiga } from '@/app/admin/ligas/arbitrosActions'
@@ -18,35 +16,17 @@ import ModalAsignarArbitro from './ModalAsignarArbitro'
 import { useZonaClub } from '@/components/ProveedorZonaClub'
 
 export type DatosFichaArbitro = {
-  arbitro: {
+  arbitro: PersonaConCuenta & {
     id: string
-    personaId: string
-    nombre: string
     /** Nombre en tres partes (feature #144), para editarlo. */
     nombrePila: string
     primerApellido: string
     segundoApellido: string | null
-    email: string | null
-    username: string | null
-    telefono: string | null
-    dni: string | null
-    email_contacto: string | null
-    direccion: string | null
-    activo: boolean
-    ultimo_login_en: string | null
-    /** Baja lógica (feature #585), `date` "AAAA-MM-DD". */
-    fecha_baja: string | null
-    /** Feature #646: la llave envía el enlace (true) o genera una contraseña temporal (false). */
-    tieneEmailRecuperacion: boolean
   }
   asignaciones: AsignacionDeArbitro[]
   /** Qué se puede asignar (ediciones de temporadas abiertas); vacío si quien mira no puede asignar. */
   ediciones: EdicionAsignable[]
   invitacionEnviadaEn: string | null
-}
-
-function iniciales(nombre: string) {
-  return nombre.split(' ').map((p) => p[0]).slice(0, 2).join('').toUpperCase()
 }
 
 function textoAsignacion(a: AsignacionDeArbitro, zona: string): { titulo: string; detalle: string } {
@@ -83,7 +63,6 @@ export default function FichaArbitro({
   const [asignando, setAsignando] = useState(false)
   const [procesandoId, setProcesandoId] = useState<string | null>(null)
   const [mensaje, setMensaje] = useState<{ ok: boolean; texto: string } | null>(null)
-  const estadoLabel = arbitro.fecha_baja ? 'De baja' : arbitro.activo ? 'Activo' : 'Inactivo'
 
   async function quitar(id: string) {
     if (procesandoId) return
@@ -105,58 +84,11 @@ export default function FichaArbitro({
 
   return (
     <div className="flex flex-col gap-6">
-      <Link href="/admin/personas" className="flex w-fit items-center gap-1.5 font-body text-sm text-text-secondary hover:text-ink">
-        <ArrowLeft size={16} aria-hidden="true" />
-        Volver a la lista
-      </Link>
+      <VolverALaLista />
 
-      <PersonHeader
-        iniciales={iniciales(arbitro.nombre)}
-        estadoLabel={estadoLabel}
-        activo={arbitro.activo}
-        nombre={arbitro.nombre}
-        subtitulo="Árbitro"
-        telefono={arbitro.telefono}
-        email={arbitro.email}
-        direccion={arbitro.direccion}
-        acciones={
-          arbitro.activo && !arbitro.fecha_baja ? (
-            <BotonRestablecerContrasena
-              personaId={arbitro.personaId}
-              nombre={arbitro.nombre}
-              tieneEmailRecuperacion={arbitro.tieneEmailRecuperacion}
-              enCabecera
-            />
-          ) : undefined
-        }
-        onEditar={() => setEditando(true)}
-      />
+      <CabeceraFichaPersona persona={arbitro} subtitulo="Árbitro" onEditar={() => setEditando(true)} />
 
-      <InfoBlock icono={<User size={18} aria-hidden="true" />} titulo="Datos personales" columnas={2}>
-        <InfoBlockCampo icono={<User size={16} aria-hidden="true" />} etiqueta="Nombre completo">
-          {arbitro.nombre}
-        </InfoBlockCampo>
-        <InfoBlockCampo icono={<User size={16} aria-hidden="true" />} etiqueta="DNI">
-          {arbitro.dni ?? '—'}
-        </InfoBlockCampo>
-        <InfoBlockCampo icono={<User size={16} aria-hidden="true" />} etiqueta="Teléfono">
-          {arbitro.telefono ?? '—'}
-        </InfoBlockCampo>
-        <InfoBlockCampo icono={<User size={16} aria-hidden="true" />} etiqueta="Email de login">
-          {arbitro.email ?? '—'}
-        </InfoBlockCampo>
-        {arbitro.username && (
-          <InfoBlockCampo icono={<User size={16} aria-hidden="true" />} etiqueta="Nombre de usuario">
-            {arbitro.username}
-          </InfoBlockCampo>
-        )}
-        <InfoBlockCampo icono={<User size={16} aria-hidden="true" />} etiqueta="Email de contacto (opcional)">
-          {arbitro.email_contacto ?? '—'}
-        </InfoBlockCampo>
-        <InfoBlockCampo icono={<User size={16} aria-hidden="true" />} etiqueta="Dirección">
-          {arbitro.direccion ?? '—'}
-        </InfoBlockCampo>
-      </InfoBlock>
+      <BloqueDatosPersonalesCuenta persona={arbitro} />
 
       <InfoBlock
         icono={<Whistle size={18} aria-hidden="true" />}
@@ -209,20 +141,7 @@ export default function FichaArbitro({
         )}
       </InfoBlock>
 
-      <InfoBlock icono={<ShieldCheck size={18} aria-hidden="true" />} titulo="Administración" columnas={2}>
-        <InfoBlockCampo icono={<ShieldCheck size={16} aria-hidden="true" />} etiqueta="Estado">
-          <StatusBadge label={estadoLabel} tono={arbitro.activo ? 'exito' : 'neutral'} />
-        </InfoBlockCampo>
-        <InfoBlockCampo icono={<ShieldCheck size={16} aria-hidden="true" />} etiqueta="Invitación">
-          {invitacionEnviadaEn ? `Enviada el ${formatoFecha(invitacionEnviadaEn, zona)}` : '—'}
-        </InfoBlockCampo>
-        <InfoBlockCampo icono={<ShieldCheck size={16} aria-hidden="true" />} etiqueta="Acceso a la aplicación">
-          <StatusBadge label={arbitro.activo ? 'Sí' : 'No'} tono={arbitro.activo ? 'exito' : 'neutral'} />
-        </InfoBlockCampo>
-        <InfoBlockCampo icono={<ShieldCheck size={16} aria-hidden="true" />} etiqueta="Última actividad">
-          {formatoFecha(arbitro.ultimo_login_en, zona)}
-        </InfoBlockCampo>
-      </InfoBlock>
+      <BloqueAdministracionCuenta persona={arbitro} invitacionEnviadaEn={invitacionEnviadaEn} />
 
       <BloqueProteccionDatos
         personaId={arbitro.personaId}

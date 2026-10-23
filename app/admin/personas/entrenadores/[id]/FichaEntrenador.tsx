@@ -2,40 +2,24 @@
 
 import { useState } from 'react'
 import Link from 'next/link'
-import { ArrowLeft, User, ShieldCheck, ArrowRight, ChevronRight } from 'lucide-react'
-import PersonHeader from '@/components/ui/PersonHeader'
-import InfoBlock, { InfoBlockCampo } from '@/components/ui/InfoBlock'
+import { ArrowRight, ChevronRight } from 'lucide-react'
+import InfoBlock from '@/components/ui/InfoBlock'
 import EmptyState from '@/components/ui/EmptyState'
-import StatusBadge from '@/components/ui/StatusBadge'
 import VolleyballIcon from '@/components/ui/VolleyballIcon'
 import ModalEditarDatosPersonales from '../../ModalEditarDatosPersonales'
 import BloqueProteccionDatos from '../../BloqueProteccionDatos'
-import BotonRestablecerContrasena from '../../BotonRestablecerContrasena'
+import { VolverALaLista, CabeceraFichaPersona, BloqueDatosPersonalesCuenta, BloqueAdministracionCuenta, type PersonaConCuenta } from '../../BloquesFichaPersona'
 import { formatoFecha } from '@/lib/formatoFecha'
 import { useZonaClub } from '@/components/ProveedorZonaClub'
 
 export type DatosFichaEntrenador = {
-  entrenador: {
+  entrenador: PersonaConCuenta & {
     id: string
-    personaId: string
-    nombre: string
     /** Nombre en tres partes (feature #144), para editarlo. */
     nombrePila: string
     primerApellido: string
     segundoApellido: string | null
-    email: string | null
-    username: string | null
-    telefono: string | null
-    dni: string | null
-    email_contacto: string | null
-    direccion: string | null
-    activo: boolean
-    ultimo_login_en: string | null
     incidencias: number
-    /** Baja lógica (feature #585), `date` "AAAA-MM-DD". */
-    fecha_baja: string | null
-    /** Feature #646: la llave envía el enlace (true) o genera una contraseña temporal (false). */
-    tieneEmailRecuperacion: boolean
   }
   equipos: { id: string; nombre: string; temporadaId: string }[]
   historial: {
@@ -48,10 +32,6 @@ export type DatosFichaEntrenador = {
     nuevoNombre: string | null
   }[]
   invitacionEnviadaEn: string | null
-}
-
-function iniciales(nombre: string) {
-  return nombre.split(' ').map((p) => p[0]).slice(0, 2).join('').toUpperCase()
 }
 
 /** `enlazarEquipos`/`puedeSuprimir`: mismo criterio que en FichaDeportista (features #581/#585). */
@@ -67,62 +47,14 @@ export default function FichaEntrenador({
   const zona = useZonaClub()
   const { entrenador, equipos, historial, invitacionEnviadaEn } = datos
   const [editando, setEditando] = useState(false)
-  const estadoLabel = entrenador.fecha_baja ? 'De baja' : entrenador.activo ? 'Activo' : 'Inactivo'
 
   return (
     <div className="flex flex-col gap-6">
-      <Link href="/admin/personas" className="flex w-fit items-center gap-1.5 font-body text-sm text-text-secondary hover:text-ink">
-        <ArrowLeft size={16} aria-hidden="true" />
-        Volver a la lista
-      </Link>
+      <VolverALaLista />
 
-      <PersonHeader
-        iniciales={iniciales(entrenador.nombre)}
-        estadoLabel={estadoLabel}
-        activo={entrenador.activo}
-        nombre={entrenador.nombre}
-        subtitulo="Entrenador"
-        telefono={entrenador.telefono}
-        email={entrenador.email}
-        direccion={entrenador.direccion}
-        acciones={
-          entrenador.activo && !entrenador.fecha_baja ? (
-            <BotonRestablecerContrasena
-              personaId={entrenador.personaId}
-              nombre={entrenador.nombre}
-              tieneEmailRecuperacion={entrenador.tieneEmailRecuperacion}
-              enCabecera
-            />
-          ) : undefined
-        }
-        onEditar={() => setEditando(true)}
-      />
+      <CabeceraFichaPersona persona={entrenador} subtitulo="Entrenador" onEditar={() => setEditando(true)} />
 
-      <InfoBlock icono={<User size={18} aria-hidden="true" />} titulo="Datos personales" columnas={2}>
-        <InfoBlockCampo icono={<User size={16} aria-hidden="true" />} etiqueta="Nombre completo">
-          {entrenador.nombre}
-        </InfoBlockCampo>
-        <InfoBlockCampo icono={<User size={16} aria-hidden="true" />} etiqueta="DNI">
-          {entrenador.dni ?? '—'}
-        </InfoBlockCampo>
-        <InfoBlockCampo icono={<User size={16} aria-hidden="true" />} etiqueta="Teléfono">
-          {entrenador.telefono ?? '—'}
-        </InfoBlockCampo>
-        <InfoBlockCampo icono={<User size={16} aria-hidden="true" />} etiqueta="Email de login">
-          {entrenador.email ?? '—'}
-        </InfoBlockCampo>
-        {entrenador.username && (
-          <InfoBlockCampo icono={<User size={16} aria-hidden="true" />} etiqueta="Nombre de usuario">
-            {entrenador.username}
-          </InfoBlockCampo>
-        )}
-        <InfoBlockCampo icono={<User size={16} aria-hidden="true" />} etiqueta="Email de contacto (opcional)">
-          {entrenador.email_contacto ?? '—'}
-        </InfoBlockCampo>
-        <InfoBlockCampo icono={<User size={16} aria-hidden="true" />} etiqueta="Dirección">
-          {entrenador.direccion ?? '—'}
-        </InfoBlockCampo>
-      </InfoBlock>
+      <BloqueDatosPersonalesCuenta persona={entrenador} />
 
       <InfoBlock icono={<VolleyballIcon size={18} />} titulo="Información deportiva" columnas={1}>
         <div>
@@ -190,20 +122,7 @@ export default function FichaEntrenador({
         </div>
       </InfoBlock>
 
-      <InfoBlock icono={<ShieldCheck size={18} aria-hidden="true" />} titulo="Administración" columnas={2}>
-        <InfoBlockCampo icono={<ShieldCheck size={16} aria-hidden="true" />} etiqueta="Estado">
-          <StatusBadge label={estadoLabel} tono={entrenador.activo ? 'exito' : 'neutral'} />
-        </InfoBlockCampo>
-        <InfoBlockCampo icono={<ShieldCheck size={16} aria-hidden="true" />} etiqueta="Invitación">
-          {invitacionEnviadaEn ? `Enviada el ${formatoFecha(invitacionEnviadaEn, zona)}` : '—'}
-        </InfoBlockCampo>
-        <InfoBlockCampo icono={<ShieldCheck size={16} aria-hidden="true" />} etiqueta="Acceso a la aplicación">
-          <StatusBadge label={entrenador.activo ? 'Sí' : 'No'} tono={entrenador.activo ? 'exito' : 'neutral'} />
-        </InfoBlockCampo>
-        <InfoBlockCampo icono={<ShieldCheck size={16} aria-hidden="true" />} etiqueta="Última actividad">
-          {formatoFecha(entrenador.ultimo_login_en, zona)}
-        </InfoBlockCampo>
-      </InfoBlock>
+      <BloqueAdministracionCuenta persona={entrenador} invitacionEnviadaEn={invitacionEnviadaEn} />
 
       <BloqueProteccionDatos
         personaId={entrenador.personaId}

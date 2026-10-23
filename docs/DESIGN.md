@@ -922,6 +922,18 @@ borde del mismo color) con un círculo `bg-surface`, y el texto al lado en
 Inter 14 px `text-ink`. Actúa al momento (no es un campo de formulario que
 se guarde después). `nombreAccesible` cuando hay uno por fila.
 
+## Menú `⋮` (features #749 y #812)
+
+`components/ui/MenuAcciones.tsx` (techdebt #908): botón cuadrado con borde
+`border-line`, fondo `bg-surface` e icono `MoreVertical` (44 px en una
+cabecera; `compacto`, 32 px, dentro de una fila) y, al pulsarlo, un menú
+flotante a su derecha (`rounded-lg`, borde, `shadow-lg`: es, con el `Modal`,
+una de las pocas superficies con sombra). Se cierra al pulsar fuera o
+`Escape`. Cada opción es una `OpcionMenu`: icono `text-text-secondary` +
+texto `text-ink`; `peligro` la pinta en `danger` (Eliminar). Lo usan
+`MenuTemporada` y `MenuPatrocinador`: una pantalla nueva con un menú de
+acciones lo reutiliza, no lo reescribe.
+
 # 9. Responsive
 
 ## Breakpoints
