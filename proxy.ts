@@ -117,9 +117,8 @@ export async function proxy(request: NextRequest) {
   // sin ningún indicio del motivo (issue #8). Las rutas públicas no entran
   // aquí: /login, /recuperar-contrasena, /restablecer-contrasena y
   // /aceptar-invitacion ya hacen su propia comprobación de `activo` con su
-  // mensaje genérico específico — cerrar la sesión ya desde aquí les
-  // rompería esa comprobación (p. ej. /restablecer-contrasena y
-  // /aceptar-invitacion dependen de la sesión temporal del enlace).
+  // mensaje genérico, y el enlace de restablecimiento o invitación tiene que
+  // poder abrirse aunque el navegador tenga otra sesión abierta.
   const { usuarioId, perfil } = token ? await resolverSesion(hashToken(token), !esRutaPublica) : { usuarioId: null, perfil: null }
 
   if (usuarioId && !esRutaPublica) {
@@ -157,10 +156,9 @@ export async function proxy(request: NextRequest) {
     return NextResponse.redirect(new URL('/login', request.url))
   }
 
-  // Autenticado intentando entrar a login -> a inicio
-  // (pero SÍ le dejamos entrar a /restablecer-contrasena aunque esté
-  // autenticado, porque es el propio flujo el que le da una sesión
-  // temporal de recuperación al pulsar el enlace del email)
+  // Autenticado intentando entrar a login -> a inicio. El resto de rutas
+  // públicas (p. ej. /restablecer-contrasena con su token) sí se abren con
+  // sesión: el enlace del email puede llegar a un navegador ya identificado.
   if (usuarioId && request.nextUrl.pathname.startsWith('/login')) {
     return NextResponse.redirect(new URL('/', request.url))
   }

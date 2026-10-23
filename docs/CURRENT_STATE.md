@@ -636,10 +636,9 @@ para cuando esa comunicación se implemente. Bugfix #686: "Guardar" con
 tarjeta muestra al momento el `StatusBadge` de la respuesta nueva y el
 modal, al reabrirlo, la precarga; cerrar el modal (clic fuera o Escape) con
 una respuesta o motivo distintos de los guardados — incluida la que precarga
-el botón rápido de la tarjeta — pide confirmación con `confirm()` antes de
-descartarlos (`components/deportista/respuestaSinGuardar.ts`). La pantalla actual descrita
-arriba sigue siendo la que ve el deportista hasta que la #433 monte el
-layout completo con estos y el resto de componentes de la épica.
+el botón rápido de la tarjeta — pide confirmación en un `ModalConfirmacion`
+(«Salir sin guardar», `useConfirmacion`) antes de descartarlos
+(`components/deportista/respuestaSinGuardar.ts`).
 
 La issue #438 (Integración con Google Maps) cerró lo que #435/#436 habían
 dejado pendiente: el recuadro de `DetalleProximoEntrenamientoModal` ahora
@@ -868,7 +867,7 @@ no strings — el propio componente no se toca). Nueva
 `lib/temporadaActiva.ts` (`select nombre from temporadas where activa =
 true`, sin exigir rol admin a diferencia de `obtenerEquiposActivos`) resuelve
 el "Temporada 2025/2026" de la cabecera. La versión responsive
-(orden/breakpoints de móvil) queda para la #446.
+(orden/breakpoints de móvil) la hizo la #446.
 
 La issue #510 retiró `AccesosRapidosCard` de la columna izquierda (sin
 sustituto: sus accesos ya eran alcanzables desde otras tarjetas de la misma
@@ -2357,8 +2356,8 @@ Familias:
   botón de restablecer contraseña en la fila (puede haber varios tutores,
   cada uno con su propio login; eso se hace desde la ficha, con la llave
   de cada tutor, feature #646). Desde la issue
-  #387, desactivar una familia pide confirmación (`confirm()`, mismo patrón
-  que borrar equipo/pabellón) porque revoca el acceso de todos sus tutores
+  #387, desactivar una familia pide confirmación (`useConfirmacion`, mismo
+  patrón que borrar equipo/pabellón) porque revoca el acceso de todos sus tutores
   de golpe
 
 **Protección del admin (issue #387).** El email de una persona con rol
@@ -3038,11 +3037,9 @@ con permiso `gestionarDeportivo` (admin y director técnico; el entrenador no).
     convocatoria y asistencia de cada uno— y una sola vez en Partidos
     (Admin/Entrenador) y en Hoy (`lib/competiciones/derbisDeLiga.ts`). Se
     **retira la huella** de la #830/#831 (`partidos.origen = 'liga'`,
-    `eventos.liga_partido_id`): un partido de liga en pabellón propio ya no
-    ocupa cancha en el cuadrante, igual que uno de federación (hoy ningún
-    partido sincronizado ocupa cancha salvo que el administrador se la asigne
-    en «Gestionar partido»; que todo partido en un pabellón del club la ocupe
-    queda para la feature #841). Los resultados
+    `eventos.liga_partido_id`): un partido de liga ocupa cancha como uno de
+    federación, cuando se juega en un pabellón del club (ver «Los partidos en
+    pabellones del club ocupan cancha»). Los resultados
     llegan al club en la siguiente sincronización (cron, «Sincronizar ahora» o
     «Actualizar resultado»), no al guardarse.
   * **API pública de liga** (feature #834, sub-issue 8/8 de la analysis #826,

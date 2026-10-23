@@ -43,8 +43,8 @@ de la épica #377). Integrados en `app/deportista/page.tsx` desde la issue
   también para el modal de partido): "Guardar" con éxito cierra el modal y
   refresca la página — no hay mensaje "Respuesta guardada", la confirmación
   es el badge de la tarjeta —; cerrar (clic fuera o Escape) con una
-  respuesta sin guardar pide confirmación con `confirm()` (mismo patrón que
-  el resto de confirmaciones de la app, sin diálogo propio).
+  respuesta sin guardar pide confirmación con `useConfirmacion` («Salir sin
+  guardar», el mismo `ModalConfirmacion` que el resto de la app).
 * docs/mockups/components/proximoPartido.png / detalleProximoPartido.png
   (`ProximoPartidoCard`/`DetalleProximoPartidoModal`, issue #436): mismo
   patrón de tarjeta/modal que "Próximo entrenamiento", con icono `Trophy` en
@@ -345,8 +345,7 @@ de la épica #377). Integrados en `app/deportista/page.tsx` desde la issue
   tabla nueva), rellenas por `FMVBAdapter.getResults` desde
   `puntos_local_juego_1..5`/`puntos_visitante_juego_1..5` (un set "0"-"0" se
   descarta: no es un resultado real, es como FMVB marca un set no jugado).
-  No es la acta de partido (issue #281, épica #24, pendiente: dorsal de
-  juego e introducción manual por el entrenador) — solo el desglose que un
+  No es un acta de partido: solo el desglose que un
   proveedor como FMVB ya da junto al resultado, ver docs/DATABASE.md.
   También a petición del usuario: `partidos.jornada` (ya en el modelo de
   datos desde el análisis #291, y ya rellenado por una sincronización real
@@ -457,8 +456,8 @@ de la épica #377). Integrados en `app/deportista/page.tsx` desde la issue
   `TopTabs` cambian en esta issue, aunque `VistaJugador_Desktop.png` muestra
   un sidebar propio de Deportista — la mayoría de sus enlaces (Partidos, Mi
   perfil, Ajustes) no tienen pantalla real todavía y el sidebar es exclusivo
-  de Admin y Entrenador (CLAUDE.md, issue #565). Responsive de detalle (orden/breakpoints de móvil)
-  queda para la #446.
+  de Admin y Entrenador (CLAUDE.md, issue #565). Responsive de detalle (orden/breakpoints de móvil):
+  #446.
 
 * Issue #510: se retira `AccesosRapidosCard` de la columna izquierda (sus
   accesos —Calendario, Clasificación— ya son alcanzables desde otras

@@ -26,9 +26,9 @@ Ningún cambio en este documento puede introducir tablas, columnas, funciones o 
 | Área | Estado |
 |---|---|
 | RLS | Activo en todas las tablas y real desde la feature #583: la app conecta con el rol `app_voleibol` (no propietario). Toda tabla tiene políticas reales por club, rol y función (techdebt #892) — ver sección "Row Level Security" |
-| Auth | Identidad propia: login/cierre de sesión (issue #178), recuperación/restablecimiento (issue #179) e invitación de entrenadores (issue #180); `auth.users` sin ningún hook propio desde el cierre de la épica #120 (issue #181). Desde la issue #502: login por email o nombre de usuario indistintamente, alta sin email (usuario/contraseña, con contraseña inicial forzada a cambiar en el primer login) y login con Google (OAuth 2.0 propio, sin Supabase Auth) con vinculación automática por email |
+| Auth | Identidad propia (sesiones, tokens de recuperación, invitación y cambio de email, límite de intentos) sobre tablas que solo toca el camino de sistema; `auth.users` existe por la plataforma pero nada cuelga de ella — ver `docs/ARCHITECTURE.md` §«Autenticación» |
 | Driver servidor | PostgreSQL (`pg`) |
-| Cliente web | Ninguno — el navegador ya no instancia ningún cliente Supabase (issue #181); tampoco el servidor, desde que la techdebt #413 migró las últimas lecturas que quedaban vía `crearClienteSupabaseServidor()` a `pg` directo |
+| Cliente web | Ninguno: ni el navegador ni el servidor consultan por PostgREST. El SDK de Supabase solo se usa para Storage (ver «Supabase SDK (solo Storage)») |
 | Migraciones | `node-pg-migrate` (`migrations/`) |
 
 ---
@@ -61,8 +61,8 @@ Ningún cambio en este documento puede introducir tablas, columnas, funciones o 
 | eventos | Cabecera común a cualquier actividad del calendario (issue #325, Fase 3 del análisis #239 — completada); `sesiones` y, desde la #345, `partidos` cuelgan de ella vía `evento_id` (`UNIQUE`, 1:1 cada una). Es la única fuente de verdad para `tipo`/`equipo_id`/`pabellon_id`/`cancha_id`/`fecha_hora`/`duracion_minutos`/`horario_planificado_id`/`motivo_cancelacion`/`conflicto_aviso`/`estado` (del calendario) — `crear_entrenamiento_puntual()` y `generarSesiones.ts` crean el evento explícitamente antes de la sesión; ya no hay ningún trigger que lo haga por ellos. `cancha_id` es nullable desde la #345: un partido de visitante no tiene pista propia del club. Feature #841: un partido local ocupa cancha según cómo esté guardado su evento — `cancha_id` (una), filas de `evento_canchas` (varias) o `pabellon_id` sin cancha ni filas (el pabellón completo, lo normal); `evento_ocupa_cancha()` unifica las tres. El pabellón donde ocurre el evento es `pabellon_efectivo(cancha_id, pabellon_id)` (ver «Pabellón efectivo»). `tipo` admite `entrenamiento`, `partido` y `torneo` (`eventos_tipo_check`); `torneo` está reservado para el análisis #238 y ningún código lo usa todavía |
 | evento_canchas | Feature #841 (migración `1792233458947_841-partidos-ocupan-cancha`): canchas concretas que ocupa un partido cuando no son el pabellón entero ni una sola. `evento_id` (`ON DELETE CASCADE`), `cancha_id` (`ON DELETE CASCADE`), clave `(evento_id, cancha_id)`. Sin filas, manda `eventos.cancha_id` o `eventos.pabellon_id` |
 | sesiones | Lo específico de la ejecución de un entrenamiento: `entrenador_asignado_id`/`entrenador_real_id`, balones, `tipo_balon`, `observaciones`, `nota_horario_real`, y su propio `estado` (pendiente/en_curso/finalizada/cancelada, distinto del estado del calendario en `eventos`) |
-| partidos | Modelo de datos listo (issue #345, Fase 5 núcleo del análisis #239); interfaz de administración implementada (#346, dentro de `/admin/temporadas/[id]`) — todavía pendiente la de Entrenador (#347) y el cuadrante (#348). Cuelga de `eventos` vía `evento_id` (mismo patrón que `sesiones`) — `equipo_id`/`cancha_id`/`fecha_hora` se leen de `eventos`, no de `partidos`. Propio de `partidos`: `rival`, `entrenador_id`, `es_local` (si se juega en instalaciones del club o de visitante), `lugar` (texto libre: pabellón rival si `es_local = false`; desde la feature #634 también en un partido local sincronizado — FMVB/RFEVB/CSV guardan el pabellón del proveedor, porque ese partido no tiene `eventos.cancha_id` — y se muestra como "Local · <lugar>" con `lib/partidos/lugarPartido.ts`; un partido local manual lo deja `NULL` y usa su cancha), `jornada`/`competicion` (texto libre — issue #345/análisis #291, rellenado a mano en un partido manual; desde la issue #357/#360 una sincronización real también lo rellena, `FMVBAdapter.getFixtures` vía `FixtureDTO.jornada`), balones (`balones_entregados`/`todos_devueltos`/`balones_no_devueltos`/`tipo_balon`, sin sentido salvo `es_local = true` — documentado aquí, no forzado con `CHECK`), `estado` con catálogo propio de organización de club (`pendiente_programacion`/`confirmado`/`finalizado`/`solicitud_aplazamiento`/`aplazado`/`cancelado`), distinto del `estado` de calendario en `eventos`, y desde la issue #357 `competicion_id` (FK `competiciones`, `NULL`), `external_id` (`NULL`; en una liga, el id del `liga_partido`) y `origen` (`manual`/`sincronizado`, `DEFAULT 'manual'`; el valor `liga` de la #830 se retira en la #833) — el enlace real con una competición sincronizada, en paralelo a `jornada`/`competicion`; desde la issue #467, `sets_favor`/`sets_contra` (`integer`, `NULL`): marcador en sets desde la perspectiva del equipo propio (mismo criterio que `rival`), solo relleno por una sincronización real (`FMVBAdapter`) en un partido `finalizado` — adelanta una porción mínima de "resultado, marcador" del análisis #291 (decisión explícita del usuario), el resto (acta, dorsal de juego) sigue pendiente; desde la issue #488, `set1_favor`/`set1_contra` … `set5_favor`/`set5_contra` (`integer`, `NULL`): puntos por set, mismo criterio "favor/contra" que `sets_favor`/`sets_contra` y misma fuente (`FMVBAdapter`, desde `puntos_local_juego_1..5`/`puntos_visitante_juego_1..5` de `getPartidosByJornada`) — no es la acta de partido (issue #281, épica #24, pendiente: dorsal de juego e introducción manual por el entrenador), solo el desglose que FMVB ya da para un partido sincronizado; desde la issue #460, `club_id_externo`/`rival_club_id_externo` (`text`, `NULL`): id de club (propio/rival) en el proveedor externo, normalizados a la perspectiva del equipo propio (mismo criterio que `rival`/`sets_favor`), solo rellenos en `origen = 'sincronizado'` — usados por `GET /api/escudos/[proveedor]/[clubIdExterno]` (issue #505, antes `[clubIdExterno]` solo FMVB; proxy de `FMVBAdapter.obtenerEscudoFMVB`/`RFEVBAdapter.obtenerEscudoRFEVB` según el proveedor) para mostrar el escudo real de ambos equipos en "Próximo partido"; desde la feature #587, `entrenador_real_id` (`uuid`, FK `usuarios`, `NULL`): quién lleva el partido tras una reasignación — `entrenador_id` sigue siendo el asignado (el principal del equipo por defecto) y el responsable efectivo es `coalesce(entrenador_real_id, entrenador_id)`, ver "Partidos" más abajo; desde la feature #689, `fecha_por_confirmar` (`boolean NOT NULL DEFAULT false`): la federación ya publica el partido pero aún no lo ha programado (FMVB: hora `0:00`, sin pabellón) — `eventos.fecha_hora` es solo la fecha de referencia de la jornada a las 00:00. Solo la escribe una sincronización (`FixtureDTO.fechaPorConfirmar`); las listas muestran la fecha de la jornada con "Fecha y hora por confirmar" en lugar de la hora (feature #743), las vistas por día u hora lo excluyen y no cuenta para los solapes de entrenador. `partidos.estado = 'pendiente_programacion'` no sirve para esto: es el `DEFAULT` de la columna y lo tienen también partidos manuales con fecha y hora reales; desde la feature #799 (migración `1791999978431_799-info-adicional-partido`), `resultado_manual` (`boolean NOT NULL DEFAULT false`): el marcador (`sets_*`/`setN_*`) de un partido **sincronizado** lo puso a mano un administrador desde «Gestionar partido» (la federación tarda en subirlo o el acta tiene errores) — la sincronización no le toca estado ni marcador (ni ante un acta irregular) hasta que el organizador lo da por finalizado con un marcador válido; entonces el oficial lo sustituye y la marca vuelve a `false`. Mientras está a `true`, la clasificación de su competición lleva asterisco en nuestra fila y la del rival (`marcarResultadosManuales`, `lib/competiciones/filaRivalClasificacion.ts`). Un partido manual con marcador puesto a mano no se marca (no hay resultado oficial que esperar). Y `posicion_propia`/`posicion_rival` (`integer`, `NULL`, `CHECK > 0`): posición de nuestro equipo y del rival en la clasificación con la que llegan al partido — `CompetitionService` las reescribe en cada sincronización solo en los partidos que aún no han empezado (`eventos.fecha_hora > now()`), así quedan fijas al empezar (la clasificación se reescribe entera y no guarda histórico); `NULL` sin jornadas disputadas (ningún equipo con PJ > 0), con el rival no encontrado (por nombre normalizado o por id de club si ese club tiene un único equipo) o en partidos manuales y jugados antes de la #799 Feature #877: `acta_liga` (jsonb, migración `1792800000000_877-acta-liga-visible`) — acta del partido de una liga del club (`ActaLigaClub`: horas, sets, puntos uno a uno, nombres de los equipos y, como dato de la app, el árbitro y quién corrigió), que rellena la sincronización (`LigaAdapter`) solo con el partido `finalizado`. La vista `web_publica_partidos` la expone sin `arbitroInicia`, `arbitroFinaliza` ni `correcciones`. |
-| proveedores_competicion | Registro interno backend-only de proveedores de integración con competiciones externas (issue #357, Fase A del análisis #356): `code`/`nombre`/`tipo` (`federacion`/`manual`/`csv`)/`adaptador` (`manual`/`csv`/`fmvb`/`rfevb`, el adaptador TS concreto)/`activo`/`club_id`, y desde la feature #750 `descripcion` (opcional, la que pinta el bloque «Organizadores» de Temporadas). Desde la #750 `nombre` son las siglas (`FMVB`, `RFEVB`) y `descripcion` el nombre largo de la federación (migración `1791727064175_750-siglas-proveedores`; antes `nombre` era el nombre largo). Sembrada con las filas `manual` (proveedor por defecto, sin sincronización real), desde la issue #360 `fmvb` (Federación Madrileña de Voleibol) y desde la issue #505 `rfevb` (Real Federación Española de Voleibol). Consumida desde la issue #358 por `CompetitionService` (`lib/competiciones/CompetitionService.ts`), que recibe ya construido el `CompetitionProvider` correspondiente (`ManualAdapter`/`CSVAdapter`/`FMVBAdapter`/`RFEVBAdapter` — `lib/competiciones/proveedores/`) — el `id` de esta tabla solo se usa para saber qué fila tocar al escribir, no para resolver qué adaptador usar. Desde la feature #828 (Torneos y Ligas) `tipo` y `adaptador` admiten también `liga` (una liga organizada por el propio club es un organizador más, sin datos de configuración del club) y existe `logo_url` (opcional, URL pública del PNG en el bucket `club`, `liga-<uuid>.png`): el logo de una liga es suyo y editable, a diferencia del de FMVB/RFEVB, que es estático por adaptador (#762). `construirAdaptador('liga')` lanza hasta que llegue `LigaAdapter` (#833) |
+| partidos | Partido de un equipo del club (#345): lo gestionan Administración (`/admin/partidos`), el entrenador (`/entrenador/partido`) y el cuadrante. Cuelga de `eventos` vía `evento_id` (mismo patrón que `sesiones`) — `equipo_id`/`cancha_id`/`fecha_hora` se leen de `eventos`, no de `partidos`. Propio de `partidos`: `rival`, `entrenador_id`, `es_local` (si se juega en instalaciones del club o de visitante), `lugar` (texto libre: pabellón rival si `es_local = false`; desde la feature #634 también en un partido local sincronizado — FMVB/RFEVB/CSV guardan el pabellón del proveedor, porque ese partido no tiene `eventos.cancha_id` — y se muestra como "Local · <lugar>" con `lib/partidos/lugarPartido.ts`; un partido local manual lo deja `NULL` y usa su cancha), `jornada`/`competicion` (texto libre — issue #345/análisis #291, rellenado a mano en un partido manual; desde la issue #357/#360 una sincronización real también lo rellena, `FMVBAdapter.getFixtures` vía `FixtureDTO.jornada`), balones (`balones_entregados`/`todos_devueltos`/`balones_no_devueltos`/`tipo_balon`, sin sentido salvo `es_local = true` — documentado aquí, no forzado con `CHECK`), `estado` con catálogo propio de organización de club (`pendiente_programacion`/`confirmado`/`finalizado`/`solicitud_aplazamiento`/`aplazado`/`cancelado`), distinto del `estado` de calendario en `eventos`, y desde la issue #357 `competicion_id` (FK `competiciones`, `NULL`), `external_id` (`NULL`; en una liga, el id del `liga_partido`) y `origen` (`manual`/`sincronizado`, `DEFAULT 'manual'`; el valor `liga` de la #830 se retira en la #833) — el enlace real con una competición sincronizada, en paralelo a `jornada`/`competicion`; desde la issue #467, `sets_favor`/`sets_contra` (`integer`, `NULL`): marcador en sets desde la perspectiva del equipo propio (mismo criterio que `rival`), solo relleno por una sincronización real (`FMVBAdapter`) en un partido `finalizado` — adelanta una porción mínima de "resultado, marcador" del análisis #291 (decisión explícita del usuario; el dorsal de juego por partido está pendiente en #932); desde la issue #488, `set1_favor`/`set1_contra` … `set5_favor`/`set5_contra` (`integer`, `NULL`): puntos por set, mismo criterio "favor/contra" que `sets_favor`/`sets_contra` y misma fuente (`FMVBAdapter`, desde `puntos_local_juego_1..5`/`puntos_visitante_juego_1..5` de `getPartidosByJornada`) — no es un acta de partido, solo el desglose que FMVB ya da para un partido sincronizado; desde la issue #460, `club_id_externo`/`rival_club_id_externo` (`text`, `NULL`): id de club (propio/rival) en el proveedor externo, normalizados a la perspectiva del equipo propio (mismo criterio que `rival`/`sets_favor`), solo rellenos en `origen = 'sincronizado'` — usados por `GET /api/escudos/[proveedor]/[clubIdExterno]` (issue #505, antes `[clubIdExterno]` solo FMVB; proxy de `FMVBAdapter.obtenerEscudoFMVB`/`RFEVBAdapter.obtenerEscudoRFEVB` según el proveedor) para mostrar el escudo real de ambos equipos en "Próximo partido"; desde la feature #587, `entrenador_real_id` (`uuid`, FK `usuarios`, `NULL`): quién lleva el partido tras una reasignación — `entrenador_id` sigue siendo el asignado (el principal del equipo por defecto) y el responsable efectivo es `coalesce(entrenador_real_id, entrenador_id)`, ver "Partidos" más abajo; desde la feature #689, `fecha_por_confirmar` (`boolean NOT NULL DEFAULT false`): la federación ya publica el partido pero aún no lo ha programado (FMVB: hora `0:00`, sin pabellón) — `eventos.fecha_hora` es solo la fecha de referencia de la jornada a las 00:00. Solo la escribe una sincronización (`FixtureDTO.fechaPorConfirmar`); las listas muestran la fecha de la jornada con "Fecha y hora por confirmar" en lugar de la hora (feature #743), las vistas por día u hora lo excluyen y no cuenta para los solapes de entrenador. `partidos.estado = 'pendiente_programacion'` no sirve para esto: es el `DEFAULT` de la columna y lo tienen también partidos manuales con fecha y hora reales; desde la feature #799 (migración `1791999978431_799-info-adicional-partido`), `resultado_manual` (`boolean NOT NULL DEFAULT false`): el marcador (`sets_*`/`setN_*`) de un partido **sincronizado** lo puso a mano un administrador desde «Gestionar partido» (la federación tarda en subirlo o el acta tiene errores) — la sincronización no le toca estado ni marcador (ni ante un acta irregular) hasta que el organizador lo da por finalizado con un marcador válido; entonces el oficial lo sustituye y la marca vuelve a `false`. Mientras está a `true`, la clasificación de su competición lleva asterisco en nuestra fila y la del rival (`marcarResultadosManuales`, `lib/competiciones/filaRivalClasificacion.ts`). Un partido manual con marcador puesto a mano no se marca (no hay resultado oficial que esperar). Y `posicion_propia`/`posicion_rival` (`integer`, `NULL`, `CHECK > 0`): posición de nuestro equipo y del rival en la clasificación con la que llegan al partido — `CompetitionService` las reescribe en cada sincronización solo en los partidos que aún no han empezado (`eventos.fecha_hora > now()`), así quedan fijas al empezar (la clasificación se reescribe entera y no guarda histórico); `NULL` sin jornadas disputadas (ningún equipo con PJ > 0), con el rival no encontrado (por nombre normalizado o por id de club si ese club tiene un único equipo) o en partidos manuales y jugados antes de la #799 Feature #877: `acta_liga` (jsonb, migración `1792800000000_877-acta-liga-visible`) — acta del partido de una liga del club (`ActaLigaClub`: horas, sets, puntos uno a uno, nombres de los equipos y, como dato de la app, el árbitro y quién corrigió), que rellena la sincronización (`LigaAdapter`) solo con el partido `finalizado`. La vista `web_publica_partidos` la expone sin `arbitroInicia`, `arbitroFinaliza` ni `correcciones`. |
+| proveedores_competicion | Registro interno backend-only de proveedores de integración con competiciones externas (issue #357, Fase A del análisis #356): `code`/`nombre`/`tipo` (`federacion`/`manual`/`csv`)/`adaptador` (`manual`/`csv`/`fmvb`/`rfevb`, el adaptador TS concreto)/`activo`/`club_id`, y desde la feature #750 `descripcion` (opcional, la que pinta el bloque «Organizadores» de Temporadas). Desde la #750 `nombre` son las siglas (`FMVB`, `RFEVB`) y `descripcion` el nombre largo de la federación (migración `1791727064175_750-siglas-proveedores`; antes `nombre` era el nombre largo). Sembrada con las filas `manual` (proveedor por defecto, sin sincronización real), desde la issue #360 `fmvb` (Federación Madrileña de Voleibol) y desde la issue #505 `rfevb` (Real Federación Española de Voleibol). Consumida desde la issue #358 por `CompetitionService` (`lib/competiciones/CompetitionService.ts`), que recibe ya construido el `CompetitionProvider` correspondiente (`ManualAdapter`/`CSVAdapter`/`FMVBAdapter`/`RFEVBAdapter` — `lib/competiciones/proveedores/`) — el `id` de esta tabla solo se usa para saber qué fila tocar al escribir, no para resolver qué adaptador usar. Desde la feature #828 (Torneos y Ligas) `tipo` y `adaptador` admiten también `liga` (una liga organizada por el propio club es un organizador más, sin datos de configuración del club) y existe `logo_url` (opcional, URL pública del PNG en el bucket `club`, `liga-<uuid>.png`): el logo de una liga es suyo y editable, a diferencia del de FMVB/RFEVB, que es estático por adaptador (#762). Su adaptador es `LigaAdapter` (#833), que lee de las tablas de la liga en vez de una API externa |
 | liga_ediciones | Edición de una liga del club en una temporada y sus reglas de juego (feature #828, migración `1792150000000_828-ligas-organizador`): `proveedor_id` (la liga, un `proveedores_competicion` con `tipo = 'liga'`, `ON DELETE CASCADE`) y `temporada_id` (`ON DELETE CASCADE`) con `UNIQUE (proveedor_id, temporada_id)` (una edición por liga y temporada); `sets_partido` (1, 3 o 5; 3 por defecto), `puntos_set` (1-99; 25), `puntos_set_decisivo` (1-99; 15), `diferencia_minima` (1-10; 2) y `duracion_partido_min` (10-300; 60), todo con `CHECK`; `club_id`, `created_at`/`updated_at`. El formato es solo ida y vive en código (`FORMATO_LIGA`, `lib/ligas/reglasLiga.ts`): ida y vuelta es la fase II (#238). Participantes, pabellones, jornadas y clasificación de la edición llegan en #829-#832. La escriben las actions de `app/admin/ligas/actions.ts` (`gestionarDeportivo`; una temporada cerrada no admite altas ni cambios). Misma RLS que `temporada_organizadores` |
 | liga_clubes | Clubes de una liga (feature #833, migración `1792200000000_833-liga-clubes`): desde la feature #851 (migración `1792210000000_851-liga-clubes-datos`) lleva `escudo_url`, `contacto_persona`, `contacto_email` y `contacto_notas` (todos `NULL`: el escudo es del club y lo comparten sus equipos); `id` (entero, identidad) es el «Id del club en la liga» que cada club configura para que `LigaAdapter` le devuelva sus partidos; `proveedor_id` (la liga, `proveedores_competicion`, `ON DELETE CASCADE`), `nombre` (único por liga sin distinguir mayúsculas, `liga_clubes_proveedor_nombre_unico`). Se crea al añadir un participante (`clubDeLiga`, `lib/ligas/edicionLiga.ts`). `club_id` por defecto `club_unico_id()`. RLS como `liga_ediciones`. |
 | liga_participantes | Participantes de una edición de liga (feature #829, migración `1792160000000_829-liga-participantes-pabellones`; desde la #833 `liga_club_id` NOT NULL, FK `liga_clubes` `ON DELETE RESTRICT`): `edicion_id` (`liga_ediciones`, `ON DELETE CASCADE`), y o bien `equipo_id` (equipo propio, `equipos` `ON DELETE RESTRICT`; nombre y club se leen en vivo, así que `nombre` y `club_nombre` van a NULL) o bien `nombre` y `club_nombre` (externo, los dos obligatorios y no vacíos); `CHECK` `liga_participantes_propio_o_externo_check`. Únicos por edición: `equipo_id` (parcial, propios) y `lower(nombre)` (parcial, externos). Que el equipo propio sea de la temporada de la edición y que un externo no se llame como un propio lo valida `lib/ligas/edicionLiga.ts` (no cabe en un `CHECK`). `club_id` por defecto `club_unico_id()`. RLS como `liga_ediciones` (solo `app_voleibol`; nada por PostgREST). |
@@ -1236,12 +1236,13 @@ El tipo se determina al crear la sesión y permanece congelado como snapshot his
 
 ---
 
-# Persistencia híbrida
+# Acceso a datos
 
 ## Driver PostgreSQL
 
-Todo el acceso a datos del servidor (lecturas y escrituras, en `page.tsx`,
-`layout.tsx`, `proxy.ts`, Server Actions y rutas API).
+`pg` es todo el acceso a datos del servidor: las funciones de `lib/<dominio>/`
+que componen las páginas, `proxy.ts`, las Server Actions y las rutas API,
+con el rol `app_voleibol` (sujeto a RLS) por `DATABASE_URL_APP`.
 
 La conexión desactiva el parseo automático de `date`/`timestamp`/`timestamptz`
 a `Date` de JavaScript, para que el driver devuelva el mismo formato de texto
@@ -1256,92 +1257,49 @@ explícitamente con `set_config('app.current_user_id', ...)`
 (`lib/db/conTransaccion()`); en cualquier otra conexión —incluida cualquier
 petición que llegue vía PostgREST— devuelve `NULL`.
 
-## Supabase SDK
+## Supabase SDK (solo Storage)
 
-Ya no se usa para autenticación (épica #120 cerrada) ni desde el navegador
-para nada — solo queda Storage (subida de fotos de incidencias; las fotos
-de perfil de persona de la issue #280 se retiraron en la techdebt #574), y
-desde la sub-issue 120.5 (issue
-#181) esa subida se hace en el servidor con `crearClienteSupabaseAdmin()`
-(service role), no con el cliente del navegador: la policy de INSERT de
-`storage.objects` para el bucket `incidencias` exige `auth.role() =
-'authenticated'`, algo que ningún cliente del navegador puede satisfacer ya
-sin una sesión real de Supabase Auth. Aparte de Storage, el SDK ya no se instancia en el
-servidor: la techdebt #413 migró a `lib/db/` las últimas RPC de lectura que
-quedaban (`entrenadores_activos`, `nombres_usuarios`,
-`cuadrante_entrenamientos_puntuales`, `sesion_sigue_en_conflicto`,
-`comprobar_conflicto_horario`, `balones_disponibles_cancha`) y retiró
-`lib/supabaseServer.ts` — ver `docs/ARCHITECTURE.md`, sección "Server
-Actions".
+El SDK de Supabase solo se usa para Storage, siempre en el servidor y con la
+service role (`crearClienteSupabaseAdmin()`, `lib/supabaseAdmin.ts`), que no
+pasa por las policies de `storage.objects`. Ningún componente del navegador
+instancia un cliente de Supabase, y la autenticación es propia (ver
+`docs/ARCHITECTURE.md` §«Autenticación»). Toda imagen que sube una persona
+se recodifica antes de guardarse (`docs/ARCHITECTURE.md` §Patrones,
+«Imágenes y fotos que sube una persona»).
 
-Los buckets `incidencias` y `personas` se crearon a mano en el dashboard
-de Producción, fuera de cualquier control de versiones — la migración
-`1789579454309_corregir-listado-publico-buckets-storage` (issue #308) crea
-ahora el registro de `storage.buckets` que faltaba en Supabase local
-(`ON CONFLICT DO NOTHING`, sin efecto en Producción, donde ya existía).
-La policy de INSERT de `incidencias` llegó con la baseline congelada de
-`supabase/migrations/`, pero los tests siguen mockeando
-`crearClienteSupabaseAdmin()` en vez de subir de verdad — ver
-la antigua entrada de `docs/TODO.md` (ahora en #912) "Completar la paridad local del bucket de Storage
-"incidencias"".
+| Bucket | Acceso | Qué guarda | Quién escribe |
+|---|---|---|---|
+| `incidencias` | **Privado** (#590) | Fotos de incidencias (`<usuario_id>/<uuid>.<ext>`, columna `incidencias.foto_ruta`) y, bajo `cierres/`, las de la checklist de cierre del pabellón (`lib/pabellones/fotosCierre.ts`) | `crearIncidencia()`, la checklist de cierre; las borran `eliminarOperacionesEnMasa()` y la purga diaria |
+| `club` | Público | Escudo e imagen del login (se pintan sin sesión), logotipos de patrocinadores (`patrocinador-<uuid>.png`) y de ligas (`liga-<uuid>.png`) | `lib/imagenesClub.ts` |
+| `escudos` | Público | Escudo de cada club de federación, un PNG de 128 px como máximo (`<proveedor>/<club_id_externo>.png`, registrado en `escudos_clubes`): no es un dato personal y lo pinta también la web pública | `lib/competiciones/escudosGuardados.ts` (`upsert`) |
 
-**Bucket `club` (feature #672):** público, escudo e imagen del login (se
-pintan sin sesión) y, desde la feature #812, el logotipo de cada
-patrocinador (`patrocinador-<uuid>.png`). Lo crea la migración `1791578460732_672-identidad-club`
-(`ON CONFLICT DO NOTHING`), en local y en Producción. Sin policy de
-`SELECT` (un bucket público sirve por URL sin ella; la policy solo añadiría
-listado, ver #308). Solo la app sube y borra, con la service role
-(`lib/imagenesClub.ts`). Los tests mockean `crearClienteSupabaseAdmin()`.
+**Bucket privado `incidencias`:** una foto puede mostrar a una persona.
+Sin policy de `SELECT`, ni `anon` ni `authenticated` lo leen. Accesos:
 
-**Bucket `escudos` (techdebt #738):** público, mismo motivo que `club`
-(un escudo no es un dato personal y lo pinta también la web pública). Un
-PNG de 128 px como máximo por club de federación,
-`<proveedor>/<club_id_externo>.png`, registrado en `escudos_clubes`. Lo
-crea la migración `1791675254585_738-escudos-clubes` (`ON CONFLICT DO
-NOTHING`). Sin policy de `SELECT`. Solo la app sube, con la service role
-(`lib/competiciones/escudosGuardados.ts`, `upsert`). A diferencia de `club`,
-`tests/lib/escudosGuardados.test.ts` y `tests/api/escudos.test.ts` simulan
-Storage (la integración no lo levanta, techdebt #912).
-
-**Bucket `personas` retirado (techdebt #574):** sin la foto de persona ya
-no se usa. Borrado **a mano** en Producción desde el dashboard el
-2026-10-02 (estaba vacío), fuera de la migración
-`1790950709525_574-eliminar-foto-personas`, que solo elimina la columna:
-borrar filas de `storage.objects`/`storage.buckets` con SQL no borra los
-ficheros físicos. En Supabase local el registro puede seguir existiendo
-(lo crea la migración de la #308 en cada `db reset`): es inofensivo,
-ningún código ni test lo usa ya.
-
-**Bucket `incidencias` privado (techdebt #590, épica #572 Compliance
-RGPD):** la migración `1790965899771_590-bucket-incidencias-privado` lo pasa
-a `public = false` y renombra `incidencias.foto_url` a `foto_ruta`,
-convirtiendo las URLs públicas existentes en la ruta del objeto
-(`<usuario_id>/<uuid>.<ext>`). Una foto puede mostrar a una persona y la URL
-pública la exponía a cualquiera con el enlace. No hace falta ninguna policy
-nueva sobre `storage.objects`: la app solo accede con la service role
-(`lib/fotoIncidencia.ts`, que ignora RLS), y sin policy de SELECT ni anon
-ni authenticated pueden leerlo. Accesos:
-
-- Subida: `crearIncidencia()` guarda la ruta subida.
-- Ver: `obtenerUrlFotoIncidencia()` (admin-only) devuelve una URL firmada de
-  5 minutos; `ModalOperacion` la pide al abrirse.
+- Ver: `obtenerUrlFotoIncidencia()` devuelve una URL firmada de 5 minutos;
+  `ModalOperacion` la pide al abrirse.
 - Email: `notificarIncidencia()` descarga la foto y la adjunta, incrustada
   por `cid:` (una URL firmada caducaría en el buzón).
-- Borrado: `eliminarOperacionesEnMasa()` borra por la ruta guardada.
+- Borrado: `eliminarOperacionesEnMasa()` borra por la ruta guardada; la purga
+  diaria (`lib/compliance/purgarDatosVencidos.ts`) borra las fotos de
+  incidencias resueltas hace más de un año y las de cierre al mes.
 
-El down de la migración no reconstruye las URLs (llevan el host de cada
-entorno). Regresión en `tests/rpc/bucketIncidenciasPrivado.test.ts`.
+Regresión en `tests/rpc/bucketIncidenciasPrivado.test.ts`.
 
-**`public_bucket_allows_listing` (issue #308, avisos Supabase):** ambos
-buckets eran públicos entonces — Supabase sirve
-`/storage/v1/object/public/<bucket>/<ruta>` sin comprobar RLS, así que no
-necesitan ninguna policy de SELECT sobre `storage.objects` para que
-`getPublicUrl()` funcione. La policy `"Cualquiera puede ver fotos de
-<bucket>"` (`USING (bucket_id = '<bucket>')`) que sí tenían permitía
-además **listar** todos los ficheros del bucket — nadie en la app hace
-`.list()` ni lee con un cliente anon/authenticated, así que esa policy
-solo era superficie de enumeración innecesaria. La migración de arriba la
-retira (`DROP POLICY IF EXISTS`) en ambos buckets.
+**Buckets públicos sin policy de `SELECT`:** Supabase sirve
+`/storage/v1/object/public/<bucket>/<ruta>` sin comprobar RLS, así que una
+policy de lectura solo añadiría la posibilidad de **listar** el bucket.
+Nadie hace `.list()` ni lee con un cliente `anon`/`authenticated`: no hay
+ninguna.
+
+**Creación de los buckets:** las migraciones crean el registro de
+`storage.buckets` (`ON CONFLICT DO NOTHING`), en local y en cada club. En
+Supabase local puede seguir existiendo un bucket `personas` vacío (fotos de
+persona, retiradas): no lo usa ningún código.
+
+**Tests:** la integración de CI no levanta Storage (solo
+`supabase/postgres`); los tests que suben o borran ficheros simulan
+`crearClienteSupabaseAdmin()`.
 
 ---
 

@@ -260,7 +260,7 @@ temporada (`liga_ediciones`, reglas de juego) y su logotipo (`logo_url`).
 * `app/admin/ligas/[ligaId]/[temporadaId]/` — pantalla de la edición (`EdicionLigaExplorer`: pestañas Participantes y Pabellones con `?pestana=`); sus Server Actions están en `app/admin/ligas/actions.ts` (`anadirParticipantePropioLiga`, `guardarParticipanteExternoLiga`, `quitarParticipanteLiga`, `anadirPabellonDelClubLiga`, `guardarPabellonExternoLiga`, `quitarPabellonDeLiga`).
 * `app/admin/ligas/` — pantalla y Server Actions (`gestionarDeportivo`); el logotipo reutiliza `procesarImagenClub`/`subirImagenClub`/`borrarImagenesClub` (`lib/imagenesClub.ts`, tipo `liga` en `lib/formatoImagenClub.ts`).
 * `obtenerCatalogoOrganizadores` toma el logo de `logo_url` y, si no hay, del adaptador (`escudoOrganizadorDelAdaptador`).
-* `construirAdaptador('liga')` lanza hasta que exista `LigaAdapter` (#833), que leerá de las tablas de la liga en vez de una API externa.
+* `construirAdaptador('liga')` devuelve `LigaAdapter` (#833): una liga del club es un organizador más, que lee de las tablas de la liga en vez de una API externa.
 * `lib/ligas/apiPublica.ts` (puro: tipos y serializadores con lista blanca de campos), `apiPublicaDb.ts` (`obtenerDatosPublicosLiga`, lecturas como sistema reutilizando `obtenerJornadas`, `obtenerPartidosLiga` y `obtenerClasificacionEdicion`) y `respuestaApiLiga.ts` (404, caché y 500 comunes) — API pública de la #834; rutas en `app/api/ligas/[liga]/[edicion]/{jornadas,resultados,clasificacion}/route.ts`.
 
 ### API pública de liga (feature #834)
@@ -288,120 +288,58 @@ Solo lectura, JSON, sin autenticación (`/api/ligas/` en `RUTAS_PUBLICAS` de `pr
   "setsFavor": 2, "setsContra": 0, "puntosFavor": 50, "puntosContra": 38 } ] }
 ```
 
-## Tecnologías y dependencias (de `package.json`)
+## Tecnologías y dependencias
 
-| Paquete | Versión | Uso |
-|---|---|---|
-| `next` | 16.4.0 | Framework (App Router) |
-| `react` / `react-dom` | 19.2.8 | UI |
-| `@supabase/supabase-js` | ^2.112.4 | Solo Storage, con service role (`lib/supabaseAdmin.ts`) |
-| `sharp` | ^0.35.5 | Procesar en el servidor el escudo, los logotipos y el favicon del club |
-| `nodemailer` | ^10.0.16 | Envío de email vía SMTP propio (recuperación, invitación de entrenadores, incidencias) |
-| `pg` | ^8.23.0 | Driver Postgres directo (techdebt #149) — `lib/db/pool.ts`/`conTransaccion.ts`, con llamadores reales desde la techdebt #151 (auth y gestión de entrenadores), la #152 (equipos y horarios), la #153 (pabellones y canchas), la #154 (horarios planificados vista plana + CSV), la #155 (cuadrante), la #156 (incidencias, estadísticas y reasignaciones), la #171 (sesión, entrenamiento puntual y generación diaria) y la #173 (todas las lecturas de `page.tsx`/`layout.tsx`/`proxy.ts` que quedaban en Supabase SDK). `pool.ts` desactiva el parseo automático de `date`/`timestamp`/`timestamptz` a `Date` (`types.setTypeParser`) para que `pg` devuelva el mismo formato de texto ISO que PostgREST — el código de la app asume ese formato. Un `timestamptz` llega en UTC: su día de calendario se saca con `fechaHoyEnZonaClub(new Date(...))` (`lib/zonaHoraria.ts`), nunca con `slice(0, 10)` (issues #454 y #700) |
-| `node-pg-migrate` | ^9.0.0 (dev) | Migraciones sobre `migrations/` — flujo vigente para cambios de esquema desde la techdebt #157 (sustituye a `supabase/migrations/`, que queda solo como historial) |
-| `tailwindcss` + `@tailwindcss/postcss` | ^4 | Estilos (Tailwind v4 confirmado — sin `tailwind.config`) |
-| `react-markdown` + `remark-gfm` | ^10 / ^4 | Pintar el Markdown de `textos_legales` en `/privacidad` (feature #577) con los tokens del Design System (`app/privacidad/ContenidoTextoLegal.tsx`); `remark-gfm` por las tablas. No interpreta HTML incrustado. `ModalPrivacidad` lo importa con `next/dynamic`: solo se descarga al abrir la modal y ninguna pantalla lo lleva en su carga inicial (techdebt #900) |
-| `lucide-react` | ^1.43.0 | Iconos del Design System V2 (única librería de iconos permitida, `docs/DESIGN.md` §5) — épica #72, issue #96 |
-| `typescript`, `eslint`, `eslint-config-next` | — | Desarrollo |
-| `vitest` | ^5.0.0 | Test runner (dos proyectos, ver sección "Tests") |
-| `@testing-library/react`, `@testing-library/user-event`, `@testing-library/jest-dom`, `jsdom` | ^16 / ^14 / ^7 / — | Tests funcionales de componentes (techdebt #68) |
-| `tsx` | ^4 (dev) | Ejecutar scripts TypeScript con los alias `@/` fuera de Next: `npm run datos:web-publica` (feature #728) y los scripts por club de `scripts/club/` (feature #785) |
+Las versiones exactas, en `package.json` (Dependabot propone las actualizaciones).
 
-`sharp` procesa en el servidor el escudo, los logotipos y el favicon del club (`lib/imagenesClub.ts`, `lib/iconoClub.ts`). Las imágenes se pintan con `<img>` nativo, no con `next/image`: cada uso lleva su `eslint-disable` con el motivo (imagen ya guardada en Storage, URL firmada, vista previa `blob:`, web pública estática sin optimizador).
+| Paquete | Uso |
+|---|---|
+| `next` | Framework (App Router) |
+| `react` / `react-dom` | UI |
+| `@supabase/supabase-js` | Solo Storage, con service role (`lib/supabaseAdmin.ts`) |
+| `sharp` | Procesar en el servidor las imágenes del club (escudo, logotipos, favicon) y las fotos de incidencias y cierres |
+| `nodemailer` | Email por SMTP (recuperación, invitaciones, cambio de email, avisos) |
+| `pg` | Driver Postgres: todo el acceso a datos (`lib/db/pool.ts`, `conTransaccion.ts`). `pool.ts` desactiva el parseo de `date`/`timestamp`/`timestamptz` a `Date` (`types.setTypeParser`): el código asume el texto ISO. Un `timestamptz` llega en UTC: su día de calendario se saca con `fechaHoyEnZonaClub(new Date(...))` (`lib/zonaHoraria.ts`), nunca con `slice(0, 10)` |
+| `node-pg-migrate` (dev) | Migraciones sobre `migrations/` (`supabase/migrations/` es solo la línea base congelada; ver `docs/CI.md`) |
+| `tailwindcss` + `@tailwindcss/postcss` | Estilos (Tailwind v4, sin `tailwind.config`: los tokens en `@theme` de `app/globals.css`) |
+| `react-markdown` + `remark-gfm` | Pintar el Markdown de `textos_legales` en `/privacidad` con los tokens del Design System (`app/privacidad/ContenidoTextoLegal.tsx`); `remark-gfm` por las tablas. No interpreta HTML incrustado. `ModalPrivacidad` lo importa con `next/dynamic`: ninguna pantalla lo lleva en su carga inicial |
+| `lucide-react` | Iconos (única librería permitida, `docs/DESIGN.md`) |
+| `typescript`, `eslint`, `eslint-config-next` | Desarrollo |
+| `vitest` | Tests (dos proyectos, ver «Tests») |
+| `@testing-library/*`, `jsdom` | Tests de componentes |
+| `tsx` (dev) | Scripts TypeScript con los alias `@/` fuera de Next: `npm run datos:web-publica` y los scripts por club de `scripts/club/` |
+
+`sharp` procesa en el servidor las imágenes del club (`lib/imagenesClub.ts`, `lib/iconoClub.ts`) y las fotos (`lib/recodificarImagen.ts`). Las imágenes se pintan con `<img>` nativo, no con `next/image`: cada uso lleva su `eslint-disable` con el motivo (imagen ya guardada en Storage, URL firmada, vista previa `blob:`, web pública estática sin optimizador).
 
 ## Tests
 
-`vitest.config.mts` declara dos **proyectos** (`test.projects`, forma nativa
-de Vitest 5 — un config raíz que declara `projects` se convierte en un
-contenedor: no ejecuta tests por sí mismo, cada entrada es autónoma con su
-propio `plugins`/`environment`), en vez de una única configuración, porque
-tienen necesidades de entorno incompatibles entre sí:
+`vitest.config.mts` declara dos **proyectos** (`test.projects`), con
+entornos incompatibles entre sí. Toda la suite corre con `TZ=UTC`, como los
+procesos de Vercel: un formateo sin la zona del club falla aquí y no en
+Producción.
 
 - **`integracion`** (`environment: 'node'`, `tests/**/*.test.ts`):
-  `tests/rpc/*` (funciones `SECURITY DEFINER`), `tests/api/*` (Route
-  Handlers), `tests/seed.test.ts` y `tests/lib/*` (funciones puras que no
-  leen `cookies()` — p. ej. `lib/auth/accesoBloqueado.ts`, que desde la
-  techdebt #151 recibe directamente el `userId`/email en vez de un
-  `SupabaseClient` — y por eso no necesitan el mock de `next/headers` que sí
-  exige invocar un Route Handler o una Server Action; excepciones propias:
-  `tests/lib/conTransaccion.test.ts` (techdebt #149, habla con Postgres
-  directamente vía `lib/db/pool.ts`) y `tests/lib/personasActions.test.ts`
-  (techdebt #151, issue #276, invoca directamente una Server Action de
-  `app/admin/personas/actions.ts` con el helper `accionComo()` de
-  `tests/setup/peticionComo.ts` — sí necesita el mock de `next/headers`
-  porque esas acciones leen la sesión con `obtenerUsuarioActual()`, que lee la cookie))
-  hablan por red con un Supabase **local real**
-  (Docker), nunca mockeado; verifican RLS, triggers y lógica SQL tal cual
-  corre en
-  Producción. `tests/setup/globalSetup.ts`/`mockNextHeaders.ts` aplican
-  solo a este proyecto.
-- **`componentes`** (`environment: 'jsdom'`, `tests/components/**/*.test.tsx`,
-  techdebt #68): tests funcionales de Client Components con React Testing
-  Library. El objetivo es la lógica de estado/UI del componente (qué
-  payload arma, qué acción llama, cómo reacciona a un error o a una
-  decisión del usuario), no la base de datos, que ya cubre el proyecto
-  `integracion`. Los Client Components migrados a Server Actions (techdebt
-  #118, ver sección "Server Actions" más abajo) mockean con `vi.mock(...)`
-  el módulo `actions.ts` de su propia carpeta y aseveran que llaman a la
-  acción esperada con los argumentos correctos, reaccionando bien a
-  `{ ok: true }`/`{ ok: false, error }`. `FormularioIncidencia.tsx` era la
-  única excepción que quedaba documentada de la #118 (seguía instanciando un
-  cliente Supabase para la subida de foto) — dejó de serlo en la sub-issue
-  120.5 (issue #181) al mover esa subida al servidor (dentro de
-  `crearIncidencia()`, ver sección "Autenticación" más abajo), así que
-  `tests/components/mocks/crearSupabaseMock.ts` se retiró por quedar sin
-  ningún uso. `app/restablecer-contrasena/page.tsx` había dejado de
-  necesitarlo antes, en la sub-issue 120.3 (issue #179), al pasar el token de
-  recuperación por `?token=...` en vez de por una sesión temporal de
-  Supabase.
-  `tests/components/setup/setupTests.ts` añade
-  `@testing-library/jest-dom`, limpia el DOM entre tests (`cleanup()`,
-  necesario en Vitest sin `globals: true`) y stubea `fetch` global (varios
-  componentes disparan notificaciones "sin bloquear",
-  `fetch(...).catch(() => {})`). `tests/components/helpers/porEtiqueta.ts`
-  resuelve un `<select>`/`<input>` por el texto de su `<label>` vecino —
-  los formularios de esta app no asocian `<label>` con `<select>`/`<input>`
-  vía `htmlFor`/`id`, así que `getByLabelText` de Testing Library no sirve
-  aquí.
+  `tests/rpc/*` (funciones SQL, RLS y estructura de la base), `tests/api/*`
+  (Route Handlers) y `tests/lib/*` (Server Actions y funciones de `lib/`,
+  además de las guardas estáticas que vigilan las convenciones de
+  §Patrones). Hablan con una base **real** —el Supabase local en desarrollo,
+  la imagen `supabase/postgres` en CI—, nunca mockeada. Las Server Actions y
+  rutas se invocan como un usuario concreto con `tests/setup/peticionComo.ts`
+  y el mock de `next/headers` (`tests/setup/mockNextHeaders.ts`). Un solo
+  worker (`maxWorkers: 1`): varios tests comparan agregados globales antes y
+  después, y en paralelo otro fichero podría cambiarlos en medio.
+- **`componentes`** (`environment: 'jsdom'`, `tests/components/**/*.test.tsx`):
+  Client Components con React Testing Library. Prueban la lógica de estado y
+  de interfaz (qué acción llaman y con qué, cómo reaccionan a `{ ok: false }`)
+  y mockean con `vi.mock(...)` las Server Actions de su carpeta; la base ya
+  la cubre `integracion`. Los componentes base de `components/ui/` pasan
+  además `axe`. `tests/components/setup/setupTests.ts` añade
+  `@testing-library/jest-dom`, limpia el DOM entre tests y simula `fetch`.
 
-  Cubre, de los 30 Client Components existentes (de 48 ficheros `.tsx` en
-  total; los otros 18 son Server Components sin `'use client'`, fuera de
-  alcance de esta capa de tests), los **30 de 30**: fase 1 (issue #68, los
-  de mayor historial de bugs/complejidad de estado) y fase 2
-  (sub-historias #121-#127, resto de pantallas de autenticación,
-  `PantallaSesion`, entrenamiento puntual, CRUD de equipos, CRUD de
-  pabellones, horarios planificados + importación CSV, entrenadores,
-  incidencias y botones de cierre de sesión/borrado de puntual). Crónica
-  issue por issue de qué cubre cada tanda, con los patrones concretos de
-  cada test, en `docs/historico/ARCHITECTURE.md`.
-
-  Brecha de cobertura conocida y deliberada (techdebt #118): la #118 no
-  cambia SQL, así que no exige un test de RPC nuevo (mismo criterio que fija
-  la propia issue). La lógica de negocio no trivial que extrae el módulo
-  auth (bloqueo de perfiles inactivos, issue #8) la cubre
-  `tests/lib/accesoBloqueado.test.ts` contra Supabase local real; el resto
-  de cada Server Action (llamadas a `supabase.auth.*`/`.from()`/`.rpc()`,
-  la construcción de `redirectTo` a partir de `headers()`, y las llamadas a
-  `lib/notificarIncidencia.ts` que sustituyeron a las 5 rutas de
-  notificación retiradas — ver "Server Actions") no tiene test automatizado
-  propio, y se apoya en la verificación manual de cada pantalla. Las 5
-  rutas retiradas sí tenían test de integración propio (control de acceso:
-  quién puede disparar el aviso, y que `canceladoPorId`/`deshechoPorId`
-  salga de la sesión, nunca del cuerpo de la petición) que se borró junto
-  con la ruta; esa propiedad la conserva cada Server Action resolviendo su
-  propio usuario con `obtenerUsuarioActual()`, y
-  `sincronizarEntrenadorSesionPlanificadaHoy()` replica el chequeo de admin
-  que antes hacía `/api/notificar-cambio-entrenador-sesion` — pero ninguna
-  de las dos propiedades tiene ya test dedicado.
-
-`npm run test` (`vitest run`, sin argumentos) ejecuta ambos proyectos en la
-misma pasada — así lo corre también `.github/workflows/tests.yml` y la
-comprobación final antes de cada commit (`CLAUDE.md`), siempre completa, sin
-excepción. Para ejecutar uno solo durante el desarrollo — más rápido, pero
-no sustituye la comprobación final — `npm run test:db` (alias de `vitest
-run --project integracion`) o `npm run test:ui` (`--project componentes`);
-ver `CLAUDE.md`, sección "Ejecutar tests durante el desarrollo", para el
-criterio de cuándo usar cada uno.
+`npm run test` ejecuta los dos; `npm run test:db` y `npm run test:ui`, uno;
+`npm run test:cambios`, solo los afectados por el cambio respecto a `main`.
+Cuándo usar cada uno, la limpieza obligatoria de los datos de prueba y los
+tests intermitentes: `docs/TESTING.md`.
 
 ## Integración continua (CI)
 
@@ -409,13 +347,16 @@ criterio de cuándo usar cada uno.
 `pull_request` contra `main` y en cada `push` a `main` que no repita
 exactamente lo ya probado en el PR (techdebt #734: job `decidir` y artefacto
 `arbol-probado`; ningún disparo si el cambio solo toca documentación — ver
-`docs/CI.md` §"Cuándo se ejecuta la suite en GitHub Actions"), dos jobs en
+`docs/CI.md` §"Cuándo se ejecuta la suite en GitHub Actions"), tres jobs en
 paralelo sobre **Node 24** (`actions/setup-node@v7` con la versión exacta fijada,
 ver `docs/CI.md` §"Versión de Node"; con Node 20 o inferior,
 `createClient()` de `@supabase/supabase-js` falla al no encontrar el
 `WebSocket` nativo de Node 22+):
 
-- **Tests de componentes y lint** (`npm run test:ui` y `npm run lint`).
+- **Tests de componentes y lint** (`npm run test:ui`, `npm run lint` sin avisos y
+  `npm run duplicacion`).
+- **Tipos y compilación** (`next build`, `tsc --noEmit` de la app y de la web
+  pública y `npm run build:web-publica`).
 - **Tests de integración** (`npm run test:db`) contra la imagen
   `supabase/postgres` en un contenedor, sin el resto del stack de Supabase
   (techdebt #912): esquema con `supabase/migrations/*`, la semilla y
@@ -433,32 +374,25 @@ plan Pro/Team para configurar branch protection en un repositorio privado
 
 ## Flujo de navegación
 
-```
-                         ┌───────────────┐
-                         │   middleware   │  ── no autenticado + ruta no pública ──► /login
-                         └───────┬───────┘
-                                 │ autenticado
-                                 ▼
-                         ┌───────────────┐
-                         │   "/" (app/page.tsx) │
-                         └───────┬───────┘
-        rol='admin'              │     rol='entrenador' (sin área propia →       rol='deportista' puro
-                                 │      /sin-acceso, bugfix #653)                 (issue #250)
-              ┌──────────────────┼──────────────────────────────────────┬──────────────────┐
-              ▼                                                          ▼                  ▼
-     /admin (layout re-comprueba rol)                          /entrenador (layout re-comprueba rol)   /deportista (layout re-comprueba rol)
-       ├─ /admin                                                 ├─ /entrenador            (sesiones de hoy)
-       ├─ /admin/temporadas[/:id][/equipos[/:equipoId]] (issue #362)├─ /entrenador/sesion/:id (contadores de balones)
-       ├─ /admin/pabellones                                      ├─ /entrenador/puntual    (crear entrenamiento suelto)
-       ├─ /admin/personas[/importar] (feature #637)              ├─ /entrenador/incidencia/nueva
-       │                                                          ├─ /entrenador/solicitud/nueva (issue #335, también en /familia)
-       ├─ /admin/cuadrante[/importar]                             ├─ /entrenador/mas       (issue #335, BottomNav > 4 rutas)
-       ├─ /admin/partidos (feature #632, todos los partidos)      │
-       ├─ /admin/reasignaciones                                   ├─ /entrenador/cuadrante  (solo lectura)
-       ├─ /admin/estadisticas                                     └─ /entrenador/partido[/:id] (issue #347, enlace desde "Más")
-       ├─ /admin/ajustes/:pestana (feature #670, solo admin)
-       └─ /admin/incidencias                                                                            └─ /deportista (ficha + equipos, sin calendario todavía)
-```
+`proxy.ts` manda a `/login` a quien no tiene sesión (ver «Proxy»). Con
+sesión, `app/page.tsx` redirige a `rutaInicial()` (`lib/auth/permisos.ts`), y
+el layout de cada área vuelve a comprobar que la identidad pertenece a ella
+(`cargarLayoutArea`).
+
+| Área | Entra quien tiene | Pantallas |
+|---|---|---|
+| `/admin` | `accederAdmin` (admin, secretaria, director técnico, responsable de material; la secretaria aterriza en Personas) | Resumen, temporadas (equipos, ficha de equipo, competiciones), partidos y clasificación, cuadrante (e importar), ligas, pabellones, personas (fichas de deportista, entrenador, familia y árbitro; importar), operaciones, reasignaciones, estadísticas, ajustes (general, identidad, apariencia, patrocinadores, administrador), cuenta y «Más» |
+| `/arbitro` | `accederArbitro` | Partidos de liga y cuenta |
+| `/entrenador` | `accederEntrenador` | Hoy, sesión, partidos y partido, entrenamiento puntual, incidencia, solicitud, mensaje al equipo, cuadrante (solo lectura), cuenta y «Más» |
+| `/deportista` | `accederDeportista` | Inicio, calendario y cuenta |
+| `/familia` | `accederFamilia` | Inicio, calendario, solicitud y cuenta |
+
+Sin ningún área (p. ej. tesorero), `/sin-acceso`. Fuera de las áreas:
+`/login`, `/recuperar-contrasena`, `/restablecer-contrasena`,
+`/aceptar-invitacion`, `/confirmar-email`, `/privacidad` (públicas),
+`/cambiar-contrasena-inicial` y `/acuse-privacidad` (obligatorias cuando
+toca) y `/design-system`. Quien tiene a la vez deportista y tutor aterriza en
+`/deportista`, con la pestaña de Familia para cambiar.
 
 ## Componentes principales
 
@@ -469,21 +403,29 @@ Los patrones de lectura y escritura están en «Estructura del código › Patro
 Todas viven en `app/api/*/route.ts` y corren en el servidor. Identifican al
 usuario con `obtenerUsuarioActual()` y comprueban el permiso con
 `comprobarPermiso()` dentro de su `conTransaccion`; las de cron, con
-`CRON_SECRET`; las públicas están en `RUTAS_PUBLICAS` de `proxy.ts`. Solo
+`autorizadoComoCron()`; las públicas están en `RUTAS_PUBLICAS` de `proxy.ts` y
+en `PUBLICAS` de `tests/setup/puntosDeEntradaServidor.ts`, con su motivo. Solo
 usan `crearClienteSupabaseAdmin()` (service role) para Storage.
 
 | Ruta | Método | Auth | Qué hace |
 |---|---|---|---|
-| `/api/entrenadores` | POST | admin o secretaria (`gestionarPersonas`; `gestionarAdministradores` para `rol` admin/secretaria/director_tecnico/responsable_material, features #581/#603/#604) | Invita a un entrenador o, con `rol: 'admin'`/`'secretaria'`/`'director_tecnico'`/`'responsable_material'` en el body, a otro administrador, a una secretaria, a un director técnico o a un responsable de material: comprueba (vía `lib/db/`, techdebt #151) que quien llama es admin y que el nombre/email no estén repetidos, crea la persona + el usuario + la fila de `persona_roles` con el rol pedido (sin `password_hash`, issue #247) y envía el email de invitación con `enviarInvitacion()` (identidad propia desde la 120.4, issue #180). |
+| `/api/entrenadores` | POST | admin o secretaria (`gestionarPersonas`; `gestionarAdministradores` para `rol` admin/secretaria/director_tecnico/responsable_material, features #581/#603/#604) | Invita a un entrenador o, con `rol: 'admin'`/`'secretaria'`/`'director_tecnico'`/`'responsable_material'` en el body, a otro administrador, a una secretaria, a un director técnico o a un responsable de material: comprueba que quien llama es admin y que el nombre/email no estén repetidos, crea la persona + el usuario + la fila de `persona_roles` con el rol pedido (sin `password_hash`, issue #247) y envía el email de invitación con `enviarInvitacion()` (identidad propia desde la 120.4, issue #180). |
 | `/api/deportistas` | POST | admin o secretaria (`gestionarPersonas`, feature #581) | Invita a un deportista (issue #250): mismo patrón que `/api/entrenadores` (persona + usuario + `persona_roles(rol='deportista')` + `enviarInvitacion()`), en ruta propia porque `/api/entrenadores` da de alta explícitamente admin/entrenador. Alimenta la lista de "deportistas disponibles" de `app/admin/temporadas/[id]/equipos/[equipoId]/actions.ts` (issue #249). Feature #579: `fechaNacimiento` obligatoria y cuenta opcional (`crearCuenta`), rechazada a un menor de 14; con `personaId` crea solo la cuenta de un deportista ya existente que ha cumplido 14. Bugfix #668: con el nombre y apellidos iguales o casi iguales (2 letras o menos) que una persona existente responde 409 con `posiblesDuplicados` (no crea nada) salvo `confirmarHomonimo`; `personaExistenteId` añade el rol `deportista` a esa persona (400 si ya lo tiene). |
-| `/api/exportar-horarios` | GET | admin | Genera un CSV (formato español, `;`, BOM UTF-8) con la plantilla semanal planificada vigente (vía `lib/db/`, techdebt #154). |
-| `/api/importar-horarios` | POST | admin | Parsea un CSV subido, resuelve nombres → IDs, valida conflictos de horario fila a fila, inserta `horarios_planificados` (vía `lib/db/`, techdebt #154 — una `conTransaccion` por fila insertada). Pabellón/cancha no disponible (issue #260): rechaza la fila, comprobado antes que ningún solapamiento. Colisión de cancha con un horario existente o del propio CSV: rechaza la fila (`estado: 'error'`), salvo que coincida exactamente con un único horario de otro equipo, que se importa como entrenamiento compartido (feature #827, `estado: 'aviso'`, `parejaCompartible` + `actualizarComparticionHorario`). El propio equipo ya entrenando a la vez en otra cancha (issue #164): no rechaza, importa la fila igual marcada `estado: 'aviso'`. |
+| `/api/familias` | POST | `gestionarPersonas` | Alta de una familia con su tutor (contacto principal) y el vínculo con uno o varios deportistas; con `personaId`, vincula como tutor a una persona que ya existe, sin invitación. El alta del tutor es `lib/familia/altaTutor.ts` |
+| `/api/familias/[id]/tutores` | POST | `gestionarPersonas` | Añade otro tutor a una familia (mismo `altaTutor`, nunca como contacto principal) |
+| `/api/deportistas/asistencia` | POST | sesión (el deportista, o el tutor por su hijo con `deportistaId`) | Respuesta de asistencia desde la tarjeta o el modal del próximo entrenamiento (`registrarRespuestaAsistenciaDeportista`) |
+| `/api/deportistas/mensaje-leido` | POST | sesión | Marca como leído el mensaje del entrenador que muestra la tarjeta del inicio |
+| `/api/exportar-horarios` | GET | admin | Genera un CSV (formato español, `;`, BOM UTF-8) con la plantilla semanal planificada vigente. |
+| `/api/importar-horarios` | POST | admin | Parsea un CSV subido, resuelve nombres → IDs, valida conflictos de horario fila a fila, inserta `horarios_planificados` ( una `conTransaccion` por fila insertada). Pabellón/cancha no disponible (issue #260): rechaza la fila, comprobado antes que ningún solapamiento. Colisión de cancha con un horario existente o del propio CSV: rechaza la fila (`estado: 'error'`), salvo que coincida exactamente con un único horario de otro equipo, que se importa como entrenamiento compartido (feature #827, `estado: 'aviso'`, `parejaCompartible` + `actualizarComparticionHorario`). El propio equipo ya entrenando a la vez en otra cancha (issue #164): no rechaza, importa la fila igual marcada `estado: 'aviso'`. |
 | `/api/importar-deportistas` | POST | `gestionarPersonas` **y** `gestionarDeportivo` (en la práctica, admin — feature #637) | Alta masiva de deportistas desde CSV (`lib/csv.ts` + `lib/deportista/importarDeportistas.ts`): una `conTransaccion` por fila con `insertarDeportista()` y, si trae equipo, `darDeAltaEnEquipo()` — persona, cuenta y alta en equipo enteras o nada. Mismas reglas que `/api/deportistas` (lógica compartida en `lib/deportista/altaDeportista.ts`); equipo inexistente o de temporada cerrada, posición no válida/repetida, dorsal sin equipo, o nombre y apellidos iguales o casi iguales que una persona existente o que una fila anterior (bugfix #668) → `estado: 'error'`. La invitación por email va tras confirmar la fila; si falla, la fila queda en `estado: 'aviso'`. |
 | `/api/cerrar-sesiones-vencidas` | POST | secreto compartido (`CRON_SECRET`) | Cierra sesiones vencidas hace más de 60 minutos (issue #32, `lib/cerrarSesionesVencidas.ts`) y abre la incidencia de balones que faltaban al iniciar si el entrenador llegó a contar (bugfix #887). Sin sesión de usuario — es infraestructura de mantenimiento, pensada para un cron externo. |
 | `/api/actualizar-partidos-jugados` | POST | secreto compartido (`CRON_SECRET`) | Actualización automática del resultado de los partidos jugados (feature #601, `lib/competiciones/actualizarPartidosJugados.ts`): intentos a los 120, 150 y 180 minutos de empezar y alerta en Operaciones si después sigue sin resultado. Pensado para un cron cada ~10 minutos (`.github/workflows/actualizar-partidos-jugados.yml`, `schedule` retirado hasta el despliegue). Devuelve competiciones sincronizadas, errores y alertas creadas. |
 | `/api/purgar-datos-vencidos` | POST | secreto compartido (`CRON_SECRET`) | Purga de los plazos de conservación de `compliance/09` (feature #585, `lib/compliance/purgarDatosVencidos.ts`: `purgar_datos_vencidos()` + fotos de incidencias y de cierre en Storage). Devuelve cuántas filas ha tocado cada regla. |
+| `/api/actualizar-competiciones` | POST | secreto compartido (`CRON_SECRET`) | Sincroniza todas las competiciones activas (`sincronizarCompeticionesActivas`) |
 | `/api/club/importar-configuracion` | POST | `gestionarClub` | Importar configuración portable (issue #725, Ajustes › Identidad). Cuerpo JSON `{ modo: 'previsualizar' \| 'aplicar', configuracion }` (≤ 4 MB). Ruta y no Server Action porque el fichero lleva las dos imágenes en base64 y puede pasar del límite de 1 MB de las Server Actions. Ver §"Exportación de configuración portable". |
 | `/api/club/icono?tam=32` (o `180`) | GET | pública (`RUTAS_PUBLICAS` de proxy.ts) | Favicon e icono de Apple del club (feature #672): el escudo de `clubes.escudo_url` (de `public/` o del bucket `club`, nunca una URL arbitraria) en cuadrado con `sharp`; 404 sin escudo. `app/layout.tsx` lo enlaza con `?v=` según el escudo, para no quedarse con uno viejo en caché. Sustituye a `app/favicon.ico`/`app/icon.png`. |
+| `/api/privacidad` | GET | pública | Política de privacidad vigente para `ModalPrivacidad` (ruta y no Server Action: la modal también la usa la web pública estática) |
+| `/api/auth/google` y `/callback` | GET | pública | Inicio de sesión con Google (ver «Autenticación») |
 | `/api/ligas/[liga]/[edicion]/jornadas` | GET | pública (`RUTAS_PUBLICAS`) | API pública de liga (feature #834, cierra la analysis #826): jornadas de una edición con fecha, pabellón (nombre y dirección) y partidos (hora, cancha, local, visitante, estado, también los `no_jugado`), más las reglas de la edición. `[liga]` es `proveedores_competicion.id` y `[edicion]` el `temporadas.id`, igual que `/admin/ligas/[ligaId]/[temporadaId]`. Ver §«API pública de liga». |
 | `/api/ligas/[liga]/[edicion]/resultados` | GET | pública | Resultados por jornada (#834): solo los partidos `finalizado`, con el marcador en sets y los puntos de cada set. Las jornadas sin resultados salen con la lista vacía. |
 | `/api/ligas/[liga]/[edicion]/clasificacion` | GET | pública | Clasificación de la edición (#834), la misma de la #832 (3/2/1/0 y desempates, sorteo incluido): posición (los empatados la comparten y el siguiente salta tantas como empatados: 1, 1, 3), puntos, jugados, G/P, G3/G2/P1/P0, sets y puntos a favor y en contra. |
@@ -510,42 +452,37 @@ dependencia de infraestructura específica de Supabase, la misma que la
 épica #120 retiró de Auth) y Vercel Cron (el plan gratuito Hobby solo
 permite granularidad diaria, insuficiente para un margen de 60 minutos).
 
-**Server Actions** (`'use server'`, techdebt #118, cerrada): primera fase
-de la épica #33 ("Independencia de Supabase") — todo Client Component que
-hacía `.from()`/`.rpc()`/`.auth.*()` directamente contra el SDK de Supabase
-pasa a llamar a una Server Action de su propia carpeta, que resuelve ella
-misma el usuario de la sesión (`obtenerUsuarioActual()`, cookie de servidor),
-nunca confiado del cliente. Los avisos por email que antes viajaban
-por `fetch()` a una ruta API intermedia se llaman ahora directamente desde
-la Server Action (`lib/notificarIncidencia.ts`) sin retrasar la respuesta,
-envueltos en `enSegundoPlano(etiqueta, () => notificarX(...))`
-(`lib/segundoPlano.ts`, techdebt #901). Tareas tras la respuesta: en
-serverless (Vercel) la función se congela al responder y una promesa suelta
-(`notificarX(...).catch(() => {})`) pierde el email sin error. `enSegundoPlano`
-usa `after()` de `next/server` (mantiene viva la función hasta que termina),
-registra el fallo con `console.error` sin datos personales y, fuera de una
-petición (scripts, tests sin mock), ejecuta la tarea al momento. Los envoltorios
-`notificarConflictosPartido()` y `avisarIncidenciasBalones()` ya lo aplican. Los
-cron/Route Handlers que deben esperar el envío usan `await` directo
-(`lib/generarSesiones.ts`). `tests/lib/sinPromesasSueltas.test.ts` falla si en
-`app/` o `lib/` un `notificar*`/`avisar*`/`enviar*` queda sin `await` ni
+**Server Actions** (`'use server'`): ningún componente del navegador habla
+con la base ni con el SDK de Supabase. Cada pantalla llama a las acciones de
+su propia carpeta (o de `lib/actions/`), que resuelven el usuario de la
+sesión en el servidor (nunca lo reciben del cliente) y se escriben con
+`accionConPermiso` y sus variantes (§Patrones, «Server Actions: autorización
+y errores»). Los avisos por email se lanzan desde la propia acción, sin
+retrasar la respuesta, con `enSegundoPlano(etiqueta, () => notificarX(...))`
+(`lib/segundoPlano.ts`): en serverless la función se congela al responder y
+una promesa suelta perdería el email sin error, así que `enSegundoPlano` usa
+`after()` de `next/server`, registra el fallo sin datos personales y, fuera
+de una petición (scripts, tests sin mock), ejecuta la tarea al momento. Los
+crons y Route Handlers que deben esperar el envío usan `await`
+(`lib/generarSesiones.ts`). `tests/lib/sinPromesasSueltas.test.ts` falla si
+en `app/` o `lib/` un `notificar*`/`avisar*`/`enviar*` queda sin `await` ni
 `enSegundoPlano`. Los tests que mockean `next/server` deben incluir `after`.
 
-| Módulo | Fichero | Funciones | Sustituye a |
+| Módulo | Fichero | Funciones | Usada por |
 |---|---|---|---|
-| Auth | `lib/actions/auth.ts` (primer fichero del repo con este patrón) | `cerrarSesion`, `iniciarSesion`, `solicitarRecuperacion`, `restablecerContrasena` | `login`, `recuperar-contrasena`, `restablecer-contrasena`, `MenuUsuario` (feature #723; antes `BotonCerrarSesion`/`BotonCerrarSesionAdmin`), `FilaCerrarSesionMas` |
+| Auth | `lib/actions/auth.ts` | `cerrarSesion`, `iniciarSesion`, `solicitarRecuperacion`, `restablecerContrasena`, `aceptarInvitacion`, `confirmarEmailDesdeEnlace`, `cambiarContrasenaInicial`, `registrarAcusePrivacidad` (ver «Autenticación») | las pantallas de `login`, `recuperar-contrasena`, `restablecer-contrasena`, `aceptar-invitacion`, `confirmar-email`, `cambiar-contrasena-inicial` y `acuse-privacidad`; `MenuUsuario`, `FilaCerrarSesionMas` |
 | Cuenta propia (feature #723) | `lib/actions/cuentaPropia.ts` | `guardarDatosCuentaPropia`, `enviarEnlaceCambioContrasena` — cualquier rol, siempre la cuenta de la sesión | `useCuentaPropia` ("Mi cuenta" de las cuatro áreas y Ajustes › Administrador) |
 | Pabellones | `app/admin/pabellones/actions.ts` (pabellón) y `canchasActions.ts` (canchas) | `crearPabellon`, `actualizarPabellon`, `borrarPabellon`, `crearCancha`, `actualizarCancha`, `borrarCancha`, `cerrarPabellon`, `reabrirPabellon`, `cerrarCancha`, `reabrirCancha` (issue #258 — cerrar calcula afectados con `equipos_sesiones_afectados_por_cierre()` e inserta la incidencia en la misma transacción), `obtenerPabellonesExternos` (issue #509 — catálogo de pabellones del club en un proveedor de competiciones activo, vía `obtenerPabellonesDelProveedor`) | `FormularioPabellon`, `FilaPabellon`, `FilaCancha`, `FormularioCancha`, `FormularioCierre`, `SelectorDireccionFederacion` |
 | Partidos (admin) | `app/admin/temporadas/partidosActions.ts` | `crearPartido`, `actualizarPartido`, `cambiarEstadoPartido`, `comprobarConflictoHorarioPartido` (issue #346/#348; feature #755: las usa `/admin/partidos`, que las pasa por props a `NuevoPartido`/`PartidosExplorer`) | sección Partidos de `/admin/temporadas/[id]` (retirada en la #755) |
 | Equipos | `app/admin/temporadas/[id]/equipos/actions.ts` | `crearEquipo`, `actualizarEquipo`, `borrarEquipo` | `EquiposExplorer`, `FormularioEquipo` |
 | Ficha de equipo | `app/admin/temporadas/[id]/equipos/[equipoId]/` — `actions.ts` (entrenadores y puntuales), `horariosActions.ts` (horarios) y `deportistasActions.ts` (deportistas del equipo) | `actualizarEntrenadoresEquipo`, `borrarEntrenamientoPuntual`, `comprobarSolapamientoHorarios`, `crearHorarioEquipo`, `guardarHorarioEquipo`, `borrarHorarioEquipo` | `EditarEntrenadoresEquipo`, `FilaEntrenamientoPuntual`, `FilaHorarioEquipo`, `FormularioHorarioEquipo` |
-| Horarios (compartido) | `lib/actions/horarios.ts` | `comprobarReasignacionSesionPlanificadaHoy`, `sincronizarEntrenadorSesionPlanificadaHoy` (vía `lib/db/`, techdebt #154) | `useDecisionCambioEntrenador()` (`lib/sincronizarEntrenadorHorario.ts`, issues #71/#79), usado desde `FilaHorarioEquipo` |
+| Horarios (compartido) | `lib/actions/horarios.ts` | `comprobarReasignacionSesionPlanificadaHoy`, `sincronizarEntrenadorSesionPlanificadaHoy` | `useDecisionCambioEntrenador()` (`lib/sincronizarEntrenadorHorario.ts`, issues #71/#79), usado desde `FilaHorarioEquipo` |
 | Equipo desde la ficha del deportista (feature #638) | `app/admin/personas/deportistas/[id]/actions.ts` | `asignarEquipoDeportista`, `cambiarEquipoDeportista` (baja del alta anterior + alta nueva en una transacción) — `gestionarPersonas` y `gestionarDeportivo`, solo equipos de la temporada activa; ambas vía `darDeAltaEnEquipo()` (`lib/db/equipoDeportistas.ts`), que impone un solo equipo por temporada en todas las vías de alta. Quitar y editar dorsal/posiciones reutilizan `darDeBajaDeportista`/`guardarDorsalYPosicionesDeportista` de la ficha de equipo | `FichaDeportista`, `ModalEquipoDeportista` (con `CamposDorsalPosiciones`, extraído de `ModalDorsalPosiciones`) |
-| Personas | `app/admin/personas/actions.ts` | `actualizarDatosPersona`, `alternarActivoPersona` (vía `lib/db/`, con chequeo explícito de `es_admin()`, techdebt #151) y `enviarEnlaceRestablecerContrasenaPersona(personaId)` (mecanismo propio desde la 120.3, issue #179; exige `gestionarPersonas` desde el bugfix #652 y, desde la feature #646, recibe la persona — no un email — y comprueba `comprobarPermisoSobrePersonas`) y `generarContrasenaTemporalPersona` (feature #646; estas dos, en `cuentaPersonaActions.ts`) — issue #276 (épica #24), sustituye a los antiguos `app/admin/{entrenadores,deportistas,familias}/actions.ts` (idénticos salvo el nombre: `usuarios.id` ya identifica a la persona sin necesidad de una función por rol) | `PersonasExplorer`, `BotonRestablecerContrasena` (llave de lista y fichas, feature #646) y `ModalContrasenaTemporal` (confirmar y mostrar una vez; reutilizado por `ModalOperacion`), con `ContrasenaTemporalGenerada` (la contraseña + "Copiar", extraída en la feature #647 y reutilizada por las altas sin email: formularios de alta, `FormularioAnadirTutor`, `ModalCrearCuentaDeportista`), `CamposNombreApellidos` (nombre, primer y segundo apellido — feature #144, formularios de alta y `ModalEditarDatosPersonales`) y `CampoEmailCuenta` (email opcional de la cuenta + `mensajeCuentaCreada()` con el usuario asignado — feature #144, sustituye a `SelectorMetodoAutenticacion`) (`FormularioEntrenador`/`FormularioDeportista`/`FormularioFamilia` siguen fuera de alcance: usan `fetch()` a `/api/entrenadores`/`/api/deportistas`/`/api/familias`, nunca el SDK) |
-| Operaciones (admin) | `app/admin/operaciones/actions.ts` | `reasignarOperacion`, `obtenerHistorialOperacion`, `actualizarEstadoIncidencia` (trasladada desde la antigua `app/admin/incidencias/actions.ts`, techdebt #156 — retirada en la #333), `crearTarea`, `actualizarEstadoOperacion` (issue #334, primer tipo — tarea — que se crea y resuelve directamente sobre `operaciones`), `resolverOperacionesEnMasa`, `eliminarOperacionesEnMasa` (issue #567, acciones masivas en una transacción; la segunda borra además las fotos de incidencia del bucket `incidencias` con `lib/supabaseAdmin`), `obtenerUrlFotoIncidencia` (techdebt #590: URL firmada de corta duración de la foto, bucket privado, vía `lib/fotoIncidencia.ts`), `generarContrasenaTemporalDesdeSolicitud` (feature #646: solicitud de restablecimiento de una cuenta sin email → `generarContrasenaTemporalPersona` de Personas, con su `gestionarPersonas`) — todas vía `lib/db/`, admin-only con `es_admin()`, sin función SQL propia | `ModalOperacion`, `ModalNuevaTarea`, `OperacionesExplorer` (barra de acciones masivas) |
-| Incidencias (entrenador) | `app/entrenador/incidencia/nueva/actions.ts` | `cargarContextoIncidencia`, `crearIncidencia` (vía `lib/db/`, con `puede_reportar_incidencia()` replicado a mano, techdebt #156; `crearIncidencia` también sube la foto a Storage desde la sub-issue 120.5, issue #181 — ver sección "Autenticación"; desde el bugfix #652 comprueba el permiso antes de subirla, valida tipo y tamaño (máx. 1 MB, `lib/formatoFotoIncidencia.ts`) en el servidor y la borra si la incidencia no llega a crearse) | `FormularioIncidencia` |
+| Personas | `app/admin/personas/actions.ts` y `cuentaPersonaActions.ts` | `actualizarDatosPersona`, `obtenerDniPersona`, `alternarActivoPersona`, `alternarActivoFamilia` (con `comprobarPermisoSobrePersonas`); `enviarEnlaceRestablecerContrasenaPersona(personaId)` y `generarContrasenaTemporalPersona` (`cuentaPersonaActions.ts`). Una sola acción para todos los roles: `usuarios.id` ya identifica a la persona | `PersonasExplorer` y fichas; `BotonRestablecerContrasena` (llave de lista y fichas) y `ModalContrasenaTemporal` (confirmar y mostrar una vez; también desde `ModalOperacion`), con `ContrasenaTemporalGenerada` (la contraseña y «Copiar», también en las altas sin email). Las altas (`FormularioEntrenador`/`FormularioDeportista`/`FormularioFamilia`) van por `fetch()` a `/api/entrenadores`, `/api/deportistas` y `/api/familias` |
+| Operaciones (admin) | `app/admin/operaciones/actions.ts` | `reasignarOperacion`, `obtenerHistorialOperacion`, `actualizarEstadoIncidencia`, `crearTarea`, `actualizarEstadoOperacion`, `resolverOperacionesEnMasa`, `obtenerUrlFotoIncidencia` (URL firmada de 5 minutos, `lib/fotoIncidencia.ts`) y `generarContrasenaTemporalDesdeSolicitud` (solicitud de restablecimiento de una cuenta sin email → `generarContrasenaTemporalPersona`, con su `gestionarPersonas`): `accederOperaciones` y que la operación sea visible para quien la toca (`lib/operaciones/visibilidad.ts`). `eliminarOperacionesEnMasa` (borra también las fotos del bucket `incidencias`) y `guardarConfiguracionAlertas`, `gestionarClub` | `ModalOperacion`, `ModalNuevaTarea`, `OperacionesExplorer` (barra de acciones masivas), `ModalConfigurarAlertas` |
+| Incidencias (entrenador) | `app/entrenador/incidencia/nueva/actions.ts` | `cargarContextoIncidencia`, `crearIncidencia`: quién puede reportar lo decide `puede_reportar_incidencia()`. `crearIncidencia` comprueba el permiso antes de subir la foto, la recodifica con `procesarFotoIncidencia` (§Patrones, «Imágenes y fotos que sube una persona»), da de alta la incidencia con `altaIncidencia` y borra la foto si el alta falla | `FormularioIncidencia` |
 | Alta de incidencia (techdebt #996) | `lib/operaciones/altaIncidencia.ts` | `altaIncidencia(client, datos)` — llama a `crear_incidencia()`, que da de alta la operación y el detalle de `incidencias` con el mismo id, con el RLS de quien la reporta (docs/DATABASE.md §«Operaciones e incidencias») | `crearIncidencia` (`app/entrenador/incidencia/nueva/actions.ts`), `cerrarPabellon` y `cerrarCancha` (`app/admin/pabellones/`) |
-| Solicitud (entrenador/tutor) | `lib/operaciones/crearSolicitud.ts` | `crearSolicitud` (issue #335 — segundo tipo de `operaciones`, tras tarea, que se crea fuera de `/admin`; chequeo explícito de rol con `obtenerIdentidad()`/`tieneRol()`, vía `lib/db/`) — un único fichero compartido, no uno por rol. Issue #347: parámetro opcional `partidoId` — comprueba que quien pide es asignado/responsable/principal/segundo del partido (feature #587) y su `estado` y mueve `partidos.estado` a `solicitud_aplazamiento` en la misma transacción | `FormularioSolicitud` (`app/entrenador/solicitud/nueva/FormularioSolicitud.tsx`, reimportado sin cambios desde `app/familia/solicitud/nueva/page.tsx`, sin `partidoId`); `PantallaPartido` (`app/entrenador/partido/[id]`, con `partidoId`) y, desde la feature #599, el detalle de un visitante en Hoy — ambos vía `AccionesPartidoEntrenador` |
+| Solicitud (entrenador/tutor) | `lib/operaciones/crearSolicitud.ts` | `crearSolicitud`: entrenador o tutor; un único fichero para los dos roles. Con `partidoId` (solicitud de aplazamiento) comprueba que quien pide lleva el partido y su `estado`, y pasa `partidos.estado` a `solicitud_aplazamiento` en la misma transacción | `FormularioSolicitud` (`app/entrenador/solicitud/nueva/`, también desde `app/familia/solicitud/nueva/`, sin `partidoId`); `AccionesPartidoEntrenador` (`PantallaPartido` y el detalle de un visitante en Hoy) |
 | Solicitud de restablecimiento (feature #646) | `lib/auth/recuperacion.ts` | `registrarSolicitudRestablecimiento` — `tipo = 'solicitud'` sin `creador_id`, con `persona_id`, Administración, descripción con el prefijo `MARCADOR_SOLICITUD_RESTABLECIMIENTO` (`lib/operaciones/solicitudRestablecimiento.ts`, que da también la condición SQL para identificarla); una abierta por persona como máximo | `solicitarRecuperacion()` |
 | Página huérfana (issue #310) | `lib/operaciones/registrarPaginaHuerfana.ts` | `registrarPaginaHuerfana` — tercera fuente de `tipo = 'alerta'` en `operaciones`, junto a `detectarAlertasEntrenamientoInsuficiente()`; a diferencia de esa, se dispara al vuelo en vez de por barrido bajo demanda; solo con sesión, una alerta abierta por ruta, tope de 5 abiertas y ruta acotada a 300 caracteres (bugfix #888). Desde la #570 no inserta nada si la alerta `pagina_no_encontrada` está desactivada | `PaginaNoEncontrada` (`app/PaginaNoEncontrada.tsx`) |
 | Intentos de acceso repetidos (techdebt #654) | `lib/auth/limiteIntentos.ts` | `registrarFalloLogin` — quinta fuente de `tipo = 'alerta'`: al tercer bloqueo en 24 horas de una cuenta existente, una alerta con su `persona_id` (como mucho una al día: el tercer bloqueo dura 24 horas). No inserta nada si la alerta `intentos_acceso_repetidos` está desactivada | `iniciarSesion` (`lib/actions/auth.ts`) |
@@ -555,114 +492,51 @@ cron/Route Handlers que deben esperar el envío usan `await` directo
 | Baja, supresión y exportación (feature #585) | `app/admin/personas/actions.ts`, `lib/compliance/exportarDatosPersona.ts` | `darDeBajaPersona`/`reactivarPersona`/`exportarDatosPersona` (`gestionarPersonas` sobre esa persona) y `suprimirPersona` (`suprimirPersonas`, llama a `suprimir_persona()`); `obtenerDatosExportablesPersona` arma el JSON | `BloqueProteccionDatos` (`app/admin/personas/`), en las fichas de deportista, entrenador y familia (uno por tutor) |
 | Purga (feature #585) | `lib/compliance/purgarDatosVencidos.ts` | `purgarDatosVencidos` — `purgar_datos_vencidos()` como sistema (todas las reglas de la base, también el resumen de operaciones) y, después, las fotos de incidencias resueltas hace más de un año y las de la checklist de cierre subidas hace más de un mes, estén o no en un cierre (primero Storage, luego `foto_ruta = null`) | `app/api/purgar-datos-vencidos/route.ts` |
 | Uso del almacenamiento (techdebt #914) | `lib/compliance/usoAlmacenamiento.ts` | `obtenerUsoAlmacenamiento(client)` (`uso_almacenamiento()`, en la transacción de la página), límites del plan gratuito, `formatearTamano`, `porcentajeDelLimite` | `app/admin/ajustes/administrador/datos.ts` |
-| Cuadrante | `app/entrenador/cuadrante/actions.ts` | `cancelarCuadrante`, `deshacerCancelacionCuadrante` (vía `lib/db/`, techdebt #155) | `BotonCancelarCuadrante`, `BotonDeshacerCuadrante`, `BotonDeshacerCancelacion` (reutiliza `deshacerCancelacionCuadrante`, `modo: 'sesion'`); `BotonBorrarPuntual` reutiliza `borrarEntrenamientoPuntual` del módulo equipos, sin duplicarla |
+| Cuadrante | `app/entrenador/cuadrante/actions.ts` | `cancelarCuadrante`, `deshacerCancelacionCuadrante` | `BotonCancelarCuadrante`, `BotonDeshacerCuadrante`, `BotonDeshacerCancelacion` (reutiliza `deshacerCancelacionCuadrante`, `modo: 'sesion'`); `BotonBorrarPuntual` reutiliza `borrarEntrenamientoPuntual` del módulo equipos, sin duplicarla |
 | Sesión | `app/entrenador/sesion/[id]/actions.ts` | `actualizarBalonesRecibidos`, `actualizarBalonesPerdidos`, `reasignarSesion`, `guardarNotaHorario`, `cancelarEntrenamientoSesion`, `deshacerCancelacionSesion`, `finalizarSesion` (quién puede editar: `puedeEditarSesion`, `lib/entrenador/puedeEditarSesion.ts`, compartida con la checklist de cierre) | `PantallaSesion` |
-| Partido (entrenador) | `app/entrenador/partido/[id]/actions.ts` | `actualizarBalonesEntregados`, `actualizarDevolucionBalones` (issue #347, vía `lib/db/`, mismo criterio de comprobación explícita en código que `sesion/[id]/actions.ts`, techdebt #171 — replican la policy "Entrenador actualiza su partido o admin todos"; solo si `es_local = true`) | `PantallaPartido` (`app/entrenador/partido/[id]`) |
+| Partido (entrenador) | `app/entrenador/partido/[id]/actions.ts` | `actualizarBalonesEntregados`, `actualizarDevolucionBalones` (solo si `es_local = true`) y `reasignarPartido`: quién lleva el partido, `puedeLlevarPartido` (`lib/actions/autorizaciones.ts`) | `PantallaPartido` (`app/entrenador/partido/[id]`) |
 | Puntual | `app/entrenador/puntual/actions.ts` | `cargarDatosEntrenamientoPuntual`, `comprobarConflictoHorarioPuntual`, `crearEntrenamientoPuntual` | `PantallaEntrenamientoPuntual` (`app/entrenador/puntual/`) |
 | Utilidad | `lib/origenPeticion.ts` | `origenActual()` | origen de los enlaces absolutos: recuperación (`lib/auth/recuperacion.ts`), invitación y privacidad (`lib/auth/invitacion.ts`), cambio de email (`lib/auth/cambioEmail.ts`) y `redirect_uri` de Google (`app/api/auth/google/*`). Sale de `APP_URL`; sin ella, en Producción falla y fuera de ella usa `Host` (ver «Cabeceras de seguridad») |
 
-Con esto, los 26 Client Components identificados en el alcance de la #118
-usan ya Server Actions. Quedaban dos excepciones documentadas, acotadas a una
-sola llamada directa al SDK cada una, ambas ya cerradas:
-
-- **`FormularioIncidencia.tsx`** (issue #70): usaba `auth.getUser()` +
-  `supabase.storage` en el navegador para la subida de la foto. Cerrada en la
-  sub-issue 120.5 (issue #181): `crearIncidencia()` (Server Action) sube
-  ahora la foto desde el servidor con `crearClienteSupabaseAdmin()` — el
-  componente ya no instancia ningún cliente Supabase. Motivo real del
-  cambio, no solo estético: la policy de INSERT de `storage.objects` para el
-  bucket `incidencias` exige `auth.role() = 'authenticated'`, algo que
-  ningún cliente del navegador podía ya satisfacer desde que la 120.2 retiró
-  la sesión real de Supabase Auth — la subida llevaba fallando en silencio
-  desde entonces (ver `docs/DATABASE.md`, sección "Supabase SDK").
-
-`app/restablecer-contrasena/page.tsx` era la otra excepción documentada:
-instanciaba `crearClienteSupabase()` en un `useEffect` para que el SDK del
-navegador procesara la sesión temporal que el enlace de recuperación de
-Supabase llevaba en el fragmento de la URL (después de `#`, invisible para
-el servidor). Dejó de necesitarlo en la sub-issue 120.3 (issue #179): el
-token de recuperación propio viaja en `?token=...`, que el Server Component
-lee con `searchParams` y pasa como prop al formulario cliente.
-
-**Rutas API de notificación retiradas**: al completarse todos los módulos,
-`/api/notificar-incidencia`, `/api/notificar-conflicto-resuelto`,
-`/api/notificar-cambio-entrenador-sesion`, `/api/notificar-hueco-liberado` y
-`/api/notificar-hueco-ocupado` se quedaron sin ningún llamador — todo el
-código que antes les hacía `fetch()` desde el navegador ahora llama
-directamente a la función correspondiente de `lib/notificarIncidencia.ts`
-desde su propia Server Action. Las 5 rutas se borraron (con sus tests de
-integración en `tests/api/`, que probaban el control de acceso de cada
-ruta — ver "Tests" más arriba, brecha de cobertura conocida). Fuera de eso,
-la escritura desde el cliente sigue pasando por el SDK de Supabase (sujeta
-a RLS) o por las rutas API de la tabla anterior. Crónica completa módulo a
-módulo, incluidas las dos correcciones detectadas al repasar el árbol
-completo antes de cerrar la historia (`BotonDeshacerCancelacion.tsx` sin
-migrar, `FormularioIncidencia.tsx` dejado por error sin tocar salvo la
-excepción de Storage), en `docs/historico/ARCHITECTURE.md`.
-
 ## Proxy
 
-`proxy.ts` (convención "proxy" de Next.js 16 — antes "middleware", renombrado
-solo de fichero y de función exportada, misma lógica) corre en casi todas
-las rutas (`matcher` excluye `_next/static`, `_next/image`, `favicon.ico` y,
-por extensión de archivo, cualquier estático servido desde `public/` o
-`app/` — `.png`, `.jpg`, `.jpeg`, `.svg`, `.ico`, `.webp`, `.gif` — para que
-imágenes como `escudo.png` o `icon.png` no se redirijan a `/login` cuando
-las pide un usuario sin sesión). Desde la sub-issue 120.2 (issue #178) resuelve la sesión con
-el mecanismo de identidad propia sobre la cookie `sesion_token` en vez de
-refrescar la sesión de Supabase — hashea el token de la cookie con
-`hashToken()` (`lib/auth/tokenHash.ts`, la misma función que usa
-`crearSesion()`) y, en una sola transacción (`resolverSesion()`, techdebt
-#899), lee la sesión con el perfil (`activo`, `debe_cambiar_contrasena`) y,
-si va a poder navegar, el acuse pendiente, este ya en nombre del usuario.
-Aplica dos reglas:
+`proxy.ts` (convención «proxy» de Next.js 16, siempre en runtime Node.js)
+corre en todas las rutas salvo los estáticos (`matcher`: `_next/static`,
+`_next/image`, `favicon.ico` y los ficheros `.png`, `.jpg`, `.jpeg`, `.svg`,
+`.ico`, `.webp`, `.gif`), **también en las de `app/api`**. Hashea la cookie
+`sesion_token` con `hashToken()` (`lib/auth/tokenHash.ts`) y, en una sola
+transacción (`resolverSesion()`), lee la sesión, `usuarios.activo`,
+`usuarios.debe_cambiar_contrasena` y, si va a poder navegar, el acuse de
+privacidad pendiente (`consultarAcusePendiente()`, ya en nombre del usuario).
 
-- No autenticado + ruta no pública (`/login`, `/recuperar-contrasena`,
-  `/restablecer-contrasena`) → redirige a `/login`, salvo que la ruta ni
-  siquiera exista (`rutaExiste()`, `lib/rutaExiste.ts`, issue #371): en ese
-  caso deja pasar la petición para que Next.js resuelva `app/not-found.tsx`
-  en vez de un login engañoso. `rutaExiste()` recorre `app/` con `fs` en vez
-  de mantener una lista paralela de rutas (cacheado en memoria tras el
-  primer arranque); solo modela segmentos estáticos, `[dinámico]`, carpetas
-  privadas `_x` y grupos de rutas `(grupo)` — ninguna convención más
-  avanzada (catch-all, rutas interceptoras) está en uso hoy en `app/`. Ante
-  cualquier convención no modelada, falla hacia "la ruta existe" (mantiene
-  el redirect a login de siempre) en vez de arriesgarse a un falso 404.
-- Autenticado intentando entrar en `/login` → redirige a `/`.
+**Rutas públicas** (`RUTAS_PUBLICAS`, por prefijo): `/login`,
+`/recuperar-contrasena`, `/restablecer-contrasena`, `/aceptar-invitacion`,
+`/confirmar-email`, `/api/auth/google`, `/privacidad`, `/api/privacidad`,
+los cuatro endpoints de cron (se protegen ellos mismos con `CRON_SECRET`),
+`/api/club/icono`, `/api/ligas/` (API pública de liga) y `/robots.txt`.
 
-No comprueba **rol** — eso lo hace cada layout por su cuenta
-(`admin/layout.tsx` redirige a `/` si no es admin; `entrenador/layout.tsx`
-redirige a `/admin` si sí lo es, y a `/` a quien no tenga `accederEntrenador`
-— bugfix #653).
+Reglas, en este orden:
 
-Desde el issue #8, además comprueba `perfiles.activo` en cada petición a una
-ruta protegida (no en las públicas — cada una de `/login`,
-`/recuperar-contrasena` y `/restablecer-contrasena` hace su propia
-comprobación con su propio mensaje, y cerrar la sesión ya desde `proxy.ts`
-les rompería ese flujo, en particular la sesión temporal de
-`/restablecer-contrasena`): si el usuario autenticado tiene `activo = false`,
-borra la fila de `sesiones_autenticacion` y la cookie, y redirige a `/login`
-exactamente igual que a un no autenticado, sin ningún indicio del motivo.
+1. **Cuenta desactivada** en una ruta protegida: borra la cookie y redirige
+   a `/login`, igual que a quien no tiene sesión y sin indicar el motivo. Las
+   rutas públicas no entran aquí: el login, la recuperación, el
+   restablecimiento y la invitación comprueban `activo` ellas mismas, con su
+   mensaje genérico.
+2. **Contraseña temporal** (`debe_cambiar_contrasena`): cualquier ruta
+   protegida redirige a `/cambiar-contrasena-inicial`.
+3. **Acuse de privacidad pendiente**: cualquier ruta protegida redirige a
+   `/acuse-privacidad` (primer acceso, versión nueva del texto o un hijo
+   menor de 14 recién vinculado a un tutor).
+4. **Sin sesión** en una ruta protegida: a `/login`, salvo que la ruta no
+   exista (`rutaExiste()`, `lib/rutaExiste.ts`, recorre `app/` con `fs`): se
+   deja pasar para que Next.js sirva `app/not-found.tsx` en vez de un login
+   engañoso. Ante una convención de rutas que no modela, da la ruta por
+   existente.
+5. **Con sesión en `/login`**: a `/`.
 
-**`proxy.ts` intercepta también las rutas API** (el `matcher` solo excluye
-estáticos), no solo las páginas — esto rompió en la práctica al probar el
-issue #8 en producción, cuando la comprobación de
-`activo` todavía se resolvía desde el navegador contra dos rutas propias
-bajo `/api/auth/*` (una pública, sin sesión; otra que necesitaba la sesión
-todavía viva de un perfil ya inactivo, exenta solo del cierre automático de
-`activo` vía `RUTAS_EXENTAS_DEL_CHEQUEO_ACTIVO`). La techdebt #118 movió esa
-lógica a Server Actions (`lib/actions/auth.ts`, sobre las funciones de
-`lib/auth/accesoBloqueado.ts`) que corren en el servidor sin pasar por
-ninguna URL — las dos rutas y `RUTAS_EXENTAS_DEL_CHEQUEO_ACTIVO` se
-retiraron por quedar sin ningún llamador, y `RUTAS_PUBLICAS` solo necesita
-ya las tres páginas (`/login`, `/recuperar-contrasena`,
-`/restablecer-contrasena`). Después se añadieron `/aceptar-invitacion`
-(issue #180), `/api/auth/google` (issue #502) y `/privacidad` (feature
-#577: se informa antes de tener cuenta y también con sesión; al ser
-pública se salta además el bloqueo de `debe_cambiar_contrasena`, que es
-lo que necesita la pantalla de acuse de la #578 para enlazarla). El
-acuse (#578) no es pública: bloquea como `debe_cambiar_contrasena`, con su
-propia excepción `RUTA_ACUSE_PRIVACIDAD`.
+El resto de respuestas sale por `continuarConCsp()` (ver «Cabeceras de
+seguridad»). El proxy no comprueba roles: lo hace el layout de cada área
+(`cargarLayoutArea`) y cada página con `exigirPermiso` (ver «Autenticación»).
 
 ## Cabeceras de seguridad (techdebt #891)
 
@@ -713,425 +587,134 @@ despliegue y lleva su propio `noindex` (`app/layout.publica.tsx`).
 
 ## Autenticación
 
-Identidad propia (épica #120, cerrada): **login y cierre de sesión**
-(`perfiles.password_hash` + `sesiones_autenticacion`, sub-issue 120.2, issue
-#178), **recuperación y restablecimiento de contraseña**
-(`tokens_credencial` tipo `recuperacion`, sub-issue 120.3, issue #179) e
-**invitación de entrenadores** (`tokens_credencial` tipo `invitacion`,
-sub-issue 120.4, issue #180) usan el mecanismo propio — ver más abajo. El
-perfil de aplicación (hoy repartido entre `usuarios` — credenciales, `email`
-y `activo` — y `personas`/`persona_roles`, ver "Separación persona/usuario/rol"
-más abajo; en aquel momento, una única tabla `perfiles` con `rol` y `activo`)
-ya no depende de `auth.users` para su identidad — la FK `perfiles_id_fkey` se
-retiró en la 120.2, y el trigger `al_crear_usuario`/`gestionar_nuevo_usuario()` en la
-120.5 (issue #181, cierre de la épica), una vez confirmado que ningún camino
-de producción lo disparaba ya. `auth.users` en sí sigue existiendo (es
-infraestructura de la plataforma Supabase, no algo que la app pueda retirar)
-pero sin ningún hook propio colgando de ella, y ningún test la usa.
-Desde la techdebt #118, login/recuperación/restablecimiento/cierre de
-sesión/invitación se ejecutan vía Server Actions o Route Handlers sobre
-`lib/db/` (`lib/actions/auth.ts`, `app/api/entrenadores/route.ts`) en vez de
-con el SDK de Supabase llamado directamente desde el navegador — ver sección
-"Server Actions" más arriba.
+Identidad propia sobre Postgres: la app no usa Supabase Auth (`auth.users`
+existe porque es de la plataforma, pero nada cuelga de ella). Las tablas de
+credenciales (`sesiones_autenticacion`, `tokens_credencial`,
+`intentos_acceso`, `historial_intentos_acceso_bloqueado`) solo se tocan por el
+camino de sistema (`conTransaccionSistema`); ver `docs/DATABASE.md` §«Row
+Level Security».
 
-**Bloqueo de perfiles inactivos (issue #8):** un perfil con `activo = false`
-no puede entrar por ningún camino — login, `proxy.ts` en cada petición,
-recuperación ni restablecimiento de contraseña —, y el bloqueo es
-indistinguible desde fuera de una cuenta inexistente (mismo mensaje que
-credenciales incorrectas en login; mismo mensaje de éxito genérico en
-recuperación, sin enviar el email). Cada intento bloqueado en login (con
-contraseña o con Google) o recuperación queda auditado en
-`historial_intentos_acceso_bloqueado` (`registrarIntentoBloqueado()`, en
-`lib/auth/accesoBloqueado.ts`; una cuenta sin email se audita por su
-nombre de usuario) — ver `docs/DATABASE.md`.
+### Piezas
 
-**Política de contraseñas y revocación de sesiones (techdebt #890):**
-`validarContrasenaNueva()` (`lib/auth/validarContrasena.ts`, sin
-dependencias de servidor) exige entre 8 y 128 caracteres. La aplican en
-servidor `restablecerContrasena()`, `aceptarInvitacion()` (antes de
-consumir el token, para que un error no gaste el enlace) y
-`cambiarContrasenaInicial()`, y en cliente sus tres formularios. Fijar una
-contraseña por cualquier vía cierra las sesiones abiertas de la cuenta
-(`revocarSesionesUsuario()` en `lib/auth/sesion.ts`, por el camino de
-sistema justo después de guardar la contraseña: `sesiones_autenticacion` es
-solo de ese camino, techdebt #892): el enlace de recuperación o invitación las cierra todas y
-abre una nueva; el cambio de la contraseña inicial conserva solo la sesión
-actual; la contraseña temporal del club (`fijarContrasenaTemporal()`) las
-cierra todas.
+| Módulo | Qué hace |
+|---|---|
+| `lib/auth/contrasena.ts` | `hashContrasena`/`verificarContrasena`: `scrypt` asíncrono (no bloquea el hilo) y `timingSafeEqual`; formato `salt:hash` en hex. |
+| `lib/auth/validarContrasena.ts` | `validarContrasenaNueva()`: entre 8 y 128 caracteres. Sin dependencias de servidor: la usan el formulario y la acción. |
+| `lib/auth/tokenHash.ts` | `hashToken()` (sha256): ningún token se guarda en claro. |
+| `lib/auth/sesion.ts` | `crearSesion`/`destruirSesion`, `revocarSesionesUsuario`, `buscarSesionPorToken` (sin `next/headers`, la usa `proxy.ts`) y `obtenerUsuarioActual()` (con `cache()`). |
+| `lib/auth/tokens.ts` | Tokens de un solo uso en `tokens_credencial`: `recuperacion` (1 hora), `invitacion` (7 días) y `cambio_email` (24 horas, guarda el email nuevo). `consumirToken` marca `usado_en` en el propio `UPDATE … RETURNING`: dos consumos simultáneos no pasan los dos. |
+| `lib/auth/limiteIntentos.ts` | Límite de intentos sobre `intentos_acceso` (ver abajo). |
+| `lib/auth/accesoBloqueado.ts` | Cuentas desactivadas: `comprobarBloqueoTrasLogin`, `perfilEstaBloqueado`, `buscarCuentaParaRecuperacion` y la auditoría en `historial_intentos_acceso_bloqueado`. |
+| `lib/auth/recuperacion.ts`, `invitacion.ts`, `cambioEmail.ts` | Emails con enlace (`origenActual()`, que sale de `APP_URL`) y su token. |
+| `lib/auth/restablecerAcceso.ts` | `fijarContrasenaTemporal()`: contraseña aleatoria que el club entrega a mano. |
+| `lib/auth/google.ts` | URL de autorización e intercambio del código por el perfil de Google. |
+| `lib/auth/roles.ts`, `permisos.ts` | Identidad, roles y matriz de permisos (ver «Roles y permisos»). |
+| `lib/auth/secretoCron.ts` | `autorizadoComoCron()`: `Authorization: Bearer CRON_SECRET` con comparación de tiempo constante. |
 
-**Infraestructura de identidad propia (issue #177, sub-issue 120.1 de la
-épica 120 "sustituir Supabase Auth"):** `lib/auth/contrasena.ts`
-(`hashContrasena`/`verificarContrasena`, asíncronas: `node:crypto` `scrypt`
-con `promisify`, para no bloquear el hilo de Node, + `timingSafeEqual`,
-formato `salt:hash` en hex) y `lib/auth/sesion.ts`
-(`crearSesion`/`destruirSesion`/`obtenerUsuarioActual` sobre cookie httpOnly
-`sesion_token` + tabla `sesiones_autenticacion`, 30 días;
-`buscarSesionPorToken` sin dependencia de `next/headers`) están en uso desde
-la sub-issue 120.2 (issue #178). `lib/auth/tokens.ts`
-(`crearToken`/`consumirToken` sobre `tokens_credencial`, un solo uso — 1h
-para `recuperacion`, 7 días para `invitacion`) tiene en uso el tipo
-`recuperacion` desde la 120.3 (issue #179) y el tipo `invitacion` desde la
-120.4 (issue #180). `lib/auth/tokenHash.ts` centraliza el hash de token
-(sha256) compartido por `sesion.ts`, `tokens.ts` y `proxy.ts`.
+### Sesión
 
-**Migración a sesión propia — login, cierre de sesión y proxy (sub-issue
-120.2, issue #178):** `iniciarSesion()` (`lib/actions/auth.ts`) busca el
-perfil por email, verifica la contraseña con `verificarContrasena()` (un
-`password_hash` `NULL` — perfil todavía sin restablecer tras la migración —
-es siempre credenciales inválidas, mismo mensaje genérico que cualquier
-otro fallo), reutiliza `comprobarBloqueoTrasLogin()` tal cual y, si no está
-bloqueado, `crearSesion()`. `cerrarSesion()` llama a `destruirSesion()`.
-`proxy.ts` resuelve la identidad con `buscarSesionPorToken()` sobre la
-cookie `sesion_token`, en vez de `createServerClient(...).auth.getUser()`.
-Todo el resto del código servidor (~30 ficheros: `app/page.tsx`,
-`app/admin/layout.tsx`, `app/entrenador/layout.tsx` y el resto de
-páginas/`actions.ts`/`route.ts` bajo `app/admin/**`, `app/entrenador/**` y
-`app/api/**`) sustituye `crearClienteSupabaseServidor()` +
-`.auth.getUser()` por `obtenerUsuarioActual()` (mismo shape de uso:
-`if (!usuarioId) redirect(...)`, `usuarioId` en vez de `user.id`). Algunas
-páginas conservaron además el cliente Supabase SDK para RPCs de lectura
-todavía no migradas (`entrenadores_activos`, `balones_disponibles_cancha`,
-`sesion_sigue_en_conflicto`, `comprobar_conflicto_horario`,
-`nombres_usuarios`, `cuadrante_entrenamientos_puntuales`), fuera de alcance
-de esta sub-issue — migradas a `pg` directo en la techdebt #413 (cierra de
-verdad la migración a `pg` directo: `lib/supabaseServer.ts` se retira, sin
-ningún punto del código de aplicación dependiendo ya de PostgREST/RLS).
-`solicitarRecuperacion()`/`restablecerContrasena()`
-seguían en Supabase Auth (migradas en la 120.3, ver más abajo), igual que la
-invitación de entrenadores (migrada en la 120.4, ver más abajo). La FK
-`perfiles_id_fkey` hacia `auth.users` se retiró en esta misma sub-issue
-(adelanto puntual de la 120.5, sin retirar todavía el trigger
-`al_crear_usuario` porque la invitación lo seguía necesitando en ese
-momento) para poder sembrar perfiles de prueba (`tests/setup/seedUsuarios.ts`)
-sin pasar por Supabase Auth.
+Token aleatorio de 256 bits en la cookie `sesion_token` (`httpOnly`,
+`SameSite=Lax`, `secure` en Producción) y su hash en
+`sesiones_autenticacion`, que dura 30 días. «Recordarme» desmarcado deja la
+cookie sin `maxAge` (se borra al cerrar el navegador); la fila del servidor
+dura lo mismo. Cerrar sesión borra la fila y la cookie. Fijar una contraseña
+por cualquier vía cierra las sesiones abiertas de la cuenta
+(`revocarSesionesUsuario`): el enlace de recuperación o de invitación las
+cierra todas y abre una nueva; el cambio de la contraseña inicial conserva
+solo la actual; la contraseña temporal del club las cierra todas.
 
-**Migración a tokens propios — recuperación y restablecimiento (sub-issue
-120.3, issue #179):** `solicitarRecuperacion()` (`lib/actions/auth.ts`)
-reutiliza `comprobarAccesoBloqueadoPorEmail()` tal cual y, si no está
-bloqueado, llama a `enviarEnlaceRecuperacion()` (`lib/auth/recuperacion.ts`),
-que busca el perfil por email, genera un token con `crearToken(perfilId,
-'recuperacion')` y envía por email el enlace
-`${origenActual()}/restablecer-contrasena?token=...` (nodemailer,
-`lib/email/transportador.ts` — la misma configuración SMTP que
-`lib/notificarIncidencia.ts`, extraída a ese módulo para no duplicarla).
-`restablecerContrasena(token, nuevaContrasena)` cambió de firma: ya no
-depende de una sesión temporal ambiente, sino que llama primero a
-`consumirToken(token, 'recuperacion')`; si el token es válido, reutiliza
-`perfilEstaBloqueado()` sobre ese `perfilId` y, si no está bloqueado, hace
-`hashContrasena()` + `UPDATE perfiles` + `crearSesion()` (login automático,
-igual que antes). `app/admin/entrenadores/actions.ts` →
-`enviarEnlaceRestablecerContrasena()` llama al mismo
-`enviarEnlaceRecuperacion()` que `solicitarRecuperacion()`, sin comprobar
-bloqueo (igual que antes de esta migración). `app/restablecer-contrasena/page.tsx`
-pasó de Client Component a Server Component: lee `token` de `searchParams` y
-lo pasa como prop a `FormularioRestablecerContrasena.tsx` (el antiguo
-contenido del `page.tsx`), lo que permitió quitar el `useEffect` con
-`crearClienteSupabase()` — ver la excepción retirada más arriba.
+### Flujos (`lib/actions/auth.ts` y `app/api/auth/google/`)
 
-**Migración a tokens propios — invitación de entrenadores (sub-issue 120.4,
-issue #180):** `POST /api/entrenadores` deja de llamar a
-`supabaseAdmin.auth.admin.inviteUserByEmail()`. En la misma transacción que
-comprueba `es_admin()` (techdebt #151), comprueba ahora también que ni el
-nombre ni el email estén ya en uso (`where lower(nombre) = lower($1) or
-lower(email) = lower($2)`, mismo mensaje genérico para ambos casos — antes
-`ilike`, sustituido en el bugfix #651 en todas las búsquedas por email,
-usuario o nombre porque `_`/`%` actuaban como comodines) e inserta directamente el
-perfil (`insert into perfiles (nombre, email) ...`, sin `password_hash` —
-`rol`/`activo` toman su valor por defecto); si la comprobación previa deja
-pasar una carrera, el índice único `perfiles_email_unico` (sobre
-`lower(email)`, issue #180 — antes de esta migración la unicidad de email la
-daba solo `auth.users`) la atrapa igualmente (código `23505`). Con el
-`perfilId` ya creado, llama a `enviarInvitacion()`
-(`lib/auth/invitacion.ts`), que genera un token con `crearToken(perfilId,
-'invitacion')` y envía por email el enlace
-`${origenActual()}/aceptar-invitacion?token=...` (mismo `crearTransportador()`
-que `enviarEnlaceRecuperacion()`). `aceptarInvitacion(token, contrasena)`
-(`lib/actions/auth.ts`) comparte con `restablecerContrasena()` el helper
-interno `fijarContrasenaDesdeToken()` (consumir token del tipo dado →
-comprobar `perfilEstaBloqueado()` → `hashContrasena()` + `UPDATE perfiles` +
-`crearSesion()`), solo cambiando el tipo de token consumido (`invitacion` en
-vez de `recuperacion`) y el mensaje de error. `app/aceptar-invitacion/page.tsx`
-sigue el mismo patrón que `app/restablecer-contrasena/page.tsx` (Server
-Component que lee `token` de `searchParams` y lo pasa a
-`FormularioAceptarInvitacion.tsx`), sin componente compartido entre ambas
-páginas — cada flujo de auth vive autocontenido en su propia carpeta bajo
-`app/`.
+Las acciones de autenticación no pasan por `accionConPermiso`: el login y la
+recuperación no tienen sesión, y el cambio de contraseña inicial y el acuse
+se piden antes de cualquier permiso de rol.
 
-**Cierre — retirada de `auth.users` (sub-issue 120.5, issue #181):** con las
-120.1-120.4 fusionadas, se retiró el trigger `al_crear_usuario` y la función
-`gestionar_nuevo_usuario()` (migración `retira-trigger-al-crear-usuario`).
-Esto rompía a los ~7 ficheros de test que todavía creaban un usuario de
-prueba vía `admin.auth.admin.createUser()` dando por hecho que el trigger
-autocrearía el perfil (`tests/lib/tokens.test.ts`, `sesion.test.ts`,
-`accesoBloqueado.test.ts`, `notificarIncidencia.test.ts`,
-`entrenadoresActions.test.ts`, `tests/api/entrenadores.test.ts`,
-`importarHorarios.test.ts`) — se migraron a la nueva `crearPerfilDePrueba()`
-compartida de `tests/setup/seedUsuarios.ts`, que inserta el perfil
-directamente. `tests/rpc/politicasLecturaAutenticados.test.ts` no dependía
-del trigger (crea un usuario de Supabase Auth ad-hoc por otro motivo, ver su
-propio comentario) y no hizo falta tocarlo.
+- **Login** (`iniciarSesion`): un solo campo acepta email o nombre de
+  usuario. Con la cuenta o la IP bloqueadas, responde como a unas
+  credenciales incorrectas sin mirar la contraseña. Sin cuenta o sin
+  contraseña (`password_hash` nulo: invitación sin aceptar o cuenta solo de
+  Google) verifica igualmente contra un hash ficticio, para tardar lo mismo.
+  Una cuenta desactivada recibe el mismo mensaje y queda auditada. Al entrar
+  olvida los fallos, crea la sesión y apunta `usuarios.ultimo_login_en`.
+- **Recuperación** (`solicitarRecuperacion`): mismo campo que el login y
+  siempre el mismo mensaje de éxito. Pasado el límite, o con la cuenta
+  desactivada, no envía nada. El enlace va al email de login; si no hay, al
+  de contacto (`personas.email`); si tampoco, a los tutores activos de sus
+  familias. Sin ninguno, queda como solicitud de restablecimiento en
+  Operaciones, para que el club genere una contraseña temporal.
+- **Restablecer e invitación** (`restablecerContrasena`, `aceptarInvitacion`,
+  páginas `/restablecer-contrasena` y `/aceptar-invitacion`, que leen el
+  token de `searchParams`): validan la contraseña antes de consumir el token
+  (un error de longitud no gasta el enlace), comprueban que la cuenta no esté
+  desactivada, fijan la contraseña, revocan las sesiones, quitan los
+  bloqueos del login y abren sesión. Las invitaciones las envían
+  `POST /api/entrenadores`, `/api/deportistas`, `/api/familias`,
+  `/api/familias/[id]/tutores` y la importación de deportistas, al dar de
+  alta la cuenta sin contraseña.
+- **Contraseña temporal**: el club la genera desde la ficha de la persona, desde
+  la solicitud de restablecimiento en Operaciones o al dar de alta una cuenta
+  solo con usuario, y la ve una vez;
+  `debe_cambiar_contrasena` obliga a pasar por `/cambiar-contrasena-inicial`
+  (`cambiarContrasenaInicial`, que no admite repetir la temporal).
+- **Cambio de email** (Ajustes › Administrador): el email nuevo se guarda en
+  un token `cambio_email` y solo se aplica al confirmarlo en
+  `/confirmar-email`, con un botón (los escáneres de enlaces del correo no lo
+  gastan). Solo vale el último enlace enviado.
+- **Google** (`/api/auth/google` → `/callback`): `state` de un solo uso en
+  una cookie de 10 minutos; `redirect_uri` desde `APP_URL`. El callback
+  vincula `google_id` a la cuenta cuyo email coincide exactamente (sin
+  mayúsculas, nunca `ilike`) y no da de alta cuentas: sin cuenta o con la
+  cuenta desactivada, vuelve a `/login?error=google_sin_cuenta` (la
+  desactivada queda auditada).
+- **Acuse de privacidad** (`registrarAcusePrivacidad`): guarda la versión del
+  texto que se mostró, con IP y user agent.
 
-Al auditar que ningún fichero de `app/`/`lib/` siguiera importando el SDK de
-Supabase salvo Storage, apareció un efecto colateral real de la 120.2 que
-nadie había detectado: `FormularioIncidencia.tsx` subía la foto de una
-incidencia al bucket `incidencias` desde el navegador usando
-`supabase.auth.getUser()` para nombrar la ruta — desde que la 120.2 retiró
-la sesión real de Supabase Auth, esa llamada devuelve siempre `null`, y la
-policy de INSERT de `storage.objects` para ese bucket exige `auth.role() =
-'authenticated'`, algo que ya no podía cumplir ningún cliente del navegador.
-La subida llevaba fallando en silencio desde el merge de la 120.2 (PR #190)
-— el fallo se trataba como aviso no bloqueante ("no se ha podido adjuntar"),
-por eso pasó desapercibido. Se movió la subida al servidor:
-`crearIncidencia()` (`app/entrenador/incidencia/nueva/actions.ts`) recibe
-ahora `foto: File | null` y `fotoErrorPrevio: string | null` en vez de
-`fotoUrl`/`fotoError`, sube el fichero con `crearClienteSupabaseAdmin()`
-(service role, ajena a la policy de `authenticated`) antes de insertar la
-incidencia, y devuelve `{ ok: true, avisoFoto }` para que el componente siga
-mostrando el mismo aviso que antes si la subida falla.
-`FormularioIncidencia.tsx` ya no instancia ningún cliente Supabase —
-`lib/supabaseClient.ts` (`crearClienteSupabase()`, la única función que lo
-usaba) se borró por quedar sin ningún llamador, y con ella
-`tests/components/mocks/crearSupabaseMock.ts`. Detalle de los tests nuevos
-en `tests/lib/incidenciasActions.test.ts`, sección "subida de foto".
+### Límite de intentos
 
-**Gestión de entrenadores y acceso a `perfiles` (hoy `usuarios`/`personas`)/`historial_intentos_acceso_bloqueado`
-vía `lib/db/` (techdebt #151):** `lib/auth/accesoBloqueado.ts`,
-`app/api/entrenadores/route.ts` y (desde la issue #276) `app/admin/personas/actions.ts`
-(antes `app/admin/entrenadores/actions.ts`) consultan esas tablas con SQL
-directo (`lib/db/conTransaccion()`) en vez de PostgREST. Como esa conexión
-corría como el dueño de las tablas (`postgres`), Postgres la eximía de RLS por
-completo hasta la feature #583 (ver `docs/DATABASE.md`, sección "Row Level Security"):
-`actualizarDatosPersona`/`alternarActivoPersona` (`app/admin/personas/actions.ts`)
-y la invitación de `app/api/entrenadores/route.ts` comprueban ahora
-`es_admin()` explícitamente antes de escribir, sustituyendo la protección
-que antes daba solo la policy `Solo el admin gestiona perfiles` (renombrada
-a `Solo el admin gestiona usuarios` con la techdebt #247).
+Sobre `intentos_acceso`, solo con hashes de la cuenta y de la IP, y 24 horas
+(la propia inserción borra lo anterior):
 
-**Equipos y horarios vía `lib/db/` (techdebt #152):** `app/admin/temporadas/[id]/equipos/actions.ts`
-y `app/admin/temporadas/[id]/equipos/[equipoId]/actions.ts` consultan `equipos`/`horarios_planificados`
-con SQL directo (`lib/db/conTransaccion()`) en vez de PostgREST, mismo patrón
-que la #151: las 6 funciones de escritura comprueban `es_admin()`
-explícitamente (sustituyendo a `Solo admin gestiona equipos`/`Solo admin
-gestiona horarios`), y `borrarEntrenamientoPuntual`/`borrarHorarioEquipo`
-invocan las RPC `borrar_entrenamiento_puntual()`/`borrar_horario_planificado()`
-por SQL directo en vez de `.rpc()` de supabase-js (que ya comprueban
-`es_admin()` internamente). `admin/horarios/actions.ts` (vista plana de
-horarios) queda fuera de esta sub-issue, sigue en Supabase. Detalle completo
-en `docs/DATABASE.md`, sección "Equipos y horarios (techdebt #152)".
+- **Login por cuenta**: 5 fallos en 15 minutos la bloquean, con bloqueos
+  progresivos dentro de 24 horas (15 min, 1 hora, 24 horas); el tercero abre
+  la alerta «Intentos de acceso repetidos» en Operaciones. Se cuenta también
+  lo que no es una cuenta, para que el bloqueo no revele cuáles existen.
+- **Login por IP**: 20 fallos en 15 minutos, sin progresión (más alto para
+  no bloquear una conexión compartida).
+- Los intentos que llegan ya bloqueados no cuentan (alargarían el bloqueo de
+  una víctima).
+- **Recuperación**: 3 solicitudes por email y 10 por IP en una hora.
 
-**Pabellones y canchas vía `lib/db/` (techdebt #153):** `app/admin/pabellones/actions.ts`
-y `canchasActions.ts` (`crearPabellon`, `actualizarPabellon`, `borrarPabellon`, `crearCancha`,
-`actualizarCancha`, `borrarCancha`) consulta `pabellones`/`canchas` con SQL
-directo (`lib/db/conTransaccion()`) en vez de PostgREST, mismo patrón que la
-#151/#152: las 6 funciones comprueban `select es_admin()` explícitamente
-(sustituyendo a `Solo admin gestiona pabellones`/`Solo admin gestiona
-canchas`). `crearPabellon` inserta ahora el pabellón y sus canchas dentro de
-una única transacción — antes eran dos llamadas independientes a PostgREST,
-y un fallo al insertar las canchas dejaba el pabellón ya creado sin ellas.
-`app/admin/pabellones/page.tsx` (lectura) queda fuera de esta sub-issue,
-sigue en Supabase. Detalle completo en `docs/DATABASE.md`, sección
-"Pabellones y canchas (techdebt #153)".
+### Roles y permisos
 
-**Horarios planificados e importación/exportación CSV vía `lib/db/` (techdebt
-#154):** `app/admin/horarios/actions.ts` (vista plana, antes fuera de
-alcance de la #152 — ruta `/admin/horarios` eliminada por completo más
-tarde, techdebt #409, al no tener ninguna entrada de navegación: la gestión
-real de horarios vive en la ficha de equipo), `lib/actions/horarios.ts` y las rutas
-`app/api/exportar-horarios/route.ts`/`app/api/importar-horarios/route.ts`
-consultan `horarios_planificados`/`equipos`/`pabellones`/`canchas`/`perfiles`
-vía `lib/db/conTransaccion()` en vez de PostgREST — con esta sub-issue ya no
-queda ningún escritor de `horarios_planificados` en Supabase. Mismo patrón de
-`es_admin()` explícito que la #151/#152/#153; `comprobar_reasignacion_sesion_planificada_hoy()`/
-`sincronizar_entrenador_sesion_planificada_hoy()` (RPC `SECURITY DEFINER`)
-pasan de invocarse con `.rpc()` (nunca lanzaba) a SQL directo (sí lanza si
-quien llama no es admin) — `lib/actions/horarios.ts` captura la excepción
-para conservar el mismo no-op silencioso de siempre. Detalle completo en
-`docs/DATABASE.md`, sección "Horarios planificados e importación/exportación
-CSV (techdebt #154)".
-
-**Cuadrante vía `lib/db/` (techdebt #155):** `app/entrenador/cuadrante/actions.ts`
-(`cancelarCuadrante`, `deshacerCancelacionCuadrante`) invoca
-`cancelar_entrenamiento`/`cancelar_ocurrencia_horario`/
-`deshacer_cancelacion_entrenamiento`/`deshacer_cancelacion_ocurrencia` por SQL
-directo (`lib/db/conTransaccion()`) en vez de `supabase.rpc()`. A diferencia
-de las sub-issues anteriores, las 4 funciones son `SECURITY DEFINER` y ya
-comprueban permisos internamente, así que no hace falta ningún chequeo
-explícito nuevo en JS — mismo patrón que `borrarEntrenamientoPuntual`/
-`borrarHorarioEquipo` (#152/#154). Las lecturas de `app/admin/cuadrante/page.tsx`/
-`app/entrenador/cuadrante/page.tsx` quedan fuera de alcance, igual que el
-resto de páginas de listado (`admin/pabellones/page.tsx`,
-`admin/horarios/page.tsx`). Detalle completo en `docs/DATABASE.md`, sección
-"Cuadrante (techdebt #155)".
-
-**Incidencias, estadísticas y reasignaciones vía `lib/db/` (techdebt #156):**
-`app/admin/incidencias/actions.ts` (`actualizarEstadoIncidencia`),
-`app/entrenador/incidencia/nueva/actions.ts` (`cargarContextoIncidencia`,
-`crearIncidencia`), `app/admin/estadisticas/page.tsx` (RPC
-`estadisticas_entrenadores` + 3 lecturas más que colgaban del mismo cliente:
-`incidencias`, `sesiones`, `partidos`) y `app/admin/reasignaciones/page.tsx`
-(`historial_reasignaciones`) consultan vía `lib/db/conTransaccion()` en vez
-de PostgREST. A diferencia de la #155, aquí sí hace falta chequeo explícito
-en JS en la mayoría de casos: `estadisticas_entrenadores()` es `SECURITY
-DEFINER` (mismo patrón sin chequear nada), pero `actualizarEstadoIncidencia`
-y las lecturas de `estadisticas`/`reasignaciones` (páginas, no acciones)
-comprueban `es_admin()` a mano como el resto de acciones admin (#151-#154);
-`crearIncidencia`/`cargarContextoIncidencia` no tienen una RPC equivalente a
-la policy de INSERT de la operación de una incidencia (`puede_reportar_incidencia()` +
-`creador_id = app_current_user_id()`), así que se replica llamando a
-`puede_reportar_incidencia()` explícitamente antes del alta/lectura — único
-caso de esta migración con una policy no trivial (no solo `es_admin()`) que
-migrar a mano. `lib/notificarIncidencia.ts`: `notificarIncidencia()` deja de
-recibir el `SupabaseClient` de quien la llama y lee la incidencia
-directamente vía `lib/db/`, igual que ya hacía `notificarConflictoResuelto()`
-con el cliente de service role; sus otras 4 funciones (que entonces todavía
-usaban `crearClienteSupabaseAdmin()`) quedan fuera de alcance — cerrado más
-tarde por la #176. Detalle completo en `docs/DATABASE.md`, sección
-"Incidencias, estadísticas y reasignaciones (techdebt #156)".
-
-**Sesión, entrenamiento puntual y generación diaria vía `lib/db/` (techdebt
-#171):** completa la migración que la #155 dejó a medias — su propio PR
-(#169) solo migró `cuadrante/actions.ts`, dejando sin migrar los otros 3
-ficheros de su alcance original. `app/entrenador/sesion/[id]/actions.ts`
-(`actualizarBalonesRecibidos`, `actualizarBalonesPerdidos`,
-`guardarNotaHorario`, `finalizarSesion`, `reasignarSesion`,
-`cancelarEntrenamientoSesion`, `deshacerCancelacionSesion`),
-`app/entrenador/puntual/actions.ts` (`cargarDatosEntrenamientoPuntual`,
-`comprobarConflictoHorarioPuntual`, `crearEntrenamientoPuntual`) y
-`lib/generarSesiones.ts` (`asegurarSesionesDeHoy()`, deja de recibir el
-`SupabaseClient` de quien la llama) pasan a `lib/db/conTransaccion()`. A
-diferencia de la #155 (todo RPC `SECURITY DEFINER`), aquí las 4 primeras
-funciones de `sesion/[id]/actions.ts` hacían `UPDATE` directo sobre
-`sesiones` protegido solo por la policy `Solo quien lleva la sesión ahora
-mismo puede editarla` — al perder RLS hay que comprobar a mano
-`entrenador_real_id = usuarioId OR es_admin()` antes de escribir (más
-estricto que el criterio admin/asignado/real/segundo de las RPCs de
-cancelar/reasignar). Al auditar que no quedara ningún `.from()`/`.rpc()`
-suelto se encontró una cuarta pieza fuera del alcance original de la #155:
-`app/entrenador/sesion/[id]/page.tsx` marca la sesión `en_curso` y confirma
-los balones automáticamente al abrirla (el permiso ya se comprobaba a mano
-en JS antes de escribir, así que no hace falta chequeo nuevo) — se migra en
-el mismo PR. Ver `docs/DATABASE.md`, sección "Driver PostgreSQL".
-
-**Todas las lecturas restantes vía `lib/db/` (techdebt #173):** cierra el
-hueco que dejaban 119.3-119.8/#171 al declarar "fuera de alcance" las
-lecturas de `page.tsx` — esa asunción dejaba de sostenerse en cuanto
-`app_current_user_id()` perdiera el fallback a `auth.uid()` (paso final de
-la #157/119.9), porque no existe ningún mecanismo que fije
-`app.current_user_id` para una petición que llega vía PostgREST. Alcance:
-- **Puertas de acceso** (el cambio de mayor impacto de toda la épica —
-  corren en casi cada petición): `proxy.ts` (chequeo de `usuarios.activo`,
-  issue #8 — un fichero `proxy.ts`, a diferencia del antiguo
-  `middleware.ts`, siempre corre en runtime Node.js, nunca en Edge, así que
-  `pg` funciona sin configuración adicional — de hecho Next.js rechaza
-  declarar `export const runtime` explícitamente aquí), `app/page.tsx`,
-  `app/admin/layout.tsx` y `app/entrenador/layout.tsx` (desde la techdebt
-  #247, las tres consultan roles vía el helper único `obtenerIdentidad()`/
-  `tieneRol()` de `lib/auth/roles.ts` en vez de repetir cada una su propia
-  query a `perfiles.rol`/`nombre`, que ya no existen como tales — ver
-  "Separación persona/usuario/rol" más abajo).
-- **Páginas de lectura**: `app/entrenador/sesion/[id]/page.tsx` (la consulta
-  principal de la sesión, replicando las 2 policies de SELECT de
-  `sesiones` — "Entrenador ve sus sesiones o admin ve todas" y "Segundo
-  entrenador ve las sesiones de su equipo", que Postgres combina con OR),
-  `app/entrenador/page.tsx` (bloque "como segundo entrenador"),
-  `app/entrenador/cuadrante/page.tsx` y `app/admin/cuadrante/page.tsx`
-  (mismo criterio de RLS replicada para la lectura de `sesiones` en el
-  cuadrante del entrenador; el admin no necesita replicar nada porque
-  `es_admin()` ya satisface ambas policies), `app/admin/page.tsx`,
-  `app/admin/pabellones/page.tsx`, `app/admin/horarios/page.tsx`,
-  `app/admin/temporadas/[id]/equipos/page.tsx`, `app/admin/temporadas/[id]/equipos/[equipoId]/page.tsx`,
-  `app/admin/personas/page.tsx` y `app/admin/incidencias/page.tsx` —
-  todas las páginas admin repiten `es_admin()` explícito aunque ya estén
-  detrás del guard de `admin/layout.tsx`, mismo criterio que
-  estadísticas/reasignaciones (#156).
-
-**Envíos de email vía `lib/db/` (techdebt #176):** cierra un hueco que quedó
-fuera del alcance auditado en la #156 — `obtenerDestinatariosAdmin()`,
-`notificarConflictoResuelto()`, `obtenerEmailPerfil()` y
-`obtenerDestinatariosEntrenadores()`, las 4 funciones de
-`lib/notificarIncidencia.ts` que todavía leían `perfiles`/`incidencias` vía
-`crearClienteSupabaseAdmin()` (PostgREST con la service role key), pasan a
-SQL directo vía `lib/db/` sin `usuarioId` (desde la feature #583,
-`conTransaccionSistema()`) — mismo patrón que
-ya usaba `notificarIncidencia()` desde la #156: estas lecturas las dispara el
-propio sistema, nunca un usuario autenticado concreto, y no dependen de RLS.
-`notificarConflictoResuelto()` reconstruye a mano la misma forma anidada que
-antes le daba la constante `CONSULTA_INCIDENCIA` (eliminada) vía PostgREST.
-Con esto, `crearClienteSupabaseAdmin()` deja de usarse en todo el fichero —
-sigue existiendo solo para Storage.
-
-**Separación persona/usuario/rol (techdebt #247, Fase 1 del análisis
-funcional #239):** la tabla `perfiles` (persona + credenciales + un único
-`rol` en la misma fila) se separa en `usuarios` (credenciales de acceso:
-`email`, `password_hash`, `activo`; conserva el `id` de `perfiles` — las FKs
-existentes, incluidas las `CASCADE` de `sesiones_autenticacion`/
-`tokens_credencial`, no se tocan), `personas` (datos propios: `nombre`,
-`fecha_nacimiento`, `club_id`) y `persona_roles` (una fila por rol asignado a
-una persona — catálogo: `admin`, `director_tecnico`, `tesorero`,
-`responsable_material`, `entrenador`, `familia`, `deportista` — permitiendo
-varios roles simultáneos sin duplicar persona). Las columnas que hoy
-identifican "el entrenador de X" (`entrenador_real_id`,
-`entrenador_asignado_id`, `entrenador_principal_id`...) siguen apuntando a
-`usuarios.id`, no a `personas.id`. `es_admin()` y el resto de funciones
-`SECURITY DEFINER` que leían `perfiles.rol` se reescriben contra
-`usuarios`/`personas`/`persona_roles`; `nombres_perfiles()` se renombra a
-`nombres_usuarios()`. Punto único de lectura de identidad en el servidor:
-`obtenerIdentidad()`/`tieneRol()` (`lib/auth/roles.ts`), que sustituye las
-tres queries `select rol from perfiles where id = $1` que antes repetía cada
-puerta de acceso (`app/page.tsx`, `app/admin/layout.tsx`,
-`app/entrenador/layout.tsx`) — sienta la base para que las issues de rol
-deportista y rol familia de la Fase 1 añadan `/deportista` y `/familia` sin volver
-a tocar el mecanismo. admin y entrenador siguen funcionando exactamente
-igual (mismo login, mismos permisos); `director_tecnico`/`tesorero`/
-`responsable_material` quedan catalogados sin usuario ni pantalla propia
-todavía (el director técnico la tiene desde la feature #603 y el
-responsable de material desde la #604).
-
-**Rol deportista (issue #250, Fase 1 de la #239):** añade exactamente esa
-`/deportista` sin tocar `obtenerIdentidad()`/`tieneRol()` — solo la rama nueva
-en `app/page.tsx` y el guard nuevo de `app/entrenador/layout.tsx` (un
-deportista que no sea también entrenador se redirige a `/deportista`;
-`app/admin/layout.tsx` no cambia, ya bastaba con `tieneRol(..., 'admin')`).
-El alta con cuenta propia va por `POST /api/deportistas` (ver tabla de rutas
-API), no por `/api/entrenadores` — mismo mecanismo de invitación
-(`enviarInvitacion()`, `lib/auth/invitacion.ts`) en ruta propia. Desde la
-feature #579 la cuenta es opcional: un menor de 14 es solo persona + rol, y
-la asistencia (`asistencias_evento.deportista_id`) cuelga de `personas`.
-
-**Matriz de permisos y rol secretaria (feature #581, épica #572):** todas
-las comprobaciones de acceso pasan por `lib/auth/permisos.ts`. Layouts y
-`app/page.tsx` usan `puede(identidad, permiso)`/`rutaInicial()`; las
-páginas de todas las áreas, `exigirPermiso(permiso)` (sin él, redirige a la ruta
-de aterrizaje — una secretaria vuelve a `/admin/personas`); las Server
-Actions y Route Handlers, `comprobarPermiso(client, permiso)` con el
-`client` de su transacción (reemplaza a `comprobarEsAdmin`, mismo contrato
-de retorno en cada call site). Personas y `POST /api/{entrenadores,
-deportistas,familias}` piden `gestionarPersonas`; el resto de `/admin`,
-`gestionarClub`; el alta de un admin o una secretaria,
-`gestionarAdministradores`. Desde la feature #603 (rol director técnico)
-`gestionarClub` se parte: lo deportivo (Resumen, Temporadas y sus
-submódulos, Cuadrante, import/export de horarios, Reasignaciones,
-Estadísticas, competiciones) pide `gestionarDeportivo`; ver Pabellones,
-`verPabellones` (sin `gestionarClub`, `FilaPabellon`/`FilaCancha` con
-`soloLectura`); Operaciones, `accederOperaciones`, con
-`lib/operaciones/visibilidad.ts` como punto único del filtro de qué
-operaciones ve y toca quien no tiene `gestionarClub` (página, actions y
-conteo del Resumen). Editar pabellones, eliminar operaciones y configurar
-alertas siguen en `gestionarClub`. Desde la feature #604 (rol responsable
-de material) Estadísticas pide `verEstadisticas` (admin, director técnico y
-responsable de material) y el inventario de balones de una cancha,
-`gestionarBalones` (`actualizarBalonesCancha`, `FilaCancha` con
-`soloBalones`); en `app/admin/layout.tsx`, `ocultarCon` esconde las tabs de
-móvil que ya están en "Más" a quien la tiene. Editar/desactivar a una persona pasa por
-`comprobarPermisoSobrePersonas()`: una secretaria no puede tocar a un admin
-ni a otra secretaria (si pudiera cambiar su email de login, se quedaría la
-cuenta con "recuperar contraseña"). El menú de `app/admin/layout.tsx` se
-filtra por el permiso de cada entrada. `/admin/cuadrante/importar` es un
-Client Component: su guardia va en un `layout.tsx` propio. El DNI llega
-enmascarado a los componentes (`enmascararDni`, `lib/dni.ts`) y el completo
-solo con `obtenerDniPersona()` al abrir el modal de edición. Desde la
-feature #582 el DNI se lee y escribe en `datos_federativos_persona` (1:1
-con `personas`), no en `personas`.
+- `obtenerIdentidad()` (`lib/auth/roles.ts`, con `cache()`): persona,
+  usuario y roles de la sesión. Una persona puede tener varios roles
+  (`persona_roles`); las columnas que dicen «el entrenador de X» apuntan a
+  `usuarios.id`.
+- `lib/auth/permisos.ts` es el único punto de decisión: todo pregunta por un
+  **permiso**, nunca por un rol (`puede`, `tienePermiso`, `rutaInicial`,
+  `exigirPermiso`, `comprobarPermiso`, `comprobarPermisoSobrePersonas`). La
+  matriz y qué ve cada rol están en `docs/DATABASE.md` §«Matriz de
+  permisos»; las mismas reglas, para RLS, en las funciones SQL `es_admin()`,
+  `puede_gestionar_personas()`, `puede_gestionar_deportivo()` y
+  `puede_ver_estadisticas()` (`tests/rpc/matrizPermisosSql.test.ts` comprueba
+  que coinciden).
+- **Layouts**: los de las cinco áreas empiezan con `cargarLayoutArea`, que
+  manda a `/login` sin sesión y a `rutaInicial()` a quien no pertenece al
+  área. `app/page.tsx` redirige a `rutaInicial()` (admin, operaciones,
+  árbitro, entrenador, deportista, familia o `/sin-acceso`). El menú de
+  Administración se filtra por el permiso de cada entrada.
+- **Páginas**: `exigirPermiso(permiso)` antes de cualquier consulta (layout y
+  página se renderizan en paralelo); sin él, redirige a la ruta de
+  aterrizaje.
+- **Server Actions y Route Handlers**: `accionConPermiso` y sus variantes
+  (ver §Patrones, «Server Actions: autorización y errores»); los Route
+  Handlers, `comprobarPermiso` dentro de su transacción.
+- **Sobre otras personas**: `comprobarPermisoSobrePersonas()` impide que una
+  secretaria edite o desactive a quien entra en Administración (con su email
+  de login, «recuperar contraseña» le daría la cuenta).
+- **DNI**: llega enmascarado a los componentes (`enmascararDni`,
+  `lib/dni.ts`); el completo solo con `obtenerDniPersona()`, al abrir la
+  edición con `gestionarPersonas`. Se guarda en `datos_federativos_persona`.
 
 ## Variables de entorno (solo nombres, tal como aparecen en `.env.local`)
 
