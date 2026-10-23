@@ -1,17 +1,8 @@
-import { redirect } from 'next/navigation'
 import { Home, CalendarClock, Zap, Ellipsis, Swords, TriangleAlert, Send, MessageSquare, FileText } from 'lucide-react'
-import { Suspense } from 'react'
-import AppLayout from '@/layout/AppLayout'
-import PatrocinadoresCabecera from '@/components/patrocinadores/PatrocinadoresCabecera'
-import PatrocinadoresPie from '@/components/patrocinadores/PatrocinadoresPie'
-import ProveedorAnalisisRival from '@/components/partidos/ProveedorAnalisisRival'
 import AdminSidebar from '@/components/ui/AdminSidebar'
-import { obtenerUsuarioActual } from '@/lib/auth/sesion'
-import { obtenerIdentidad } from '@/lib/auth/roles'
 import { puede } from '@/lib/auth/permisos'
-import { obtenerClubActual } from '@/lib/club'
-import { usuarioCabecera } from '@/lib/cuentaPropia'
-import { obtenerAnalisisRivalAction, obtenerResultadosJornadaAction } from '@/lib/actions/analisisRival'
+import LayoutArea from '@/layout/LayoutArea'
+import { cargarLayoutArea } from '@/lib/auth/cargarLayoutArea'
 
 // Menú lateral de desktop/tablet (issue #565, mockup
 // docs/mockups/Staff/VentanaEntrenador_Desktop.png): sustituye a TopTabs y
@@ -61,41 +52,25 @@ const TABS_MOBILE = [
 ]
 
 export default async function LayoutEntrenador({ children }: { children: React.ReactNode }) {
-  const club = await obtenerClubActual()
-  const usuarioId = await obtenerUsuarioActual()
-
-  if (!usuarioId) redirect('/login')
-
-  const identidad = await obtenerIdentidad(usuarioId)
-
-  if (puede(identidad, 'gestionarDeportivo')) redirect('/admin')
-  if (!puede(identidad, 'accederEntrenador') && puede(identidad, 'accederDeportista')) redirect('/deportista')
-  // Bugfix #653: tutor, secretaría, responsable de material… sin
-  // accederEntrenador ni accederDeportista entraban igualmente. `/` los lleva
-  // a su área (rutaInicial()), o a /sin-acceso si no tienen ninguna.
-  if (!identidad || !puede(identidad, 'accederEntrenador')) redirect('/')
+  const { club, identidad } = await cargarLayoutArea((identidad) => {
+    if (puede(identidad, 'gestionarDeportivo')) return '/admin'
+    if (!puede(identidad, 'accederEntrenador') && puede(identidad, 'accederDeportista')) return '/deportista'
+    // Bugfix #653: tutor, secretaría, responsable de material… sin
+    // accederEntrenador ni accederDeportista entraban igualmente. `/` los lleva
+    // a su área (rutaInicial()), o a /sin-acceso si no tienen ninguna.
+    if (!identidad || !puede(identidad, 'accederEntrenador')) return '/'
+    return null
+  })
 
   return (
-    <AppLayout
+    <LayoutArea
       club={club}
-      usuario={usuarioCabecera(identidad, '/entrenador/cuenta')}
-      // Feature #814: «Patrocinadores» a la izquierda del usuario, sin que la cabecera espere a la consulta.
-      acciones={
-        <Suspense fallback={null}>
-          <PatrocinadoresCabecera />
-        </Suspense>
-      }
-      // Feature #815: franja de patrocinadores al final del contenido, sin que este espere a la consulta.
-      patrocinadores={
-        <Suspense fallback={null}>
-          <PatrocinadoresPie />
-        </Suspense>
-      }
+      identidad={identidad}
+      hrefCuenta="/entrenador/cuenta"
       sidebar={<AdminSidebar items={ENLACES} />}
       tabsMobile={TABS_MOBILE}
     >
-      {/* Feature #799: análisis del rival en los detalles de partido. */}
-      <ProveedorAnalisisRival cargar={obtenerAnalisisRivalAction} cargarJornada={obtenerResultadosJornadaAction}>{children}</ProveedorAnalisisRival>
-    </AppLayout>
+      {children}
+    </LayoutArea>
   )
 }

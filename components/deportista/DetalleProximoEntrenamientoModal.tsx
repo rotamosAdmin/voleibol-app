@@ -1,17 +1,11 @@
 'use client'
 
-import { useState } from 'react'
-import { useRouter } from 'next/navigation'
-import { Check, CircleX, MapPin } from 'lucide-react'
+import { MapPin } from 'lucide-react'
 import Modal from '@/components/ui/Modal'
 import StatusBadge from '@/components/ui/StatusBadge'
-import FormField from '@/components/ui/FormField'
-import PrimaryButton from '@/components/ui/PrimaryButton'
 import type { ProximoEntrenamientoDeportista } from '@/lib/deportista/obtenerProximoEntrenamientoDeportista'
 import { enlaceComoLlegar, enlaceEmbedMapa } from '@/lib/mapas/enlaceComoLlegar'
-import { MENSAJE_CAMBIOS_SIN_GUARDAR, hayRespuestaSinGuardar } from './respuestaSinGuardar'
-
-type EstadoAsistencia = 'confirmado' | 'rechazado'
+import BloqueAsistencia, { useRespuestaAsistencia, type EstadoAsistencia } from './BloqueAsistencia'
 
 type DetalleProximoEntrenamientoModalProps = {
   entrenamiento: ProximoEntrenamientoDeportista
@@ -60,58 +54,26 @@ export default function DetalleProximoEntrenamientoModal({
   onCerrar,
   deportistaId,
 }: DetalleProximoEntrenamientoModalProps) {
-  const [estado, setEstado] = useState<EstadoAsistencia | null>(estadoInicial ?? entrenamiento.respuestaActual?.estado ?? null)
-  const [motivo, setMotivo] = useState(entrenamiento.respuestaActual?.motivo ?? '')
-  const [guardando, setGuardando] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-  const router = useRouter()
-
   const fecha = new Date(`${entrenamiento.fecha}T12:00:00`)
   const lugar = [entrenamiento.pabellonNombre, entrenamiento.canchaNombre].filter(Boolean).join(' · ')
   const enlaceMaps = enlaceComoLlegar(entrenamiento.pabellonDireccion, entrenamiento.pabellonNombre)
   const enlaceMapaEmbebido = enlaceEmbedMapa(entrenamiento.pabellonDireccion, entrenamiento.pabellonNombre)
   const puedeResponder = entrenamiento.eventoId !== null || entrenamiento.horarioPlanificadoId !== null
 
-  async function guardar() {
-    if (!estado || !puedeResponder) return
-
-    setGuardando(true)
-    setError(null)
-
-    try {
-      const objetivo = entrenamiento.eventoId
+  const respuesta = useRespuestaAsistencia({
+    respuestaActual: entrenamiento.respuestaActual,
+    estadoInicial,
+    objetivo: !puedeResponder
+      ? null
+      : entrenamiento.eventoId
         ? { eventoId: entrenamiento.eventoId }
-        : { horarioPlanificadoId: entrenamiento.horarioPlanificadoId, fecha: entrenamiento.fecha }
-      const respuesta = await fetch('/api/deportistas/asistencia', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...objetivo, estado, motivo, deportistaId }),
-      })
-      const datos = await respuesta.json()
-
-      if (!respuesta.ok) {
-        setError(datos.error ?? 'No se ha podido guardar tu respuesta.')
-        return
-      }
-
-      // refresh-cliente: viene de un `fetch` a un Route Handler; `refresh()` solo funciona dentro de una Server Action
-      router.refresh()
-      onCerrar()
-    } catch {
-      setError('No se ha podido guardar tu respuesta.')
-    } finally {
-      setGuardando(false)
-    }
-  }
-
-  function cerrar() {
-    const hayCambios = hayRespuestaSinGuardar(estado, motivo, entrenamiento.respuestaActual)
-    if (hayCambios && !confirm(MENSAJE_CAMBIOS_SIN_GUARDAR)) return
-    onCerrar()
-  }
+        : { horarioPlanificadoId: entrenamiento.horarioPlanificadoId, fecha: entrenamiento.fecha },
+    deportistaId,
+    onCerrar,
+  })
 
   return (
-    <Modal onCerrar={cerrar} conCerrar>
+    <Modal onCerrar={respuesta.cerrar} conCerrar>
       <div className="flex items-start gap-3 pr-8">
         <div className="flex w-14 shrink-0 flex-col items-center justify-center rounded-lg border border-line bg-marfil py-2 font-body">
           <span className="text-[10px] font-semibold text-text-secondary">{DIAS_CORTOS[fecha.getDay()]}</span>
@@ -159,63 +121,18 @@ export default function DetalleProximoEntrenamientoModal({
 
       <hr className="my-4 border-line" />
 
-      <h3 className="font-body text-sm font-bold text-ink">¿Asistirás?</h3>
-
-      <div className="mt-2 grid grid-cols-2 gap-2" role="group" aria-label="¿Asistirás?">
-        <button
-          type="button"
-          disabled={!puedeResponder}
-          onClick={() => setEstado('confirmado')}
-          className={`flex h-11 items-center justify-center gap-1.5 rounded-lg font-body text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
-            estado === 'confirmado' ? 'bg-club text-white' : 'border border-club/30 bg-club/5 text-club hover:bg-club/10'
-          }`}
-        >
-          <Check size={16} strokeWidth={2} aria-hidden="true" />
-          Sí asistiré
-        </button>
-        <button
-          type="button"
-          disabled={!puedeResponder}
-          onClick={() => setEstado('rechazado')}
-          className={`flex h-11 items-center justify-center gap-1.5 rounded-lg font-body text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
-            estado === 'rechazado' ? 'bg-danger text-white' : 'border border-danger/30 bg-danger/5 text-danger hover:bg-danger/10'
-          }`}
-        >
-          <CircleX size={16} strokeWidth={2} aria-hidden="true" />
-          No puedo ir
-        </button>
-      </div>
-
-      {!puedeResponder && (
-        <p className="mt-2 font-body text-xs text-text-secondary">
-          Todavía no puedes confirmar este entrenamiento.
-        </p>
-      )}
-
-      <div className="mt-3">
-        <FormField label="Motivo (opcional)" htmlFor="motivo-asistencia">
-          <textarea
-            id="motivo-asistencia"
-            value={motivo}
-            onChange={(e) => setMotivo(e.target.value)}
-            disabled={!puedeResponder}
-            rows={2}
-            placeholder="Escribe un motivo…"
-            className="rounded-lg border border-line px-3 py-2 text-sm font-body focus:border-club focus:outline-none disabled:opacity-50"
-          />
-        </FormField>
-      </div>
-
-      {error && <p className="mt-3 font-body text-sm text-danger">{error}</p>}
-
-      <PrimaryButton
-        type="button"
-        onClick={guardar}
-        disabled={!puedeResponder || !estado || guardando}
-        className="mt-4 w-full"
-      >
-        {guardando ? 'Guardando…' : 'Guardar'}
-      </PrimaryButton>
+      <BloqueAsistencia
+        respuesta={respuesta}
+        idMotivo="motivo-asistencia"
+        deshabilitado={!puedeResponder}
+        avisoDespues={
+          !puedeResponder && (
+            <p className="mt-2 font-body text-xs text-text-secondary">
+              Todavía no puedes confirmar este entrenamiento.
+            </p>
+          )
+        }
+      />
     </Modal>
   )
 }

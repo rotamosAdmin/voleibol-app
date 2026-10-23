@@ -1,17 +1,11 @@
 'use client'
 
-import { ReactNode, useState } from 'react'
-import { useRouter } from 'next/navigation'
-import { Check, CircleX } from 'lucide-react'
+import { ReactNode } from 'react'
 import Modal from '@/components/ui/Modal'
-import FormField from '@/components/ui/FormField'
-import PrimaryButton from '@/components/ui/PrimaryButton'
 import StatusBadge from '@/components/ui/StatusBadge'
 import type { ProximoPartidoDeportista } from '@/lib/deportista/obtenerProximoPartidoDeportista'
-import { MENSAJE_CAMBIOS_SIN_GUARDAR, hayRespuestaSinGuardar } from './respuestaSinGuardar'
+import BloqueAsistencia, { useRespuestaAsistencia, type EstadoAsistencia } from './BloqueAsistencia'
 import CabeceraDetallePartido from './CabeceraDetallePartido'
-
-type EstadoAsistencia = 'confirmado' | 'rechazado'
 
 type DetalleProximoPartidoModalProps = {
   partido: ProximoPartidoDeportista
@@ -96,49 +90,17 @@ export default function DetalleProximoPartidoModal({
   nombreClub,
 }: DetalleProximoPartidoModalProps) {
   const fueraDeConvocatoria = partido.convocatoria === 'fuera_convocatoria'
-  const [estado, setEstado] = useState<EstadoAsistencia | null>(estadoInicial ?? partido.respuestaActual?.estado ?? null)
-  const [motivo, setMotivo] = useState(partido.respuestaActual?.motivo ?? '')
-  const [guardando, setGuardando] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-  const router = useRouter()
-
-  async function guardar() {
-    if (!estado) return
-
-    setGuardando(true)
-    setError(null)
-
-    try {
-      const respuesta = await fetch('/api/deportistas/asistencia', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ eventoId: partido.eventoId, estado, motivo, deportistaId }),
-      })
-      const datos = await respuesta.json()
-
-      if (!respuesta.ok) {
-        setError(datos.error ?? 'No se ha podido guardar tu respuesta.')
-        return
-      }
-
-      // refresh-cliente: viene de un `fetch` a un Route Handler; `refresh()` solo funciona dentro de una Server Action
-      router.refresh()
-      onCerrar()
-    } catch {
-      setError('No se ha podido guardar tu respuesta.')
-    } finally {
-      setGuardando(false)
-    }
-  }
-
-  function cerrar() {
-    const hayCambios = hayRespuestaSinGuardar(estado, motivo, partido.respuestaActual)
-    if (!sinAsistencia && hayCambios && !confirm(MENSAJE_CAMBIOS_SIN_GUARDAR)) return
-    onCerrar()
-  }
+  const respuesta = useRespuestaAsistencia({
+    respuestaActual: partido.respuestaActual,
+    estadoInicial,
+    objetivo: { eventoId: partido.eventoId },
+    deportistaId,
+    onCerrar,
+    sinConfirmarCambios: sinAsistencia,
+  })
 
   return (
-    <Modal onCerrar={cerrar} conCerrar>
+    <Modal onCerrar={respuesta.cerrar} conCerrar>
       <CabeceraDetallePartido partido={partido} huecoCerrar conCalendario={conCalendario} nombreClub={nombreClub} />
 
       {sinAsistencia && pie}
@@ -147,66 +109,26 @@ export default function DetalleProximoPartidoModal({
         <>
           <hr className="my-4 border-line" />
 
-          <div className="flex items-center justify-between gap-3">
-            <h3 className="font-body text-sm font-bold text-ink">¿Asistirás?</h3>
-            {partido.convocatoria && (
-              <StatusBadge
-                label={partido.convocatoria === 'en_convocatoria' ? 'En convocatoria' : 'Fuera de convocatoria'}
-                tono={partido.convocatoria === 'en_convocatoria' ? 'exito' : 'error'}
-              />
-            )}
-          </div>
-
-          {fueraDeConvocatoria && (
-            <p className="mt-2 font-body text-sm text-text-secondary">
-              El entrenador no te ha incluido en la convocatoria de este partido.
-            </p>
-          )}
-
-          <div className="mt-2 grid grid-cols-2 gap-2" role="group" aria-label="¿Asistirás?">
-            <button
-              type="button"
-              onClick={() => setEstado('confirmado')}
-              disabled={fueraDeConvocatoria}
-              className={`flex h-11 items-center justify-center gap-1.5 rounded-lg font-body text-sm font-medium transition-colors ${
-                estado === 'confirmado' ? 'bg-club text-white' : 'border border-club/30 bg-club/5 text-club hover:bg-club/10'
-              } disabled:cursor-not-allowed disabled:opacity-50`}
-            >
-              <Check size={16} strokeWidth={2} aria-hidden="true" />
-              Sí asistiré
-            </button>
-            <button
-              type="button"
-              onClick={() => setEstado('rechazado')}
-              disabled={fueraDeConvocatoria}
-              className={`flex h-11 items-center justify-center gap-1.5 rounded-lg font-body text-sm font-medium transition-colors ${
-                estado === 'rechazado' ? 'bg-danger text-white' : 'border border-danger/30 bg-danger/5 text-danger hover:bg-danger/10'
-              } disabled:cursor-not-allowed disabled:opacity-50`}
-            >
-              <CircleX size={16} strokeWidth={2} aria-hidden="true" />
-              No puedo ir
-            </button>
-          </div>
-
-          <div className="mt-3">
-            <FormField label="Motivo (opcional)" htmlFor="motivo-asistencia-partido">
-              <textarea
-                id="motivo-asistencia-partido"
-                value={motivo}
-                onChange={(e) => setMotivo(e.target.value)}
-                disabled={fueraDeConvocatoria}
-                rows={2}
-                placeholder="Escribe un motivo…"
-                className="rounded-lg border border-line px-3 py-2 text-sm font-body focus:border-club focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"
-              />
-            </FormField>
-          </div>
-
-          {error && <p className="mt-3 font-body text-sm text-danger">{error}</p>}
-
-          <PrimaryButton type="button" onClick={guardar} disabled={!estado || guardando || fueraDeConvocatoria} className="mt-4 w-full">
-            {guardando ? 'Guardando…' : 'Guardar'}
-          </PrimaryButton>
+          <BloqueAsistencia
+            respuesta={respuesta}
+            idMotivo="motivo-asistencia-partido"
+            deshabilitado={fueraDeConvocatoria}
+            insignia={
+              partido.convocatoria && (
+                <StatusBadge
+                  label={partido.convocatoria === 'en_convocatoria' ? 'En convocatoria' : 'Fuera de convocatoria'}
+                  tono={partido.convocatoria === 'en_convocatoria' ? 'exito' : 'error'}
+                />
+              )
+            }
+            avisoAntes={
+              fueraDeConvocatoria && (
+                <p className="mt-2 font-body text-sm text-text-secondary">
+                  El entrenador no te ha incluido en la convocatoria de este partido.
+                </p>
+              )
+            }
+          />
         </>
       )}
     </Modal>

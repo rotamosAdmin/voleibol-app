@@ -1,18 +1,9 @@
-import { redirect } from 'next/navigation'
 import { Home, CalendarDays, Send } from 'lucide-react'
-import { Suspense } from 'react'
-import AppLayout from '@/layout/AppLayout'
-import PatrocinadoresCabecera from '@/components/patrocinadores/PatrocinadoresCabecera'
-import PatrocinadoresPie from '@/components/patrocinadores/PatrocinadoresPie'
-import ProveedorAnalisisRival from '@/components/partidos/ProveedorAnalisisRival'
 import VolleyballIcon from '@/components/ui/VolleyballIcon'
 import EnlacePrivacidad from '@/components/ui/EnlacePrivacidad'
-import { obtenerUsuarioActual } from '@/lib/auth/sesion'
-import { obtenerIdentidad } from '@/lib/auth/roles'
 import { puede } from '@/lib/auth/permisos'
-import { obtenerClubActual } from '@/lib/club'
-import { usuarioCabecera } from '@/lib/cuentaPropia'
-import { obtenerAnalisisRivalAction, obtenerResultadosJornadaAction } from '@/lib/actions/analisisRival'
+import LayoutArea from '@/layout/LayoutArea'
+import { cargarLayoutArea } from '@/lib/auth/cargarLayoutArea'
 
 // Familia/Calendario siempre visibles (issue #328); Mi actividad se añade
 // solo cuando la persona tiene también rol deportista (issue #305) — deportista y
@@ -33,40 +24,25 @@ const TABS_MOBILE_BASE = [
 const TAB_MOBILE_DEPORTISTA = { href: '/deportista', label: 'Mi actividad', icon: <VolleyballIcon size={20} /> }
 
 export default async function LayoutFamilia({ children }: { children: React.ReactNode }) {
-  const club = await obtenerClubActual()
-  const usuarioId = await obtenerUsuarioActual()
-  if (!usuarioId) redirect('/login')
-
-  const identidad = await obtenerIdentidad(usuarioId)
-
-  if (puede(identidad, 'gestionarDeportivo')) redirect('/admin')
-  if (puede(identidad, 'accederEntrenador')) redirect('/entrenador')
-  if (!identidad || !puede(identidad, 'accederFamilia')) redirect('/')
+  const { club, identidad } = await cargarLayoutArea((identidad) => {
+    if (puede(identidad, 'gestionarDeportivo')) return '/admin'
+    if (puede(identidad, 'accederEntrenador')) return '/entrenador'
+    if (!identidad || !puede(identidad, 'accederFamilia')) return '/'
+    return null
+  })
 
   const esTambienDeportista = puede(identidad, 'accederDeportista')
 
   return (
-    <AppLayout
+    <LayoutArea
       club={club}
-      usuario={usuarioCabecera(identidad, '/familia/cuenta')}
-      // Feature #814: «Patrocinadores» a la izquierda del usuario, sin que la cabecera espere a la consulta.
-      acciones={
-        <Suspense fallback={null}>
-          <PatrocinadoresCabecera />
-        </Suspense>
-      }
-      // Feature #815: franja de patrocinadores al final del contenido, sin que este espere a la consulta.
-      patrocinadores={
-        <Suspense fallback={null}>
-          <PatrocinadoresPie />
-        </Suspense>
-      }
+      identidad={identidad}
+      hrefCuenta="/familia/cuenta"
       tabs={esTambienDeportista ? [...TABS_BASE, TAB_DEPORTISTA] : TABS_BASE}
       tabsMobile={esTambienDeportista ? [...TABS_MOBILE_BASE, TAB_MOBILE_DEPORTISTA] : TABS_MOBILE_BASE}
       pie={<EnlacePrivacidad />}
     >
-      {/* Feature #799: análisis del rival en los detalles de partido. */}
-      <ProveedorAnalisisRival cargar={obtenerAnalisisRivalAction} cargarJornada={obtenerResultadosJornadaAction}>{children}</ProveedorAnalisisRival>
-    </AppLayout>
+      {children}
+    </LayoutArea>
   )
 }
