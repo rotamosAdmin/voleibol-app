@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from 'next/navigation'
 import { Eye, EyeOff } from 'lucide-react'
 import { iniciarSesion } from '@/lib/actions/auth'
 import FormField from '@/components/ui/FormField'
+import { CampoTexto } from '@/components/ui/Campo'
 import PrimaryButton from '@/components/ui/PrimaryButton'
 import LogoGoogle from '@/components/ui/LogoGoogle'
 
@@ -46,25 +47,24 @@ export default function FormularioLogin() {
   return (
     <form onSubmit={entrar} className="flex flex-col gap-4">
       <FormField label="Correo electrónico o nombre de usuario" htmlFor="login-identificador">
-        <input
+        <CampoTexto
           id="login-identificador"
           required
           value={identificador}
           onChange={(e) => setIdentificador(e.target.value)}
-          className="h-11 rounded-lg border border-line px-3 text-sm font-body focus:border-club foco-campo"
           placeholder="tu@correo.com"
         />
       </FormField>
 
       <FormField label="Contraseña" htmlFor="login-contrasena">
         <div className="relative">
-          <input
+          <CampoTexto
             id="login-contrasena"
             type={mostrarContrasena ? 'text' : 'password'}
             required
             value={contrasena}
             onChange={(e) => setContrasena(e.target.value)}
-            className="h-11 w-full rounded-lg border border-line px-3 pr-10 text-sm font-body focus:border-club foco-campo"
+            className="pr-10"
             placeholder="••••••••"
           />
           <button
@@ -107,7 +107,7 @@ export default function FormularioLogin() {
 
       <a
         href="/api/auth/google"
-        className="flex h-11 w-full items-center justify-center gap-2 rounded-lg border border-line text-sm font-medium font-body text-ink hover:bg-marfil"
+        className="flex h-11 w-full items-center justify-center gap-2 rounded-lg border border-line bg-surface text-sm font-medium font-body text-ink hover:bg-marfil"
       >
         <LogoGoogle />
         Google

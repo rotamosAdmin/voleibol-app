@@ -51,6 +51,17 @@ describe('utilidades comunes sin copias', () => {
     expect(infractores(/h-11 w-full rounded-lg border border-line bg-surface px-3/, ['components/ui/Campo.tsx'])).toEqual([])
   })
 
+  it('las pantallas sin sesión usan CampoTexto (fondo blanco), no un input con la clase a mano (feature #1003)', () => {
+    const PANTALLAS = ['login', 'recuperar-contrasena', 'restablecer-contrasena', 'aceptar-invitacion', 'cambiar-contrasena-inicial']
+    const infractoresPantallas = PANTALLAS.flatMap((p) =>
+      readdirSync(join(process.cwd(), 'app', p))
+        .filter((n) => n.endsWith('.tsx'))
+        .map((n) => join('app', p, n))
+        .filter((ruta) => /<input(?![^>]*type="checkbox")/.test(readFileSync(join(process.cwd(), ruta), 'utf-8')))
+    )
+    expect(infractoresPantallas).toEqual([])
+  })
+
   it('la aritmética de minutos y el solapamiento de horarios solo se definen en lib/minutosHorario.ts', () => {
     expect(
       infractores(/function (aMinutos|minutosAHora|duracionEnMinutos|seSolapanHorarios)\b/, ['lib/minutosHorario.ts'])
