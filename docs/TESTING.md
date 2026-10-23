@@ -303,6 +303,23 @@ pasada de la suite.
   que no deja nada: contar las filas de las tablas afectadas antes y
   después de ejecutar ese fichero.
 
+### Restos de ejecuciones cortadas
+
+`limpiar()` intenta cada paso aunque falle uno anterior y relanza el primer
+error al final (si no, un fallo al borrar equipos dejaba sin borrar la liga
+y lo que venía después). Pero si el proceso muere antes del `afterAll`
+(Ctrl+C, timeout, fallo del worker), nada se borra: los registros viven en
+memoria. Para las ligas de prueba (`logo_url = 'http://x/l.png'`, `code`
+`liga-…`) hay un script manual contra la base local de `.env.test`:
+
+- `npm run limpiar:restos-prueba` lista las que hay.
+- `npm run limpiar:restos-prueba -- --borrar` las borra con sus ediciones,
+  jornadas y partidos.
+
+No hay barrido automático al inicio de la suite: un borrado global podría
+tocar datos que no son de prueba. Los equipos, pabellones y temporadas de
+prueba que queden de ejecuciones cortadas no tienen todavía script.
+
 `limpiar()` borra cada tipo **en lote** (un `delete ... where id = any($1)`
 por tabla, en una transacción por tipo). Al añadir un tipo nuevo a `registroDeLimpieza()`, borrarlo
 también en lote (si no, el `afterAll` puede pasar del `hookTimeout` de
