@@ -217,6 +217,25 @@ $$;
 ALTER FUNCTION "public"."app_persona_id"() OWNER TO "postgres";
 
 
+CREATE OR REPLACE FUNCTION "public"."arbitra_partido_liga"("p_partido_id" "uuid") RETURNS boolean
+    LANGUAGE "sql" STABLE SECURITY DEFINER
+    SET "search_path" TO 'public'
+    AS $$
+  select exists (
+    select 1
+      from liga_partidos lpa
+      join liga_arbitros_asignaciones asg on asg.edicion_id = lpa.edicion_id
+      join usuarios usr on usr.persona_id = asg.persona_id
+     where lpa.id = p_partido_id
+       and usr.id = app_current_user_id()
+       and ((asg.jornada_id is null and asg.partido_id is null) or asg.jornada_id = lpa.jornada_id or asg.partido_id = lpa.id)
+  )
+$$;
+
+
+ALTER FUNCTION "public"."arbitra_partido_liga"("p_partido_id" "uuid") OWNER TO "postgres";
+
+
 CREATE OR REPLACE FUNCTION "public"."asignar_entrenador_principal_partido"() RETURNS "trigger"
     LANGUAGE "plpgsql" SECURITY DEFINER
     SET "search_path" TO 'public'
@@ -6296,66 +6315,6 @@ CREATE POLICY "Acceso de la aplicación (RLS real pendiente)" ON "public"."escud
 
 
 
-CREATE POLICY "Acceso de la aplicación (RLS real pendiente)" ON "public"."evento_canchas" TO "app_voleibol" USING (true) WITH CHECK (true);
-
-
-
-CREATE POLICY "Acceso de la aplicación (RLS real pendiente)" ON "public"."eventos" TO "app_voleibol" USING (true) WITH CHECK (true);
-
-
-
-CREATE POLICY "Acceso de la aplicación (RLS real pendiente)" ON "public"."horarios_ocurrencias_canceladas" TO "app_voleibol" USING (true) WITH CHECK (true);
-
-
-
-CREATE POLICY "Acceso de la aplicación (RLS real pendiente)" ON "public"."horarios_planificados" TO "app_voleibol" USING (true) WITH CHECK (true);
-
-
-
-CREATE POLICY "Acceso de la aplicación (RLS real pendiente)" ON "public"."liga_arbitros_asignaciones" TO "app_voleibol" USING (true) WITH CHECK (true);
-
-
-
-CREATE POLICY "Acceso de la aplicación (RLS real pendiente)" ON "public"."liga_clubes" TO "app_voleibol" USING (true) WITH CHECK (true);
-
-
-
-CREATE POLICY "Acceso de la aplicación (RLS real pendiente)" ON "public"."liga_ediciones" TO "app_voleibol" USING (true) WITH CHECK (true);
-
-
-
-CREATE POLICY "Acceso de la aplicación (RLS real pendiente)" ON "public"."liga_jornada_equipos" TO "app_voleibol" USING (true) WITH CHECK (true);
-
-
-
-CREATE POLICY "Acceso de la aplicación (RLS real pendiente)" ON "public"."liga_jornadas" TO "app_voleibol" USING (true) WITH CHECK (true);
-
-
-
-CREATE POLICY "Acceso de la aplicación (RLS real pendiente)" ON "public"."liga_pabellones" TO "app_voleibol" USING (true) WITH CHECK (true);
-
-
-
-CREATE POLICY "Acceso de la aplicación (RLS real pendiente)" ON "public"."liga_participantes" TO "app_voleibol" USING (true) WITH CHECK (true);
-
-
-
-CREATE POLICY "Acceso de la aplicación (RLS real pendiente)" ON "public"."liga_partidos" TO "app_voleibol" USING (true) WITH CHECK (true);
-
-
-
-CREATE POLICY "Acceso de la aplicación (RLS real pendiente)" ON "public"."liga_partidos_correcciones" TO "app_voleibol" USING (true) WITH CHECK (true);
-
-
-
-CREATE POLICY "Acceso de la aplicación (RLS real pendiente)" ON "public"."liga_partidos_puntos" TO "app_voleibol" USING (true) WITH CHECK (true);
-
-
-
-CREATE POLICY "Acceso de la aplicación (RLS real pendiente)" ON "public"."liga_sorteos" TO "app_voleibol" USING (true) WITH CHECK (true);
-
-
-
 CREATE POLICY "Acceso de la aplicación (RLS real pendiente)" ON "public"."pabellon_checklist_items" TO "app_voleibol" USING (true) WITH CHECK (true);
 
 
@@ -6364,23 +6323,11 @@ CREATE POLICY "Acceso de la aplicación (RLS real pendiente)" ON "public"."pabel
 
 
 
-CREATE POLICY "Acceso de la aplicación (RLS real pendiente)" ON "public"."partidos" TO "app_voleibol" USING (true) WITH CHECK (true);
-
-
-
-CREATE POLICY "Acceso de la aplicación (RLS real pendiente)" ON "public"."partidos_competicion" TO "app_voleibol" USING (true) WITH CHECK (true);
-
-
-
 CREATE POLICY "Acceso de la aplicación (RLS real pendiente)" ON "public"."patrocinadores" TO "app_voleibol" USING (true) WITH CHECK (true);
 
 
 
 CREATE POLICY "Acceso de la aplicación (RLS real pendiente)" ON "public"."proveedores_competicion" TO "app_voleibol" USING (true) WITH CHECK (true);
-
-
-
-CREATE POLICY "Acceso de la aplicación (RLS real pendiente)" ON "public"."sesiones" TO "app_voleibol" USING (true) WITH CHECK (true);
 
 
 
@@ -6393,10 +6340,6 @@ CREATE POLICY "Acceso de la aplicación (RLS real pendiente)" ON "public"."tempo
 
 
 CREATE POLICY "Acceso de la aplicación (RLS real pendiente)" ON "public"."textos_legales" TO "app_voleibol" USING (true) WITH CHECK (true);
-
-
-
-CREATE POLICY "Admin inserta cualquier sesión, entrenador solo las suyas" ON "public"."sesiones" FOR INSERT TO "app_voleibol" WITH CHECK (("public"."es_admin"() OR ("entrenador_asignado_id" = "public"."app_current_user_id"())));
 
 
 
@@ -6484,6 +6427,66 @@ CREATE POLICY "El entrenador del equipo retira asistencias" ON "public"."asisten
 
 
 
+CREATE POLICY "El organizador borra partidos de liga" ON "public"."liga_partidos" FOR DELETE TO "app_voleibol" USING ((( SELECT "public"."app_es_sistema"() AS "app_es_sistema") OR ( SELECT "public"."puede_gestionar_deportivo"() AS "puede_gestionar_deportivo")));
+
+
+
+CREATE POLICY "El organizador crea partidos de liga" ON "public"."liga_partidos" FOR INSERT TO "app_voleibol" WITH CHECK ((( SELECT "public"."app_es_sistema"() AS "app_es_sistema") OR ( SELECT "public"."puede_gestionar_deportivo"() AS "puede_gestionar_deportivo")));
+
+
+
+CREATE POLICY "El organizador de la liga escribe" ON "public"."liga_arbitros_asignaciones" TO "app_voleibol" USING ((( SELECT "public"."app_es_sistema"() AS "app_es_sistema") OR ( SELECT "public"."puede_gestionar_deportivo"() AS "puede_gestionar_deportivo"))) WITH CHECK ((( SELECT "public"."app_es_sistema"() AS "app_es_sistema") OR ( SELECT "public"."puede_gestionar_deportivo"() AS "puede_gestionar_deportivo")));
+
+
+
+CREATE POLICY "El organizador de la liga escribe" ON "public"."liga_clubes" TO "app_voleibol" USING ((( SELECT "public"."app_es_sistema"() AS "app_es_sistema") OR ( SELECT "public"."puede_gestionar_deportivo"() AS "puede_gestionar_deportivo"))) WITH CHECK ((( SELECT "public"."app_es_sistema"() AS "app_es_sistema") OR ( SELECT "public"."puede_gestionar_deportivo"() AS "puede_gestionar_deportivo")));
+
+
+
+CREATE POLICY "El organizador de la liga escribe" ON "public"."liga_ediciones" TO "app_voleibol" USING ((( SELECT "public"."app_es_sistema"() AS "app_es_sistema") OR ( SELECT "public"."puede_gestionar_deportivo"() AS "puede_gestionar_deportivo"))) WITH CHECK ((( SELECT "public"."app_es_sistema"() AS "app_es_sistema") OR ( SELECT "public"."puede_gestionar_deportivo"() AS "puede_gestionar_deportivo")));
+
+
+
+CREATE POLICY "El organizador de la liga escribe" ON "public"."liga_jornada_equipos" TO "app_voleibol" USING ((( SELECT "public"."app_es_sistema"() AS "app_es_sistema") OR ( SELECT "public"."puede_gestionar_deportivo"() AS "puede_gestionar_deportivo"))) WITH CHECK ((( SELECT "public"."app_es_sistema"() AS "app_es_sistema") OR ( SELECT "public"."puede_gestionar_deportivo"() AS "puede_gestionar_deportivo")));
+
+
+
+CREATE POLICY "El organizador de la liga escribe" ON "public"."liga_jornadas" TO "app_voleibol" USING ((( SELECT "public"."app_es_sistema"() AS "app_es_sistema") OR ( SELECT "public"."puede_gestionar_deportivo"() AS "puede_gestionar_deportivo"))) WITH CHECK ((( SELECT "public"."app_es_sistema"() AS "app_es_sistema") OR ( SELECT "public"."puede_gestionar_deportivo"() AS "puede_gestionar_deportivo")));
+
+
+
+CREATE POLICY "El organizador de la liga escribe" ON "public"."liga_pabellones" TO "app_voleibol" USING ((( SELECT "public"."app_es_sistema"() AS "app_es_sistema") OR ( SELECT "public"."puede_gestionar_deportivo"() AS "puede_gestionar_deportivo"))) WITH CHECK ((( SELECT "public"."app_es_sistema"() AS "app_es_sistema") OR ( SELECT "public"."puede_gestionar_deportivo"() AS "puede_gestionar_deportivo")));
+
+
+
+CREATE POLICY "El organizador de la liga escribe" ON "public"."liga_participantes" TO "app_voleibol" USING ((( SELECT "public"."app_es_sistema"() AS "app_es_sistema") OR ( SELECT "public"."puede_gestionar_deportivo"() AS "puede_gestionar_deportivo"))) WITH CHECK ((( SELECT "public"."app_es_sistema"() AS "app_es_sistema") OR ( SELECT "public"."puede_gestionar_deportivo"() AS "puede_gestionar_deportivo")));
+
+
+
+CREATE POLICY "El organizador de la liga escribe" ON "public"."liga_sorteos" TO "app_voleibol" USING ((( SELECT "public"."app_es_sistema"() AS "app_es_sistema") OR ( SELECT "public"."puede_gestionar_deportivo"() AS "puede_gestionar_deportivo"))) WITH CHECK ((( SELECT "public"."app_es_sistema"() AS "app_es_sistema") OR ( SELECT "public"."puede_gestionar_deportivo"() AS "puede_gestionar_deportivo")));
+
+
+
+CREATE POLICY "El organizador o el arbitro del partido escribe" ON "public"."liga_partidos_correcciones" TO "app_voleibol" USING ((( SELECT "public"."app_es_sistema"() AS "app_es_sistema") OR ( SELECT "public"."puede_gestionar_deportivo"() AS "puede_gestionar_deportivo") OR ( SELECT "public"."arbitra_partido_liga"("liga_partidos_correcciones"."partido_id") AS "arbitra_partido_liga"))) WITH CHECK ((( SELECT "public"."app_es_sistema"() AS "app_es_sistema") OR ( SELECT "public"."puede_gestionar_deportivo"() AS "puede_gestionar_deportivo") OR ( SELECT "public"."arbitra_partido_liga"("liga_partidos_correcciones"."partido_id") AS "arbitra_partido_liga")));
+
+
+
+CREATE POLICY "El organizador o el arbitro del partido escribe" ON "public"."liga_partidos_puntos" TO "app_voleibol" USING ((( SELECT "public"."app_es_sistema"() AS "app_es_sistema") OR ( SELECT "public"."puede_gestionar_deportivo"() AS "puede_gestionar_deportivo") OR ( SELECT "public"."arbitra_partido_liga"("liga_partidos_puntos"."partido_id") AS "arbitra_partido_liga"))) WITH CHECK ((( SELECT "public"."app_es_sistema"() AS "app_es_sistema") OR ( SELECT "public"."puede_gestionar_deportivo"() AS "puede_gestionar_deportivo") OR ( SELECT "public"."arbitra_partido_liga"("liga_partidos_puntos"."partido_id") AS "arbitra_partido_liga")));
+
+
+
+CREATE POLICY "El organizador o su arbitro lleva el partido" ON "public"."liga_partidos" FOR UPDATE TO "app_voleibol" USING ((( SELECT "public"."app_es_sistema"() AS "app_es_sistema") OR ( SELECT "public"."puede_gestionar_deportivo"() AS "puede_gestionar_deportivo") OR ( SELECT "public"."arbitra_partido_liga"("liga_partidos"."id") AS "arbitra_partido_liga"))) WITH CHECK ((( SELECT "public"."app_es_sistema"() AS "app_es_sistema") OR ( SELECT "public"."puede_gestionar_deportivo"() AS "puede_gestionar_deportivo") OR ( SELECT "public"."arbitra_partido_liga"("liga_partidos"."id") AS "arbitra_partido_liga")));
+
+
+
+CREATE POLICY "El personal del club lleva las sesiones" ON "public"."sesiones" FOR UPDATE TO "app_voleibol" USING ((( SELECT "public"."app_es_sistema"() AS "app_es_sistema") OR ( SELECT "public"."es_personal_del_club"() AS "es_personal_del_club"))) WITH CHECK ((( SELECT "public"."app_es_sistema"() AS "app_es_sistema") OR ( SELECT "public"."es_personal_del_club"() AS "es_personal_del_club")));
+
+
+
+CREATE POLICY "El personal del club lleva los partidos" ON "public"."partidos" FOR UPDATE TO "app_voleibol" USING ((( SELECT "public"."app_es_sistema"() AS "app_es_sistema") OR ( SELECT "public"."es_personal_del_club"() AS "es_personal_del_club"))) WITH CHECK ((( SELECT "public"."app_es_sistema"() AS "app_es_sistema") OR ( SELECT "public"."es_personal_del_club"() AS "es_personal_del_club")));
+
+
+
 CREATE POLICY "El personal del club ve las incidencias" ON "public"."incidencias" FOR SELECT TO "app_voleibol" USING ((( SELECT "public"."app_es_sistema"() AS "app_es_sistema") OR ("reportado_por" = ( SELECT "public"."app_current_user_id"() AS "app_current_user_id")) OR ( SELECT "public"."es_personal_del_club"() AS "es_personal_del_club")));
 
 
@@ -6496,19 +6499,7 @@ CREATE POLICY "El sistema registra los cierres automaticos" ON "public"."histori
 
 
 
-CREATE POLICY "Entrenador actualiza su partido o admin todos" ON "public"."partidos" FOR UPDATE TO "app_voleibol" USING ((("entrenador_id" = "public"."app_current_user_id"()) OR ("entrenador_real_id" = "public"."app_current_user_id"()) OR "public"."es_admin"()));
-
-
-
 CREATE POLICY "Entrenador o tutor crea solicitudes" ON "public"."operaciones" FOR INSERT TO "app_voleibol" WITH CHECK ((( SELECT "public"."app_es_sistema"() AS "app_es_sistema") OR (("tipo" = 'solicitud'::"text") AND ("creador_id" = ( SELECT "public"."app_current_user_id"() AS "app_current_user_id")) AND ( SELECT "public"."usuario_activo_con_rol"("public"."app_current_user_id"(), ARRAY['entrenador'::"text", 'tutor'::"text"]) AS "usuario_activo_con_rol"))));
-
-
-
-CREATE POLICY "Entrenador ve sus partidos o admin ve todos" ON "public"."partidos" FOR SELECT TO "app_voleibol" USING ((("entrenador_id" = "public"."app_current_user_id"()) OR ("entrenador_real_id" = "public"."app_current_user_id"()) OR "public"."es_admin"()));
-
-
-
-CREATE POLICY "Entrenador ve sus sesiones o admin ve todas" ON "public"."sesiones" FOR SELECT TO "app_voleibol" USING ((("entrenador_asignado_id" = "public"."app_current_user_id"()) OR ("entrenador_real_id" = "public"."app_current_user_id"()) OR "public"."es_admin"()));
 
 
 
@@ -6524,6 +6515,46 @@ CREATE POLICY "Gestion deportiva o de personas edita posiciones" ON "public"."eq
 
 
 
+CREATE POLICY "La gestion deportiva borra eventos" ON "public"."eventos" FOR DELETE TO "app_voleibol" USING ((( SELECT "public"."app_es_sistema"() AS "app_es_sistema") OR ( SELECT "public"."puede_gestionar_deportivo"() AS "puede_gestionar_deportivo")));
+
+
+
+CREATE POLICY "La gestion deportiva borra partidos" ON "public"."partidos" FOR DELETE TO "app_voleibol" USING ((( SELECT "public"."app_es_sistema"() AS "app_es_sistema") OR ( SELECT "public"."puede_gestionar_deportivo"() AS "puede_gestionar_deportivo")));
+
+
+
+CREATE POLICY "La gestion deportiva borra sesiones" ON "public"."sesiones" FOR DELETE TO "app_voleibol" USING ((( SELECT "public"."app_es_sistema"() AS "app_es_sistema") OR ( SELECT "public"."puede_gestionar_deportivo"() AS "puede_gestionar_deportivo")));
+
+
+
+CREATE POLICY "La gestion deportiva cambia la cancelacion" ON "public"."horarios_ocurrencias_canceladas" FOR UPDATE TO "app_voleibol" USING ((( SELECT "public"."app_es_sistema"() AS "app_es_sistema") OR ( SELECT "public"."puede_gestionar_deportivo"() AS "puede_gestionar_deportivo"))) WITH CHECK ((( SELECT "public"."app_es_sistema"() AS "app_es_sistema") OR ( SELECT "public"."puede_gestionar_deportivo"() AS "puede_gestionar_deportivo")));
+
+
+
+CREATE POLICY "La gestion deportiva cancela ocurrencias" ON "public"."horarios_ocurrencias_canceladas" FOR INSERT TO "app_voleibol" WITH CHECK ((( SELECT "public"."app_es_sistema"() AS "app_es_sistema") OR ( SELECT "public"."puede_gestionar_deportivo"() AS "puede_gestionar_deportivo")));
+
+
+
+CREATE POLICY "La gestion deportiva crea partidos" ON "public"."partidos" FOR INSERT TO "app_voleibol" WITH CHECK ((( SELECT "public"."app_es_sistema"() AS "app_es_sistema") OR ( SELECT "public"."puede_gestionar_deportivo"() AS "puede_gestionar_deportivo")));
+
+
+
+CREATE POLICY "La gestion deportiva escribe" ON "public"."evento_canchas" TO "app_voleibol" USING ((( SELECT "public"."app_es_sistema"() AS "app_es_sistema") OR ( SELECT "public"."puede_gestionar_deportivo"() AS "puede_gestionar_deportivo"))) WITH CHECK ((( SELECT "public"."app_es_sistema"() AS "app_es_sistema") OR ( SELECT "public"."puede_gestionar_deportivo"() AS "puede_gestionar_deportivo")));
+
+
+
+CREATE POLICY "La gestion deportiva escribe" ON "public"."horarios_planificados" TO "app_voleibol" USING ((( SELECT "public"."app_es_sistema"() AS "app_es_sistema") OR ( SELECT "public"."puede_gestionar_deportivo"() AS "puede_gestionar_deportivo"))) WITH CHECK ((( SELECT "public"."app_es_sistema"() AS "app_es_sistema") OR ( SELECT "public"."puede_gestionar_deportivo"() AS "puede_gestionar_deportivo")));
+
+
+
+CREATE POLICY "La gestion deportiva escribe" ON "public"."partidos_competicion" TO "app_voleibol" USING ((( SELECT "public"."app_es_sistema"() AS "app_es_sistema") OR ( SELECT "public"."puede_gestionar_deportivo"() AS "puede_gestionar_deportivo"))) WITH CHECK ((( SELECT "public"."app_es_sistema"() AS "app_es_sistema") OR ( SELECT "public"."puede_gestionar_deportivo"() AS "puede_gestionar_deportivo")));
+
+
+
+CREATE POLICY "La gestion deportiva modifica eventos" ON "public"."eventos" FOR UPDATE TO "app_voleibol" USING ((( SELECT "public"."app_es_sistema"() AS "app_es_sistema") OR ( SELECT "public"."puede_gestionar_deportivo"() AS "puede_gestionar_deportivo"))) WITH CHECK ((( SELECT "public"."app_es_sistema"() AS "app_es_sistema") OR ( SELECT "public"."puede_gestionar_deportivo"() AS "puede_gestionar_deportivo")));
+
+
+
 CREATE POLICY "Lectura para autenticados" ON "public"."canchas" FOR SELECT TO "app_voleibol" USING (("public"."app_current_user_id"() IS NOT NULL));
 
 
@@ -6536,19 +6567,83 @@ CREATE POLICY "Lectura para autenticados" ON "public"."equipos" FOR SELECT TO "a
 
 
 
-CREATE POLICY "Lectura para autenticados" ON "public"."horarios_ocurrencias_canceladas" FOR SELECT TO "app_voleibol" USING (("public"."app_current_user_id"() IS NOT NULL));
-
-
-
-CREATE POLICY "Lectura para autenticados" ON "public"."horarios_planificados" FOR SELECT TO "app_voleibol" USING (("public"."app_current_user_id"() IS NOT NULL));
-
-
-
 CREATE POLICY "Lectura para autenticados" ON "public"."pabellones" FOR SELECT TO "app_voleibol" USING (("public"."app_current_user_id"() IS NOT NULL));
 
 
 
 CREATE POLICY "Lectura para autenticados" ON "public"."temporadas" FOR SELECT TO "app_voleibol" USING (("public"."app_current_user_id"() IS NOT NULL));
+
+
+
+CREATE POLICY "Lectura para los usuarios del club" ON "public"."evento_canchas" FOR SELECT TO "app_voleibol" USING ((( SELECT "public"."app_es_sistema"() AS "app_es_sistema") OR (( SELECT "public"."app_club_id"() AS "app_club_id") IS NOT NULL)));
+
+
+
+CREATE POLICY "Lectura para los usuarios del club" ON "public"."eventos" FOR SELECT TO "app_voleibol" USING ((( SELECT "public"."app_es_sistema"() AS "app_es_sistema") OR (( SELECT "public"."app_club_id"() AS "app_club_id") IS NOT NULL)));
+
+
+
+CREATE POLICY "Lectura para los usuarios del club" ON "public"."horarios_ocurrencias_canceladas" FOR SELECT TO "app_voleibol" USING ((( SELECT "public"."app_es_sistema"() AS "app_es_sistema") OR (( SELECT "public"."app_club_id"() AS "app_club_id") IS NOT NULL)));
+
+
+
+CREATE POLICY "Lectura para los usuarios del club" ON "public"."horarios_planificados" FOR SELECT TO "app_voleibol" USING ((( SELECT "public"."app_es_sistema"() AS "app_es_sistema") OR (( SELECT "public"."app_club_id"() AS "app_club_id") IS NOT NULL)));
+
+
+
+CREATE POLICY "Lectura para los usuarios del club" ON "public"."liga_arbitros_asignaciones" FOR SELECT TO "app_voleibol" USING ((( SELECT "public"."app_es_sistema"() AS "app_es_sistema") OR (( SELECT "public"."app_club_id"() AS "app_club_id") IS NOT NULL)));
+
+
+
+CREATE POLICY "Lectura para los usuarios del club" ON "public"."liga_clubes" FOR SELECT TO "app_voleibol" USING ((( SELECT "public"."app_es_sistema"() AS "app_es_sistema") OR (( SELECT "public"."app_club_id"() AS "app_club_id") IS NOT NULL)));
+
+
+
+CREATE POLICY "Lectura para los usuarios del club" ON "public"."liga_ediciones" FOR SELECT TO "app_voleibol" USING ((( SELECT "public"."app_es_sistema"() AS "app_es_sistema") OR (( SELECT "public"."app_club_id"() AS "app_club_id") IS NOT NULL)));
+
+
+
+CREATE POLICY "Lectura para los usuarios del club" ON "public"."liga_jornada_equipos" FOR SELECT TO "app_voleibol" USING ((( SELECT "public"."app_es_sistema"() AS "app_es_sistema") OR (( SELECT "public"."app_club_id"() AS "app_club_id") IS NOT NULL)));
+
+
+
+CREATE POLICY "Lectura para los usuarios del club" ON "public"."liga_jornadas" FOR SELECT TO "app_voleibol" USING ((( SELECT "public"."app_es_sistema"() AS "app_es_sistema") OR (( SELECT "public"."app_club_id"() AS "app_club_id") IS NOT NULL)));
+
+
+
+CREATE POLICY "Lectura para los usuarios del club" ON "public"."liga_pabellones" FOR SELECT TO "app_voleibol" USING ((( SELECT "public"."app_es_sistema"() AS "app_es_sistema") OR (( SELECT "public"."app_club_id"() AS "app_club_id") IS NOT NULL)));
+
+
+
+CREATE POLICY "Lectura para los usuarios del club" ON "public"."liga_participantes" FOR SELECT TO "app_voleibol" USING ((( SELECT "public"."app_es_sistema"() AS "app_es_sistema") OR (( SELECT "public"."app_club_id"() AS "app_club_id") IS NOT NULL)));
+
+
+
+CREATE POLICY "Lectura para los usuarios del club" ON "public"."liga_partidos" FOR SELECT TO "app_voleibol" USING ((( SELECT "public"."app_es_sistema"() AS "app_es_sistema") OR (( SELECT "public"."app_club_id"() AS "app_club_id") IS NOT NULL)));
+
+
+
+CREATE POLICY "Lectura para los usuarios del club" ON "public"."liga_partidos_correcciones" FOR SELECT TO "app_voleibol" USING ((( SELECT "public"."app_es_sistema"() AS "app_es_sistema") OR (( SELECT "public"."app_club_id"() AS "app_club_id") IS NOT NULL)));
+
+
+
+CREATE POLICY "Lectura para los usuarios del club" ON "public"."liga_partidos_puntos" FOR SELECT TO "app_voleibol" USING ((( SELECT "public"."app_es_sistema"() AS "app_es_sistema") OR (( SELECT "public"."app_club_id"() AS "app_club_id") IS NOT NULL)));
+
+
+
+CREATE POLICY "Lectura para los usuarios del club" ON "public"."liga_sorteos" FOR SELECT TO "app_voleibol" USING ((( SELECT "public"."app_es_sistema"() AS "app_es_sistema") OR (( SELECT "public"."app_club_id"() AS "app_club_id") IS NOT NULL)));
+
+
+
+CREATE POLICY "Lectura para los usuarios del club" ON "public"."partidos" FOR SELECT TO "app_voleibol" USING ((( SELECT "public"."app_es_sistema"() AS "app_es_sistema") OR (( SELECT "public"."app_club_id"() AS "app_club_id") IS NOT NULL)));
+
+
+
+CREATE POLICY "Lectura para los usuarios del club" ON "public"."partidos_competicion" FOR SELECT TO "app_voleibol" USING ((( SELECT "public"."app_es_sistema"() AS "app_es_sistema") OR (( SELECT "public"."app_club_id"() AS "app_club_id") IS NOT NULL)));
+
+
+
+CREATE POLICY "Lectura para los usuarios del club" ON "public"."sesiones" FOR SELECT TO "app_voleibol" USING ((( SELECT "public"."app_es_sistema"() AS "app_es_sistema") OR (( SELECT "public"."app_club_id"() AS "app_club_id") IS NOT NULL)));
 
 
 
@@ -6584,14 +6679,23 @@ CREATE POLICY "Responder la asistencia propia o de un hijo" ON "public"."asisten
 
 
 
+CREATE POLICY "Se crean sesiones o se materializan" ON "public"."sesiones" FOR INSERT TO "app_voleibol" WITH CHECK ((( SELECT "public"."app_es_sistema"() AS "app_es_sistema") OR ( SELECT "public"."es_personal_del_club"() AS "es_personal_del_club") OR (EXISTS ( SELECT 1
+   FROM "public"."eventos" "e"
+  WHERE (("e"."id" = "sesiones"."evento_id") AND ("e"."horario_planificado_id" IS NOT NULL) AND ( SELECT "public"."pertenece_a_equipo"("e"."equipo_id") AS "pertenece_a_equipo"))))));
+
+
+
 CREATE POLICY "Se generan alertas sin creador" ON "public"."operaciones" FOR INSERT TO "app_voleibol" WITH CHECK ((( SELECT "public"."app_es_sistema"() AS "app_es_sistema") OR (("tipo" = 'alerta'::"text") AND ("creador_id" IS NULL) AND ( SELECT "public"."puede_acceder_operaciones"() AS "puede_acceder_operaciones"))));
 
 
 
-CREATE POLICY "Segundo entrenador ve las sesiones de su equipo" ON "public"."sesiones" FOR SELECT TO "app_voleibol" USING ((EXISTS ( SELECT 1
-   FROM ("public"."eventos" "e"
-     JOIN "public"."equipos" "eq" ON (("eq"."id" = "e"."equipo_id")))
-  WHERE (("e"."id" = "sesiones"."evento_id") AND ("eq"."entrenador_secundario_id" = "public"."app_current_user_id"())))));
+CREATE POLICY "Se materializan las ocurrencias de horario" ON "public"."eventos" FOR INSERT TO "app_voleibol" WITH CHECK ((( SELECT "public"."app_es_sistema"() AS "app_es_sistema") OR ( SELECT "public"."puede_gestionar_deportivo"() AS "puede_gestionar_deportivo") OR (("horario_planificado_id" IS NOT NULL) AND (( SELECT "public"."es_personal_del_club"() AS "es_personal_del_club") OR ( SELECT "public"."pertenece_a_equipo"("eventos"."equipo_id") AS "pertenece_a_equipo")))));
+
+
+
+CREATE POLICY "Se retira la cancelacion al materializar" ON "public"."horarios_ocurrencias_canceladas" FOR DELETE TO "app_voleibol" USING ((( SELECT "public"."app_es_sistema"() AS "app_es_sistema") OR ( SELECT "public"."es_personal_del_club"() AS "es_personal_del_club") OR (EXISTS ( SELECT 1
+   FROM "public"."horarios_planificados" "h"
+  WHERE (("h"."id" = "horarios_ocurrencias_canceladas"."horario_planificado_id") AND ( SELECT "public"."pertenece_a_equipo"("h"."equipo_id") AS "pertenece_a_equipo"))))));
 
 
 
@@ -6759,18 +6863,6 @@ CREATE POLICY "Solo admin borra operaciones" ON "public"."operaciones" FOR DELET
 
 
 
-CREATE POLICY "Solo admin borra partidos" ON "public"."partidos" FOR DELETE TO "app_voleibol" USING ("public"."es_admin"());
-
-
-
-CREATE POLICY "Solo admin borra sesiones" ON "public"."sesiones" FOR DELETE TO "app_voleibol" USING ("public"."es_admin"());
-
-
-
-CREATE POLICY "Solo admin crea o borra partidos" ON "public"."partidos" FOR INSERT TO "app_voleibol" WITH CHECK ("public"."es_admin"());
-
-
-
 CREATE POLICY "Solo admin gestiona canchas" ON "public"."canchas" TO "app_voleibol" USING ("public"."es_admin"()) WITH CHECK ("public"."es_admin"());
 
 
@@ -6780,10 +6872,6 @@ CREATE POLICY "Solo admin gestiona clubes" ON "public"."clubes" TO "app_voleibol
 
 
 CREATE POLICY "Solo admin gestiona equipos" ON "public"."equipos" TO "app_voleibol" USING ("public"."es_admin"()) WITH CHECK ("public"."es_admin"());
-
-
-
-CREATE POLICY "Solo admin gestiona horarios" ON "public"."horarios_planificados" TO "app_voleibol" USING ("public"."es_admin"()) WITH CHECK ("public"."es_admin"());
 
 
 
@@ -6816,10 +6904,6 @@ CREATE POLICY "Solo el camino de sistema" ON "public"."sesiones_autenticacion" T
 
 
 CREATE POLICY "Solo el camino de sistema" ON "public"."tokens_credencial" TO "app_voleibol" USING (( SELECT "public"."app_es_sistema"() AS "app_es_sistema")) WITH CHECK (( SELECT "public"."app_es_sistema"() AS "app_es_sistema"));
-
-
-
-CREATE POLICY "Solo quien lleva la sesión ahora mismo puede editarla" ON "public"."sesiones" FOR UPDATE TO "app_voleibol" USING ((("entrenador_real_id" = "public"."app_current_user_id"()) OR "public"."es_admin"())) WITH CHECK ((("entrenador_real_id" = "public"."app_current_user_id"()) OR "public"."es_admin"()));
 
 
 
@@ -7172,6 +7256,12 @@ GRANT ALL ON FUNCTION "public"."app_es_sistema"() TO "app_voleibol";
 REVOKE ALL ON FUNCTION "public"."app_persona_id"() FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."app_persona_id"() TO "service_role";
 GRANT ALL ON FUNCTION "public"."app_persona_id"() TO "app_voleibol";
+
+
+
+REVOKE ALL ON FUNCTION "public"."arbitra_partido_liga"("p_partido_id" "uuid") FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."arbitra_partido_liga"("p_partido_id" "uuid") TO "service_role";
+GRANT ALL ON FUNCTION "public"."arbitra_partido_liga"("p_partido_id" "uuid") TO "app_voleibol";
 
 
 

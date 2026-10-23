@@ -599,7 +599,9 @@ de sistema en las de credenciales y seguridad (`sesiones_autenticacion`,
 `historial_intentos_acceso_bloqueado`; techdebt #892), y por equipo, rol y
 persona en las de los equipos (plantillas, posiciones, asistencias,
 convocatorias y mensajes del entrenador; techdebt #982) y por función en
-incidencias, operaciones e historiales (techdebt #983). El resto de tablas
+incidencias, operaciones e historiales (techdebt #983); lectura para el club
+y escritura según la gestión deportiva, el personal, el equipo o el árbitro
+asignado en lo deportivo y las ligas (techdebt #984). El resto de tablas
 con RLS tiene una política permisiva `"Acceso de la aplicación (RLS real
 pendiente)"` (`TO app_voleibol USING (true)`), que conserva el
 comportamiento anterior; extenderlo, por fases, es la issue #892. La
@@ -631,6 +633,12 @@ Reglas de las tablas sensibles (todas aceptan además `app_es_sistema()`):
 | `historial_operaciones_responsable` | Quien entra en Operaciones | Quien entra en Operaciones |
 | `historial_cierres_automaticos` | El personal del club | Solo el camino de sistema (cron) |
 | `historial_sincronizaciones_competicion` | Dirección deportiva | Dirección deportiva o el camino de sistema |
+| `eventos` | Cualquier usuario de su club (`app_club_id()`) | Gestión deportiva (`puede_gestionar_deportivo()`); una ocurrencia de horario la materializa también el personal o un miembro del equipo (`INSERT`) |
+| `evento_canchas`, `partidos_competicion`, `horarios_planificados` | Cualquier usuario de su club | Gestión deportiva |
+| `horarios_ocurrencias_canceladas` | Cualquier usuario de su club | Gestión deportiva; al materializar, también el personal o un miembro del equipo la retira (`DELETE`) |
+| `sesiones` | Cualquier usuario de su club | La crea el personal (o un miembro del equipo, al materializar); la lleva el personal del club (`UPDATE`; qué entrenador, lo decide el código: `puedeEditarSesion`); la borra la gestión deportiva |
+| `partidos` | Cualquier usuario de su club | Los crea y borra la gestión deportiva; los lleva el personal del club (`UPDATE`) |
+| `liga_*` | Cualquier usuario de su club | El organizador (gestión deportiva); el resultado, los puntos y las correcciones de un partido, también su árbitro asignado (`arbitra_partido_liga()`) |
 | `sesiones_autenticacion`, `tokens_credencial`, `intentos_acceso`, `historial_intentos_acceso_bloqueado` | Solo el camino de sistema (política `"Solo el camino de sistema"`); la fecha de la última invitación, admin/secretaría de su club con `fecha_ultima_invitacion()` | Solo el camino de sistema |
 
 El club del usuario sale de su persona: `app_club_id()`; `app_persona_id()`,
@@ -641,7 +649,9 @@ funciones de apoyo, y para las tablas de los equipos (techdebt #982)
 (la propia persona o un hijo de su familia), `pertenece_a_equipo()` (alta
 activa propia o de un hijo) y `puede_editar_plantilla()`; para operación
 (techdebt #983) `puede_acceder_operaciones()` (admin, dirección técnica o
-material, como el permiso `accederOperaciones`) y `es_personal_del_club()`. Son `SECURITY DEFINER` para que una política no vuelva a
+material, como el permiso `accederOperaciones`) y `es_personal_del_club()`;
+para las ligas (techdebt #984) `arbitra_partido_liga()` (mismo criterio que
+`usuarioArbitraPartido`). Son `SECURITY DEFINER` para que una política no vuelva a
 pasar por las políticas de `usuarios`/`personas`. La lectura es por club y
 no por rol porque las pantallas de todos los roles muestran nombres de
 compañeros, entrenadores y tutores; lo que el rol no debe ver (DNI, datos de

@@ -411,6 +411,9 @@ para `collado` y `dragons`. Restauración ensayada el 2026-10-21 (copia de
 - Incidencias, operaciones e historiales: por función (las incidencias,
   solo el personal del club; las operaciones, quien entra en Operaciones o
   las ha abierto; cada historial, quien gestiona lo suyo).
+- Lo deportivo y las ligas: lo ve todo el club; lo escribe la gestión
+  deportiva, el personal (sesiones y partidos), el equipo (al materializar
+  un entrenamiento) o el árbitro asignado (resultados de liga).
 - El resto de tablas, con una política permisiva (pendiente en
   issue #892). Data API de Supabase desactivada en Producción.
 
