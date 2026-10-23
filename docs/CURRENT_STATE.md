@@ -2241,8 +2241,8 @@ por `app/[club]/layout.publica.tsx`; sin escudo, el icono genérico.
   cabecera ni ningún dato de contacto (la web es abierta). Los logotipos se
   copian a la carpeta del club al regenerar; uno que no se pueda copiar
   deja fuera a ese patrocinador. Sin activos, no aparece ni la línea.
-- Se regenera cada hora de sábado 07:00 a domingo 23:00 y cada 12 horas el
-  resto de la semana: un cambio en la app aparece en la siguiente
+- Se regenera (cron externo, con el `schedule` de GitHub de respaldo) cada hora
+  de sábado 07:00 a domingo 23:00 y cada 12 horas el resto de la semana: un cambio en la app aparece en la siguiente
   regeneración, no al momento. Si una regeneración falla, sigue la anterior.
 
 ### Archivos principales

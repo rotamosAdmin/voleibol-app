@@ -444,7 +444,8 @@ terminar.
 de su lista (`workflow_run`). Si era una ejecución programada y ha fallado,
 abre la issue «[Aviso] Ha fallado «<workflow>»» (etiqueta `bug`, mencionando
 a la dueña del repositorio), o comenta en ella si ya está abierta, y GitHub
-la notifica por email. Las lanzadas a mano no avisan. La issue se cierra a
+la notifica por email. Las lanzadas a mano no avisan, salvo las de «Publicar web pública»: el cron
+externo la lanza con `workflow_dispatch`. La issue se cierra a
 mano al arreglar la causa. El `GITHUB_TOKEN` no puede añadirla al proyecto
 «Voleibol App»: hay que hacerlo a mano si se va a trabajar en ella.
 
@@ -487,6 +488,9 @@ GitHub Pages: `https://rotamos.github.io/<slug>/` (repo público
 Publica un único commit, sin historial (`git push --force`), en `main` del
 repo público. Si algo falla, no publica y la web anterior sigue visible.
 
+La ejecuta un cron externo (§"Disparador externo de la web pública") y, de
+respaldo, el `schedule` de GitHub.
+
 Configuración en `voleibol-app` (Settings → Secrets and variables →
 Actions):
 
@@ -523,6 +527,61 @@ WEB_PUBLICA_SLUGS=cv-collado-villalba npm run build:web-publica
 WEB_PUBLICA_CLUBES='[{"slug":"cv-collado-villalba","databaseUrl":"postgresql://postgres:postgres@127.0.0.1:54322/postgres"}]' npm run datos:web-publica
 npx serve dist-web-publica
 ```
+
+### Disparador externo de la web pública (feature #1012)
+
+GitHub no garantiza las ejecuciones `schedule` y descarta parte de ellas, aun
+en el minuto 23. Por eso el
+servicio gratuito [cron-job.org](https://cron-job.org) llama cada hora a la
+API de GitHub para lanzar el workflow con `workflow_dispatch`; el
+`schedule` queda de respaldo y la `concurrency` del workflow evita
+ejecuciones simultáneas. La petición:
+
+```
+POST https://api.github.com/repos/oianer/voleibol-app/actions/workflows/publicar-web-publica.yml/dispatches
+Authorization: Bearer <token>
+Accept: application/vnd.github+json
+X-GitHub-Api-Version: 2026-03-10
+Content-Type: application/json
+
+{"ref":"main"}
+```
+
+Responde `200` con los datos de la ejecución creada (cron-job.org da por buena
+cualquier `2xx`). Sin `inputs`, publica solo los datos (la estructura la
+recompila el propio workflow si el código cambió).
+
+Configuración (una vez; el token se renueva al caducar):
+
+1. **Token** — en los ajustes de la cuenta (avatar → Settings, no el Settings
+   del repositorio) → Developer settings, al final de la barra lateral →
+   Personal access tokens → Fine-grained tokens → Generate new token
+   (directo: https://github.com/settings/personal-access-tokens/new): nombre
+   `cron-web-publica`, caducidad 1 año, *Only select repositories* →
+   `oianer/voleibol-app`, *Repository permissions* → **Actions: Read and
+   write** (Metadata: Read se añade solo) y nada más. Copiarlo en el
+   momento: no se vuelve a mostrar.
+2. **Cuenta** en cron-job.org (gratis) y, en *Settings*, zona horaria
+   `Europe/Madrid`.
+3. **Crear el cron** (*Cronjobs → Create cronjob*):
+   - *Title*: `Publicar web pública`; *URL*: la de arriba.
+   - *Schedule* → *User-defined*: minutos `10`; horas `7-23`; días del mes
+     y meses *every*; días de la semana *Saturday* y *Sunday*. Segundo
+     cron igual con horas `8, 20` y *Monday–Friday*. Se usa el minuto 10 y
+     no el 0 (carga de inicio de hora) ni el 23 (el del respaldo de GitHub).
+   - *Advanced*: *Request method* `POST`; cabeceras `Authorization`
+     (`Bearer <token>`), `Accept`, `X-GitHub-Api-Version` y
+     `Content-Type`; *Request body* `{"ref":"main"}`.
+   - *Notifications*: avisar por email tras fallos seguidos.
+4. **Probar**: *Test run* en cron-job.org debe dar `200`, y
+   `gh run list --workflow publicar-web-publica.yml` mostrar una ejecución
+   `workflow_dispatch` nueva en pocos segundos.
+5. **Comprobar tras un fin de semana**: ejecuciones por hora
+   (`gh run list --workflow publicar-web-publica.yml --limit 100`).
+
+Un fallo de la ejecución abre la issue de aviso (§"Avisos de fallos"); si el
+token caduca o se revoca, cron-job.org recibe `401` y avisa por email. Los
+cron HTTP de Actions pendientes de #571 podrán usar el mismo servicio.
 
 ---
 

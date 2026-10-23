@@ -20,6 +20,12 @@ name: Publicar web pública
 #     (`databaseUrl` con el usuario `web_publica.<ref-del-proyecto>`).
 #   - WEB_PUBLICA_DEPLOY_KEY: clave SSH privada; la pública, como deploy key
 #     con escritura en Rotamos/rotamos.github.io.
+# Disparador externo (feature #1012): GitHub no garantiza `schedule` y
+# descarta buena parte de las ejecuciones, así que un cron externo
+# (cron-job.org) lanza este mismo workflow cada hora con `workflow_dispatch`.
+# Los `schedule` de abajo quedan como respaldo. Ver docs/CI.md §"Disparador
+# externo de la web pública".
+#
 # Sin variables de las federaciones: los escudos salen del bucket `escudos`
 # de la app (vista `web_publica_escudos`, techdebt #738).
 
