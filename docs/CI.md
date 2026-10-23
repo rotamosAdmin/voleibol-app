@@ -250,6 +250,15 @@ nunca en Producción ni con `.env.local`):
 No se publica una versión 2 del texto: obligaría a un acuse nuevo (#578) para
 corregir algo que en Producción ya está bien.
 
+Una base local sembrada con CRLF también los arrastra al volcado del paso 6:
+el cuerpo de alguna función sale con `\r\n` en `docs/schema.sql`. Git los
+normaliza a LF al hacer `git add`, y la comprobación del esquema en CI los
+ignora (`normalizarEsquema.mjs` normaliza los saltos de línea). Si aun así
+un `.sql` llega al índice con CRLF, su copia de trabajo aparece modificada
+para siempre en `git status`: se arregla con `git add --renormalize
+<fichero>`. Lo vigila `tests/lib/sqlSinCrlfEnRepositorio.test.ts`, que mira
+el índice (no la copia de trabajo).
+
 ---
 
 ### Rol de la aplicación `app_voleibol` (feature #583)
