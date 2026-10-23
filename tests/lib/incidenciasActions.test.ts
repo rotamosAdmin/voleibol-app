@@ -6,6 +6,7 @@ import { accionComo, construirCookieSesion } from '../setup/peticionComo'
 import { almacenCookiePeticion } from '../setup/mockNextHeaders'
 import { admin, crearPerfilDePrueba } from '../setup/seedUsuarios'
 import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
+import { leerIncidencia, leerIncidencias } from '../setup/incidenciasDePrueba'
 import { dimensiones, jpegConExif, pngDePrueba, tieneExif } from '../setup/fotosDePrueba'
 import { ERROR_FOTO_NO_VALIDA } from '@/lib/fotoIncidenciaSubida'
 
@@ -156,12 +157,12 @@ describe('crearIncidencia', () => {
     )
     expect(resultado).toEqual({ ok: true, id: expect.any(String), avisoFoto: null })
 
-    const { data: creada } = await admin.from('incidencias').select('id, operacion_id, reportado_por, tipo').eq('sesion_id', sesionId).single()
+    const creada = await leerIncidencia({ sesionId })
     expect(creada?.reportado_por).toBe(idPrincipal)
     expect(creada?.tipo).toBe('red')
 
-    // Techdebt #332: el trigger crear_operacion_para_incidencia() debe crear
-    // la cabecera en "operaciones" en el mismo INSERT, con el mismo id.
+    // crear_incidencia() crea la cabecera en "operaciones" a la vez que el
+    // detalle, con el mismo id.
     const { data: operacion } = await admin
       .from('operaciones')
       .select('id, tipo, estado, area_responsable, creador_id, sesion_id')
@@ -196,8 +197,7 @@ describe('crearIncidencia', () => {
     expect(resultado.ok).toBe(false)
     if (!resultado.ok) expect(resultado.error).toMatch(/permiso/i)
 
-    const { data: noCreada } = await admin.from('incidencias').select('id').eq('sesion_id', sesionId).maybeSingle()
-    expect(noCreada).toBeNull()
+    expect(await leerIncidencias({ sesionId })).toEqual([])
   })
 
   it('el entrenador de un partido puede reportar una incidencia sobre él', async () => {
@@ -407,8 +407,7 @@ describe('bugfix #652 — autorización y validación de la foto', () => {
   }
 
   async function incidenciasDelPabellon(pabellonId: string): Promise<number> {
-    const { count } = await admin.from('incidencias').select('id', { count: 'exact', head: true }).eq('pabellon_id', pabellonId)
-    return count ?? 0
+    return (await leerIncidencias({ pabellonId })).length
   }
 
   it.each(['deportista', 'tutor'] as const)('un %s no puede crear una incidencia general ni subir su foto', async (rol) => {

@@ -5,6 +5,7 @@ import { fechaHoyEnZonaClub, construirFechaHoraDeHoy, ZONA_HORARIA_POR_DEFECTO }
 import { admin, crearPerfilDePrueba, borrarUsuarioDePrueba } from '../setup/seedUsuarios'
 import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
 import { relacionUna } from '../setup/relacionUna'
+import { leerIncidencias } from '../setup/incidenciasDePrueba'
 
 // Zona del club de prueba (la que tiene `clubes.zona_horaria` por defecto).
 const zona = ZONA_HORARIA_POR_DEFECTO
@@ -185,12 +186,7 @@ describe('asegurarSesionesDeHoy', () => {
       .single()
     expect(relacionUna<{ conflicto_aviso: string | null }>(sesionGenerada?.eventos)?.conflicto_aviso).not.toBeNull()
 
-    const { data: incidencia } = await admin
-      .from('incidencias')
-      .select('estado, reportado_por')
-      .eq('sesion_id', sesionGenerada!.id)
-      .eq('tipo', 'conflicto_horario')
-      .maybeSingle()
+    const [incidencia] = await leerIncidencias({ sesionId: sesionGenerada!.id, tipo: 'conflicto_horario' })
     expect(incidencia?.estado).toBe('abierta')
     expect(incidencia?.reportado_por).toBe(idEntrenador)
   })

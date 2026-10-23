@@ -33,8 +33,10 @@ export async function purgarDatosVencidos(): Promise<ResultadoPurga> {
 async function purgarFotosIncidencias(): Promise<number> {
   const fotos = await conTransaccionSistema(async (client) => {
     const { rows } = await client.query<{ id: string; foto_ruta: string }>(
-      `select id, foto_ruta from incidencias
-        where foto_ruta is not null and resuelta_en < now() - interval '1 year'`
+      `select i.id, i.foto_ruta
+         from incidencias i
+         join operaciones o on o.id = i.operacion_id
+        where i.foto_ruta is not null and o.resuelta_en < now() - interval '1 year'`
     )
     return rows
   })

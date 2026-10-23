@@ -17,20 +17,21 @@ export type ConflictosPartidoTransaccion = {
  * aquí y avisa tras el COMMIT con `notificarConflictosPartido`.
  *
  * Se identifican por `now()`, que en Postgres es la hora de inicio de la
- * transacción: es lo que ponen `incidencias.fecha_hora` (DEFAULT) y
+ * transacción: es lo que ponen `operaciones.fecha_hora` (DEFAULT) y
  * `resuelta_en` (`registrar_resolucion_incidencia()`). Llamar justo antes
  * de terminar la transacción, después de todas las mutaciones. Una abierta
  * y resuelta dentro de la misma transacción no se notifica.
  */
 export async function conflictosPartidoDeEstaTransaccion(client: PoolClient): Promise<ConflictosPartidoTransaccion> {
   const { rows } = await client.query<{ id: string; estado: string }>(
-    `select id, estado
-       from incidencias
-      where partido_id is not null
-        and tipo = 'conflicto_horario'
+    `select i.id, o.estado
+       from incidencias i
+       join operaciones o on o.id = i.operacion_id
+      where o.partido_id is not null
+        and i.tipo = 'conflicto_horario'
         and (
-          (estado = 'abierta' and fecha_hora = now())
-          or (estado = 'resuelta' and resuelta_en = now() and fecha_hora <> now())
+          (o.estado = 'abierta' and o.fecha_hora = now())
+          or (o.estado = 'resuelta' and o.resuelta_en = now() and o.fecha_hora <> now())
         )`
   )
   return {

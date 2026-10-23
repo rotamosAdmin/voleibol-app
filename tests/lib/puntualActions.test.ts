@@ -11,6 +11,7 @@ import { accionComo, construirCookieSesion } from '../setup/peticionComo'
 import { almacenCookiePeticion } from '../setup/mockNextHeaders'
 import { admin, crearPerfilDePrueba } from '../setup/seedUsuarios'
 import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
+import { leerIncidencias } from '../setup/incidenciasDePrueba'
 import { obtenerDuracionEntrenamientoClub } from '@/lib/club'
 
 const limpieza = registroDeLimpieza()
@@ -235,12 +236,7 @@ describe('crearEntrenamientoPuntual', () => {
       .eq('eventos.cancha_id', canchaId)
     const nuevaSesionId = todasEnCancha!.find((s) => s.id !== sesionExistente!.id)!.id
 
-    const { data: incidencia } = await admin
-      .from('incidencias')
-      .select('estado, reportado_por')
-      .eq('sesion_id', nuevaSesionId)
-      .eq('tipo', 'conflicto_horario')
-      .maybeSingle()
+    const [incidencia] = await leerIncidencias({ sesionId: nuevaSesionId, tipo: 'conflicto_horario' })
 
     expect(incidencia?.estado).toBe('abierta')
     expect(incidencia?.reportado_por).toBe(idPrincipal)

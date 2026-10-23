@@ -72,9 +72,9 @@ export async function obtenerOperacionesVisibles(client: PoolClient, filtro: str
      left join pabellones gpa on gpa.id = o.pabellon_id
      left join canchas gca on gca.id = o.cancha_id
      -- Solo para tipo='incidencia': operaciones.id == incidencias.id
-     -- (crear_operacion_para_incidencia() los iguala al crear la
-     -- fila) — foto_ruta/foto_error y el subtipo fino (red/poste/...)
-     -- no tienen equivalente en "operaciones" (docs/DATABASE.md).
+     -- (crear_incidencia() les da el mismo valor) — foto_ruta/foto_error
+     -- y el subtipo fino (red/poste/...) solo están en "incidencias"
+     -- (docs/DATABASE.md).
      left join incidencias i on i.id = o.id
      where ${filtro}
      order by o.fecha_hora desc`

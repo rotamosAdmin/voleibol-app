@@ -12,6 +12,7 @@ import { BUCKET_FOTOS_INCIDENCIAS } from '@/lib/fotoIncidencia'
 import { procesarFotoIncidencia } from '@/lib/fotoIncidenciaSubida'
 import type { ContextoEntrenamientoIncidencia, PabellonIncidencia } from '@/components/ui/IncidentForm'
 import { ErrorDeNegocio, datosSeguros } from '@/lib/actions/erroresBD'
+import { altaIncidencia } from '@/lib/operaciones/altaIncidencia'
 
 // Mismas formas que usa el componente presentacional — se reexportan aquí
 // en vez de redeclararlas para que ambos lados de la Server Action (esta
@@ -187,32 +188,26 @@ export async function crearIncidencia(datos: {
 
   const alta = await accionConSesion<{ ok: true; id: string }>(
     async (client) => {
-      // Se repite dentro de la transacción del insert: la policy de INSERT
-      // de `incidencias` también la exige.
+      // Se repite dentro de la transacción del alta: la policy de INSERT
+      // de `operaciones` también la exige.
       const { rows: permiso } = await client.query<{ puede: boolean }>(
         'select puede_reportar_incidencia($1, $2) as puede',
         [datos.sesionId, datos.partidoId]
       )
       if (!permiso[0]?.puede) throw new ErrorDeNegocio('No tienes permiso para reportar esta incidencia')
 
-      const { rows } = await client.query<{ id: string }>(
-        `insert into incidencias
-           (sesion_id, partido_id, pabellon_id, cancha_id, tipo, descripcion, foto_ruta, foto_error, reportado_por)
-         values ($1, $2, $3, $4, $5, $6, $7, $8, $9)
-         returning id`,
-        [
-          datos.sesionId,
-          datos.partidoId,
-          datos.pabellonId,
-          datos.canchaId,
-          datos.tipo,
-          datos.descripcion,
-          fotoRuta,
-          fotoError,
-          usuarioId,
-        ]
-      )
-      return { ok: true, id: rows[0].id }
+      const id = await altaIncidencia(client, {
+        tipo: datos.tipo,
+        descripcion: datos.descripcion,
+        reportadoPor: usuarioId,
+        sesionId: datos.sesionId,
+        partidoId: datos.partidoId,
+        pabellonId: datos.pabellonId,
+        canchaId: datos.canchaId,
+        fotoRuta,
+        fotoError,
+      })
+      return { ok: true, id }
     },
     opcionesAccion('No se ha podido enviar la incidencia')
   )

@@ -410,7 +410,8 @@ CREATE OR REPLACE FUNCTION "public"."balones_debidos_sesion"("p_sesion_id" "uuid
       + coalesce((
           select sum(i.balones_faltantes)
           from incidencias i
-          where i.sesion_id = s.id and i.origen_balones = 'inicio' and i.estado = 'abierta'
+          join operaciones o on o.id = i.operacion_id
+          where o.sesion_id = s.id and i.origen_balones = 'inicio' and o.estado = 'abierta'
         ), 0))
   from sesiones s
   join eventos e on e.id = s.evento_id
@@ -446,14 +447,16 @@ CREATE OR REPLACE FUNCTION "public"."balones_disponibles_cancha"("p_cancha_id" "
     - coalesce((
         select sum(i.balones_faltantes)
         from incidencias i
-        where i.cancha_id = p_cancha_id and i.tipo_balon = p_tipo_balon
-          and i.origen_balones = 'inicio' and i.estado = 'abierta'
+        join operaciones o on o.id = i.operacion_id
+        where o.cancha_id = p_cancha_id and i.tipo_balon = p_tipo_balon
+          and i.origen_balones = 'inicio' and o.estado = 'abierta'
       ), 0)
     + coalesce((
         select sum(i.balones_faltantes)
         from incidencias i
-        where i.cancha_id = p_cancha_id and i.tipo_balon = p_tipo_balon
-          and i.origen_balones in ('fin', 'partido') and i.estado = 'resuelta'
+        join operaciones o on o.id = i.operacion_id
+        where o.cancha_id = p_cancha_id and i.tipo_balon = p_tipo_balon
+          and i.origen_balones in ('fin', 'partido') and o.estado = 'resuelta'
       ), 0)
   from canchas c
   where c.id = p_cancha_id;
@@ -525,22 +528,24 @@ begin
 
   -- Si esta sesión tenía su propia incidencia de conflicto abierta, hay que
   -- resolverla ANTES de borrar la sesión: el ON DELETE CASCADE de
-  -- incidencias.sesion_id la borraría físicamente en cuanto se borre la
+  -- operaciones.sesion_id la borraría físicamente en cuanto se borre la
   -- sesión (sin pasar nunca por 'resuelta' ni quedar disponible para el
   -- email de "conflicto resuelto"). Se desvincula de la sesión y se
   -- reasocia a la cancha/pabellón (como una incidencia general) para que
   -- sobreviva al borrado.
   return query
-  update incidencias
+  update operaciones o
      set estado = 'resuelta',
          sesion_id = null,
          cancha_id = v_cancha_id,
          pabellon_id = v_pabellon_id,
          descripcion = 'Conflicto de horario resuelto: se ha eliminado el entrenamiento puntual que lo causaba — ' || v_contexto_origen || '.'
-   where sesion_id = p_sesion_id
-     and tipo = 'conflicto_horario'
-     and estado = 'abierta'
-  returning id;
+    from incidencias i
+   where i.operacion_id = o.id
+     and o.sesion_id = p_sesion_id
+     and i.tipo = 'conflicto_horario'
+     and o.estado = 'abierta'
+  returning o.id;
 
   -- El resto de incidencias de esta sesión (no relacionadas con conflicto),
   -- su historial de balones y su historial de reasignaciones sí se borran
@@ -568,12 +573,14 @@ begin
        where id = v_otra.evento_id;
 
       return query
-      update incidencias
+      update operaciones o
          set estado = 'resuelta'
-       where sesion_id = v_otra.id
-         and tipo = 'conflicto_horario'
-         and estado = 'abierta'
-      returning id;
+        from incidencias i
+       where i.operacion_id = o.id
+         and o.sesion_id = v_otra.id
+         and i.tipo = 'conflicto_horario'
+         and o.estado = 'abierta'
+      returning o.id;
     end if;
   end loop;
 end;
@@ -628,12 +635,14 @@ begin
        where id = v_otra.evento_id;
 
       return query
-      update incidencias
+      update operaciones o
          set estado = 'resuelta'
-       where sesion_id = v_otra.id
-         and tipo = 'conflicto_horario'
-         and estado = 'abierta'
-      returning id;
+        from incidencias i
+       where i.operacion_id = o.id
+         and o.sesion_id = v_otra.id
+         and i.tipo = 'conflicto_horario'
+         and o.estado = 'abierta'
+      returning o.id;
     end if;
   end loop;
 end;
@@ -641,20 +650,6 @@ $$;
 
 
 ALTER FUNCTION "public"."borrar_horario_planificado"("p_horario_id" "uuid") OWNER TO "postgres";
-
-
-CREATE OR REPLACE FUNCTION "public"."borrar_operacion_de_incidencia"() RETURNS "trigger"
-    LANGUAGE "plpgsql" SECURITY DEFINER
-    SET "search_path" TO 'public'
-    AS $$
-begin
-  delete from operaciones where id = old.operacion_id;
-  return old;
-end;
-$$;
-
-
-ALTER FUNCTION "public"."borrar_operacion_de_incidencia"() OWNER TO "postgres";
 
 
 CREATE OR REPLACE FUNCTION "public"."cancelar_entrenamiento"("p_sesion_id" "uuid", "p_motivo" "text") RETURNS TABLE("incidencia_id" "uuid")
@@ -735,12 +730,14 @@ begin
   -- sus propias incidencias de conflicto abiertas (si las tenía, p. ej. si
   -- era ella la que se creó solapada con otra).
   return query
-  update incidencias
+  update operaciones o
      set estado = 'resuelta'
-   where sesion_id = p_sesion_id
-     and tipo = 'conflicto_horario'
-     and estado = 'abierta'
-  returning id;
+    from incidencias i
+   where i.operacion_id = o.id
+     and o.sesion_id = p_sesion_id
+     and i.tipo = 'conflicto_horario'
+     and o.estado = 'abierta'
+  returning o.id;
 
   -- Revisa el resto de sesiones activas de la misma cancha que tenían un
   -- aviso de conflicto: si la que acabamos de cancelar era la única causa,
@@ -762,12 +759,14 @@ begin
        where id = v_otra.evento_id;
 
       return query
-      update incidencias
+      update operaciones o
          set estado = 'resuelta'
-       where sesion_id = v_otra.id
-         and tipo = 'conflicto_horario'
-         and estado = 'abierta'
-      returning id;
+        from incidencias i
+       where i.operacion_id = o.id
+         and o.sesion_id = v_otra.id
+         and i.tipo = 'conflicto_horario'
+         and o.estado = 'abierta'
+      returning o.id;
     end if;
   end loop;
 end;
@@ -923,13 +922,11 @@ begin
        set conflicto_aviso = coalesce(conflicto_aviso, 'Este entrenamiento se solapa con otro ya planificado en esta cancha.')
      where id = new.evento_id;
 
-    insert into incidencias (sesion_id, tipo, descripcion, reportado_por, estado)
-    values (
-      new.id,
+    perform crear_incidencia(
       'conflicto_horario',
       'Al generarse este entrenamiento planificado se ha detectado que coincide con otro ya planificado (misma cancha, o mismo equipo en otra cancha).',
       app_current_user_id(),
-      'abierta'
+      p_sesion_id => new.id
     );
   end if;
 
@@ -1118,13 +1115,11 @@ begin
        set conflicto_aviso = coalesce(conflicto_aviso, 'Este entrenamiento se solapa con otro ya planificado en esta cancha.')
      where id = v_nuevo_evento_id;
 
-    insert into incidencias (sesion_id, tipo, descripcion, reportado_por, estado)
-    values (
-      v_nueva_sesion_id,
+    perform crear_incidencia(
       'conflicto_horario',
       'Se ha creado un entrenamiento puntual que coincide en horario con otro ya planificado (misma cancha, o mismo equipo en otra cancha).',
       app_current_user_id(),
-      'abierta'
+      p_sesion_id => v_nueva_sesion_id
     );
   end if;
 
@@ -1136,32 +1131,40 @@ $$;
 ALTER FUNCTION "public"."crear_entrenamiento_puntual"("p_equipo_id" "uuid", "p_cancha_id" "uuid", "p_fecha_hora" timestamp with time zone, "p_balones_recibidos" integer, "p_duracion_minutos" integer, "p_tipo_balon" "text") OWNER TO "postgres";
 
 
-CREATE OR REPLACE FUNCTION "public"."crear_operacion_para_incidencia"() RETURNS "trigger"
-    LANGUAGE "plpgsql" SECURITY DEFINER
+CREATE OR REPLACE FUNCTION "public"."crear_incidencia"("p_tipo" "text", "p_descripcion" "text", "p_reportado_por" "uuid", "p_sesion_id" "uuid" DEFAULT NULL::"uuid", "p_partido_id" "uuid" DEFAULT NULL::"uuid", "p_pabellon_id" "uuid" DEFAULT NULL::"uuid", "p_cancha_id" "uuid" DEFAULT NULL::"uuid", "p_foto_ruta" "text" DEFAULT NULL::"text", "p_foto_error" "text" DEFAULT NULL::"text", "p_tipo_balon" "text" DEFAULT NULL::"text", "p_balones_faltantes" integer DEFAULT NULL::integer, "p_origen_balones" "text" DEFAULT NULL::"text") RETURNS "uuid"
+    LANGUAGE "plpgsql"
     SET "search_path" TO 'public'
     AS $$
+declare
+  v_id uuid := gen_random_uuid();
 begin
-  if new.operacion_id is not null then
-    return new;
-  end if;
-
+  -- Sin SECURITY DEFINER: desde el código pasa por el RLS de quien la
+  -- reporta («Quien puede reportar abre la incidencia» en operaciones y
+  -- «Quien puede reportar crea la incidencia» en incidencias). Desde una
+  -- función SECURITY DEFINER corre con los permisos de esa función.
+  -- La incidencia comparte id con su operación.
   insert into operaciones (
-    id, tipo, estado, area_responsable, creador_id, fecha_hora,
-    resuelta_en, resuelta_por, descripcion, sesion_id, partido_id,
-    pabellon_id, cancha_id
+    id, tipo, area_responsable, creador_id, descripcion,
+    sesion_id, partido_id, pabellon_id, cancha_id
   ) values (
-    new.id, 'incidencia', new.estado, 'Administración', new.reportado_por, new.fecha_hora,
-    new.resuelta_en, new.resuelta_por, new.descripcion, new.sesion_id, new.partido_id,
-    new.pabellon_id, new.cancha_id
+    v_id, 'incidencia', 'Administración', p_reportado_por, p_descripcion,
+    p_sesion_id, p_partido_id, p_pabellon_id, p_cancha_id
   );
 
-  new.operacion_id := new.id;
-  return new;
+  insert into incidencias (
+    id, operacion_id, tipo, foto_ruta, foto_error,
+    tipo_balon, balones_faltantes, origen_balones
+  ) values (
+    v_id, v_id, p_tipo, p_foto_ruta, p_foto_error,
+    p_tipo_balon, p_balones_faltantes, p_origen_balones
+  );
+
+  return v_id;
 end;
 $$;
 
 
-ALTER FUNCTION "public"."crear_operacion_para_incidencia"() OWNER TO "postgres";
+ALTER FUNCTION "public"."crear_incidencia"("p_tipo" "text", "p_descripcion" "text", "p_reportado_por" "uuid", "p_sesion_id" "uuid", "p_partido_id" "uuid", "p_pabellon_id" "uuid", "p_cancha_id" "uuid", "p_foto_ruta" "text", "p_foto_error" "text", "p_tipo_balon" "text", "p_balones_faltantes" integer, "p_origen_balones" "text") OWNER TO "postgres";
 
 
 CREATE OR REPLACE FUNCTION "public"."cuadrante_entrenamientos_puntuales"("p_desde" "date", "p_hasta" "date") RETURNS TABLE("id" "uuid", "fecha_hora" timestamp with time zone, "estado" "text", "motivo_cancelacion" "text", "equipo_nombre" "text", "equipo_tipo_liga" "text", "equipo_categoria" "text", "equipo_entrenador_principal_id" "uuid", "equipo_entrenador_secundario_id" "uuid", "entrenador_principal_nombre" "text", "entrenador_real_id" "uuid", "pabellon_id" "uuid", "pabellon_nombre" "text", "cancha_id" "uuid", "cancha_nombre" "text", "duracion_minutos" integer, "equipo_id" "uuid")
@@ -1866,12 +1869,13 @@ CREATE OR REPLACE FUNCTION "public"."incidencias_balones_pabellones"() RETURNS T
     LANGUAGE "sql" STABLE SECURITY DEFINER
     SET "search_path" TO 'public'
     AS $$
-  select i.id, i.pabellon_id, i.cancha_id, i.tipo_balon, i.balones_faltantes, i.origen_balones, i.estado,
-         i.descripcion, i.fecha_hora
+  select i.id, o.pabellon_id, o.cancha_id, i.tipo_balon, i.balones_faltantes, i.origen_balones, o.estado,
+         o.descripcion, o.fecha_hora
     from incidencias i
+    join operaciones o on o.id = i.operacion_id
    where i.origen_balones is not null
      and app_current_user_id() is not null
-     and (i.estado = 'abierta' or i.origen_balones in ('fin', 'partido'));
+     and (o.estado = 'abierta' or i.origen_balones in ('fin', 'partido'));
 $$;
 
 
@@ -2266,7 +2270,7 @@ BEGIN
          AND coalesce(o.resuelta_en, o.fecha_hora) < v_limite_temporadas
          AND NOT EXISTS (
            SELECT 1 FROM incidencias i
-            WHERE i.operacion_id = o.id AND (i.foto_ruta IS NOT NULL OR i.estado <> 'resuelta')
+            WHERE i.operacion_id = o.id AND i.foto_ruta IS NOT NULL
          )
     ), resumen AS (
       INSERT INTO operaciones_resumen_temporada AS r
@@ -2324,13 +2328,6 @@ BEGIN
        AND (creador_id IS NOT NULL OR responsable_id IS NOT NULL OR resuelta_por IS NOT NULL OR persona_id IS NOT NULL);
     GET DIAGNOSTICS v_n = ROW_COUNT;
     v_resultado := v_resultado || jsonb_build_object('operaciones', v_n);
-
-    UPDATE incidencias
-       SET reportado_por = NULL, resuelta_por = NULL
-     WHERE estado = 'resuelta' AND coalesce(resuelta_en, fecha_hora) < v_limite_temporadas
-       AND (reportado_por IS NOT NULL OR resuelta_por IS NOT NULL);
-    GET DIAGNOSTICS v_n = ROW_COUNT;
-    v_resultado := v_resultado || jsonb_build_object('incidencias', v_n);
 
     UPDATE cierres_pabellon
        SET asignado_a = NULL, completado_por = NULL
@@ -2527,8 +2524,9 @@ begin
   v_otro := partido_en_conflicto_entrenador(p_partido_id);
 
   select exists (
-    select 1 from incidencias
-     where partido_id = p_partido_id and tipo = 'conflicto_horario' and estado = 'abierta'
+    select 1 from incidencias i
+      join operaciones o on o.id = i.operacion_id
+     where o.partido_id = p_partido_id and i.tipo = 'conflicto_horario' and o.estado = 'abierta'
   ) into v_tiene_abierta;
 
   if v_otro is not null and not v_tiene_abierta and v_fecha_hora >= now() then
@@ -2541,26 +2539,26 @@ begin
       join equipos eq on eq.id = eo.equipo_id
      where o.id = v_otro;
 
-    insert into incidencias (partido_id, tipo, descripcion, reportado_por, estado)
-    values (
-      p_partido_id,
+    perform crear_incidencia(
       'conflicto_horario',
       'El entrenador ' || coalesce(v_nombre_entrenador, '(sin nombre)')
         || ' lleva este partido el ' || to_char(v_fecha_hora at time zone zona_horaria_club(), 'DD/MM/YYYY')
         || ' a las ' || to_char(v_fecha_hora at time zone zona_horaria_club(), 'HH24:MI')
         || ' y tiene otro que se solapa con él (franja de 2 horas): ' || v_texto_otro || '.',
       app_current_user_id(),
-      'abierta'
+      p_partido_id => p_partido_id
     );
   elsif v_otro is null and v_tiene_abierta then
     v_origen_previo := current_setting('app.origen_incidencia', true);
     perform set_config('app.origen_incidencia', 'automatico', true);
 
-    update incidencias
+    update operaciones o
        set estado = 'resuelta'
-     where partido_id = p_partido_id
-       and tipo = 'conflicto_horario'
-       and estado = 'abierta';
+      from incidencias i
+     where i.operacion_id = o.id
+       and o.partido_id = p_partido_id
+       and i.tipo = 'conflicto_horario'
+       and o.estado = 'abierta';
 
     perform set_config('app.origen_incidencia', coalesce(v_origen_previo, ''), true);
   end if;
@@ -2592,7 +2590,8 @@ begin
           and p.estado in ('pendiente_programacion', 'confirmado', 'solicitud_aplazamiento'))
          or exists (
            select 1 from incidencias i
-            where i.partido_id = p.id and i.tipo = 'conflicto_horario' and i.estado = 'abierta'
+             join operaciones o on o.id = i.operacion_id
+            where o.partido_id = p.id and i.tipo = 'conflicto_horario' and o.estado = 'abierta'
          )
        )
   loop
@@ -2702,19 +2701,6 @@ begin
   elsif new.estado is distinct from 'resuelta' and old.estado = 'resuelta' then
     new.resuelta_en := null;
     new.resuelta_por := null;
-  end if;
-
-  if new.operacion_id is not null then
-    update operaciones
-       set estado = new.estado,
-           descripcion = new.descripcion,
-           sesion_id = new.sesion_id,
-           partido_id = new.partido_id,
-           pabellon_id = new.pabellon_id,
-           cancha_id = new.cancha_id,
-           resuelta_en = new.resuelta_en,
-           resuelta_por = new.resuelta_por
-     where id = new.operacion_id;
   end if;
 
   return new;
@@ -2867,7 +2853,6 @@ CREATE OR REPLACE FUNCTION "public"."sincronizar_incidencia_balones"("p_sesion_i
     AS $$
 declare
   v_actual record;
-  v_id uuid;
   v_reportado_por uuid := app_current_user_id();
 begin
   if app_es_sistema() then
@@ -2884,42 +2869,62 @@ begin
   if p_origen not in ('inicio', 'fin', 'partido') then
     raise exception 'Origen de balones no válido';
   end if;
+  if coalesce(p_faltantes, 0) > 0 and p_cancha_id is null then
+    raise exception 'La incidencia de balones necesita la cancha';
+  end if;
 
-  select i.id, i.estado, i.balones_faltantes
+  -- Una sola incidencia de balones por sesión y origen, o por partido: se
+  -- bloquea la sesión o el partido para que dos llamadas a la vez no creen
+  -- dos (la ubicación vive en operaciones y no admite un índice único
+  -- junto con el origen, que vive en incidencias).
+  if p_sesion_id is not null then
+    perform 1 from sesiones where id = p_sesion_id for no key update;
+  else
+    perform 1 from partidos where id = p_partido_id for no key update;
+  end if;
+
+  select i.id, o.estado, i.balones_faltantes
     into v_actual
     from incidencias i
+    join operaciones o on o.id = i.operacion_id
    where i.origen_balones = p_origen
-     and ((p_sesion_id is not null and i.sesion_id = p_sesion_id)
-       or (p_partido_id is not null and i.partido_id = p_partido_id));
+     and ((p_sesion_id is not null and o.sesion_id = p_sesion_id)
+       or (p_partido_id is not null and o.partido_id = p_partido_id));
 
   if coalesce(p_faltantes, 0) <= 0 then
     if found and v_actual.estado = 'abierta' then
-      delete from incidencias where id = v_actual.id;
+      -- La incidencia cae en cascada con su operación.
+      delete from operaciones where id = v_actual.id;
     end if;
     return null;
   end if;
 
   if not found then
-    insert into incidencias (sesion_id, partido_id, pabellon_id, cancha_id, tipo, descripcion, reportado_por,
-                             tipo_balon, balones_faltantes, origen_balones)
-    values (p_sesion_id, p_partido_id, p_pabellon_id, p_cancha_id, 'material', p_descripcion, v_reportado_por,
-            p_tipo_balon, p_faltantes, p_origen)
-    returning id into v_id;
-    return v_id;
+    return crear_incidencia(
+      'material',
+      p_descripcion,
+      v_reportado_por,
+      p_sesion_id => p_sesion_id,
+      p_partido_id => p_partido_id,
+      p_pabellon_id => p_pabellon_id,
+      p_cancha_id => p_cancha_id,
+      p_tipo_balon => p_tipo_balon,
+      p_balones_faltantes => p_faltantes,
+      p_origen_balones => p_origen
+    );
   end if;
 
   if v_actual.balones_faltantes is distinct from p_faltantes then
     update incidencias
        set balones_faltantes = p_faltantes,
-           tipo_balon = p_tipo_balon,
-           cancha_id = p_cancha_id,
+           tipo_balon = p_tipo_balon
+     where id = v_actual.id;
+    update operaciones
+       set cancha_id = p_cancha_id,
            pabellon_id = p_pabellon_id,
            descripcion = p_descripcion,
            estado = 'abierta'
      where id = v_actual.id;
-    -- `registrar_resolucion_incidencia()` solo copia la descripción a la
-    -- operación cuando cambia el estado.
-    update operaciones set descripcion = p_descripcion where id = v_actual.id;
   end if;
   return null;
 end;
@@ -3902,27 +3907,14 @@ ALTER TABLE "public"."horarios_planificados" OWNER TO "postgres";
 
 CREATE TABLE IF NOT EXISTS "public"."incidencias" (
     "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
-    "sesion_id" "uuid",
-    "partido_id" "uuid",
     "tipo" "text" NOT NULL,
-    "descripcion" "text",
     "foto_ruta" "text",
-    "estado" "text" DEFAULT 'abierta'::"text" NOT NULL,
-    "reportado_por" "uuid",
-    "fecha_hora" timestamp with time zone DEFAULT "now"() NOT NULL,
-    "pabellon_id" "uuid",
-    "cancha_id" "uuid",
     "foto_error" "text",
-    "resuelta_en" timestamp with time zone,
-    "resuelta_por" "uuid",
     "operacion_id" "uuid" NOT NULL,
     "tipo_balon" "text",
     "balones_faltantes" integer,
     "origen_balones" "text",
-    CONSTRAINT "incidencia_max_un_origen" CHECK ((NOT (("sesion_id" IS NOT NULL) AND ("partido_id" IS NOT NULL)))),
-    CONSTRAINT "incidencia_tiene_ubicacion" CHECK ((("sesion_id" IS NOT NULL) OR ("partido_id" IS NOT NULL) OR ("pabellon_id" IS NOT NULL))),
-    CONSTRAINT "incidencias_balones_coherentes" CHECK (((("origen_balones" IS NULL) AND ("tipo_balon" IS NULL) AND ("balones_faltantes" IS NULL)) OR (("origen_balones" = ANY (ARRAY['inicio'::"text", 'fin'::"text", 'partido'::"text"])) AND ("tipo_balon" IS NOT NULL) AND ("balones_faltantes" > 0) AND ("cancha_id" IS NOT NULL) AND ("tipo" = 'material'::"text")))),
-    CONSTRAINT "incidencias_estado_check" CHECK (("estado" = ANY (ARRAY['abierta'::"text", 'resuelta'::"text"])))
+    CONSTRAINT "incidencias_balones_coherentes" CHECK (((("origen_balones" IS NULL) AND ("tipo_balon" IS NULL) AND ("balones_faltantes" IS NULL)) OR (("origen_balones" = ANY (ARRAY['inicio'::"text", 'fin'::"text", 'partido'::"text"])) AND ("tipo_balon" IS NOT NULL) AND ("balones_faltantes" > 0) AND ("tipo" = 'material'::"text"))))
 );
 
 
@@ -5573,30 +5565,6 @@ CREATE INDEX "idx_historial_sincronizaciones_competicion_proveedor_id" ON "publi
 
 
 
-CREATE INDEX "idx_incidencias_cancha_id" ON "public"."incidencias" USING "btree" ("cancha_id");
-
-
-
-CREATE INDEX "idx_incidencias_pabellon_id" ON "public"."incidencias" USING "btree" ("pabellon_id");
-
-
-
-CREATE INDEX "idx_incidencias_partido_id" ON "public"."incidencias" USING "btree" ("partido_id");
-
-
-
-CREATE INDEX "idx_incidencias_reportado_por" ON "public"."incidencias" USING "btree" ("reportado_por");
-
-
-
-CREATE INDEX "idx_incidencias_resuelta_por" ON "public"."incidencias" USING "btree" ("resuelta_por");
-
-
-
-CREATE INDEX "idx_incidencias_sesion_id" ON "public"."incidencias" USING "btree" ("sesion_id");
-
-
-
 CREATE INDEX "idx_liga_arbitros_asignaciones_edicion_id" ON "public"."liga_arbitros_asignaciones" USING "btree" ("edicion_id");
 
 
@@ -5821,14 +5789,6 @@ CREATE INDEX "idx_usuarios_persona_id" ON "public"."usuarios" USING "btree" ("pe
 
 
 
-CREATE UNIQUE INDEX "incidencias_balones_partido_idx" ON "public"."incidencias" USING "btree" ("partido_id") WHERE (("origen_balones" IS NOT NULL) AND ("partido_id" IS NOT NULL));
-
-
-
-CREATE UNIQUE INDEX "incidencias_balones_sesion_origen_idx" ON "public"."incidencias" USING "btree" ("sesion_id", "origen_balones") WHERE (("origen_balones" IS NOT NULL) AND ("sesion_id" IS NOT NULL));
-
-
-
 CREATE INDEX "intentos_acceso_creado_en_idx" ON "public"."intentos_acceso" USING "btree" ("creado_en");
 
 
@@ -5913,15 +5873,11 @@ CREATE OR REPLACE TRIGGER "aceptaciones_textos_legales_inmutable" BEFORE UPDATE 
 
 
 
-CREATE OR REPLACE TRIGGER "al_borrar_incidencia_borrar_operacion" AFTER DELETE ON "public"."incidencias" FOR EACH ROW EXECUTE FUNCTION "public"."borrar_operacion_de_incidencia"();
-
-
-
 CREATE OR REPLACE TRIGGER "al_cambiar_balones" AFTER UPDATE ON "public"."sesiones" FOR EACH ROW EXECUTE FUNCTION "public"."registrar_cambio_balones"();
 
 
 
-CREATE OR REPLACE TRIGGER "al_cambiar_estado_incidencia" BEFORE UPDATE ON "public"."incidencias" FOR EACH ROW WHEN (("new"."estado" IS DISTINCT FROM "old"."estado")) EXECUTE FUNCTION "public"."registrar_resolucion_incidencia"();
+CREATE OR REPLACE TRIGGER "al_cambiar_estado_incidencia" BEFORE UPDATE ON "public"."operaciones" FOR EACH ROW WHEN ((("new"."tipo" = 'incidencia'::"text") AND ("new"."estado" IS DISTINCT FROM "old"."estado"))) EXECUTE FUNCTION "public"."registrar_resolucion_incidencia"();
 
 
 
@@ -5930,10 +5886,6 @@ CREATE OR REPLACE TRIGGER "al_cambiar_partido_recalcular_conflictos" AFTER INSER
 
 
 CREATE OR REPLACE TRIGGER "al_cambiar_principal_equipo_actualizar_partidos" AFTER UPDATE OF "entrenador_principal_id" ON "public"."equipos" FOR EACH ROW WHEN (("new"."entrenador_principal_id" IS DISTINCT FROM "old"."entrenador_principal_id")) EXECUTE FUNCTION "public"."al_cambiar_principal_equipo_actualizar_partidos"();
-
-
-
-CREATE OR REPLACE TRIGGER "al_crear_incidencia_generar_operacion" BEFORE INSERT ON "public"."incidencias" FOR EACH ROW EXECUTE FUNCTION "public"."crear_operacion_para_incidencia"();
 
 
 
@@ -6427,37 +6379,7 @@ ALTER TABLE ONLY "public"."horarios_planificados"
 
 
 ALTER TABLE ONLY "public"."incidencias"
-    ADD CONSTRAINT "incidencias_cancha_id_fkey" FOREIGN KEY ("cancha_id") REFERENCES "public"."canchas"("id") ON DELETE SET NULL;
-
-
-
-ALTER TABLE ONLY "public"."incidencias"
     ADD CONSTRAINT "incidencias_operacion_id_fkey" FOREIGN KEY ("operacion_id") REFERENCES "public"."operaciones"("id") ON DELETE CASCADE;
-
-
-
-ALTER TABLE ONLY "public"."incidencias"
-    ADD CONSTRAINT "incidencias_pabellon_id_fkey" FOREIGN KEY ("pabellon_id") REFERENCES "public"."pabellones"("id") ON DELETE SET NULL;
-
-
-
-ALTER TABLE ONLY "public"."incidencias"
-    ADD CONSTRAINT "incidencias_partido_id_fkey" FOREIGN KEY ("partido_id") REFERENCES "public"."partidos"("id") ON DELETE CASCADE;
-
-
-
-ALTER TABLE ONLY "public"."incidencias"
-    ADD CONSTRAINT "incidencias_reportado_por_fkey" FOREIGN KEY ("reportado_por") REFERENCES "public"."usuarios"("id") ON DELETE SET NULL;
-
-
-
-ALTER TABLE ONLY "public"."incidencias"
-    ADD CONSTRAINT "incidencias_resuelta_por_fkey" FOREIGN KEY ("resuelta_por") REFERENCES "public"."usuarios"("id") ON DELETE SET NULL;
-
-
-
-ALTER TABLE ONLY "public"."incidencias"
-    ADD CONSTRAINT "incidencias_sesion_id_fkey" FOREIGN KEY ("sesion_id") REFERENCES "public"."sesiones"("id") ON DELETE CASCADE;
 
 
 
@@ -7055,7 +6977,9 @@ CREATE POLICY "El personal del club lleva los partidos" ON "public"."partidos" F
 
 
 
-CREATE POLICY "El personal del club ve las incidencias" ON "public"."incidencias" FOR SELECT TO "app_voleibol" USING ((( SELECT "public"."app_es_sistema"() AS "app_es_sistema") OR ("reportado_por" = ( SELECT "public"."app_current_user_id"() AS "app_current_user_id")) OR ( SELECT "public"."es_personal_del_club"() AS "es_personal_del_club")));
+CREATE POLICY "El personal del club ve las incidencias" ON "public"."incidencias" FOR SELECT TO "app_voleibol" USING ((( SELECT "public"."app_es_sistema"() AS "app_es_sistema") OR ( SELECT "public"."es_personal_del_club"() AS "es_personal_del_club") OR (EXISTS ( SELECT 1
+   FROM "public"."operaciones" "o"
+  WHERE ("o"."id" = "incidencias"."operacion_id")))));
 
 
 
@@ -7327,7 +7251,9 @@ CREATE POLICY "Quien puede reportar abre la incidencia" ON "public"."operaciones
 
 
 
-CREATE POLICY "Quien puede reportar crea la incidencia" ON "public"."incidencias" FOR INSERT TO "app_voleibol" WITH CHECK ((( SELECT "public"."app_es_sistema"() AS "app_es_sistema") OR (("reportado_por" = ( SELECT "public"."app_current_user_id"() AS "app_current_user_id")) AND ( SELECT "public"."puede_reportar_incidencia"("incidencias"."sesion_id", "incidencias"."partido_id") AS "puede_reportar_incidencia"))));
+CREATE POLICY "Quien puede reportar crea la incidencia" ON "public"."incidencias" FOR INSERT TO "app_voleibol" WITH CHECK ((( SELECT "public"."app_es_sistema"() AS "app_es_sistema") OR (EXISTS ( SELECT 1
+   FROM "public"."operaciones" "o"
+  WHERE (("o"."id" = "incidencias"."operacion_id") AND ("o"."tipo" = 'incidencia'::"text") AND ("o"."creador_id" = ( SELECT "public"."app_current_user_id"() AS "app_current_user_id")))))));
 
 
 
@@ -7627,7 +7553,7 @@ CREATE POLICY "Ver los usuarios del propio club" ON "public"."usuarios" FOR SELE
 
 
 
-CREATE POLICY "Ver operaciones propias, asignadas o de Operaciones" ON "public"."operaciones" FOR SELECT TO "app_voleibol" USING ((( SELECT "public"."app_es_sistema"() AS "app_es_sistema") OR ("creador_id" = ( SELECT "public"."app_current_user_id"() AS "app_current_user_id")) OR ("responsable_id" = ( SELECT "public"."app_current_user_id"() AS "app_current_user_id")) OR ( SELECT "public"."puede_acceder_operaciones"() AS "puede_acceder_operaciones") OR (( SELECT "public"."puede_gestionar_personas"() AS "puede_gestionar_personas") AND ( SELECT "public"."persona_es_de_mi_club"("operaciones"."persona_id") AS "persona_es_de_mi_club"))));
+CREATE POLICY "Ver operaciones propias, asignadas o de Operaciones" ON "public"."operaciones" FOR SELECT TO "app_voleibol" USING ((( SELECT "public"."app_es_sistema"() AS "app_es_sistema") OR ("creador_id" = ( SELECT "public"."app_current_user_id"() AS "app_current_user_id")) OR ("responsable_id" = ( SELECT "public"."app_current_user_id"() AS "app_current_user_id")) OR ( SELECT "public"."puede_acceder_operaciones"() AS "puede_acceder_operaciones") OR (( SELECT "public"."puede_gestionar_personas"() AS "puede_gestionar_personas") AND ( SELECT "public"."persona_es_de_mi_club"("operaciones"."persona_id") AS "persona_es_de_mi_club")) OR (("tipo" = 'incidencia'::"text") AND ( SELECT "public"."es_personal_del_club"() AS "es_personal_del_club"))));
 
 
 
@@ -7967,12 +7893,6 @@ GRANT ALL ON FUNCTION "public"."borrar_horario_planificado"("p_horario_id" "uuid
 
 
 
-REVOKE ALL ON FUNCTION "public"."borrar_operacion_de_incidencia"() FROM PUBLIC;
-GRANT ALL ON FUNCTION "public"."borrar_operacion_de_incidencia"() TO "service_role";
-GRANT ALL ON FUNCTION "public"."borrar_operacion_de_incidencia"() TO "app_voleibol";
-
-
-
 REVOKE ALL ON FUNCTION "public"."cancelar_entrenamiento"("p_sesion_id" "uuid", "p_motivo" "text") FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."cancelar_entrenamiento"("p_sesion_id" "uuid", "p_motivo" "text") TO "service_role";
 GRANT ALL ON FUNCTION "public"."cancelar_entrenamiento"("p_sesion_id" "uuid", "p_motivo" "text") TO "app_voleibol";
@@ -8021,9 +7941,9 @@ GRANT ALL ON FUNCTION "public"."crear_entrenamiento_puntual"("p_equipo_id" "uuid
 
 
 
-REVOKE ALL ON FUNCTION "public"."crear_operacion_para_incidencia"() FROM PUBLIC;
-GRANT ALL ON FUNCTION "public"."crear_operacion_para_incidencia"() TO "service_role";
-GRANT ALL ON FUNCTION "public"."crear_operacion_para_incidencia"() TO "app_voleibol";
+REVOKE ALL ON FUNCTION "public"."crear_incidencia"("p_tipo" "text", "p_descripcion" "text", "p_reportado_por" "uuid", "p_sesion_id" "uuid", "p_partido_id" "uuid", "p_pabellon_id" "uuid", "p_cancha_id" "uuid", "p_foto_ruta" "text", "p_foto_error" "text", "p_tipo_balon" "text", "p_balones_faltantes" integer, "p_origen_balones" "text") FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."crear_incidencia"("p_tipo" "text", "p_descripcion" "text", "p_reportado_por" "uuid", "p_sesion_id" "uuid", "p_partido_id" "uuid", "p_pabellon_id" "uuid", "p_cancha_id" "uuid", "p_foto_ruta" "text", "p_foto_error" "text", "p_tipo_balon" "text", "p_balones_faltantes" integer, "p_origen_balones" "text") TO "service_role";
+GRANT ALL ON FUNCTION "public"."crear_incidencia"("p_tipo" "text", "p_descripcion" "text", "p_reportado_por" "uuid", "p_sesion_id" "uuid", "p_partido_id" "uuid", "p_pabellon_id" "uuid", "p_cancha_id" "uuid", "p_foto_ruta" "text", "p_foto_error" "text", "p_tipo_balon" "text", "p_balones_faltantes" integer, "p_origen_balones" "text") TO "app_voleibol";
 
 
 

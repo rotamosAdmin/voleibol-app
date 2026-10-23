@@ -110,13 +110,48 @@ describe('incidencias ↔ operaciones', () => {
       const pabellon = await uno(client, `insert into pabellones (nombre) values ('Pabellón 913 ' || gen_random_uuid()) returning id`)
       const incidencia = await uno(
         client,
-        `insert into incidencias (tipo, descripcion, pabellon_id) values ('material', 'Incidencia 913', $1) returning id`,
+        `select crear_incidencia('material', 'Incidencia 913', null, p_pabellon_id => $1) as id`,
         [pabellon]
       )
       await client.query('delete from operaciones where id = (select operacion_id from incidencias where id = $1)', [incidencia])
       return uno<number>(client, 'select count(*)::int from incidencias where id = $1', [incidencia])
     })
     expect(quedan).toBe(0)
+  })
+
+  // Techdebt #996: operaciones es la única fuente de lo común; incidencias
+  // solo guarda lo propio y nada copia de una tabla a la otra.
+  // `tipo` coincide en nombre pero no es una copia: en incidencias es el
+  // subtipo (red, poste…), en operaciones el discriminador de la bandeja.
+  it('incidencias no repite ninguna columna de operaciones (salvo el id y tipo)', async () => {
+    const repetidas = await deshaciendo((client) =>
+      client
+        .query<{ columna: string }>(
+          `select i.column_name as columna
+             from information_schema.columns i
+             join information_schema.columns o
+               on o.table_schema = 'public' and o.table_name = 'operaciones' and o.column_name = i.column_name
+            where i.table_schema = 'public' and i.table_name = 'incidencias' and i.column_name not in ('id', 'tipo')
+            order by 1`
+        )
+        .then((r) => r.rows.map((f) => f.columna))
+    )
+    expect(repetidas).toEqual([])
+  })
+
+  it('ningún trigger de incidencias escribe en operaciones', async () => {
+    const triggers = await deshaciendo((client) =>
+      client
+        .query<{ trigger: string }>(
+          `select t.tgname as trigger
+             from pg_trigger t
+             join pg_proc p on p.oid = t.tgfoid
+            where t.tgrelid = 'public.incidencias'::regclass and not t.tgisinternal
+              and p.prosrc ~* 'operaciones'`
+        )
+        .then((r) => r.rows.map((f) => f.trigger))
+    )
+    expect(triggers).toEqual([])
   })
 })
 

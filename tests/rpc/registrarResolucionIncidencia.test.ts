@@ -1,18 +1,17 @@
-import { randomUUID } from 'node:crypto'
 import { describe, it, expect, afterAll } from 'vitest'
 import { admin, USUARIOS_PRUEBA } from '../setup/seedUsuarios'
 import { ejecutarComo } from '../setup/ejecutarComo'
 import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
+import { leerIncidencia, sembrarIncidencia } from '../setup/incidenciasDePrueba'
 
 // Regresión de la techdebt #150: registrar_resolucion_incidencia() solo
 // llama a app_current_user_id() en la rama "manual" (case when v_origen =
 // 'automatico' then null else app_current_user_id() end) — la resolución
-// que dispara el botón "Marcar resuelta" de /admin/operaciones (issue #333,
-// antes /admin/incidencias) vía un
-// UPDATE directo (lib/db/conTransaccion(), no ya un cliente JWT — techdebt
-// #157), sin pasar por ninguna RPC que fije app.origen_incidencia. Ninguna
-// función de tests/rpc/ ejercitaba esta rama (cancelarEntrenamiento.test.ts
-// solo dispara la rama 'automatico').
+// que dispara el botón "Marcar resuelta" de /admin/operaciones vía un
+// UPDATE directo sobre "operaciones" (lib/db/conTransaccion()), sin pasar
+// por ninguna RPC que fije app.origen_incidencia. Ninguna función de
+// tests/rpc/ ejercitaba esta rama (cancelarEntrenamiento.test.ts solo
+// dispara la rama 'automatico').
 
 async function idDe(usuario: keyof typeof USUARIOS_PRUEBA): Promise<string> {
   const { email } = USUARIOS_PRUEBA[usuario]
@@ -29,17 +28,8 @@ const limpieza = registroDeLimpieza()
 afterAll(() => limpieza.limpiar())
 
 /** Incidencia general de prueba (sin sesión ni partido, ligada a un pabellón). */
-async function crearIncidenciaDePrueba(): Promise<string> {
-  const id = randomUUID()
-  const { error } = await admin.from('incidencias').insert({
-    id,
-    pabellon_id: PABELLON_SEED_ID,
-    tipo: 'otra',
-    descripcion: 'Incidencia de prueba',
-    estado: 'abierta',
-  })
-  if (error) throw error
-  return limpieza.incidencia(id)
+async function crearIncidenciaDePrueba(descripcion = 'Incidencia de prueba'): Promise<string> {
+  return limpieza.incidencia(await sembrarIncidencia({ pabellonId: PABELLON_SEED_ID, tipo: 'otra', descripcion }))
 }
 
 describe('registrar_resolucion_incidencia (origen manual)', () => {
@@ -48,15 +38,11 @@ describe('registrar_resolucion_incidencia (origen manual)', () => {
     const incidenciaId = await crearIncidenciaDePrueba()
 
     const { error } = await ejecutarComo(adminId, (client) =>
-      client.query("update incidencias set estado = 'resuelta' where id = $1", [incidenciaId])
+      client.query("update operaciones set estado = 'resuelta' where id = $1", [incidenciaId])
     )
     expect(error).toBeNull()
 
-    const { data: incidencia } = await admin
-      .from('incidencias')
-      .select('resuelta_por, resuelta_en')
-      .eq('id', incidenciaId)
-      .single()
+    const incidencia = await leerIncidencia({ id: incidenciaId })
 
     expect(incidencia?.resuelta_por).toBe(adminId)
     expect(incidencia?.resuelta_en).not.toBeNull()
@@ -67,77 +53,65 @@ describe('registrar_resolucion_incidencia (origen manual)', () => {
     const incidenciaId = await crearIncidenciaDePrueba()
 
     await ejecutarComo(adminId, (client) =>
-      client.query("update incidencias set estado = 'resuelta' where id = $1", [incidenciaId])
+      client.query("update operaciones set estado = 'resuelta' where id = $1", [incidenciaId])
     )
     const { error } = await ejecutarComo(adminId, (client) =>
-      client.query("update incidencias set estado = 'abierta' where id = $1", [incidenciaId])
+      client.query("update operaciones set estado = 'abierta' where id = $1", [incidenciaId])
     )
     expect(error).toBeNull()
 
-    const { data: incidencia } = await admin
-      .from('incidencias')
-      .select('resuelta_por, resuelta_en')
-      .eq('id', incidenciaId)
-      .single()
+    const incidencia = await leerIncidencia({ id: incidenciaId })
 
     expect(incidencia?.resuelta_por).toBeNull()
     expect(incidencia?.resuelta_en).toBeNull()
   })
+
+  it('solo se aplica a las incidencias: una tarea resuelta a mano no gana resuelta_por', async () => {
+    const adminId = await idDe('admin')
+    const { data: tarea, error: errorAlta } = await admin
+      .from('operaciones')
+      .insert({ tipo: 'tarea', area_responsable: 'Administración', descripcion: 'Tarea 996', creador_id: adminId })
+      .select('id')
+      .single()
+    if (errorAlta || !tarea) throw errorAlta
+    limpieza.operacion(tarea.id)
+
+    await ejecutarComo(adminId, (client) => client.query("update operaciones set estado = 'resuelta' where id = $1", [tarea.id]))
+
+    const { data } = await admin.from('operaciones').select('resuelta_por, resuelta_en').eq('id', tarea.id).single()
+    expect(data?.resuelta_por).toBeNull()
+    expect(data?.resuelta_en).toBeNull()
+  })
 })
 
-// Techdebt #332: cobertura de los dos triggers nuevos sobre "incidencias"
-// que mantienen "operaciones" sincronizada.
-describe('sincronización con operaciones (techdebt #332)', () => {
-  it('crear_operacion_para_incidencia() crea la cabecera al insertar la incidencia', async () => {
+// Una incidencia es su operación más el detalle de "incidencias", con el
+// mismo id (techdebt #996).
+describe('alta y borrado de una incidencia', () => {
+  it('crear_incidencia() crea la operación y el detalle con el mismo id', async () => {
     const incidenciaId = await crearIncidenciaDePrueba()
 
-    const { data: incidencia } = await admin
-      .from('incidencias')
-      .select('operacion_id, tipo, descripcion, estado, pabellon_id')
-      .eq('id', incidenciaId)
-      .single()
-    expect(incidencia?.operacion_id).not.toBeNull()
+    const incidencia = await leerIncidencia({ id: incidenciaId })
+    expect(incidencia.operacion_id).toBe(incidenciaId)
 
     const { data: operacion } = await admin
       .from('operaciones')
       .select('id, tipo, descripcion, estado, pabellon_id, area_responsable')
-      .eq('id', incidencia?.operacion_id)
+      .eq('id', incidenciaId)
       .single()
-    expect(operacion?.id).toBe(incidenciaId)
     expect(operacion?.tipo).toBe('incidencia')
-    expect(operacion?.descripcion).toBe(incidencia?.descripcion)
-    expect(operacion?.estado).toBe(incidencia?.estado)
-    expect(operacion?.pabellon_id).toBe(incidencia?.pabellon_id)
+    expect(operacion?.descripcion).toBe('Incidencia de prueba')
+    expect(operacion?.estado).toBe('abierta')
+    expect(operacion?.pabellon_id).toBe(PABELLON_SEED_ID)
     expect(operacion?.area_responsable).toBe('Administración')
   })
 
-  it('borrar_operacion_de_incidencia() borra la cabecera al borrar la incidencia (sin quedar huérfana)', async () => {
-    const id = randomUUID()
-    const { error } = await admin.from('incidencias').insert({
-      id,
-      pabellon_id: PABELLON_SEED_ID,
-      tipo: 'otra',
-      descripcion: 'Incidencia de prueba para borrar',
-      estado: 'abierta',
-    })
-    if (error) throw error
+  it('borrar la operación se lleva el detalle de la incidencia (sin quedar huérfano)', async () => {
+    const id = await crearIncidenciaDePrueba('Incidencia de prueba para borrar')
 
-    try {
-      const { data: antes } = await admin.from('incidencias').select('operacion_id').eq('id', id).single()
-      const operacionId = antes?.operacion_id
-      expect(operacionId).not.toBeNull()
+    const { error: errorBorrado } = await admin.from('operaciones').delete().eq('id', id)
+    expect(errorBorrado).toBeNull()
 
-      const { error: errorBorrado } = await admin.from('incidencias').delete().eq('id', id)
-      expect(errorBorrado).toBeNull()
-
-      const { data: operacion } = await admin.from('operaciones').select('id').eq('id', operacionId).maybeSingle()
-      expect(operacion).toBeNull()
-    } finally {
-      // Best-effort: si el `delete()` de arriba ya se ejecutó (caso normal),
-      // esto no encuentra nada que borrar. Cubre solo el caso en que un
-      // `expect()` anterior falle y dicho `delete()` nunca llegue a correr —
-      // el trigger se lleva la `operacion` por delante igualmente.
-      await admin.from('incidencias').delete().eq('id', id)
-    }
+    const { data: detalle } = await admin.from('incidencias').select('id').eq('id', id).maybeSingle()
+    expect(detalle).toBeNull()
   })
 })

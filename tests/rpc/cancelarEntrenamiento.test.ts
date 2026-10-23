@@ -3,6 +3,7 @@ import { describe, it, expect, afterAll } from 'vitest'
 import { admin, USUARIOS_PRUEBA } from '../setup/seedUsuarios'
 import { ejecutarComo } from '../setup/ejecutarComo'
 import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
+import { leerIncidencia, sembrarIncidencia } from '../setup/incidenciasDePrueba'
 import { relacionUna } from '../setup/relacionUna'
 
 // --- Ayudas locales a este fichero -----------------------------------
@@ -146,41 +147,18 @@ describe('cancelar_entrenamiento', () => {
     const equipoId = await crearEquipoDePrueba({ entrenadorPrincipalId: principalId })
     const sesionId = await crearSesionDePrueba({ equipoId, estado: 'pendiente' })
 
-    const { data: incidencia, error: errorIncidencia } = await admin
-      .from('incidencias')
-      .insert({
-        sesion_id: sesionId,
-        tipo: 'conflicto_horario',
-        descripcion: 'Conflicto de prueba',
-        estado: 'abierta',
-      })
-      .select('id')
-      .single()
-    expect(errorIncidencia).toBeNull()
+    const incidenciaId = await sembrarIncidencia({ sesionId, tipo: 'conflicto_horario', descripcion: 'Conflicto de prueba' })
 
     const { error } = await ejecutarComo(principalId, (client) =>
       client.query('select cancelar_entrenamiento($1, $2)', [sesionId, 'faltan_jugadores'])
     )
     expect(error).toBeNull()
 
-    const { data: incidenciaActualizada } = await admin
-      .from('incidencias')
-      .select('estado, operacion_id')
-      .eq('id', incidencia!.id)
-      .single()
-
-    expect(incidenciaActualizada?.estado).toBe('resuelta')
-
-    // Techdebt #332: cancelar_entrenamiento() no cambia — es
-    // registrar_resolucion_incidencia() quien propaga la resolución a la
-    // fila de "operaciones" correspondiente en cada UPDATE de estado.
-    const { data: operacion } = await admin
-      .from('operaciones')
-      .select('estado, resuelta_en')
-      .eq('id', incidenciaActualizada?.operacion_id)
-      .single()
-    expect(operacion?.estado).toBe('resuelta')
-    expect(operacion?.resuelta_en).not.toBeNull()
+    // registrar_resolucion_incidencia() pone resuelta_en; al ser un cierre
+    // automático, sin resuelta_por.
+    const incidenciaActualizada = await leerIncidencia({ id: incidenciaId })
+    expect(incidenciaActualizada.estado).toBe('resuelta')
+    expect(incidenciaActualizada.resuelta_en).not.toBeNull()
   })
 
   // Regresión del bugfix #146: un entrenamiento terminado (inicio +

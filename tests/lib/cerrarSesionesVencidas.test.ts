@@ -7,6 +7,7 @@ vi.mock('@/lib/notificarIncidencia', () => ({ notificarIncidencia: vi.fn().mockR
 import { cerrarSesionesVencidas, COMENTARIO_CIERRE_AUTOMATICO } from '@/lib/cerrarSesionesVencidas'
 import { admin } from '../setup/seedUsuarios'
 import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
+import { conCampos, leerIncidencias } from '../setup/incidenciasDePrueba'
 
 const limpieza = registroDeLimpieza()
 afterAll(() => limpieza.limpiar())
@@ -189,10 +190,7 @@ describe('cerrarSesionesVencidas', () => {
 
       await cerrarSesionesVencidas()
 
-      const { data } = await admin
-        .from('incidencias')
-        .select('origen_balones, balones_faltantes, estado, reportado_por')
-        .eq('sesion_id', sesionId)
+      const data = conCampos(await leerIncidencias({ sesionId }), 'origen_balones', 'balones_faltantes', 'estado', 'reportado_por')
       expect(data).toEqual([{ origen_balones: 'inicio', balones_faltantes: 2, estado: 'abierta', reportado_por: entrenadorId }])
     })
 
@@ -201,8 +199,7 @@ describe('cerrarSesionesVencidas', () => {
 
       await cerrarSesionesVencidas()
 
-      const { data } = await admin.from('incidencias').select('id').eq('sesion_id', sesionId)
-      expect(data).toEqual([])
+      expect(await leerIncidencias({ sesionId })).toEqual([])
     })
   })
 })

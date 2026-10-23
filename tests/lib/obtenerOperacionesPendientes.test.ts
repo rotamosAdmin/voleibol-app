@@ -3,6 +3,7 @@ import { describe, it, expect, afterAll } from 'vitest'
 import { obtenerOperacionesPendientes } from '@/lib/resumen/obtenerOperacionesPendientes'
 import { admin } from '../setup/seedUsuarios'
 import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
+import { sembrarIncidencia } from '../setup/incidenciasDePrueba'
 
 const limpieza = registroDeLimpieza()
 afterAll(() => limpieza.limpiar())
@@ -12,21 +13,14 @@ async function idPerfilPorEmail(email: string): Promise<string> {
   return data!.id as string
 }
 
-// Mismo patrón que operacionesActions.test.ts: el trigger
-// crear_operacion_para_incidencia() crea la fila de "operaciones" al insertar
-// en "incidencias".
+// Mismo patrón que operacionesActions.test.ts: crear_incidencia() crea la
+// operación y el detalle de la incidencia a la vez.
 async function crearIncidenciaAbierta(): Promise<void> {
   const pabellonId = randomUUID()
   await admin.from('pabellones').insert({ id: pabellonId, nombre: `Pabellón de prueba ${pabellonId}` })
   limpieza.pabellon(pabellonId)
 
-  const { data, error } = await admin
-    .from('incidencias')
-    .insert({ pabellon_id: pabellonId, tipo: 'otra', descripcion: 'Incidencia de prueba' })
-    .select('id')
-    .single()
-  if (error || !data) throw new Error(`No se pudo crear la incidencia de prueba: ${error?.message}`)
-  limpieza.incidencia(data.id as string)
+  limpieza.incidencia(await sembrarIncidencia({ pabellonId, tipo: 'otra', descripcion: 'Incidencia de prueba' }))
 }
 
 // tarea/alerta/solicitud no cuelgan de ninguna otra tabla (issue #334) — se

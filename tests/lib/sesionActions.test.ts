@@ -21,6 +21,7 @@ import { accionComo } from '../setup/peticionComo'
 import { almacenCookiePeticion } from '../setup/mockNextHeaders'
 import { admin } from '../setup/seedUsuarios'
 import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
+import { conCampos, leerIncidencias } from '../setup/incidenciasDePrueba'
 import { notificarIncidencia } from '@/lib/notificarIncidencia'
 import { ERROR_CONTADOR_BALONES } from '@/lib/pabellones/tiposBalon'
 
@@ -240,11 +241,7 @@ describe('actualizarBalonesPerdidos / guardarNotaHorario / finalizarSesion — m
 
 describe('incidencia de los balones que faltaban al iniciar (bugfix #887)', () => {
   async function incidenciasDeSesion(sesionId: string) {
-    const { data } = await admin
-      .from('incidencias')
-      .select('id, origen_balones, balones_faltantes, estado')
-      .eq('sesion_id', sesionId)
-    return data ?? []
+    return conCampos(await leerIncidencias({ sesionId }), 'id', 'origen_balones', 'balones_faltantes', 'estado')
   }
 
   it('corregir el contador (−, +, −) no crea incidencias ni avisos; al finalizar, una sola con el recuento final', async () => {

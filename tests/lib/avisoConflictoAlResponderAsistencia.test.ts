@@ -68,9 +68,9 @@ describe('registrarRespuestaAsistenciaDeportista: aviso de conflicto', () => {
     expect(resultado.ok).toBe(true)
 
     const { data: incidencia } = await admin
-      .from('incidencias')
-      .select('id, sesiones!inner(eventos!inner(horario_planificado_id))')
-      .eq('tipo', 'conflicto_horario')
+      .from('operaciones')
+      .select('id, incidencias!inner(tipo), sesiones!inner(eventos!inner(horario_planificado_id))')
+      .eq('incidencias.tipo', 'conflicto_horario')
       .eq('sesiones.eventos.horario_planificado_id', horario.id)
       .single()
     expect(incidencia).not.toBeNull()

@@ -95,16 +95,15 @@ async function borrarEquiposDePrueba(equipoIds: string[]): Promise<void> {
 }
 
 /**
- * Borra un pabellón de prueba y sus canchas. `incidencias.pabellon_id` y
- * `incidencias.cancha_id` son ON DELETE SET NULL (no CASCADE): sin este
- * borrado explícito quedarían huérfanas en vez de desaparecer, que es
- * exactamente el síntoma que motivó la #296. `canchas` sí cae en cascada al
- * borrar el pabellón (canchas_pabellon_id_fkey ON DELETE CASCADE), pero sus
- * dependientes con RESTRICT (eventos —de donde cuelgan sesiones y
- * partidos—, horarios_planificados) hay que borrarlos antes o el DELETE del
- * pabellón falla. Igual que en `borrarIncidenciaDePrueba`, el trigger
- * `al_borrar_incidencia_borrar_operacion` se encarga solo de la `operacion`
- * de cada incidencia borrada aquí.
+ * Borra un pabellón de prueba y sus canchas. `operaciones.pabellon_id` y
+ * `operaciones.cancha_id` son ON DELETE SET NULL (no CASCADE): sin este
+ * borrado explícito sus incidencias quedarían huérfanas en vez de
+ * desaparecer, que es exactamente el síntoma que motivó la #296. `canchas`
+ * sí cae en cascada al borrar el pabellón (canchas_pabellon_id_fkey ON
+ * DELETE CASCADE), pero sus dependientes con RESTRICT (eventos —de donde
+ * cuelgan sesiones y partidos—, horarios_planificados) hay que borrarlos
+ * antes o el DELETE del pabellón falla. El detalle de `incidencias` cae en
+ * cascada con su operación.
  */
 export async function borrarPabellonDePrueba(pabellonId: string): Promise<void> {
   await borrarPabellonesDePrueba([pabellonId])
@@ -122,10 +121,11 @@ async function borrarPabellonesDePrueba(pabellonIds: string[]): Promise<void> {
           [pabellonIds]
         )
         const canchaIds = rows.map((r) => r.id)
-        await client.query('delete from incidencias where pabellon_id = any($1::uuid[]) or cancha_id = any($2::uuid[])', [
-          pabellonIds,
-          canchaIds,
-        ])
+        await client.query(
+          `delete from operaciones
+            where tipo = 'incidencia' and (pabellon_id = any($1::uuid[]) or cancha_id = any($2::uuid[]))`,
+          [pabellonIds, canchaIds]
+        )
         // Feature #637: mismo motivo que en borrarEquipoDePrueba.
         await client.query('delete from historial_cancelaciones where cancha_id = any($1::uuid[])', [canchaIds])
         await client.query('delete from horarios_planificados where cancha_id = any($1::uuid[])', [canchaIds])
@@ -151,24 +151,21 @@ async function borrarPabellonesDePrueba(pabellonIds: string[]): Promise<void> {
 }
 
 /**
- * Borra una incidencia de prueba creada suelta (no ligada a una sesión/partido que ya la arrastre en cascada).
- * El trigger `al_borrar_incidencia_borrar_operacion` (`borrar_operacion_de_incidencia()`,
- * techdebt #332) borra sola la `operacion` que la respalda — no hace falta
- * duplicar ese borrado aquí.
+ * Borra una incidencia de prueba creada suelta (no ligada a una sesión/partido que ya la arrastre en cascada):
+ * se borra su operación (mismo id) y el detalle de `incidencias` cae en cascada.
  */
 async function borrarIncidenciasDePrueba(incidenciaIds: string[]): Promise<void> {
   if (incidenciaIds.length === 0) return
   await conTransaccionPropietario((client) =>
-    client.query('delete from incidencias where id = any($1::uuid[])', [incidenciaIds])
+    client.query('delete from operaciones where id = any($1::uuid[])', [incidenciaIds])
   )
 }
 
 /**
  * Borra una operación de prueba insertada directamente en "operaciones"
  * (issue #334: tarea es el primer tipo que no cuelga de una incidencia, así
- * que no cae en cascada al borrar nada). `incidencias.operacion_id` es
- * ON DELETE SET NULL, no CASCADE, así que este borrado es seguro sin más
- * pasos previos — a diferencia de `borrarEquipoDePrueba`/`borrarPabellonDePrueba`.
+ * que no cae en cascada al borrar nada). Si es una incidencia, su detalle
+ * cae en cascada (`incidencias.operacion_id` ON DELETE CASCADE).
  */
 async function borrarOperacionesDePrueba(operacionIds: string[]): Promise<void> {
   if (operacionIds.length === 0) return

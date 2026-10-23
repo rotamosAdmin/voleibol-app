@@ -30,23 +30,18 @@ export type HistorialResponsableOperacion = {
 }
 
 /**
- * Marca abierta/resuelta una operación de tipo 'incidencia' — trasladada
- * desde `app/admin/incidencias/actions.ts` (issue #333: la pantalla
- * dedicada desaparece, toda su gestión vive ya en la bandeja). Escribe
- * sobre `incidencias.estado`, no sobre `operaciones.estado`: esa tabla
- * sigue siendo la fuente de escritura real (docs/DATABASE.md) —
- * `registrar_resolucion_incidencia()` propaga el cambio a "operaciones" por
- * trigger. `id` es el id de la operación, pero también el de la incidencia
- * (mismo valor: `crear_operacion_para_incidencia()` los iguala al crear la
- * fila). Tarea/alerta/solicitud (issues #334-336) no tienen todavía una
- * tabla propia ni una forma de resolverse — este botón solo se ofrece para
- * `tipo === 'incidencia'` en `ModalOperacion`.
+ * Marca abierta/resuelta una operación de tipo 'incidencia'. El estado vive
+ * en "operaciones" (docs/DATABASE.md §«Operaciones e incidencias»), y es
+ * el trigger `registrar_resolucion_incidencia()` el que fija
+ * `resuelta_en`/`resuelta_por`, también en los cierres automáticos. `id` es
+ * el de la operación y el de la incidencia (mismo valor). Este botón solo
+ * se ofrece para `tipo === 'incidencia'` en `ModalOperacion`.
  */
 export async function actualizarEstadoIncidencia(id: string, nuevoEstado: string): Promise<ResultadoOperaciones> {
   const resultado = await accionConPermiso<ResultadoOperaciones>(
     (client) => comprobarOperacionesVisibles(client, [id]),
     async (client) => {
-      await client.query('update incidencias set estado = $1 where id = $2', [nuevoEstado, id])
+      await client.query(`update operaciones set estado = $1 where id = $2 and tipo = 'incidencia'`, [nuevoEstado, id])
       return { ok: true }
     },
     opcionesAccion('No se ha podido actualizar', { errorSinPermiso: ERROR_SIN_PERMISO })
@@ -99,9 +94,7 @@ export async function reasignarOperacion(
 
 /**
  * Crea una operación de tipo 'tarea' (issue #334, Fase 4 del análisis
- * #239) — primer tipo además de incidencia que escribe en "operaciones"
- * directamente (incidencia sigue insertando en `incidencias`, propagada
- * por `crear_operacion_para_incidencia()`). Para quien entra en Operaciones
+ * #239). Para quien entra en Operaciones
  * (`accederOperaciones`, igual que el RLS, techdebt #983); `creador_id`
  * queda fijado a quien la crea, sin campo propio en el
  * formulario (el "quién la crea" del issue es implícito, no seleccionable).
@@ -132,12 +125,9 @@ export async function crearTarea(datos: {
 
 /**
  * Marca abierta/resuelta una operación que NO es de tipo 'incidencia'
- * (issue #334: tarea es el primer tipo que resuelve directamente sobre
- * "operaciones", a diferencia de `actualizarEstadoIncidencia()`, que
- * escribe en `incidencias` y deja que `registrar_resolucion_incidencia()`
- * propague el cambio). Replica en código la misma lógica de esa función
- * para `resuelta_en`/`resuelta_por`, ya que aquí no hay trigger que la
- * aplique. Alerta/solicitud (issues #335-336) podrán reutilizarla tal cual.
+ * (tarea, alerta, solicitud). Replica en código la lógica de
+ * `registrar_resolucion_incidencia()` para `resuelta_en`/`resuelta_por`,
+ * ya que ese trigger solo se aplica a las incidencias.
  */
 export async function actualizarEstadoOperacion(id: string, nuevoEstado: string): Promise<ResultadoOperaciones> {
   const resultado = await accionConPermiso<ResultadoOperaciones>(
@@ -164,9 +154,8 @@ export async function actualizarEstadoOperacion(id: string, nuevoEstado: string)
  * escritura que `actualizarEstadoIncidencia`/`actualizarEstadoOperacion`,
  * pero en una única transacción (o todas o ninguna). Solo toca las que
  * siguen abiertas: una ya resuelta conserva su `resuelta_en`/`resuelta_por`
- * originales. Incidencia sigue escribiendo en `incidencias.estado`
- * (`registrar_resolucion_incidencia()` propaga a "operaciones"); el resto
- * de tipos, directamente sobre "operaciones".
+ * originales. En las incidencias, `registrar_resolucion_incidencia()` pone
+ * los mismos `resuelta_en`/`resuelta_por`.
  */
 export async function resolverOperacionesEnMasa(ids: string[]): Promise<ResultadoOperaciones> {
   if (ids.length === 0) return { ok: true }
@@ -174,11 +163,10 @@ export async function resolverOperacionesEnMasa(ids: string[]): Promise<Resultad
   const resultado = await accionConPermiso<ResultadoOperaciones>(
     (client) => comprobarOperacionesVisibles(client, ids),
     async (client, usuarioId) => {
-      await client.query(`update incidencias set estado = 'resuelta' where id = any($1::uuid[]) and estado = 'abierta'`, [ids])
       await client.query(
         `update operaciones
             set estado = 'resuelta', resuelta_en = now(), resuelta_por = $2::uuid
-          where id = any($1::uuid[]) and tipo <> 'incidencia' and estado = 'abierta'`,
+          where id = any($1::uuid[]) and estado = 'abierta'`,
         [ids, usuarioId]
       )
       return { ok: true }
@@ -191,10 +179,9 @@ export async function resolverOperacionesEnMasa(ids: string[]): Promise<Resultad
 
 /**
  * Elimina varias operaciones de golpe (issue #567) en una única
- * transacción. Incidencia se borra desde `incidencias` (fuente de escritura
- * real, docs/DATABASE.md) — `borrar_operacion_de_incidencia()` se lleva su
- * fila de "operaciones"; el resto de tipos, directamente de "operaciones".
- * `historial_operaciones_responsable` cae por el FK ON DELETE CASCADE.
+ * transacción. El detalle de `incidencias` y
+ * `historial_operaciones_responsable` caen por el FK ON DELETE CASCADE; se
+ * borra primero `incidencias` solo para quedarse con las rutas de sus fotos.
  *
  * Las fotos de las incidencias borradas se eliminan después del bucket
  * `incidencias` (decisión de la issue: no dejar archivos huérfanos), fuera

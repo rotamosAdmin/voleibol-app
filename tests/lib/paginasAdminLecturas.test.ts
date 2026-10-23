@@ -16,6 +16,7 @@ import { contieneTexto } from '../setup/contieneTexto'
 import { fechaHoyEnZonaClub, construirFechaHora, ZONA_HORARIA_POR_DEFECTO } from '@/lib/zonaHoraria'
 import { lunesDeLaSemana } from '@/lib/calendario/construirSemanaCuadrante'
 import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
+import { sembrarIncidencia } from '../setup/incidenciasDePrueba'
 
 // Zona del club de prueba (la que tiene `clubes.zona_horaria` por defecto).
 const zona = ZONA_HORARIA_POR_DEFECTO
@@ -143,12 +144,12 @@ describe('PaginaPersonas (admin, issue #276)', () => {
 })
 
 describe('PaginaOperaciones (admin, issue #333)', () => {
-  it('un admin ve una operación (creada vía trigger desde una incidencia, issue #332)', async () => {
+  it('un admin ve una operación (la de una incidencia)', async () => {
     const pabellonId = randomUUID()
     await admin.from('pabellones').insert({ id: pabellonId, nombre: `Pabellón de prueba ${pabellonId}` })
     limpieza.pabellon(pabellonId)
     const descripcion = `Incidencia de prueba ${randomUUID()}`
-    await admin.from('incidencias').insert({ pabellon_id: pabellonId, tipo: 'otra', descripcion, estado: 'abierta' })
+    await sembrarIncidencia({ pabellonId, tipo: 'otra', descripcion })
 
     const elemento = await accionComo('admin', () => PaginaOperaciones({ searchParams: Promise.resolve({}) }))
     expect(contieneTexto(elemento, descripcion)).toBe(true)
@@ -159,7 +160,7 @@ describe('PaginaOperaciones (admin, issue #333)', () => {
     await admin.from('pabellones').insert({ id: pabellonId, nombre: `Pabellón de prueba ${pabellonId}` })
     limpieza.pabellon(pabellonId)
     const descripcion = `Incidencia de prueba ${randomUUID()}`
-    await admin.from('incidencias').insert({ pabellon_id: pabellonId, tipo: 'otra', descripcion, estado: 'abierta' })
+    await sembrarIncidencia({ pabellonId, tipo: 'otra', descripcion })
 
     const destino = await capturarRedirect(() =>
       accionComo('entrenadorAjeno', () => PaginaOperaciones({ searchParams: Promise.resolve({}) }))
@@ -785,14 +786,8 @@ describe('responsable de material (feature #604)', () => {
     limpieza.pabellon(pabellonId)
     const incidenciaMaterial = `Incidencia de material ${randomUUID()}`
     const incidenciaRed = `Incidencia de red ${randomUUID()}`
-    const { data: incidencias } = await admin
-      .from('incidencias')
-      .insert([
-        { pabellon_id: pabellonId, tipo: 'material', descripcion: incidenciaMaterial },
-        { pabellon_id: pabellonId, tipo: 'red', descripcion: incidenciaRed },
-      ])
-      .select('id')
-    for (const fila of incidencias!) limpieza.incidencia(fila.id as string)
+    limpieza.incidencia(await sembrarIncidencia({ pabellonId, tipo: 'material', descripcion: incidenciaMaterial }))
+    limpieza.incidencia(await sembrarIncidencia({ pabellonId, tipo: 'red', descripcion: incidenciaRed }))
 
     const elemento = await accionComo('responsableMaterial', () => PaginaOperaciones({ searchParams: Promise.resolve({}) }))
     expect(contieneTexto(elemento, deSuArea)).toBe(true)
