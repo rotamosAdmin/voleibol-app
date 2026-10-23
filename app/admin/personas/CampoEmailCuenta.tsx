@@ -34,7 +34,7 @@ export default function CampoEmailCuenta({
         value={email}
         onChange={(e) => onCambiarEmail(e.target.value)}
         placeholder="ana.ruiz@email.com"
-        className="h-11 rounded-lg border border-line px-3 text-sm font-body focus:border-club focus:outline-none"
+        className="h-11 rounded-lg border border-line px-3 text-sm font-body focus:border-club foco-campo"
       />
     </FormField>
   )

@@ -144,7 +144,7 @@ export default function PantallaEntrenamientoPuntual({ misEquipos, todosLosEquip
     router.push('/entrenador')
   }
 
-  const clasesCampo = 'h-11 rounded-lg border border-line px-3 text-sm font-body focus:border-club focus:outline-none'
+  const clasesCampo = 'h-11 rounded-lg border border-line px-3 text-sm font-body focus:border-club foco-campo'
 
   return (
     <div className="mx-auto max-w-xl px-4 py-8 md:py-12">

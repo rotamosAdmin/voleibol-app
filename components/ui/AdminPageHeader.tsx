@@ -58,7 +58,7 @@ export default function AdminPageHeader({
               value={buscarValor}
               onChange={(e) => onBuscarChange(e.target.value)}
               placeholder={buscarPlaceholder}
-              className="h-11 w-full min-w-[220px] rounded-lg border border-line bg-surface pl-10 pr-3 text-sm font-body focus:border-club focus:outline-none"
+              className="h-11 w-full min-w-[220px] rounded-lg border border-line bg-surface pl-10 pr-3 text-sm font-body focus:border-club foco-campo"
             />
           </div>
           {accionSecundaria && (

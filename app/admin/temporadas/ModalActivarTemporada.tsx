@@ -57,7 +57,7 @@ export default function ModalActivarTemporada({
               id="activar-temporada"
               value={elegidaId}
               onChange={(e) => setElegidaId(e.target.value)}
-              className="h-11 rounded-lg border border-line bg-surface px-3 text-sm font-body focus:border-club focus:outline-none"
+              className="h-11 rounded-lg border border-line bg-surface px-3 text-sm font-body focus:border-club foco-campo"
             >
               {candidatas.map((t) => (
                 <option key={t.id} value={t.id}>

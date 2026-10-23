@@ -186,7 +186,7 @@ export default function ModalOperacion({ operacion, responsablesDisponibles, onC
               id="area-operacion"
               value={area}
               onChange={(e) => setArea(e.target.value)}
-              className="h-11 rounded-lg border border-line bg-surface px-3 text-sm font-body focus:border-club focus:outline-none"
+              className="h-11 rounded-lg border border-line bg-surface px-3 text-sm font-body focus:border-club foco-campo"
             >
               {AREAS.map((a) => (
                 <option key={a} value={a}>
@@ -201,7 +201,7 @@ export default function ModalOperacion({ operacion, responsablesDisponibles, onC
               id="responsable-operacion"
               value={responsableId}
               onChange={(e) => setResponsableId(e.target.value)}
-              className="h-11 rounded-lg border border-line bg-surface px-3 text-sm font-body focus:border-club focus:outline-none"
+              className="h-11 rounded-lg border border-line bg-surface px-3 text-sm font-body focus:border-club foco-campo"
             >
               <option value={SIN_RESPONSABLE}>Sin asignar</option>
               {responsablesDisponibles.map((r) => (

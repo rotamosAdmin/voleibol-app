@@ -133,7 +133,7 @@ export default function MenuUsuario({ usuario }: { usuario: UsuarioCabecera }) {
             href={usuario.hrefCuenta}
             role="menuitem"
             onClick={() => setAbierto(false)}
-            className="flex items-center gap-3 px-4 py-3 font-body text-sm text-ink hover:bg-marfil focus:bg-marfil focus:outline-none"
+            className="flex items-center gap-3 px-4 py-3 font-body text-sm text-ink hover:bg-marfil focus:bg-marfil focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-club"
           >
             <User size={18} strokeWidth={1.75} className="shrink-0 text-club" aria-hidden="true" />
             Mi cuenta
@@ -143,7 +143,7 @@ export default function MenuUsuario({ usuario }: { usuario: UsuarioCabecera }) {
             role="menuitem"
             onClick={salir}
             disabled={saliendo}
-            className="flex w-full items-center gap-3 border-t border-line px-4 py-3 text-left font-body text-sm text-ink hover:bg-marfil focus:bg-marfil focus:outline-none disabled:opacity-60"
+            className="flex w-full items-center gap-3 border-t border-line px-4 py-3 text-left font-body text-sm text-ink hover:bg-marfil focus:bg-marfil focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-club disabled:opacity-60"
           >
             <LogOut size={18} strokeWidth={1.75} className="shrink-0 text-club" aria-hidden="true" />
             {saliendo ? 'Saliendo…' : 'Cerrar sesión'}

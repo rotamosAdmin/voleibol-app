@@ -174,7 +174,7 @@ export default function ModalClubLiga({
               setNotas(e.target.value)
               limpiar('contactoNotas')
             }}
-            className={`w-full rounded-lg border bg-surface px-3 py-2 text-sm font-body text-ink focus:border-club focus:outline-none ${errores.contactoNotas ? 'border-danger' : 'border-line'}`}
+            className={`w-full rounded-lg border bg-surface px-3 py-2 text-sm font-body text-ink focus:border-club foco-campo ${errores.contactoNotas ? 'border-danger' : 'border-line'}`}
           />
         </FormField>
         {error && (

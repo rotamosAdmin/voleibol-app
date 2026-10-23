@@ -220,7 +220,7 @@ export default function PantallaSesion({
             maxLength={250}
             rows={3}
             placeholder="Añadir un comentario sobre el entrenamiento…"
-            className="w-full resize-none rounded-lg border border-line bg-surface px-3 py-2 font-body text-sm text-ink placeholder:text-text-secondary focus:border-club focus:outline-none disabled:opacity-50"
+            className="w-full resize-none rounded-lg border border-line bg-surface px-3 py-2 font-body text-sm text-ink placeholder:text-text-secondary focus:border-club foco-campo disabled:opacity-50"
           />
           <p className="self-end font-body text-xs text-text-secondary">{comentario.length}/250</p>
         </div>

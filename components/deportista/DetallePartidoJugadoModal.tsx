@@ -49,7 +49,7 @@ export default function DetallePartidoJugadoModal({ partido, onCerrar, pie }: De
   const detalleSetsTexto = formatearDetalleSets(partido.detalleSets)
 
   return (
-    <Modal onCerrar={onCerrar} conCerrar>
+    <Modal etiqueta="Resultado del partido" onCerrar={onCerrar} conCerrar>
       <EncabezadoPartido
         partido={partido}
         hora={horaEnZona(new Date(partido.fechaHora), zona)}

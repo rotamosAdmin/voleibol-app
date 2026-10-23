@@ -159,7 +159,7 @@ export default function IncidentForm({ mode, contexto, pabellones = [], onSubmit
               id="pabellon"
               value={pabellonId}
               onChange={(e) => { setPabellonId(e.target.value); setCanchaId('') }}
-              className="h-11 rounded-lg border border-line px-3 text-sm font-body focus:border-club focus:outline-none"
+              className="h-11 rounded-lg border border-line px-3 text-sm font-body focus:border-club foco-campo"
             >
               <option value="">Selecciona…</option>
               {pabellones.map((p) => <option key={p.id} value={p.id}>{p.nombre}</option>)}
@@ -173,7 +173,7 @@ export default function IncidentForm({ mode, contexto, pabellones = [], onSubmit
               id="cancha"
               value={canchaId}
               onChange={(e) => setCanchaId(e.target.value)}
-              className="h-11 rounded-lg border border-line px-3 text-sm font-body focus:border-club focus:outline-none"
+              className="h-11 rounded-lg border border-line px-3 text-sm font-body focus:border-club foco-campo"
             >
               <option value="">Toda la instalación</option>
               {canchasDelPabellon.map((c) => <option key={c.id} value={c.id}>{c.nombre}</option>)}
@@ -205,7 +205,7 @@ export default function IncidentForm({ mode, contexto, pabellones = [], onSubmit
             onChange={(e) => setDescripcion(e.target.value)}
             rows={3}
             placeholder="Cuéntanos qué ha pasado…"
-            className="rounded-lg border border-line px-3 py-2 text-sm font-body focus:border-club focus:outline-none"
+            className="rounded-lg border border-line px-3 py-2 text-sm font-body focus:border-club foco-campo"
           />
         </FormField>
 

@@ -21,7 +21,7 @@ type SelectorColorProps = {
 type EyeDropperConstructor = new () => { open: () => Promise<{ sRGBHex: string }> }
 
 const CLASE_CAMPO =
-  'h-11 w-full rounded-lg border bg-surface pl-3 pr-11 text-sm font-body uppercase text-ink focus:border-club focus:outline-none'
+  'h-11 w-full rounded-lg border bg-surface pl-3 pr-11 text-sm font-body uppercase text-ink focus:border-club foco-campo'
 
 /**
  * Un color de la paleta (feature #673, mockup

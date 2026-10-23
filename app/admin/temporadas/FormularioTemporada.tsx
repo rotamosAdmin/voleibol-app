@@ -8,7 +8,7 @@ import type { OrganizadorCatalogo, OrganizadorSeleccionado } from '@/lib/tempora
 import { crearTemporada, obtenerOrganizadoresParaNuevaTemporada } from './actions'
 import SelectorOrganizadores from './SelectorOrganizadores'
 
-const CLASE_CAMPO = 'h-11 rounded-lg border px-3 text-sm font-body focus:border-club focus:outline-none'
+const CLASE_CAMPO = 'h-11 rounded-lg border px-3 text-sm font-body focus:border-club foco-campo'
 
 function claseCampo(error: string | undefined) {
   return `${CLASE_CAMPO} ${error ? 'border-danger' : 'border-line'}`

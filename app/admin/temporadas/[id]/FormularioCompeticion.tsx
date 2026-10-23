@@ -265,7 +265,7 @@ export default function FormularioCompeticion({ temporadaId, equipos, proveedore
           value={nombre}
           onChange={(e) => setNombre(e.target.value)}
           placeholder="Opcional, para identificarla en el listado"
-          className="h-11 w-full rounded-lg border border-line px-3 text-sm font-body focus:border-club focus:outline-none"
+          className="h-11 w-full rounded-lg border border-line px-3 text-sm font-body focus:border-club foco-campo"
         />
       </FormField>
 

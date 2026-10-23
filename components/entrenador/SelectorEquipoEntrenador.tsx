@@ -26,7 +26,7 @@ export default function SelectorEquipoEntrenador({ id, equipos, equipoSelecciona
       aria-label="Filtrar por equipo"
       value={equipoSeleccionadoId ?? TODOS}
       onChange={(e) => onSeleccionar(e.target.value === TODOS ? null : e.target.value)}
-      className="h-10 min-w-0 rounded-lg border border-line bg-surface px-3 font-body text-sm text-ink focus:border-club focus:outline-none"
+      className="h-10 min-w-0 rounded-lg border border-line bg-surface px-3 font-body text-sm text-ink focus:border-club foco-campo"
     >
       <option value={TODOS}>Todos los equipos</option>
       {equipos.map((e) => (

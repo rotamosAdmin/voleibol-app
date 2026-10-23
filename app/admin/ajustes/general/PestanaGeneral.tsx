@@ -179,7 +179,7 @@ export default function PestanaGeneral({ duracionEntrenamientoMinutos, zonaHorar
                   setErrorServidor(null)
                   setResultado(null)
                 }}
-                className="h-full min-w-0 flex-1 rounded-l-lg bg-transparent px-3 text-sm font-body text-ink focus:outline-none"
+                className="h-full min-w-0 flex-1 rounded-l-lg bg-transparent px-3 text-sm font-body text-ink foco-campo"
               />
               <span id="ajuste-duracion-entrenamiento-unidad" className="flex h-full items-center border-l border-line px-3 text-sm font-body text-text-secondary">
                 minutos

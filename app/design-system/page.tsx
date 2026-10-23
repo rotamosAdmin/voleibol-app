@@ -588,7 +588,7 @@ export default function PaginaDesignSystem() {
             <input
               id="ds-email"
               type="email"
-              className="h-11 rounded-lg border border-line px-3 text-sm font-body focus:border-club focus:outline-none"
+              className="h-11 rounded-lg border border-line px-3 text-sm font-body focus:border-club foco-campo"
               placeholder="tu@correo.com"
             />
           </FormField>
@@ -596,7 +596,7 @@ export default function PaginaDesignSystem() {
             <input
               id="ds-pass"
               type="password"
-              className="h-11 rounded-lg border border-danger px-3 text-sm font-body focus:outline-none"
+              className="h-11 rounded-lg border border-danger px-3 text-sm font-body foco-campo"
             />
           </FormField>
         </section>

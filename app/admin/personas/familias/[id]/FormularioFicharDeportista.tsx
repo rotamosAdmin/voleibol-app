@@ -55,7 +55,7 @@ export default function FormularioFicharDeportista({
           id="fichar-equipo"
           value={equipoId}
           onChange={(e) => setEquipoId(e.target.value)}
-          className="h-11 rounded-lg border border-line px-3 text-sm font-body text-ink focus:border-club focus:outline-none"
+          className="h-11 rounded-lg border border-line px-3 text-sm font-body text-ink focus:border-club foco-campo"
         >
           <option value="">Selecciona…</option>
           {equiposDisponibles.map((equipo) => (

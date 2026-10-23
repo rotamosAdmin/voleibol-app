@@ -100,7 +100,7 @@ export default function DetalleCalendarioPartidosModal({
     .filter((p) => pestanaActiva === 'todos' || claveTipoPartido(p) === pestanaActiva)
 
   return (
-    <Modal onCerrar={onCerrar} conCerrar>
+    <Modal etiqueta="Calendario de partidos" onCerrar={onCerrar} conCerrar>
       {pestanas.length > 1 && (
         <div className="pr-8">
           <SegmentTabs opciones={pestanas} activa={pestanaActiva} onCambiar={setPestanaActiva} variante="pildora" />

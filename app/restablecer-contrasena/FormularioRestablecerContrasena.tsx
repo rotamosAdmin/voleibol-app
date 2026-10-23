@@ -53,7 +53,7 @@ export default function FormularioRestablecerContrasena({ token }: { token: stri
           required
           value={contrasena}
           onChange={(e) => setContrasena(e.target.value)}
-          className="h-11 rounded-lg border border-line px-3 text-sm font-body focus:border-club focus:outline-none"
+          className="h-11 rounded-lg border border-line px-3 text-sm font-body focus:border-club foco-campo"
           placeholder="••••••••"
         />
       </FormField>
@@ -65,7 +65,7 @@ export default function FormularioRestablecerContrasena({ token }: { token: stri
           required
           value={confirmar}
           onChange={(e) => setConfirmar(e.target.value)}
-          className="h-11 rounded-lg border border-line px-3 text-sm font-body focus:border-club focus:outline-none"
+          className="h-11 rounded-lg border border-line px-3 text-sm font-body focus:border-club foco-campo"
           placeholder="••••••••"
         />
       </FormField>

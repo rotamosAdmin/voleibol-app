@@ -208,7 +208,7 @@ export default function PabellonesExplorer({
               onChange={(e) => setBusqueda(e.target.value)}
               placeholder="Buscar por nombre, dirección o localidad…"
               aria-label="Buscar pabellones"
-              className="h-11 w-full rounded-lg border border-line bg-surface pl-10 pr-3 text-sm font-body focus:border-club focus:outline-none"
+              className="h-11 w-full rounded-lg border border-line bg-surface pl-10 pr-3 text-sm font-body focus:border-club foco-campo"
             />
           </div>
         }

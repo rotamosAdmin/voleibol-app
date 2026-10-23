@@ -109,7 +109,7 @@ export default function MensajeEntrenadorEditable({ equipos, comunicados, onGuar
                 id="mensaje-entrenador-filtro"
                 value={filtro}
                 onChange={(e) => setFiltro(e.target.value)}
-                className="h-10 min-w-0 flex-1 rounded-lg border border-line bg-surface px-3 font-body text-sm text-ink focus:border-club focus:outline-none"
+                className="h-10 min-w-0 flex-1 rounded-lg border border-line bg-surface px-3 font-body text-sm text-ink focus:border-club foco-campo"
               >
                 <option value={TODOS}>Todos los equipos</option>
                 {equipos.map((e) => (
@@ -184,7 +184,7 @@ type EditorMensajeProps = {
   onGuardado: () => void
 }
 
-const CLASE_CAMPO = 'rounded-lg border border-line px-3 font-body text-sm focus:border-club focus:outline-none'
+const CLASE_CAMPO = 'rounded-lg border border-line px-3 font-body text-sm focus:border-club foco-campo'
 
 function EditorMensaje({ equipos, comunicados, inicial, onGuardar, onCerrar, onGuardado }: EditorMensajeProps) {
   const [equipoIds, setEquipoIds] = useState<string[]>(inicial.equipoIds)

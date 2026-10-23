@@ -318,7 +318,7 @@ export default function PanelPabellon({ pabellon, proveedores, avisosBalones, so
                 maxLength={MAX_DESCRIPCION_PABELLON}
                 rows={4}
                 disabled={bloqueado || soloBalones}
-                className="w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm font-body text-ink focus:border-club focus:outline-none disabled:bg-marfil disabled:text-text-secondary"
+                className="w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm font-body text-ink focus:border-club foco-campo disabled:bg-marfil disabled:text-text-secondary"
               />
               <p className="-mt-1 text-right text-xs font-body text-text-secondary">
                 {descripcion.length}/{MAX_DESCRIPCION_PABELLON}

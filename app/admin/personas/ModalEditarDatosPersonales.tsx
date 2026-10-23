@@ -128,7 +128,7 @@ export default function ModalEditarDatosPersonales({ persona, onCerrar, onGuarda
               onChange={(e) => setFechaNacimiento(e.target.value)}
               placeholder="2012"
               inputMode="numeric"
-              className="h-11 rounded-lg border border-line px-3 text-sm font-body focus:border-club focus:outline-none"
+              className="h-11 rounded-lg border border-line px-3 text-sm font-body focus:border-club foco-campo"
             />
           </FormField>
         )}
@@ -152,7 +152,7 @@ export default function ModalEditarDatosPersonales({ persona, onCerrar, onGuarda
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="ana.ruiz@email.com"
-                className="h-11 rounded-lg border border-line px-3 text-sm font-body focus:border-club focus:outline-none"
+                className="h-11 rounded-lg border border-line px-3 text-sm font-body focus:border-club foco-campo"
               />
             </FormField>
             <FormField
@@ -164,7 +164,7 @@ export default function ModalEditarDatosPersonales({ persona, onCerrar, onGuarda
                 id="edicion-username"
                 value={persona.username ?? ''}
                 readOnly
-                className="h-11 rounded-lg border border-line bg-marfil px-3 text-sm font-body text-text-secondary focus:outline-none"
+                className="h-11 rounded-lg border border-line bg-marfil px-3 text-sm font-body text-text-secondary foco-campo"
               />
             </FormField>
           </>
@@ -175,7 +175,7 @@ export default function ModalEditarDatosPersonales({ persona, onCerrar, onGuarda
             value={telefono}
             onChange={(e) => setTelefono(e.target.value)}
             placeholder="600 123 123"
-            className="h-11 rounded-lg border border-line px-3 text-sm font-body focus:border-club focus:outline-none"
+            className="h-11 rounded-lg border border-line px-3 text-sm font-body focus:border-club foco-campo"
           />
         </FormField>
         <FormField label="DNI" htmlFor="edicion-dni">
@@ -185,7 +185,7 @@ export default function ModalEditarDatosPersonales({ persona, onCerrar, onGuarda
             onChange={(e) => setDni(e.target.value)}
             disabled={!dniCargado}
             placeholder={dniCargado ? '12345678A' : 'Cargando…'}
-            className="h-11 rounded-lg border border-line px-3 text-sm font-body focus:border-club focus:outline-none"
+            className="h-11 rounded-lg border border-line px-3 text-sm font-body focus:border-club foco-campo"
           />
         </FormField>
         <FormField label="Email de contacto" htmlFor="edicion-email-contacto">
@@ -195,7 +195,7 @@ export default function ModalEditarDatosPersonales({ persona, onCerrar, onGuarda
             value={emailContacto}
             onChange={(e) => setEmailContacto(e.target.value)}
             placeholder="contacto@email.com"
-            className="h-11 rounded-lg border border-line px-3 text-sm font-body focus:border-club focus:outline-none"
+            className="h-11 rounded-lg border border-line px-3 text-sm font-body focus:border-club foco-campo"
           />
         </FormField>
         <FormField label="Dirección" htmlFor="edicion-direccion">
@@ -204,7 +204,7 @@ export default function ModalEditarDatosPersonales({ persona, onCerrar, onGuarda
             value={direccion}
             onChange={(e) => setDireccion(e.target.value)}
             placeholder="C/ Las Rozas, 12, Collado Villalba (Madrid)"
-            className="h-11 rounded-lg border border-line px-3 text-sm font-body focus:border-club focus:outline-none"
+            className="h-11 rounded-lg border border-line px-3 text-sm font-body focus:border-club foco-campo"
           />
         </FormField>
         {error && <p className="text-sm font-body text-danger">{error}</p>}

@@ -57,7 +57,7 @@ export default function PanelClasificacionPartidos({ clasificaciones, equipos, e
           aria-label="Equipo de la clasificación"
           value={equipoId ?? ''}
           onChange={(e) => setElegido(e.target.value)}
-          className="mb-4 h-10 w-full rounded-lg border border-line bg-surface px-3 font-body text-sm text-ink focus:border-club focus:outline-none"
+          className="mb-4 h-10 w-full rounded-lg border border-line bg-surface px-3 font-body text-sm text-ink focus:border-club foco-campo"
         >
           {conClasificacion.map((e) => (
             <option key={e.id} value={e.id}>

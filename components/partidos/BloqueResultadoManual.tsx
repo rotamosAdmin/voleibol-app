@@ -14,7 +14,7 @@ type BloqueResultadoManualProps = {
 }
 
 const CLASE_CAMPO =
-  'h-11 w-full min-w-0 rounded-lg border border-line px-1 text-center text-sm font-body focus:border-club focus:outline-none'
+  'h-11 w-full min-w-0 rounded-lg border border-line px-1 text-center text-sm font-body focus:border-club foco-campo'
 
 const SETS = Array.from({ length: MAXIMO_SETS_PARTIDO }, (_, i) => i)
 

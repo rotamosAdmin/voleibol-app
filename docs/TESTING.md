@@ -217,6 +217,10 @@ está en `docs/WORKFLOW.md` §«Cierre de una rama».
 
 ---
 
+## Accesibilidad (axe)
+
+Techdebt #905. `tests/components/AccesibilidadComponentesBase.test.tsx` pasa `axe-core` (helper `esperarSinInfraccionesAxe`, `tests/components/setup/axe.ts`) por los componentes base de `components/ui/`: nombres accesibles, roles, atributos ARIA y etiquetas de campos. La regla `color-contrast` va desactivada porque jsdom no calcula estilos; el contraste de los tokens se fija en `docs/DESIGN.md` §2. Un componente base nuevo se añade a ese test. El foco del `Modal` (entrada, trampa de Tab, devolución, scroll) se prueba en `tests/components/Modal.test.tsx`; la guarda de `focus:outline-none` en `tests/lib/focoVisibleEnCampos.test.ts`.
+
 ## Tests intermitentes
 
 - **Causa raíz antes que otro parche.** Si un test falla de forma

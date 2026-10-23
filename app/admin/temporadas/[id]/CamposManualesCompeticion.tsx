@@ -33,7 +33,7 @@ export default function CamposManualesCompeticion({ valores, onCambiar }: Props)
                   value={valores[id]}
                   onChange={(e) => onCambiar(id, e.target.value)}
                   placeholder="Opcional"
-                  className="h-11 w-full rounded-lg border border-line px-3 text-sm font-body focus:border-club focus:outline-none"
+                  className="h-11 w-full rounded-lg border border-line px-3 text-sm font-body focus:border-club foco-campo"
                 />
               </FormField>
             </div>

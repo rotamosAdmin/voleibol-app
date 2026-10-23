@@ -1,11 +1,17 @@
 'use client'
 
-import { ReactNode, useLayoutEffect, useRef, useSyncExternalStore } from 'react'
+import { ReactNode, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { createPortal } from 'react-dom'
 import { X } from 'lucide-react'
+import { ATRIBUTO_CIERRE_MODAL, useFocoModal } from '@/components/ui/useFocoModal'
 
-type ModalProps = {
-  titulo?: string
+/**
+ * Techdebt #905: el diálogo siempre tiene nombre accesible — `titulo` o, si
+ * se pinta una `cabecera` propia sin título, `etiqueta`.
+ */
+type NombreModal = { titulo: string; etiqueta?: string } | { titulo?: undefined; etiqueta: string }
+
+type ModalProps = NombreModal & {
   onCerrar: () => void
   children: ReactNode
   /** Issue #477: `"sm"` (por defecto, `max-w-sm`, comportamiento de siempre) o `"md"` (`max-w-md`) para contenido que necesita más ancho, como una tabla. Issue #518: `"lg"` (`max-w-lg`) para una tabla con más columnas todavía. Feature #742: `"xl"` (`max-w-3xl`) para la clasificación expandida. Feature #814: `"2xl"` (`max-w-5xl`) para una rejilla de tres columnas (patrocinadores de la cabecera). */
@@ -74,7 +80,7 @@ const ANCHO_CLASE: Record<NonNullable<ModalProps['ancho']>, string> = {
  * y heredaba la opacidad. Los eventos de React siguen subiendo por el árbol
  * de componentes, de ahí los `stopPropagation`.
  */
-export default function Modal({ titulo, onCerrar, children, ancho = 'sm', posicion = 'centro', cabecera, conCerrar = false, pie }: ModalProps) {
+export default function Modal({ titulo, etiqueta, onCerrar, children, ancho = 'sm', posicion = 'centro', cabecera, conCerrar = false, pie }: ModalProps) {
   // Techdebt #760: useLayoutEffect, no useEffect — se ejecuta en el mismo
   // commit que inserta el diálogo, así que no hay ningún momento en que se
   // vea el diálogo sin que Escape lo cierre. Con useEffect, si se abría por
@@ -87,8 +93,8 @@ export default function Modal({ titulo, onCerrar, children, ancho = 'sm', posici
   useLayoutEffect(() => {
     onCerrarRef.current = onCerrar
   })
+  const [yo] = useState(() => Symbol('modal'))
   useLayoutEffect(() => {
-    const yo = Symbol('modal')
     pilaModales.push(yo)
     function alPulsarTecla(evento: KeyboardEvent) {
       if (evento.key === 'Escape' && pilaModales[pilaModales.length - 1] === yo) onCerrarRef.current()
@@ -98,21 +104,25 @@ export default function Modal({ titulo, onCerrar, children, ancho = 'sm', posici
       document.removeEventListener('keydown', alPulsarTecla)
       pilaModales.splice(pilaModales.indexOf(yo), 1)
     }
-  }, [])
+  }, [yo])
 
   // Solo en el cliente: en el servidor no hay `document`, y montar el portal
   // ya en la hidratación no coincidiría con el HTML del servidor.
   const enCliente = useSyncExternalStore(suscripcionVacia, () => true, () => false)
-  if (!enCliente) return null
-
+  const panel = useRef<HTMLDivElement>(null)
   const superior = posicion === 'superior'
+  const nombre = titulo ?? etiqueta
+  useFocoModal(panel, { activo: enCliente, modal: posicion !== 'lateral', esElDeArriba: () => pilaModales[pilaModales.length - 1] === yo })
+  if (!enCliente) return null
 
   if (posicion === 'lateral') {
     return createPortal(
       <div
+        ref={panel}
         role="dialog"
-        aria-label={titulo}
-        className="fixed bottom-0 right-0 top-[72px] z-40 flex w-full flex-col border-l border-line bg-surface md:max-w-[396px]"
+        aria-label={nombre}
+        tabIndex={-1}
+        className="fixed bottom-0 right-0 top-[72px] z-40 flex w-full flex-col border-l border-line bg-surface focus:outline-none md:max-w-[396px]"
       >
         {cabecera ??
           (titulo && (
@@ -138,21 +148,24 @@ export default function Modal({ titulo, onCerrar, children, ancho = 'sm', posici
       }}
     >
       <div
+        ref={panel}
         role="dialog"
         aria-modal="true"
-        aria-label={titulo}
+        aria-label={nombre}
+        tabIndex={-1}
         onClick={(e) => e.stopPropagation()}
         // Feature #630: con contenido más alto que la pantalla (p. ej. la
         // convocatoria con deportistas de otros equipos) el panel se recortaba
         // por arriba y por abajo sin forma de llegar al resto — ahora hace
         // scroll dentro del hueco que deja el `p-4` del fondo.
-        className={`max-h-full w-full overflow-y-auto ${superior ? '' : ANCHO_CLASE[ancho]} rounded-lg border border-line bg-surface p-4 shadow-md ${conCerrar ? 'relative' : ''}`}
+        className={`max-h-full w-full overflow-y-auto focus:outline-none ${superior ? '' : ANCHO_CLASE[ancho]} rounded-lg border border-line bg-surface p-4 shadow-md ${conCerrar ? 'relative' : ''}`}
       >
         {conCerrar && (
           <button
             type="button"
             onClick={onCerrar}
             aria-label="Cerrar"
+            {...{ [ATRIBUTO_CIERRE_MODAL]: '' }}
             className="absolute right-1 top-1 flex h-11 w-11 items-center justify-center rounded-lg text-ink hover:bg-marfil"
           >
             <X size={20} strokeWidth={1.75} aria-hidden="true" />

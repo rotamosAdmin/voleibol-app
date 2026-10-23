@@ -222,7 +222,7 @@ export default function FichaFamilia({ datos, puedeSuprimir = false }: { datos: 
               value={observaciones}
               onChange={(e) => setObservaciones(e.target.value)}
               rows={3}
-              className="rounded-lg border border-line p-3 text-sm font-body focus:border-club focus:outline-none"
+              className="rounded-lg border border-line p-3 text-sm font-body focus:border-club foco-campo"
               placeholder="Notas sobre esta familia…"
             />
             <div className="flex justify-end gap-2">
