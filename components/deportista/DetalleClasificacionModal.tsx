@@ -69,7 +69,7 @@ export default function DetalleClasificacionModal({
 
   if (!seleccionada) {
     return (
-      <Modal onCerrar={onCerrar} ancho="lg" conCerrar>
+      <Modal etiqueta="Clasificación" onCerrar={onCerrar} ancho="lg" conCerrar>
         {selectorEquipo ? <div className="mb-4 flex flex-col pr-8">{selectorEquipo}</div> : <div className="h-8" aria-hidden="true" />}
         <EmptyState
           compacta
@@ -88,7 +88,7 @@ export default function DetalleClasificacionModal({
     // horizontal de los números) y `X` de cerrar en la esquina, como los
     // detalles de partido: en móvil el panel ocupa casi toda la pantalla.
     // `pr-8` deja hueco a la `X` en las dos primeras filas.
-    <Modal onCerrar={onCerrar} ancho="xl" conCerrar>
+    <Modal etiqueta="Clasificación" onCerrar={onCerrar} ancho="xl" conCerrar>
       <div className="pr-8">
         {selectorEquipo && <div className="mb-4 flex flex-col">{selectorEquipo}</div>}
         {clasificaciones.length > 1 ? (

@@ -36,3 +36,16 @@ body {
 .font-display {
   font-family: var(--font-display);
 }
+
+/*
+ * Techdebt #905: indicador de foco común de los campos de formulario
+ * (docs/DESIGN.md §«Campos de formulario»). Sustituye a `focus:outline-none`,
+ * que dejaba como único aviso el cambio de color de un borde de 1 px
+ * (WCAG 2.4.7 y 2.4.11): contorno de 2 px `club`, separado 2 px del borde.
+ */
+@utility foco-campo {
+  &:focus-visible {
+    outline: 2px solid var(--color-club);
+    outline-offset: 2px;
+  }
+}

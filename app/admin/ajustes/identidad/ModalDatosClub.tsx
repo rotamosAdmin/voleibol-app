@@ -174,7 +174,7 @@ export default function ModalDatosClub({ datos, erroresIniciales, onAplicar, onC
                     setBorrador((anterior) => ({ ...anterior, descripcion: e.target.value }))
                     if (errorDescripcion) setErrores((anteriores) => sinCampo(anteriores, 'descripcion'))
                   }}
-                  className={`w-full rounded-lg border bg-surface px-3 py-2 text-sm font-body text-ink focus:border-club focus:outline-none ${
+                  className={`w-full rounded-lg border bg-surface px-3 py-2 text-sm font-body text-ink focus:border-club foco-campo ${
                     errorDescripcion ? 'border-danger' : 'border-line'
                   }`}
                 />

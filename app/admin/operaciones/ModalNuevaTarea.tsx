@@ -58,7 +58,7 @@ export default function ModalNuevaTarea({ onCreada }: ModalNuevaTareaProps) {
           onChange={(e) => setDescripcion(e.target.value)}
           placeholder="Comprar una red nueva"
           rows={3}
-          className="rounded-lg border border-line px-3 py-2 text-sm font-body focus:border-club focus:outline-none"
+          className="rounded-lg border border-line px-3 py-2 text-sm font-body focus:border-club foco-campo"
         />
       </FormField>
 
@@ -67,7 +67,7 @@ export default function ModalNuevaTarea({ onCreada }: ModalNuevaTareaProps) {
           id="tarea-area"
           value={area}
           onChange={(e) => setArea(e.target.value)}
-          className="h-11 rounded-lg border border-line bg-surface px-3 text-sm font-body focus:border-club focus:outline-none"
+          className="h-11 rounded-lg border border-line bg-surface px-3 text-sm font-body focus:border-club foco-campo"
         >
           {AREAS.map((a) => (
             <option key={a} value={a}>
@@ -82,7 +82,7 @@ export default function ModalNuevaTarea({ onCreada }: ModalNuevaTareaProps) {
           id="tarea-prioridad"
           value={prioridad}
           onChange={(e) => setPrioridad(e.target.value)}
-          className="h-11 rounded-lg border border-line bg-surface px-3 text-sm font-body focus:border-club focus:outline-none"
+          className="h-11 rounded-lg border border-line bg-surface px-3 text-sm font-body focus:border-club foco-campo"
         >
           <option value={SIN_PRIORIDAD}>Sin prioridad</option>
           {PRIORIDADES.map((p) => (

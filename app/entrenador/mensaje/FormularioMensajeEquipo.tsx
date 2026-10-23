@@ -134,7 +134,7 @@ export default function FormularioMensajeEquipo() {
               id="mensaje-equipo"
               value={equipoId ?? ''}
               onChange={(e) => setEquipoId(e.target.value || null)}
-              className="h-11 rounded-lg border border-line px-3 text-sm font-body focus:border-club focus:outline-none"
+              className="h-11 rounded-lg border border-line px-3 text-sm font-body focus:border-club foco-campo"
             >
               <option value="" disabled>
                 Selecciona un equipo
@@ -167,7 +167,7 @@ export default function FormularioMensajeEquipo() {
                 value={titulo}
                 onChange={(e) => setTitulo(e.target.value)}
                 placeholder="Cambio de horario esta semana"
-                className="h-11 rounded-lg border border-line px-3 text-sm font-body focus:border-club focus:outline-none"
+                className="h-11 rounded-lg border border-line px-3 text-sm font-body focus:border-club foco-campo"
               />
             </FormField>
 
@@ -178,7 +178,7 @@ export default function FormularioMensajeEquipo() {
                 onChange={(e) => setContenido(e.target.value)}
                 placeholder="Escribe el aviso para el equipo…"
                 rows={5}
-                className="rounded-lg border border-line px-3 py-2 text-sm font-body focus:border-club focus:outline-none"
+                className="rounded-lg border border-line px-3 py-2 text-sm font-body focus:border-club foco-campo"
               />
             </FormField>
 
@@ -188,7 +188,7 @@ export default function FormularioMensajeEquipo() {
                 type="date"
                 value={expiraFecha}
                 onChange={(e) => setExpiraFecha(e.target.value)}
-                className="h-11 rounded-lg border border-line px-3 text-sm font-body focus:border-club focus:outline-none"
+                className="h-11 rounded-lg border border-line px-3 text-sm font-body focus:border-club foco-campo"
               />
             </FormField>
 

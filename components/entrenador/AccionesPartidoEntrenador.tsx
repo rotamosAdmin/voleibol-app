@@ -209,7 +209,7 @@ export default function AccionesPartidoEntrenador({
                 onChange={(e) => setMotivoAplazamiento(e.target.value)}
                 placeholder="Explica por qué necesitas aplazar este partido"
                 rows={4}
-                className="w-full rounded-lg border border-line px-3 py-2 text-sm font-body focus:border-club focus:outline-none"
+                className="w-full rounded-lg border border-line px-3 py-2 text-sm font-body focus:border-club foco-campo"
               />
             </FormField>
             {errorAplazamiento && <p className="font-body text-sm text-danger">{errorAplazamiento}</p>}

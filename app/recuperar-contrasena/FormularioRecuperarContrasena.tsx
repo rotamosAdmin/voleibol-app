@@ -52,7 +52,7 @@ export default function FormularioRecuperarContrasena() {
               required
               value={identificador}
               onChange={(e) => setIdentificador(e.target.value)}
-              className="h-11 rounded-lg border border-line px-3 text-sm font-body focus:border-club focus:outline-none"
+              className="h-11 rounded-lg border border-line px-3 text-sm font-body focus:border-club foco-campo"
               placeholder="tu@correo.com"
             />
           </FormField>

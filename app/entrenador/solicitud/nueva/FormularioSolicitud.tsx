@@ -74,7 +74,7 @@ export default function FormularioSolicitud({ volverHref, volverEtiqueta }: Form
             onChange={(e) => setDescripcion(e.target.value)}
             placeholder="Solicitud de cambio de entrenamiento del martes"
             rows={4}
-            className="rounded-lg border border-line px-3 py-2 text-sm font-body focus:border-club focus:outline-none"
+            className="rounded-lg border border-line px-3 py-2 text-sm font-body focus:border-club foco-campo"
           />
         </FormField>
 

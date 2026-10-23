@@ -101,7 +101,7 @@ export default function DetalleProximoPartidoModal({
 
   return (
     <>
-    <Modal onCerrar={respuesta.cerrar} conCerrar>
+    <Modal etiqueta="Próximo partido" onCerrar={respuesta.cerrar} conCerrar>
       <CabeceraDetallePartido partido={partido} huecoCerrar conCalendario={conCalendario} nombreClub={nombreClub} />
 
       {sinAsistencia && pie}

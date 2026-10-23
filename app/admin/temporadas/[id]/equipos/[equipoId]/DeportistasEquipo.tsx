@@ -225,7 +225,7 @@ export default function DeportistasEquipo({
                 id="deportista-a-anadir"
                 value={personaId}
                 onChange={(e) => setPersonaId(e.target.value)}
-                className="h-11 w-full rounded-lg border border-line px-3 text-sm font-body text-ink focus:border-club"
+                className="h-11 w-full rounded-lg border border-line px-3 text-sm font-body text-ink focus:border-club foco-campo"
               >
                 <option value="">Selecciona…</option>
                 {disponibles.map((p) => (

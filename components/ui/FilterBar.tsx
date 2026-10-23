@@ -34,7 +34,7 @@ type FilterBarProps = {
  * ninguna pantalla todavía — no se añade sin un uso real.
  */
 /** Clase del `<select>` de cada filtro — exportada para controles propios de `inicio` (feature #704). */
-const CLASE_SELECT_BASE = 'h-11 rounded-lg border border-line bg-surface px-3 text-sm font-body focus:border-club focus:outline-none'
+const CLASE_SELECT_BASE = 'h-11 rounded-lg border border-line bg-surface px-3 text-sm font-body focus:border-club foco-campo'
 
 export const CLASE_SELECT_FILTRO = `${CLASE_SELECT_BASE} min-w-[160px]`
 

@@ -8,7 +8,7 @@ import type { InputHTMLAttributes, SelectHTMLAttributes, TextareaHTMLAttributes 
  * control que no es un `input`/`select`/`textarea`).
  */
 const BASE_CAMPO =
-  'w-full rounded-lg border bg-surface px-3 text-sm font-body text-ink focus:outline-none disabled:bg-marfil disabled:text-text-secondary'
+  'w-full rounded-lg border bg-surface px-3 text-sm font-body text-ink foco-campo disabled:bg-marfil disabled:text-text-secondary'
 
 export function claseCampo({ invalido = false, extra }: { invalido?: boolean; extra?: string } = {}): string {
   const borde = invalido ? 'border-danger' : 'border-line focus:border-club'

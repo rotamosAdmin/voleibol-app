@@ -300,6 +300,8 @@ contenedor con opacidad, `transform` o `z-index` propio (p. ej. una
 semitransparente. No envolver un `Modal` en otro contenedor para
 posicionarlo.
 
+Accesibilidad (techdebt #905, `components/ui/useFocoModal.ts`): al abrirse el foco va al primer control del panel (el botón `X` solo si no hay otro; un `autoFocus` del contenido manda), y si no hay controles, al propio panel (`tabIndex={-1}`). Mientras está abierto, Tab y Mayús+Tab dan la vuelta dentro del panel (con varios modales apilados, solo en el de arriba) y la página de detrás no hace scroll. Al cerrarse, el foco vuelve al elemento que lo tenía, normalmente el botón que lo abrió. El diálogo siempre tiene nombre accesible: `titulo` o, con una `cabecera` propia sin título, la prop `etiqueta` (el tipo la exige). `posicion="lateral"` no es modal (el listado de detrás sigue usable): lleva foco inicial y devolución, pero ni trampa, ni bloqueo de scroll, ni `aria-modal`.
+
 Prop `posicion="superior"` (feature #741, mockup
 `docs/mockups/matches/FiltroPartidos_Expanded_Mobile.png`): panel anclado
 arriba bajo la cabecera verde (72 px), a todo el ancho, con asa decorativa
@@ -886,7 +888,7 @@ Campo reutilizable para todos los formularios.
 
 ### Campos de formulario (techdebt #910)
 
-El control (`input`, `select`, `textarea`) es siempre `CampoTexto`, `CampoSelect` o `CampoAreaTexto` de `components/ui/Campo.tsx`: 44 px de alto, ancho completo, borde de 1 px `border-line`, radio de 8 px, fondo `bg-surface`, texto Inter 14 px `text-ink`, foco con `border-club` y, deshabilitado, fondo `bg-marfil` con texto `text-text-secondary`. La prop `invalido` (booleano o el texto del error) pone el borde en `danger` y `aria-invalid`; `className` solo añade (p. ej. `pl-10` bajo un icono, `min-w-0`). Para un control que no es un campo nativo, `claseCampo()` da la misma clase. La clase no se escribe a mano en ningún sitio (lo comprueba `tests/lib/utilidadesComunesSinCopias.test.ts`). Quedan fuera, por ser otro control, los campos de ancho propio o de otra anatomía: el hexadecimal de `SelectorColor`, los marcadores numéricos de `BloqueResultadoManual`, `FormularioTemporada`, `MensajeEntrenadorEditable` y el modo compacto de `SelectorPabellonCancha`.
+El control (`input`, `select`, `textarea`) es siempre `CampoTexto`, `CampoSelect` o `CampoAreaTexto` de `components/ui/Campo.tsx`: 44 px de alto, ancho completo, borde de 1 px `border-line`, radio de 8 px, fondo `bg-surface`, texto Inter 14 px `text-ink`, foco con `border-club` más el contorno común `foco-campo` (techdebt #905: utilidad de `app/globals.css`, contorno de 2 px `club` separado 2 px del borde, visible también en un campo que ya tiene borde; nunca `focus:outline-none` suelto, lo comprueba `tests/lib/focoVisibleEnCampos.test.ts`) y, deshabilitado, fondo `bg-marfil` con texto `text-text-secondary`. La prop `invalido` (booleano o el texto del error) pone el borde en `danger` y `aria-invalid`; `className` solo añade (p. ej. `pl-10` bajo un icono, `min-w-0`). Para un control que no es un campo nativo, `claseCampo()` da la misma clase. La clase no se escribe a mano en ningún sitio (lo comprueba `tests/lib/utilidadesComunesSinCopias.test.ts`). Quedan fuera, por ser otro control, los campos de ancho propio o de otra anatomía: el hexadecimal de `SelectorColor`, los marcadores numéricos de `BloqueResultadoManual`, `FormularioTemporada`, `MensajeEntrenadorEditable` y el modo compacto de `SelectorPabellonCancha`.
 
 ---
 

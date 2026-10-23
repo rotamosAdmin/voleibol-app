@@ -80,7 +80,7 @@ export default function DetalleMiEquipoModal({ equipo, onCerrar }: DetalleMiEqui
   const subtitulo = [etiquetaDe(CATEGORIAS, equipo.categoria), equipo.grupo].filter(Boolean).join(' · ')
 
   return (
-    <Modal onCerrar={onCerrar} ancho="md" conCerrar>
+    <Modal etiqueta={`Equipo ${equipo.nombre}`} onCerrar={onCerrar} ancho="md" conCerrar>
       <div className="flex items-center gap-3 pr-8">
         <EscudoMiEquipo escudoUrl={equipo.escudoUrl} tamano="modal" />
         <div className="min-w-0">

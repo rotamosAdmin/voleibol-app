@@ -160,7 +160,7 @@ export default function BloqueAsistencia({
             disabled={deshabilitado}
             rows={2}
             placeholder="Escribe un motivo…"
-            className="rounded-lg border border-line px-3 py-2 text-sm font-body focus:border-club focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"
+            className="rounded-lg border border-line px-3 py-2 text-sm font-body focus:border-club foco-campo disabled:cursor-not-allowed disabled:opacity-50"
           />
         </FormField>
       </div>

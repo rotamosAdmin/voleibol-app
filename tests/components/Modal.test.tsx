@@ -166,4 +166,114 @@ describe('Modal', () => {
     await usuario.keyboard('{Escape}')
     expect(onCerrarFondo).toHaveBeenCalledTimes(1)
   })
+
+  // Techdebt #905: foco, trampa de Tab, scroll del fondo y nombre accesible.
+  describe('accesibilidad (techdebt #905)', () => {
+    function ConBoton({ lateral = false }: { lateral?: boolean }) {
+      const [abierto, setAbierto] = useState(false)
+      return (
+        <>
+          <button type="button" onClick={() => setAbierto(true)}>Abrir</button>
+          {abierto && (
+            <Modal titulo="Prueba" onCerrar={() => setAbierto(false)} conCerrar posicion={lateral ? 'lateral' : 'centro'}>
+              <input aria-label="Primero" />
+              <button type="button">Último</button>
+            </Modal>
+          )}
+        </>
+      )
+    }
+
+    it('al abrirse lleva el foco al primer control (no a la X) y al cerrarse lo devuelve al botón que lo abrió', async () => {
+      const usuario = userEvent.setup()
+      render(<ConBoton />)
+      const abrir = screen.getByRole('button', { name: 'Abrir' })
+      await usuario.click(abrir)
+      expect(screen.getByLabelText('Primero')).toHaveFocus()
+
+      await usuario.keyboard('{Escape}')
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+      expect(abrir).toHaveFocus()
+    })
+
+    it('sin controles, el foco va al propio diálogo', () => {
+      render(<Modal titulo="Vacío" onCerrar={() => {}}><p>Solo texto</p></Modal>)
+      expect(screen.getByRole('dialog', { name: 'Vacío' })).toHaveFocus()
+    })
+
+    it('respeta un autoFocus de su contenido', () => {
+      render(
+        <Modal titulo="Con autoFocus" onCerrar={() => {}}>
+          <input aria-label="Uno" />
+          <input aria-label="Dos" autoFocus />
+        </Modal>,
+      )
+      expect(screen.getByLabelText('Dos')).toHaveFocus()
+    })
+
+    it('Tab y Mayús+Tab dan la vuelta dentro del diálogo', async () => {
+      const usuario = userEvent.setup()
+      render(<ConBoton />)
+      await usuario.click(screen.getByRole('button', { name: 'Abrir' }))
+      const cerrar = screen.getByRole('button', { name: 'Cerrar' })
+      const ultimo = screen.getByRole('button', { name: 'Último' })
+
+      await usuario.tab({ shift: true }) // desde el campo: sube a la X
+      expect(cerrar).toHaveFocus()
+      await usuario.tab({ shift: true }) // desde la primera: salta a la última
+      expect(ultimo).toHaveFocus()
+      await usuario.tab() // desde la última: vuelve a la primera
+      expect(cerrar).toHaveFocus()
+    })
+
+    it('con un modal abierto sobre otro, el foco pasa al de arriba, el Tab no sale de él y al cerrarlo vuelve al botón', async () => {
+      const usuario = userEvent.setup()
+      function Anidados() {
+        const [encima, setEncima] = useState(false)
+        return (
+          <Modal titulo="Fondo" onCerrar={() => {}}>
+            <button type="button" onClick={() => setEncima(true)}>Abrir encima</button>
+            {encima && (
+              <Modal titulo="Encima" onCerrar={() => setEncima(false)}>
+                <button type="button">De encima</button>
+              </Modal>
+            )}
+          </Modal>
+        )
+      }
+      render(<Anidados />)
+      const abrir = screen.getByRole('button', { name: 'Abrir encima' })
+      await usuario.click(abrir)
+      expect(screen.getByRole('button', { name: 'De encima' })).toHaveFocus()
+      await usuario.tab()
+      expect(screen.getByRole('button', { name: 'De encima' })).toHaveFocus()
+
+      await usuario.keyboard('{Escape}')
+      expect(abrir).toHaveFocus()
+    })
+
+    it('bloquea el scroll de la página mientras está abierto y lo restaura al cerrar', async () => {
+      const usuario = userEvent.setup()
+      document.body.style.overflow = 'auto'
+      render(<ConBoton />)
+      await usuario.click(screen.getByRole('button', { name: 'Abrir' }))
+      expect(document.body.style.overflow).toBe('hidden')
+      await usuario.keyboard('{Escape}')
+      expect(document.body.style.overflow).toBe('auto')
+      document.body.style.overflow = ''
+    })
+
+    it('el panel lateral no bloquea el scroll ni es modal', async () => {
+      const usuario = userEvent.setup()
+      render(<ConBoton lateral />)
+      await usuario.click(screen.getByRole('button', { name: 'Abrir' }))
+      expect(document.body.style.overflow).not.toBe('hidden')
+      expect(screen.getByRole('dialog', { name: 'Prueba' })).not.toHaveAttribute('aria-modal')
+    })
+
+    it('con cabecera propia y sin título, el diálogo se nombra con etiqueta', () => {
+      render(<Modal etiqueta="Detalle del partido" onCerrar={() => {}} cabecera={<h2>Mi cabecera</h2>}><p>x</p></Modal>)
+      expect(screen.getByRole('dialog', { name: 'Detalle del partido' })).toBeInTheDocument()
+    })
+  })
 })

@@ -7,7 +7,7 @@ import CamposNombreApellidos from '@/app/admin/personas/CamposNombreApellidos'
 import type { CuentaPropia, PersonaCuenta } from '@/lib/cuentaPropia'
 import type { EstadoCuentaPropia } from './useCuentaPropia'
 
-const CLASE_INPUT = 'h-11 w-full rounded-lg border px-3 text-sm font-body focus:border-club focus:outline-none'
+const CLASE_INPUT = 'h-11 w-full rounded-lg border px-3 text-sm font-body focus:border-club foco-campo'
 
 type DatosCuentaPropiaProps = {
   cuenta: CuentaPropia

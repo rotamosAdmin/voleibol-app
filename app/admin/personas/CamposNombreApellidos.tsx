@@ -6,7 +6,7 @@ export type ValorNombreApellidos = { nombre: string; primerApellido: string; seg
 
 export const NOMBRE_APELLIDOS_VACIO: ValorNombreApellidos = { nombre: '', primerApellido: '', segundoApellido: '' }
 
-const CLASE_INPUT = 'h-11 rounded-lg border border-line px-3 text-sm font-body focus:border-club focus:outline-none'
+const CLASE_INPUT = 'h-11 rounded-lg border border-line px-3 text-sm font-body focus:border-club foco-campo'
 
 /**
  * Nombre, primer apellido (obligatorio) y segundo apellido (opcional) de una

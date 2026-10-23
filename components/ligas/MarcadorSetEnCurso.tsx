@@ -84,7 +84,7 @@ export default function MarcadorSetEnCurso({
           value={actual[lado]}
           onChange={(e) => poner(lado, Number(e.target.value.replace(/\D/g, '').slice(0, 2) || 0), 'manual')}
           onFocus={(e) => e.target.select()}
-          className="h-11 w-12 rounded-lg border border-line bg-surface px-1 text-center font-display text-2xl font-bold text-ink focus:border-club focus:outline-none disabled:bg-marfil"
+          className="h-11 w-12 rounded-lg border border-line bg-surface px-1 text-center font-display text-2xl font-bold text-ink focus:border-club foco-campo disabled:bg-marfil"
         />
         <button
           type="button"

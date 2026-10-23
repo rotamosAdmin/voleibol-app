@@ -22,7 +22,7 @@ type FormFieldProps = {
  * disposición y los mensajes de error/ayuda.
  *
  * El control recibido debe aplicar por su cuenta las clases de borde
- * (normal `border-line`, focus `focus:border-club`, error `border-danger`)
+ * (normal `border-line`, focus `focus:border-club` + `foco-campo`, error `border-danger`)
  * — FormField solo decide cuándo mostrar el mensaje de error en vez del
  * texto de ayuda.
  */
