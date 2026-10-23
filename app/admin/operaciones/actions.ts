@@ -65,11 +65,9 @@ export async function actualizarEstadoIncidencia(id: string, nuevoEstado: string
 
 /**
  * Reasigna área/responsable de una operación y deja constancia en
- * `historial_operaciones_responsable` (issue #331/#333) — tabla existente
- * desde la #331 sin ninguna función que la usara todavía. Mismo patrón que
- * `actualizarEstadoIncidencia`/`alternarActivoPersona`: admin-only vía
- * `es_admin()` en código, sin función SQL nueva (`operaciones` aún no tiene
- * RLS real, feature #583 — la barrera es esta comprobación).
+ * `historial_operaciones_responsable` (issue #331/#333). Comprueba aquí que
+ * la operación es visible para quien llama (`comprobarOperacionesVisibles`);
+ * el RLS (techdebt #983) solo exige que entre en Operaciones.
  */
 export async function reasignarOperacion(
   operacionId: string,
@@ -115,9 +113,9 @@ export async function reasignarOperacion(
  * Crea una operación de tipo 'tarea' (issue #334, Fase 4 del análisis
  * #239) — primer tipo además de incidencia que escribe en "operaciones"
  * directamente (incidencia sigue insertando en `incidencias`, propagada
- * por `crear_operacion_para_incidencia()`). Admin-only vía `es_admin()` en
- * código, mismo criterio que el resto de escrituras de este fichero;
- * `creador_id` queda fijado al admin que la crea, sin campo propio en el
+ * por `crear_operacion_para_incidencia()`). Para quien entra en Operaciones
+ * (`accederOperaciones`, igual que el RLS, techdebt #983); `creador_id`
+ * queda fijado a quien la crea, sin campo propio en el
  * formulario (el "quién la crea" del issue es implícito, no seleccionable).
  */
 export async function crearTarea(datos: {

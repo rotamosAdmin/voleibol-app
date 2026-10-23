@@ -402,8 +402,23 @@ para `collado` y `dragons`. Restauración ensayada el 2026-10-21 (copia de
   personales de otro club; solo admin/secretaría los modifican; el DNI solo
   lo ven la propia persona y admin/secretaría. Detalle en
   `docs/DATABASE.md`, "Row Level Security".
-- El resto de tablas, con una política permisiva (pendiente en
-  issue #571). Data API de Supabase desactivada en Producción.
+- Sesiones, tokens e intentos de acceso (`sesiones_autenticacion`,
+  `tokens_credencial`, `intentos_acceso`,
+  `historial_intentos_acceso_bloqueado`): solo el camino de sistema.
+- Plantillas, posiciones, asistencias, convocatorias y mensajes del
+  entrenador: por equipo, rol y persona (la asistencia, solo la propia
+  deportista, su familia, el entrenador del equipo y admin/secretaría).
+- Incidencias, operaciones e historiales: por función (las incidencias,
+  solo el personal del club; las operaciones, quien entra en Operaciones o
+  las ha abierto; cada historial, quien gestiona lo suyo).
+- Lo deportivo y las ligas: lo ve todo el club; lo escribe la gestión
+  deportiva, el personal (sesiones y partidos), el equipo (al materializar
+  un entrenamiento) o el árbitro asignado (resultados de liga).
+- Catálogo y configuración: lo ve todo el club; lo escribe quien lo
+  gestiona (el admin, el responsable de material los balones, la gestión
+  deportiva equipos, temporadas y competiciones). Ninguna tabla queda con
+  una política que lo permita todo (techdebt #892). Data API de Supabase
+  desactivada en Producción.
 
 ### Archivos principales
 

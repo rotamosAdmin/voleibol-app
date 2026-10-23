@@ -15,9 +15,9 @@ export type AsistenciaJugadora = {
  * docs/mockups/components/detalleAsistencia.png), cargado bajo demanda al
  * desplegar cada sesión.
  *
- * `asistencias_evento` tiene RLS deny-all (issue #431): la única barrera real
- * es comprobar aquí que el evento es de un equipo del entrenador (principal o
- * secundario, mismo criterio que `obtenerDetalleEquipoEntrenador`). `null` si
+ * Comprueba aquí que el evento es de un equipo del entrenador (principal o
+ * secundario, mismo criterio que `obtenerDetalleEquipoEntrenador`), la misma
+ * regla que aplica el RLS de `asistencias_evento` (techdebt #982). `null` si
  * no lo es — un id mal formado se trata igual, para no hacer fallar el cast a
  * uuid de Postgres.
  *

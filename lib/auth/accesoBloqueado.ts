@@ -7,6 +7,8 @@ export type TipoIntentoBloqueado = 'login' | 'recuperacion_contrasena'
  * Audita en `historial_intentos_acceso_bloqueado` un intento de entrar con
  * un perfil desactivado (issue #8). `identificador` es lo que identifica el
  * intento: el email o usuario escrito, o el email de la cuenta de Google.
+ * `client` es de una transacción de sistema: solo ese camino escribe en la
+ * tabla (techdebt #892).
  */
 export async function registrarIntentoBloqueado(
   client: PoolClient,
@@ -23,13 +25,12 @@ export async function registrarIntentoBloqueado(
 /**
  * Comprueba si el perfil de `userId` está desactivado y, si lo está, audita
  * el intento en `historial_intentos_acceso_bloqueado` (issue #8). `userId`
- * debe venir de la propia sesión ya autenticada (nunca del cliente) — desde
- * la techdebt #151 la consulta va por `lib/db/` (RLS ya no aplica sobre esa
- * conexión, ver docs/DATABASE.md), así que la propiedad "solo el propio
- * perfil" depende únicamente de que el llamador pase el id correcto.
+ * es el de la cuenta cuya contraseña acaba de verificarse en el login (nunca
+ * un id del cliente). Todavía no hay sesión: va por el camino de sistema,
+ * como el resto del login.
  */
 export async function comprobarBloqueoTrasLogin(userId: string): Promise<boolean> {
-  return conTransaccion(async (client) => {
+  return conTransaccionSistema(async (client) => {
     // Una cuenta sin email (solo nombre de usuario) se audita por su usuario:
     // la columna del historial no admite NULL.
     const { rows } = await client.query<{ identificador: string; activo: boolean }>(
@@ -41,7 +42,7 @@ export async function comprobarBloqueoTrasLogin(userId: string): Promise<boolean
 
     await registrarIntentoBloqueado(client, perfil.identificador, userId, 'login')
     return true
-  }, userId)
+  })
 }
 
 /**

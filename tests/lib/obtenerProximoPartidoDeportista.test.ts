@@ -250,6 +250,12 @@ describe('obtenerProximoPartidoDeportista', () => {
     const tutorId = await crearPerfilDePrueba(`tutor-580-${randomUUID()}@test.local`, { rol: 'tutor' })
     limpieza.usuario(tutorId)
     const hijoUsuarioId = await crearDeportistaDePrueba(equipoId)
+    // El hijo está vinculado a la familia del tutor (como en /familia):
+    // sin ese vínculo, el RLS no le deja ver su asistencia (techdebt #982).
+    const { data: familia } = await admin.from('familias').insert({}).select('id').single()
+    limpieza.familia(familia!.id as string)
+    await admin.from('familia_tutores').insert({ familia_id: familia!.id, persona_id: await personaIdDe(tutorId) })
+    await admin.from('familiares_deportista').insert({ familia_id: familia!.id, persona_deportista_id: await personaIdDe(hijoUsuarioId) })
     const { fechaISO: hoy } = fechaHoyEnZonaClub(zona)
     const eventoId = await crearPartidoDePrueba({ equipoId, fechaHoraISO: construirFechaHora(zona, sumarDias(hoy, 1), '10:00') })
     await admin.from('asistencias_evento').insert({

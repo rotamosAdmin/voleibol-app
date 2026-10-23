@@ -72,6 +72,8 @@ async function conflictoAvisoDeSesion(sesionId: string): Promise<string | null> 
   return relacionUna<{ conflicto_aviso: string | null }>(data?.eventos)?.conflicto_aviso ?? null
 }
 
+// Compartir un horario es de la gestión deportiva (Admin › Temporadas, importar
+// horarios): el RLS de horarios_planificados no deja a un entrenador (techdebt #984).
 describe('entrenamiento compartido (feature #827)', () => {
   it('enlaza la pareja en ambos sentidos y, al quitarla, libera a las dos', async () => {
     const entrenadorId = await idDe('entrenadorPrincipal')
@@ -79,12 +81,12 @@ describe('entrenamiento compartido (feature #827)', () => {
     const horarioA = await crearHorario({ equipoId: await crearEquipo(entrenadorId), canchaId, entrenadorId })
     const horarioB = await crearHorario({ equipoId: await crearEquipo(entrenadorId), canchaId, entrenadorId })
 
-    const { error } = await ejecutarComo(entrenadorId, (client) => actualizarComparticionHorario(client, horarioA, horarioB))
+    const { error } = await ejecutarComo(await idDe('directorTecnico'), (client) => actualizarComparticionHorario(client, horarioA, horarioB))
     expect(error).toBeNull()
     expect(await compartidoCon(horarioA)).toBe(horarioB)
     expect(await compartidoCon(horarioB)).toBe(horarioA)
 
-    await ejecutarComo(entrenadorId, (client) => actualizarComparticionHorario(client, horarioA, null))
+    await ejecutarComo(await idDe('directorTecnico'), (client) => actualizarComparticionHorario(client, horarioA, null))
     expect(await compartidoCon(horarioA)).toBeNull()
     expect(await compartidoCon(horarioB)).toBeNull()
   })
@@ -97,9 +99,9 @@ describe('entrenamiento compartido (feature #827)', () => {
     const mismoEquipo = await crearHorario({ equipoId, canchaId, entrenadorId })
     const otraDuracion = await crearHorario({ equipoId: await crearEquipo(entrenadorId), canchaId, entrenadorId, duracion: 60 })
 
-    const conMismoEquipo = await ejecutarComo(entrenadorId, (client) => actualizarComparticionHorario(client, horarioA, mismoEquipo))
+    const conMismoEquipo = await ejecutarComo(await idDe('directorTecnico'), (client) => actualizarComparticionHorario(client, horarioA, mismoEquipo))
     expect(conMismoEquipo.error?.message).toMatch(/otro equipo/)
-    const conOtraDuracion = await ejecutarComo(entrenadorId, (client) => actualizarComparticionHorario(client, horarioA, otraDuracion))
+    const conOtraDuracion = await ejecutarComo(await idDe('directorTecnico'), (client) => actualizarComparticionHorario(client, horarioA, otraDuracion))
     expect(conOtraDuracion.error?.message).toMatch(/misma cancha, día, hora y duración/)
     expect(await compartidoCon(horarioA)).toBeNull()
   })
@@ -111,7 +113,7 @@ describe('entrenamiento compartido (feature #827)', () => {
     const equipoB = await crearEquipo(entrenadorId)
     const horarioA = await crearHorario({ equipoId: equipoA, canchaId, entrenadorId })
     const horarioB = await crearHorario({ equipoId: equipoB, canchaId, entrenadorId })
-    await ejecutarComo(entrenadorId, (client) => actualizarComparticionHorario(client, horarioA, horarioB))
+    await ejecutarComo(await idDe('directorTecnico'), (client) => actualizarComparticionHorario(client, horarioA, horarioB))
     const fechaHora = new Date().toISOString()
 
     const sesionA = randomUUID()

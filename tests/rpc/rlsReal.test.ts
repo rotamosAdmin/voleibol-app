@@ -17,18 +17,6 @@ import { conTransaccionPropietario } from '../setup/conTransaccionPropietario'
 
 const limpieza = registroDeLimpieza()
 
-const TABLAS_SENSIBLES = [
-  'personas',
-  'usuarios',
-  'persona_roles',
-  'datos_federativos_persona',
-  'familias',
-  'familia_tutores',
-  'familiares_deportista',
-  'aceptaciones_textos_legales',
-  'auditoria_datos_personales',
-]
-
 type Rol = 'admin' | 'secretaria' | 'entrenador' | 'deportista' | 'tutor'
 
 let clubA: string
@@ -242,18 +230,50 @@ describe('RLS real: catálogo', () => {
     expect(rows.map((r) => r.tipo).filter((t) => / → (anon|authenticated)$/.test(t))).toEqual([])
   })
 
-  it('las tablas sensibles no tienen la política permisiva genérica', async () => {
+  // Techdebt #892: ninguna tabla se queda con la política permisiva de la
+  // feature #583, ni con otra que lo deje todo abierto con otro nombre.
+  it('ninguna política de app_voleibol lo permite todo', async () => {
     const { rows } = await conTransaccionPropietario((client) =>
-      client.query<{ tabla: string }>(
-        `select tablename as tabla from pg_policies
-          where schemaname = 'public' and tablename = any($1)
-            and policyname = 'Acceso de la aplicación (RLS real pendiente)'`,
-        [TABLAS_SENSIBLES]
+      client.query<{ politica: string }>(
+        `select tablename || ': ' || policyname as politica from pg_policies
+          where schemaname = 'public' and 'app_voleibol' = any(roles)
+            and (policyname = 'Acceso de la aplicación (RLS real pendiente)' or qual = 'true' or with_check = 'true')
+          order by 1`
       )
     )
-    expect(rows).toEqual([])
+    expect(rows.map((r) => r.politica)).toEqual([])
+  })
+
+  // Techdebt #892: `(select f())` hace que Postgres evalúe la función una vez
+  // por consulta y no en cada fila (docs/DATABASE.md §"Row Level Security").
+  it('toda función de una política de app_voleibol va envuelta en (select …)', async () => {
+    const { rows } = await conTransaccionPropietario((client) =>
+      client.query<{ politica: string; expresion: string }>(
+        `select tablename || ': ' || policyname as politica, coalesce(qual, '') || ' ' || coalesce(with_check, '') as expresion
+           from pg_policies
+          where schemaname = 'public' and 'app_voleibol' = any(roles)`
+      )
+    )
+    const sinEnvolver = rows.filter((r) => /\b(?!EXISTS\b)[A-Za-z_][\w.]*\(/.test(sinLlamadasEnvueltas(r.expresion))).map((r) => r.politica)
+    expect(sinEnvolver).toEqual([])
   })
 })
+
+/** `expresion` sin sus `( SELECT f(…) AS f)` (paréntesis equilibrados, admite llamadas anidadas en los argumentos). */
+function sinLlamadasEnvueltas(expresion: string): string {
+  let resto = expresion
+  for (;;) {
+    const inicio = resto.search(/\(\s*SELECT\s+[A-Za-z_][\w.]*\(/)
+    if (inicio < 0) return resto
+    let profundidad = 0
+    let fin = inicio
+    for (; fin < resto.length; fin++) {
+      if (resto[fin] === '(') profundidad++
+      else if (resto[fin] === ')' && --profundidad === 0) break
+    }
+    resto = resto.slice(0, inicio) + resto.slice(fin + 1)
+  }
+}
 
 describe('RLS real: aislamiento por club', () => {
   it.each(['admin', 'secretaria', 'entrenador', 'deportista', 'tutor'] as Rol[])(

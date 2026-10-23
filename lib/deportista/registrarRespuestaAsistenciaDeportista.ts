@@ -33,11 +33,10 @@ export type ObjetivoAsistencia = { eventoId: string } | { horarioPlanificadoId: 
  * `(evento_id, deportista_id)` (issue #431) cubre alta y actualización con la
  * misma función, sin duplicar la comprobación de pertenencia al equipo.
  *
- * `asistencias_evento` tiene RLS deny-all (issue #431, mismo criterio que
- * `competiciones`/`clasificaciones` de la #356): la única barrera de
- * permisos real es esta comprobación en código — el evento debe pertenecer
- * a un equipo donde el propio llamante (`usuarioId`) tiene alta activa
- * como deportista. Desde la feature #579, `deportista_id` referencia
+ * El evento debe pertenecer a un equipo donde la persona que responde tiene
+ * alta activa como deportista: lo comprueba este código, porque el RLS de
+ * `asistencias_evento` (techdebt #982) solo exige que sea la propia persona
+ * o un hijo de su familia, no que esté en el equipo. Desde la feature #579, `deportista_id` referencia
  * `personas(id)` (un deportista sin cuenta también tiene asistencia), así que
  * se guarda la persona del llamante y su cuenta en `respondido_por`.
  *

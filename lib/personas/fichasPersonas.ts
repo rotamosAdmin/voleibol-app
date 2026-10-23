@@ -92,13 +92,14 @@ export type FilaTutorFamilia = {
 
 export type EquipoDelClub = { id: string; nombre: string; temporada_nombre: string }
 
-/** Fecha de la última invitación enviada a una cuenta, o null si no hay ninguna (o no hay cuenta). */
+/**
+ * Fecha de la última invitación enviada a una cuenta, o null si no hay ninguna (o no hay cuenta).
+ * `tokens_credencial` es solo del camino de sistema (techdebt #892): la lee
+ * fecha_ultima_invitacion(), que exige gestionar personas y que la cuenta sea del club.
+ */
 export async function fechaUltimaInvitacion(client: PoolClient, usuarioId: string | null): Promise<string | null> {
-  const { rows } = await client.query<{ creado_en: string }>(
-    `select creado_en from tokens_credencial
-      where usuario_id = $1 and tipo = 'invitacion'
-      order by creado_en desc
-      limit 1`,
+  const { rows } = await client.query<{ creado_en: string | null }>(
+    'select fecha_ultima_invitacion($1) as creado_en',
     [usuarioId]
   )
   return rows[0]?.creado_en ?? null

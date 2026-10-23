@@ -3,7 +3,7 @@
 import { refresh } from 'next/cache'
 import { conTransaccion } from '@/lib/db/conTransaccion'
 import { comprobarPermisoSobrePersonas } from '@/lib/auth/permisos'
-import { obtenerUsuarioActual } from '@/lib/auth/sesion'
+import { obtenerUsuarioActual, revocarSesionesUsuario } from '@/lib/auth/sesion'
 import { enviarEnlaceRecuperacion } from '@/lib/auth/recuperacion'
 import { fijarContrasenaTemporal } from '@/lib/auth/restablecerAcceso'
 import { olvidarFallosLogin } from '@/lib/auth/limiteIntentos'
@@ -62,6 +62,7 @@ export async function generarContrasenaTemporalPersona(personaId: string): Promi
     if (resultado === 'sin-permiso') return { ok: false, error: ERROR_NO_ADMIN }
     if (!resultado) return { ok: false, error: 'Esta persona no tiene una cuenta activa.' }
 
+    await revocarSesionesUsuario(resultado.usuarioId)
     await olvidarFallosLogin(resultado.usuarioId, true)
     refresh()
     return { ok: true, contrasena: resultado.contrasena }

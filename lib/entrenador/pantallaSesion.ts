@@ -43,11 +43,10 @@ export type FilaSesionPareja = Pick<
 >
 
 /**
- * La sesión, si `usuarioId` puede verla. Replica exactamente las 2 policies
- * de SELECT de "sesiones", que Postgres combina con OR: "Entrenador ve sus
- * sesiones o admin ve todas" (asignado/real/admin) y "Segundo entrenador ve
- * las sesiones de su equipo" — la conexión pg no hereda RLS (techdebt #173).
- * NO incluye "principal del equipo": esa policy no existe para sesiones.
+ * La sesión, si `usuarioId` puede verla en la pantalla del entrenador: la
+ * tiene asignada o la lleva, o es el segundo entrenador de su equipo, o es
+ * admin. NO incluye "principal del equipo". El RLS de `sesiones` deja leer
+ * a todo el club (techdebt #984): este filtro es el de la pantalla.
  * `horario_fusionado_con_id` (issue #261) dice si su horario está fusionado
  * con otro (issue #259).
  */

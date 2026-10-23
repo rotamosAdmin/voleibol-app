@@ -2,12 +2,12 @@ import type { PoolClient } from 'pg'
 import { comprobarPermiso } from '@/lib/auth/permisos'
 
 /**
- * Replica la policy "Solo quien lleva la sesión ahora mismo puede editarla"
- * (entrenador_real_id = app_current_user_id() OR es_admin()) — la conexión
- * pg no pasa por PostgREST, así que un UPDATE directo sobre sesiones no
- * hereda RLS: hay que comprobarla a mano (techdebt #171). Quien la lleva
- * debe seguir teniendo además el permiso de entrenador (techdebt #893): una
- * persona que perdió el rol no edita las sesiones que aún tenga a su nombre.
+ * Solo quien lleva la sesión ahora mismo puede editarla
+ * (entrenador_real_id = usuario, o admin). El RLS de `sesiones` deja
+ * escribir a todo el personal del club (techdebt #984): esta es la regla
+ * fina. Quien la lleva debe seguir teniendo además el permiso de entrenador
+ * (techdebt #893): una persona que perdió el rol no edita las sesiones que
+ * aún tenga a su nombre.
  */
 export async function puedeEditarSesion(client: PoolClient, sesionId: string, usuarioId: string): Promise<boolean> {
   const { rows } = await client.query<{ es_admin: boolean; entrenador_real_id: string | null }>(

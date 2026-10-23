@@ -25,7 +25,7 @@ Ningún cambio en este documento puede introducir tablas, columnas, funciones o 
 
 | Área | Estado |
 |---|---|
-| RLS | Activo en todas las tablas y real desde la feature #583: la app conecta con el rol `app_voleibol` (no propietario). Políticas por club y rol en las tablas de datos personales; permisiva en el resto — ver sección "Row Level Security" |
+| RLS | Activo en todas las tablas y real desde la feature #583: la app conecta con el rol `app_voleibol` (no propietario). Toda tabla tiene políticas reales por club, rol y función (techdebt #892) — ver sección "Row Level Security" |
 | Auth | Identidad propia: login/cierre de sesión (issue #178), recuperación/restablecimiento (issue #179) e invitación de entrenadores (issue #180); `auth.users` sin ningún hook propio desde el cierre de la épica #120 (issue #181). Desde la issue #502: login por email o nombre de usuario indistintamente, alta sin email (usuario/contraseña, con contraseña inicial forzada a cambiar en el primer login) y login con Google (OAuth 2.0 propio, sin Supabase Auth) con vinculación automática por email |
 | Driver servidor | PostgreSQL (`pg`) |
 | Cliente web | Ninguno — el navegador ya no instancia ningún cliente Supabase (issue #181); tampoco el servidor, desde que la techdebt #413 migró las últimas lecturas que quedaban vía `crearClienteSupabaseServidor()` a `pg` directo |
@@ -78,9 +78,9 @@ Ningún cambio en este documento puede introducir tablas, columnas, funciones o 
 | competiciones | Enlace de un `equipo` con una competición externa de un proveedor concreto (issue #357): `equipo_id`/`proveedor_id`/`external_id` (único por los tres), `temporada_externa`/`categoria`/`genero`/`division`/`grupo`/`nombre` (texto libre del proveedor, sin catálogo — a diferencia de `equipos.categoria`/`genero`, esto no lo elige la app), y estado de sincronización (`estado_sync`: `pendiente`/`sincronizado`/`error`, `ultima_sincronizacion_en`, `ultimo_error`) — escrito por `CompetitionService.sincronizarCompeticion()` desde la issue #358; desde la issue #501, `tipo_competicion` (`text`, `NULL`): tipo de competición del proveedor (p. ej. "Federadas"/"Copa CAM" en FMVB, mismo texto libre que trae `catalogo_competiciones_proveedor.tipo_competicion`) — `NULL` en proveedores sin ese concepto (manual/CSV); los enlaces FMVB creados antes de la #501 se backfillearon a `'Federadas'` (único tipo posible cuando se crearon). Distinto de `equipos.tipo_liga` (federado/nacional/ADS/...), concepto propio de la organización del club sin relación con FMVB. Desde la feature #764: `fecha_fin` (`date`, `NULL` = sin fecha de fin; inclusiva — desde el día siguiente, hora de Madrid, no se sincroniza por ninguna vía: `CompetitionService` lo rechaza y `sincronizarCompeticionesActivas`/`sincronizarCompeticionesDeTemporada` la excluyen), `modalidad` (`pista`/`playa`, `NOT NULL DEFAULT 'pista'`, `CHECK`) y `sets_por_partido` (`smallint`, 5/3 o `NULL` = sin número fijo, amistosos; `DEFAULT 5`; `CHECK` de valores y `competiciones_sets_playa_check`: en playa nunca 5) — los sets que hay que ganar (3 a 5 sets, 2 a 3 sets) deciden el acta irregular (feature #769); sin número fijo no se valida |
 | catalogo_competiciones_proveedor | Caché por proveedor de qué competiciones existen en su sistema externo (issue #357), previo a que el admin enlace una a un `equipo` en `competiciones`: `proveedor_id`/`external_id`/`temporada_externa` (`UNIQUE` los tres)/`categoria`/`genero`/`division`/`grupo`/`actualizado_en`; desde la issue #501, `tipo_competicion` (`text`, `NULL`) — usado por `FormularioCompeticion` para el selector en dos niveles (tipo → competición) cuando el proveedor lo distingue (FMVB) |
 | clasificaciones | Clasificación de una `competicion_id`, una fila por equipo participante (issue #357): `equipo_nombre` (texto libre, el rival no está en `equipos`) con `equipo_id` opcional cuando sí es un equipo propio, `posicion`/`puntos`/`partidos_jugados`/`ganados`/`perdidos`/`actualizado_en`; desde la issue #477, `club_id_externo` (`text`, `NULL`): id de club de la fila en el proveedor externo (mismo patrón que `partidos.club_id_externo`), usado para el escudo (`GET /api/escudos/[proveedor]/[clubIdExterno]`, issue #505) y para que `CompetitionService` identifique el equipo propio comparando ids en vez de por `equipo_nombre` — `NULL` en proveedores sin id de club (ManualAdapter/CSVAdapter); desde la feature #742 (migración `1791886367011_742-clasificacion-completa`), el desglose de la clasificación completa (`integer`, `NULL`): `partidos_ganados_3` (ganados 3-0/3-1), `partidos_ganados_2` (3-2), `partidos_perdidos_1` (2-3), `partidos_perdidos_0` (0-3/1-3), `sets_favor`/`sets_contra` y `puntos_favor`/`puntos_contra` — solo los dan FMVB/RFEVB (`getClasificacionGrupo`; empatados, no presentados y sanciones no se guardan), `NULL` con Manual/CSV o hasta la siguiente sincronización de las filas anteriores |
-| partidos_competicion | Feature #868 (migración `1792480000000_868-partidos-competicion`): todos los partidos de una `competicion_id`, no solo los de nuestro equipo (`partidos`), para el resto de la jornada y el historial del rival. `external_id` (único con `competicion_id`), `jornada` (`text`), `fecha_hora`, `fecha_por_confirmar`, local y visitante tal cual los da el organizador (`local_nombre`/`local_club_id_externo`, `visitante_nombre`/`visitante_club_id_externo`), `estado` (mismos valores que `partidos.estado`), `sets_local`/`sets_visitante` y `detalle_sets` (`jsonb`, `[{"local": 25, "visitante": 15}, …]`) solo en los finalizados, `actualizado_en`. Los escribe `CompetitionService` (`guardarPartidosCompeticion`) en cada sincronización con un `upsert` y borra los que el proveedor ya no devuelve; solo FMVB y RFEVB (`getCompetitionMatches`). Se borra en cascada con la competición. RLS: permisiva para `app_voleibol` y deny-all para PostgREST; `web_publica` la lee solo a través de `web_publica_partidos_competicion` |
-| escudos_clubes | Escudos de los clubes de las federaciones guardados en la app (techdebt #738), uno por `proveedor_code` (`fmvb`/`rfevb`) + `club_id_externo` (PK, mismo id que `partidos.club_id_externo`/`rival_club_id_externo` y `clasificaciones.club_id_externo`): `url` (URL pública del PNG en el bucket `escudos`, `<proveedor>/<club_id_externo>.png`; `NULL` si la federación no tiene escudo), `descargado_en` (`NULL` sin escudo, `CHECK`) e `intentado_en`. Sin `club_id`: el escudo es de la federación y lo comparten todos los clubes de la base. La escriben `lib/competiciones/escudosGuardados.ts` (al sincronizar una competición y, perezosa, desde `/api/escudos`) con `on conflict` — una `url` guardada nunca se pisa. **Sin refresco**: un escudo guardado no se vuelve a pedir; un club sin escudo se reintenta pasados 7 días (`DIAS_REINTENTO_SIN_ESCUDO`). Para recoger un escudo cambiado en la federación, borrar su fila y su fichero del bucket a mano. RLS: permisiva para `app_voleibol` y deny-all para PostgREST, como `intentos_acceso`; `web_publica` la lee solo a través de `web_publica_escudos` |
-| patrocinadores | Patrocinadores del club (feature #812, migración `1792070756520_812-patrocinadores`), mantenidos en Ajustes › Patrocinadores (solo `gestionarClub`): `nombre` (`NOT NULL`, `CHECK` no vacío), `logo_url` (`NOT NULL`, URL pública del PNG en el bucket `club`, `patrocinador-<uuid>.png`, mismo mecanismo que el escudo), `web` (`NOT NULL`, con protocolo), opcionales `descripcion`, `direccion`, `persona_contacto`, `email`, `telefono`; `destino_logo` (`web`/`ninguno`, `CHECK`, por defecto `web`: qué hace pulsar el logotipo), `accion_contacto` (`web`/`email`/`telefono`/`ninguna`, `CHECK`, por defecto `web`; `CHECK patrocinadores_accion_con_dato`: email o teléfono exigen ese dato), `activo` (`true` por defecto; desactivado se conserva pero no se muestra), `orden` (`integer NOT NULL`, `UNIQUE (club_id, orden) DEFERRABLE INITIALLY DEFERRED` para que «Subir»/«Bajar» intercambien dos posiciones en una transacción; un alta va al final, una baja deja hueco), `club_id` (DEFAULT `club_unico_id()`), `created_at`/`updated_at`. Formatos validados en código (`lib/patrocinadores.ts`). La escriben las actions de `app/admin/ajustes/patrocinadores/actions.ts` y la lee `obtenerPatrocinadores({ soloActivos })` (`lib/obtenerPatrocinadores.ts`, sin sesión); el login, la cabecera y el footer (#813-#815) leen `obtenerPatrocinadoresAMostrar()`, los activos en su `orden` o barajados con `clubes.patrocinadores_orden_aleatorio` (feature #819). La web pública los lee de `web_publica_patrocinadores` (bugfix #823). RLS: permisiva para `app_voleibol` y deny-all para PostgREST, como `temporada_organizadores`; quién escribe lo decide `gestionarClub` en las actions. Al borrar una fila (o sustituir el logotipo) la app borra su fichero del bucket; el `down` de la migración no los borra || historial_sincronizaciones_competicion | Auditoría de cada intento de sincronización de una `competicion_id` con su proveedor (issue #357): `resultado` (`exito`/`error`), `detalle`, `creado_en` |
+| partidos_competicion | Feature #868 (migración `1792480000000_868-partidos-competicion`): todos los partidos de una `competicion_id`, no solo los de nuestro equipo (`partidos`), para el resto de la jornada y el historial del rival. `external_id` (único con `competicion_id`), `jornada` (`text`), `fecha_hora`, `fecha_por_confirmar`, local y visitante tal cual los da el organizador (`local_nombre`/`local_club_id_externo`, `visitante_nombre`/`visitante_club_id_externo`), `estado` (mismos valores que `partidos.estado`), `sets_local`/`sets_visitante` y `detalle_sets` (`jsonb`, `[{"local": 25, "visitante": 15}, …]`) solo en los finalizados, `actualizado_en`. Los escribe `CompetitionService` (`guardarPartidosCompeticion`) en cada sincronización con un `upsert` y borra los que el proveedor ya no devuelve; solo FMVB y RFEVB (`getCompetitionMatches`). Se borra en cascada con la competición. RLS: políticas reales para `app_voleibol` (ver "Row Level Security") y deny-all para PostgREST; `web_publica` la lee solo a través de `web_publica_partidos_competicion` |
+| escudos_clubes | Escudos de los clubes de las federaciones guardados en la app (techdebt #738), uno por `proveedor_code` (`fmvb`/`rfevb`) + `club_id_externo` (PK, mismo id que `partidos.club_id_externo`/`rival_club_id_externo` y `clasificaciones.club_id_externo`): `url` (URL pública del PNG en el bucket `escudos`, `<proveedor>/<club_id_externo>.png`; `NULL` si la federación no tiene escudo), `descargado_en` (`NULL` sin escudo, `CHECK`) e `intentado_en`. Sin `club_id`: el escudo es de la federación y lo comparten todos los clubes de la base. La escriben `lib/competiciones/escudosGuardados.ts` (al sincronizar una competición y, perezosa, desde `/api/escudos`) con `on conflict` — una `url` guardada nunca se pisa. **Sin refresco**: un escudo guardado no se vuelve a pedir; un club sin escudo se reintenta pasados 7 días (`DIAS_REINTENTO_SIN_ESCUDO`). Para recoger un escudo cambiado en la federación, borrar su fila y su fichero del bucket a mano. RLS: políticas reales para `app_voleibol` (ver "Row Level Security") y deny-all para PostgREST, como `intentos_acceso`; `web_publica` la lee solo a través de `web_publica_escudos` |
+| patrocinadores | Patrocinadores del club (feature #812, migración `1792070756520_812-patrocinadores`), mantenidos en Ajustes › Patrocinadores (solo `gestionarClub`): `nombre` (`NOT NULL`, `CHECK` no vacío), `logo_url` (`NOT NULL`, URL pública del PNG en el bucket `club`, `patrocinador-<uuid>.png`, mismo mecanismo que el escudo), `web` (`NOT NULL`, con protocolo), opcionales `descripcion`, `direccion`, `persona_contacto`, `email`, `telefono`; `destino_logo` (`web`/`ninguno`, `CHECK`, por defecto `web`: qué hace pulsar el logotipo), `accion_contacto` (`web`/`email`/`telefono`/`ninguna`, `CHECK`, por defecto `web`; `CHECK patrocinadores_accion_con_dato`: email o teléfono exigen ese dato), `activo` (`true` por defecto; desactivado se conserva pero no se muestra), `orden` (`integer NOT NULL`, `UNIQUE (club_id, orden) DEFERRABLE INITIALLY DEFERRED` para que «Subir»/«Bajar» intercambien dos posiciones en una transacción; un alta va al final, una baja deja hueco), `club_id` (DEFAULT `club_unico_id()`), `created_at`/`updated_at`. Formatos validados en código (`lib/patrocinadores.ts`). La escriben las actions de `app/admin/ajustes/patrocinadores/actions.ts` y la lee `obtenerPatrocinadores({ soloActivos })` (`lib/obtenerPatrocinadores.ts`, sin sesión); el login, la cabecera y el footer (#813-#815) leen `obtenerPatrocinadoresAMostrar()`, los activos en su `orden` o barajados con `clubes.patrocinadores_orden_aleatorio` (feature #819). La web pública los lee de `web_publica_patrocinadores` (bugfix #823). RLS: políticas reales para `app_voleibol` (ver "Row Level Security") y deny-all para PostgREST, como `temporada_organizadores`; quién escribe lo decide `gestionarClub` en las actions. Al borrar una fila (o sustituir el logotipo) la app borra su fichero del bucket; el `down` de la migración no los borra || historial_sincronizaciones_competicion | Auditoría de cada intento de sincronización de una `competicion_id` con su proveedor (issue #357): `resultado` (`exito`/`error`), `detalle`, `creado_en` |
 | operaciones | Cabecera común a los cuatro tipos de la bandeja central (issue #331, Fase 4 del análisis #239). Filas `tipo='incidencia'`: `incidencias` cuelga de ella vía `operacion_id` (`UNIQUE`, `NOT NULL` desde la #332) y se mantiene al día mediante triggers en `incidencias` (dual-write, issue #332) — mismo patrón que `eventos` durante la Fase 3a de la #325 — así que para ese tipo `operaciones` sigue siendo una copia, no la fuente de escritura real. Filas `tipo='tarea'` (issue #334) y `tipo='solicitud'` (issue #335) no cuelgan de ninguna otra tabla: `operaciones` ES la fuente de escritura real para ellas (`crearTarea()`/`lib/operaciones/crearSolicitud.ts`, ambas resueltas con `actualizarEstadoOperacion()`). `prioridad` tiene catálogo cerrado desde la #334 (`operaciones_prioridad_check`: `Alta`/`Media`/`Baja` o `NULL`); `crearSolicitud()` nunca le pone valor — sin selector para quien solicita, el admin la valora si hace falta reasignando después. Feature #646: una solicitud sin `creador_id`, con `persona_id` y descripción que empieza por "Solicitud de restablecimiento de contraseña" (`lib/operaciones/solicitudRestablecimiento.ts`) la crea el sistema (`registrarSolicitudRestablecimiento()`, `conTransaccionSistema`) cuando alguien pide recuperar una cuenta sin ningún email; como mucho una abierta por persona, y se resuelve al generar la contraseña temporal. Sin cambios de esquema: las solicitudes de entrenadores/tutores llevan siempre creador y nunca persona |
 | configuracion_alertas | Activa/inactiva de cada alerta automática de `operaciones` (feature #570): `codigo` (`entrenamiento_insuficiente`/`pagina_no_encontrada`/`invitacion_no_aceptada` — feature #585 —/`intentos_acceso_repetidos` — techdebt #654 —/`acta_irregular` — feature #769 —/`partido_sin_resultado` — feature #601, migración `1792005860609_601-partido-sin-resultado` —, `CHECK`), `activa` (`DEFAULT true`), `club_id` (`DEFAULT club_unico_id()`), `actualizado_en`/`actualizado_por` (FK `usuarios`, `ON DELETE SET NULL`); único `(club_id, codigo)`. Sembrada con una fila activa por alerta. Nombre y descripción de cada alerta viven en código (`lib/operaciones/configuracionAlertas.ts`), no aquí. Leída por `alertaActiva()` al principio de `detectarAlertasEntrenamientoInsuficiente()`/`registrarPaginaHuerfana()`/`detectarAlertasInvitacionNoAceptada()`/`registrarFalloLogin()`/`crearAlertasActaIrregular()`/`actualizarPartidosJugados()` (sin fila → activa) y escrita por `guardarConfiguracionAlertas()` (`app/admin/operaciones/actions.ts`, admin-only en código). Desactivar no toca las filas ya generadas en `operaciones`. RLS activo con deny-all para PostgREST |
 | textos_legales | Textos legales versionados por club (feature #577, épica #572): `club_id` (`DEFAULT club_unico_id()`), `tipo` (`CHECK`: hoy solo `privacidad`), `version` (`> 0`, único `(club_id, tipo, version)`), `contenido` (Markdown **ya relleno** con los datos de `clubes`, sin marcadores — si se rellenase al pintarlo, editar el CIF cambiaría el texto "aceptado" sin versión nueva), `hash` (sha256 hex de `contenido`, lo fija el trigger `textos_legales_fijar_hash`, `BEFORE INSERT`, no quien inserta), `vigente_desde` (`DEFAULT now()`) y `creado_en`. **Inmutable:** el trigger `textos_legales_inmutable` (`BEFORE UPDATE OR DELETE`) rechaza cualquier cambio o borrado — un texto nuevo, o un cambio en los datos del club que lleva dentro, es siempre una versión nueva. Vigente = la de `vigente_desde` más reciente que ya haya llegado (`consultarTextoLegalVigente()`, `lib/textosLegales.ts`). La migración siembra la versión 1 de la política para cada club con los datos del responsable completos (el piloto; en una base nueva, ninguno desde la techdebt #784 — la base de los tests publica la del club piloto desde la plantilla con `lib/compliance/plantillaPoliticaPrivacidad.ts`), a partir de `compliance/03-plantilla-politica-privacidad.md`; la versión 2 la publica la migración `675-politica-privacidad-v2` (feature #675) la 3, la migración `733-politica-privacidad-v3` (feature #733: el §1 nombra la aplicación, Rotamos), y la 4, la migración `903-politica-privacidad-v4` (techdebt #903: las copias de seguridad en el §5, §6 y §9), del mismo modo, salvo que su número es el siguiente al último del club (cambiar el email de protección de datos, #879, también publica una versión). La referencia `aceptaciones_textos_legales` (#578). RLS activo con deny-all para PostgREST |
@@ -97,9 +97,9 @@ Ningún cambio en este documento puede introducir tablas, columnas, funciones o 
 | historial_intentos_acceso_bloqueado | Auditoría de accesos |
 | sesiones_autenticacion | Sesiones de la infraestructura de identidad propia (issue #177) |
 | tokens_credencial | Tokens de un solo uso para recuperación de contraseña e invitación (issue #177) y, desde la feature #675, cambio de email (`tipo = 'cambio_email'`, 24 h): el email nuevo vive en `email_nuevo` (`CHECK` `tokens_credencial_email_nuevo_chk`: presente si y solo si el tipo es `cambio_email`) y no se escribe en `usuarios.email` hasta consumir el token (`lib/auth/cambioEmail.ts`); pedir otro cambio anula los pendientes de la cuenta |
-| intentos_acceso | Límite de intentos del login y de la recuperación (techdebt #654): `tipo` (`fallo_login`/`bloqueo_login`/`recuperacion`, `CHECK`), `identificador_hash` (sha256 de `usuario:<id>` si la cuenta existe —email y usuario comparten contador—, del identificador escrito si no, o del email de la recuperación), `ip_hash` (sha256 de la IP, NULL sin IP), `creado_en` y `bloqueado_hasta` (solo y siempre en `bloqueo_login`, `CHECK`: la duración progresiva se fija al bloquear). Sin datos en claro. La escribe y lee solo `lib/auth/limiteIntentos.ts` (camino de sistema); cada inserción borra las filas de más de 24 horas, sin cron (compliance/09). Sin FK: también cuenta cuentas que no existen. RLS: permisiva para `app_voleibol` y deny-all para PostgREST, como `tokens_credencial` |
+| intentos_acceso | Límite de intentos del login y de la recuperación (techdebt #654): `tipo` (`fallo_login`/`bloqueo_login`/`recuperacion`, `CHECK`), `identificador_hash` (sha256 de `usuario:<id>` si la cuenta existe —email y usuario comparten contador—, del identificador escrito si no, o del email de la recuperación), `ip_hash` (sha256 de la IP, NULL sin IP), `creado_en` y `bloqueado_hasta` (solo y siempre en `bloqueo_login`, `CHECK`: la duración progresiva se fija al bloquear). Sin datos en claro. La escribe y lee solo `lib/auth/limiteIntentos.ts` (camino de sistema); cada inserción borra las filas de más de 24 horas, sin cron (compliance/09). Sin FK: también cuenta cuentas que no existen. RLS: políticas reales para `app_voleibol` (ver "Row Level Security") y deny-all para PostgREST, como `tokens_credencial` |
 | asistencias_evento | Confirmación de asistencia de un deportista a un `evento` (entrenamiento o partido, issue #431): `estado` (`pendiente`/`confirmado`/`rechazado`), `motivo` opcional y `respondido_en`. Escrita por `lib/deportista/registrarRespuestaAsistenciaDeportista.ts` (issue #432) a través de `POST /api/deportistas/asistencia`, desde los modales de detalle de "Próximo entrenamiento" (issue #435) y "Próximo partido" (issue #436/#437) — requiere `evento_id`, que no existe todavía para una ocurrencia futura de un horario recurrente sin materializar; desde la issue #540, `registrarRespuestaAsistenciaDeportista()` acepta también `horario_planificado_id`+`fecha` y materializa esa ocurrencia (`lib/generarSesiones.ts#materializarOcurrencia`) en la misma transacción, justo antes del `insert` — los partidos siempre tienen `evento_id` ya (se crea al dar de alta el partido), así que solo "Próximo entrenamiento"/"Mi semana" usan este fallback. Leída también por `obtenerProximoEntrenamientoDeportista`/`obtenerProximoPartidoDeportista` (issue #437) para precargar la respuesta ya guardada del propio deportista en esos mismos modales. Desde la feature #579, `deportista_id` es `personas(id)` (un deportista sin cuenta también tiene asistencia) y `respondido_por` la cuenta que respondió. Desde la feature #580, un tutor responde por cualquier hijo de su familia (`familia_tutores` → `familiares_deportista`, comprobado en código): `deportista_id` es el hijo y `respondido_por` la cuenta del tutor; los lectores aceptan `personaDeportistaId` para precargar la respuesta del hijo en `/familia` |
-| convocatorias_partido | Feature #546: deportistas convocadas a un `partido` (`partido_id`, `deportista_id` → `personas`, PK compuesta; ambas FK `ON DELETE CASCADE`; `club_id` con DEFAULT `club_unico_id()`). Solo cuenta si `partidos.convocatoria_generada_en` no es NULL (columna nueva, junto a `convocatoria_generada_por` → `usuarios`, `ON DELETE SET NULL`): sin ella no hay convocatoria y todo el equipo puede responder. La escribe `lib/entrenador/convocatoriaPartido.ts` (`guardarConvocatoriaPartido`, entrenador principal o segundo del equipo, solo partidos futuros no cancelados/finalizados), que sustituye la lista entera y borra en la misma transacción las filas de `asistencias_evento` de quien queda fuera. `registrarRespuestaAsistenciaDeportista()` rechaza responder a quien no está convocada; `lib/deportista/convocatoria.ts#sqlEstadoConvocatoria` calcula `en_convocatoria`/`fuera_convocatoria`/NULL para las vistas de Deportista/Familia. Feature #630 (convocatoria puntual entre equipos, sin cambio de esquema): `deportista_id` puede ser de otro equipo del club si cumple las reglas de `lib/entrenador/convocablesOtrosEquipos.ts` (mismo organizador, categoría estrictamente inferior, mismo género, alta activa en la misma temporada) — `guardarConvocatoriaPartido` lo comprueba en servidor. No es un alta en el equipo: la deportista ve ese partido (`sqlConvocadaEnPartido`) y puede responder a su asistencia, pero no cuenta en la plantilla ni en la asistencia del equipo que la convoca. RLS igual que `asistencias_evento` (deny-all PostgREST + "Acceso de la aplicación (RLS real pendiente)") |
+| convocatorias_partido | Feature #546: deportistas convocadas a un `partido` (`partido_id`, `deportista_id` → `personas`, PK compuesta; ambas FK `ON DELETE CASCADE`; `club_id` con DEFAULT `club_unico_id()`). Solo cuenta si `partidos.convocatoria_generada_en` no es NULL (columna nueva, junto a `convocatoria_generada_por` → `usuarios`, `ON DELETE SET NULL`): sin ella no hay convocatoria y todo el equipo puede responder. La escribe `lib/entrenador/convocatoriaPartido.ts` (`guardarConvocatoriaPartido`, entrenador principal o segundo del equipo, solo partidos futuros no cancelados/finalizados), que sustituye la lista entera y borra en la misma transacción las filas de `asistencias_evento` de quien queda fuera. `registrarRespuestaAsistenciaDeportista()` rechaza responder a quien no está convocada; `lib/deportista/convocatoria.ts#sqlEstadoConvocatoria` calcula `en_convocatoria`/`fuera_convocatoria`/NULL para las vistas de Deportista/Familia. Feature #630 (convocatoria puntual entre equipos, sin cambio de esquema): `deportista_id` puede ser de otro equipo del club si cumple las reglas de `lib/entrenador/convocablesOtrosEquipos.ts` (mismo organizador, categoría estrictamente inferior, mismo género, alta activa en la misma temporada) — `guardarConvocatoriaPartido` lo comprueba en servidor. No es un alta en el equipo: la deportista ve ese partido (`sqlConvocadaEnPartido`) y puede responder a su asistencia, pero no cuenta en la plantilla ni en la asistencia del equipo que la convoca. RLS real (techdebt #982; ver "Row Level Security"), igual que `asistencias_evento` (deny-all PostgREST + políticas para `app_voleibol`) |
 | mensajes_equipo | Contenido de una comunicación del cuerpo técnico (issue #431), con vigencia (`publicado_en`/`expira_en`). Desde la issue #507, el equipo (o equipos) destinatarios viven en `mensajes_equipo_destinatarios`, no en esta tabla. Leída por `lib/deportista/obtenerMensajeEntrenadorDeportista.ts` (issue #432) para la tarjeta "Mensaje del entrenador" (issue #440); escrita por `lib/entrenador/gestionarMensajeEquipo.ts` (issue #440, `/entrenador/mensaje`) — sin histórico: si ya hay un mensaje vigente para el equipo y no está compartido con otro, guardar lo actualiza en el sitio en vez de insertar uno nuevo |
 | mensajes_equipo_destinatarios | Relación muchos-a-muchos entre `mensajes_equipo` y `equipos` (issue #507): `equipo_id` es la propia PRIMARY KEY, así que un equipo tiene como mucho un comunicado activo a la vez, garantizado por la base de datos — la existencia de la fila ES el estado "activo para ese equipo". Sin columna `activo` |
 | mensajes_equipo_lecturas | Marca de lectura por deportista de un `mensajes_equipo` (issue #440): único `(mensaje_id, usuario_id)`, `leido_en` es la primera lectura (`INSERT ... ON CONFLICT DO NOTHING`). Escrita por `lib/deportista/marcarMensajeEntrenadorLeido.ts` a través de `POST /api/deportistas/mensaje-leido`, desde `MensajeEntrenadorCard` |
@@ -336,12 +336,10 @@ de esquema.
 **Issue #432:** primer consumo real de ambas tablas, desde `lib/deportista/`
 (capa de datos del dashboard del deportista, épica #430) — todavía sin
 interfaz ni Server Actions, solo funciones de lectura/escritura directa
-sobre `pg`. Como las dos tienen RLS deny-all (policy "Sin acceso vía
-PostgREST"), la única barrera de permisos es código: antes de escribir en
-`asistencias_evento`, `registrarRespuestaAsistenciaDeportista()` comprueba
-que el evento pertenece a un equipo donde el llamante tiene alta activa en
-`equipo_deportistas` (mismo criterio ya aceptado para `competiciones`/
-`clasificaciones`, épica #356).
+sobre `pg`. Antes de escribir en `asistencias_evento`,
+`registrarRespuestaAsistenciaDeportista()` comprueba que el evento pertenece
+a un equipo donde el llamante tiene alta activa en `equipo_deportistas`; el
+RLS (techdebt #982, ver "Row Level Security") es la segunda barrera.
 
 **Feature #579 (épica #572 · Compliance RGPD, art. 7 LOPDGDD):** un menor
 de 14 no puede tener cuenta propia, así que `POST /api/deportistas` puede
@@ -592,17 +590,20 @@ privilegios por defecto de #583 (inocuo). Lo comprueba
   'sistema'`, que las políticas aceptan con `app_es_sistema()`. Es el
   único camino sin usuario: no usarlo donde haya alguien identificado.
 
-**Alcance:** políticas reales por club y rol solo en las tablas de datos
-personales (`personas`, `usuarios`, `persona_roles`,
-`datos_federativos_persona`, `familias`, `familia_tutores`,
-`familiares_deportista`, `aceptaciones_textos_legales`). El resto de tablas
-con RLS tiene una política permisiva `"Acceso de la aplicación (RLS real
-pendiente)"` (`TO app_voleibol USING (true)`), que conserva el
-comportamiento anterior; extenderlo es la issue #892. La
+**Alcance:** todas las tablas con RLS tienen políticas reales para
+`app_voleibol` (feature #583 en las de datos personales, techdebt #892 en el
+resto); ninguna lo deja todo abierto, y lo comprueba
+`tests/rpc/rlsReal.test.ts`. Por grupos: datos personales, por club y rol;
+credenciales y seguridad, solo el camino de sistema; plantillas,
+asistencias, convocatorias y mensajes, por equipo, rol y persona;
+incidencias, operaciones e historiales, por función; lo deportivo y las
+ligas, lectura para el club y escritura de la gestión deportiva, el
+personal, el equipo o el árbitro asignado; catálogo y configuración,
+lectura para el club y escritura de quien lo gestiona. La
 auditoría (#584) tiene su propia tabla, `auditoria_datos_personales`
 (ver "Tablas principales"): solo lectura para el admin de su club.
 
-Reglas de las tablas sensibles (todas aceptan además `app_es_sistema()`):
+Reglas por tabla (todas aceptan además `app_es_sistema()`):
 
 | Tabla | Ver | Escribir |
 |-------|-----|----------|
@@ -614,10 +615,43 @@ Reglas de las tablas sensibles (todas aceptan además `app_es_sistema()`):
 | `aceptaciones_textos_legales` | Los propios; admin/secretaría, los de su club | Cada uno, los suyos (`INSERT`); sin `UPDATE`/`DELETE` |
 | `auditoria_datos_personales` | Admin de su club | Nadie (sin privilegio `INSERT`/`UPDATE`/`DELETE`); solo los triggers, `registrar_lectura_dni()`, `registrar_exportacion_datos()` y `suprimir_persona()` |
 | `datos_bloqueados_persona` | Nadie (sin ningún privilegio) | Nadie; solo `suprimir_persona()` y `purgar_datos_vencidos()` |
+| `equipo_deportistas`, `equipo_deportista_posiciones` | Cualquier usuario, las de los equipos de su club | Admin, dirección técnica o secretaría de su club (`puede_editar_plantilla()`) |
+| `asistencias_evento` | La propia deportista y su familia; el entrenador del equipo; admin/secretaría de su club | La propia deportista o su familia (`INSERT`/`UPDATE`); el entrenador del equipo retira las de las no convocadas (`DELETE`) |
+| `convocatorias_partido` | Cualquier usuario de su club | El entrenador del equipo del partido (`INSERT`/`DELETE`) |
+| `mensajes_equipo` | Su autor; los entrenadores de los equipos destinatarios; quien tiene alta activa en ellos y su familia; cualquier entrenador, los que se han quedado sin destinatarios | Publica un entrenador como autor; edita un entrenador de un equipo destinatario; borra su autor, o cualquier entrenador si se ha quedado sin destinatarios |
+| `mensajes_equipo_destinatarios` | Cualquier usuario, los de los equipos de su club | El entrenador del equipo (`INSERT`/`DELETE`) |
+| `mensajes_equipo_lecturas` | Cada usuario, las suyas | Cada usuario, las suyas (`INSERT`) |
+| `incidencias` | El personal del club (`es_personal_del_club()`: admin, secretaría, dirección técnica, material y entrenadores) y quien la reportó | La crea quien puede reportarla (`puede_reportar_incidencia()`); la resuelve quien entra en Operaciones (`puede_acceder_operaciones()`); la borra el admin |
+| `operaciones` | Quien entra en Operaciones, todas; cada usuario, las que ha abierto o tiene asignadas; secretaría, las de personas de su club | Tareas, Operaciones; solicitudes, entrenadores y familias; incidencias, quien puede reportarlas; alertas sin creador, el sistema u Operaciones. Las resuelve Operaciones, y secretaría las de personas de su club; las borra el admin |
+| `historial_balones`, `historial_cancelaciones` | Admin | Nadie (las escriben funciones `SECURITY DEFINER`) |
+| `historial_reasignaciones` | Dirección deportiva y gestión de personas | Nadie (`reasignar_sesion()`/`reasignar_partido()`) |
+| `historial_operaciones_responsable` | Quien entra en Operaciones | Quien entra en Operaciones |
+| `historial_cierres_automaticos` | El personal del club | Solo el camino de sistema (cron) |
+| `historial_sincronizaciones_competicion` | Dirección deportiva | Dirección deportiva o el camino de sistema |
+| `eventos` | Cualquier usuario de su club (`app_club_id()`) | Gestión deportiva (`puede_gestionar_deportivo()`); una ocurrencia de horario la materializa también el personal o un miembro del equipo (`INSERT`) |
+| `evento_canchas`, `partidos_competicion`, `horarios_planificados` | Cualquier usuario de su club | Gestión deportiva |
+| `horarios_ocurrencias_canceladas` | Cualquier usuario de su club | Gestión deportiva; al materializar, también el personal o un miembro del equipo la retira (`DELETE`) |
+| `sesiones` | Cualquier usuario de su club | La crea el personal (o un miembro del equipo, al materializar); la lleva el personal del club (`UPDATE`; qué entrenador, lo decide el código: `puedeEditarSesion`); la borra la gestión deportiva |
+| `partidos` | Cualquier usuario de su club | Los crea y borra la gestión deportiva; los lleva el personal del club (`UPDATE`) |
+| `liga_*` | Cualquier usuario de su club | El organizador (gestión deportiva); el resultado, los puntos y las correcciones de un partido, también su árbitro asignado (`arbitra_partido_liga()`) |
+| `clubes`, `pabellones`, `canchas`, `pabellon_checklist_items`, `patrocinadores`, `textos_legales`, `configuracion_alertas` | Cualquier usuario de su club (las páginas públicas, por el camino de sistema) | El admin (`gestionarClub`) |
+| `canchas_balones` | Cualquier usuario de su club | Admin o responsable de material (`gestionarBalones`) |
+| `cierres_pabellon`, `cierres_pabellon_items` | Cualquier usuario de su club | El personal del club (los completa el entrenador) |
+| `equipos`, `temporadas`, `temporada_organizadores`, `competiciones`, `proveedores_competicion`, `catalogo_competiciones_proveedor`, `clasificaciones` | Cualquier usuario de su club | Gestión deportiva |
+| `escudos_clubes` | Cualquier usuario de su club | Cualquier usuario de su club (caché que rellena quien ve el escudo) |
+| `sesiones_autenticacion`, `tokens_credencial`, `intentos_acceso`, `historial_intentos_acceso_bloqueado` | Solo el camino de sistema (política `"Solo el camino de sistema"`); la fecha de la última invitación, admin/secretaría de su club con `fecha_ultima_invitacion()` | Solo el camino de sistema |
 
 El club del usuario sale de su persona: `app_club_id()`; `app_persona_id()`,
 `persona_es_de_mi_club()` y `familia_es_de_mi_club()` completan las
-funciones de apoyo. Son `SECURITY DEFINER` para que una política no vuelva a
+funciones de apoyo, y para las tablas de los equipos (techdebt #982)
+`equipo_es_de_mi_club()`, `entrena_equipo()`/`entrena_evento()`/`entrena_partido()`
+(entrenador principal o secundario del equipo), `persona_propia_o_a_cargo()`
+(la propia persona o un hijo de su familia), `pertenece_a_equipo()` (alta
+activa propia o de un hijo) y `puede_editar_plantilla()`; para operación
+(techdebt #983) `puede_acceder_operaciones()` (admin, dirección técnica o
+material, como el permiso `accederOperaciones`) y `es_personal_del_club()`;
+para las ligas (techdebt #984) `arbitra_partido_liga()` (mismo criterio que
+`usuarioArbitraPartido`). Son `SECURITY DEFINER` para que una política no vuelva a
 pasar por las políticas de `usuarios`/`personas`. La lectura es por club y
 no por rol porque las pantallas de todos los roles muestran nombres de
 compañeros, entrenadores y tutores; lo que el rol no debe ver (DNI, datos de
@@ -649,10 +683,18 @@ techdebt #656, que toda política tenga destinatario y que ningún objeto de
 y limpian con la conexión de dueño (`tests/setup/conTransaccionPropietario.ts`),
 nunca ejercitan el código de la app con ella.
 
-`sesiones_autenticacion`, `tokens_credencial`, `intentos_acceso` (techdebt #654)
-e `historial_cierres_automaticos` son de uso exclusivo del driver Postgres directo (`lib/db/`), que corre como
-dueño de las tablas y por tanto no está sujeto a RLS — ni `anon` ni
-`authenticated` (PostgREST) deben ver una fila.
+`sesiones_autenticacion`, `tokens_credencial` e `intentos_acceso` (techdebt #654)
+solo las toca el camino de sistema (`conTransaccionSistema`: login, sesión,
+tokens, límite de intentos), igual que `historial_intentos_acceso_bloqueado`.
+Una transacción de usuario, aunque sea de un admin, no ve ni escribe ninguna
+fila: lo que un usuario hace sobre ellas va después de su propia transacción
+(`revocarSesionesUsuario()` tras fijar una contraseña, `consumirTokenCambioEmail()`
+tras aplicar el email nuevo), y la única lectura de una pantalla, la fecha de
+la última invitación en las fichas de Admin › Personas, pasa por
+`fecha_ultima_invitacion(p_usuario_id)` (`SECURITY DEFINER`: `null` si quien
+pregunta no gestiona personas o la cuenta es de otro club).
+`historial_cierres_automaticos` la usan solo los crons. Ni `anon` ni
+`authenticated` (PostgREST) deben ver una fila de ninguna.
 
 `pgmigrations` (tabla de bookkeeping de `node-pg-migrate`, fuera del dump de
 `docs/schema.sql` por no ser parte del modelo de datos de la app) sigue el
@@ -673,19 +715,14 @@ Las 5 tablas del modelo de datos de Competiciones (issue #357:
 `clasificaciones`, `historial_sincronizaciones_competicion`; migración
 `1790013705627_357-modelo-datos-competiciones`) — y, con el mismo patrón,
 `temporada_organizadores` (feature #750) — tienen la misma policy
-`"Sin acceso vía PostgREST"`, pero por un motivo distinto a las 4 de arriba:
-no son de uso exclusivo de `lib/db/`, sino que nacen sin ningún consumidor
-todavía — ni admin (`#359`) ni Entrenador/Deportista/Familia (`#363`) las leen
-aún. Las policies reales (quién puede ver/editar qué) llegan con esas
-issues; hasta entonces, deny-all explícito en vez de dejarlas sin ninguna
-policy.
+`"Sin acceso vía PostgREST"` para `anon`/`authenticated`; sus políticas para
+`app_voleibol` (quién ve y escribe qué) están en la tabla de reglas de arriba.
 
 **Antes de la #583** el RLS era decorativo sobre `lib/db/` (decisión de la
 issue #181, cierre de la épica #120): la app conectaba como dueña de las
 tablas y la única barrera era el código. Esa decisión queda sustituida por la
 de la #583, pero la comprobación explícita en código sigue siendo
-obligatoria: es la única barrera en las tablas con la política permisiva, y
-la primera en las sensibles.
+obligatoria: es la primera barrera, y el RLS la segunda.
 
 Principios:
 
@@ -694,15 +731,18 @@ Principios:
 - El código nunca debe asumir permisos implícitos.
 - Toda Server Action/Route Handler que escriba (o lea algo sensible) vía
   `lib/db/conTransaccion()` debe comprobar por sí misma quién puede hacer
-  qué — el RLS es una segunda barrera (y en las tablas con la política
-  permisiva, ninguna). Si una tabla tiene una policy pensada para "solo el
+  qué — el RLS es una segunda barrera, a menudo más amplia que la regla
+  fina de cada acción. Si una tabla tiene una policy pensada para "solo el
   admin" o "solo el propio usuario", esa misma condición debe replicarse
   explícitamente en el código antes de escribir.
-- Tabla nueva: `ENABLE ROW LEVEL SECURITY` y, en la misma migración, una
-  política para `app_voleibol` (real si guarda datos personales; si no, la
-  permisiva). Sin política, la app no la ve.
+- Tabla nueva: `ENABLE ROW LEVEL SECURITY` y, en la misma migración, sus
+  políticas reales para `app_voleibol` (nunca `USING (true)`). Sin política,
+  la app no la ve.
 - Toda política nueva lleva `TO app_voleibol` (o el rol que corresponda):
   sin `TO` se aplica a `PUBLIC` (techdebt #656).
+- Una función en una política se envuelve en `(select …)` —
+  `USING ((select app_es_sistema()))` —: así Postgres la evalúa una vez por
+  consulta y no una por fila (techdebt #892).
 - Nombres de política de 63 caracteres como máximo: Postgres trunca los
   identificadores más largos sin error (dos políticas de la #583 quedaron
   cortadas y se renombraron en `1791064015111_583-renombrar-politicas-largas`).
@@ -780,43 +820,18 @@ filas" a "error de permisos". La regla para el futuro es la de la trampa
 anterior: la función solo necesita `EXECUTE` para el rol que evalúa la
 política (`app_voleibol`).
 
-**`operaciones` (issue #331):** replica literalmente las tres policies de
-`incidencias` (insertar/actualizar/leer), con la comprobación de inserción
-restringida a `tipo = 'incidencia'` — es la vía de escritura real de ese
-tipo; `puede_reportar_incidencia()` sigue evaluando solo `sesion_id`/
-`partido_id`, sin conocer `operaciones`. Desde la issue #334, una segunda
-policy de INSERT ("Solo admin crea tareas", migración 1789749333249) cubre
-`tipo = 'tarea'`, con `es_admin()` en vez de `puede_reportar_incidencia()`
-— tal y como preveía este mismo párrafo. Desde la issue #335, una tercera
-policy ("Entrenador o tutor crea solicitudes", migración 1789980185769)
-cubre `tipo = 'solicitud'`: a diferencia de las otras dos, el rol se
-comprueba con un `EXISTS` inline sobre `persona_roles` en vez de una
-función — no había ninguna reutilizable para "es entrenador o tutor" y el
-código de aplicación (`lib/operaciones/crearSolicitud.ts`) ya hace su
-propio chequeo explícito con `obtenerIdentidad()`/`tieneRol()`, que es la
-red de seguridad real. Desde la issue #336, una cuarta policy de INSERT
-("El sistema genera alertas", migración 1789983936135) cubre `tipo =
-'alerta'`: a diferencia de las otras tres, no la crea ninguna persona —
-exige `creador_id IS NULL` en vez de comprobar ningún rol, ya que la
-inserta el propio sistema (`lib/operaciones/detectarAlertasEntrenamientoInsuficiente.ts`,
-corriendo por `lib/db/`; `operaciones` tiene la política permisiva de la
-#583, así que estas policies no la limitan). Desde
-la issue #310, `lib/operaciones/registrarPaginaHuerfana.ts` reutiliza la
-misma policy y el mismo criterio (`creador_id IS NULL`) para una segunda
-alerta generada por el sistema — no crea policy propia, ya la cubre la de
-la issue #336, ya que ambas insertan `tipo = 'alerta'` sin `creador_id`.
-Desde la issue
-#332, `operaciones` sí se escribe (triggers `crear_operacion_para_incidencia()`,
-`registrar_resolucion_incidencia()` y `borrar_operacion_de_incidencia()`
-sobre `incidencias`, los tres `SECURITY DEFINER`, mismo criterio que el
-resto de funciones de escritura — no pasan por estas policies;
-`crearTarea()`/`actualizarEstadoOperacion()` del issue #334,
-`crearSolicitud()` del issue #335, `detectarAlertasEntrenamientoInsuficiente()`
-del issue #336 y `registrarPaginaHuerfana()` del issue #310 tampoco, escriben
-vía `lib/db/`) y se lee
-(`admin/operaciones`, `notificarIncidencia.ts`, vía `lib/db/`). Desde la
-#583 la app conecta con `app_voleibol`, pero `operaciones` tiene la política
-permisiva, que se suma (OR) a estas: siguen sin limitar a la app.
+**`incidencias` y `operaciones` (techdebt #983):** las reglas están en la
+tabla de "Row Level Security". Una incidencia la crea quien puede reportarla
+(`puede_reportar_incidencia()`) y su operación la crea el trigger
+`crear_operacion_para_incidencia()`; los triggers que las mantienen en
+paralelo (`registrar_resolucion_incidencia()`, `borrar_operacion_de_incidencia()`)
+y las funciones que crean incidencias de conflicto o de balones son
+`SECURITY DEFINER` y no pasan por el RLS. Las alertas (`tipo = 'alerta'`,
+sin `creador_id`) las crea el camino de sistema (crons, avisos, páginas
+huérfanas, intentos de acceso) o quien abre Operaciones, que las detecta al
+cargar la bandeja; por eso quien entra en Operaciones ve todas las
+operaciones y el código (`lib/operaciones/visibilidad.ts`) filtra el ámbito
+de cada rol.
 
 ---
 
