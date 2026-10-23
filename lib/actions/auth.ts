@@ -74,8 +74,8 @@ export async function iniciarSesion(
     return { ok: false, error: ERROR_CREDENCIALES }
   }
 
-  // Un password_hash NULL (perfil todavía no restablecido tras la migración
-  // de identidad, issue #120) es siempre credenciales inválidas — mismo
+  // Un password_hash NULL (invitación sin aceptar o cuenta que solo entra con
+  // Google) es siempre credenciales inválidas — mismo
   // mensaje genérico que cualquier otro fallo de verificación. Sin perfil o
   // sin hash se verifica igualmente contra uno ficticio (techdebt #654): sin
   // scrypt, responder antes delataría que la cuenta no existe.
@@ -141,7 +141,7 @@ export async function solicitarRecuperacion(identificador: string): Promise<void
 }
 
 // Compartida por restablecerContrasena() (token 'recuperacion') y
-// aceptarInvitacion() (token 'invitacion', sub-issue 120.4) — ambas
+// aceptarInvitacion() (token 'invitacion') — ambas
 // consumen un token de un solo uso, comprueban que el perfil no esté
 // desactivado, fijan la contraseña, cierran cualquier otra sesión abierta y
 // abren una nueva directamente. La contraseña se valida antes de consumir el

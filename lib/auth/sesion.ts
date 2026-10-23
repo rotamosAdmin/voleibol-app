@@ -24,8 +24,8 @@ function opcionesCookie(maxAgeSegundos?: number) {
 
 // Genera una sesión propia para `perfilId`, la guarda en
 // sesiones_autenticacion y deja el token (en claro) en una cookie httpOnly.
-// Devuelve también el token en claro — no lo usa ningún llamador real
-// todavía, pero permite comprobar el ciclo completo en tests sin depender
+// Devuelve también el token en claro — ningún llamador de la app lo usa,
+// pero permite comprobar el ciclo completo en tests sin depender
 // de que cookies().set() tenga efecto observable (el mock de next/headers
 // usado en tests, tests/setup/mockNextHeaders.ts, no lo tiene).
 export async function crearSesion(perfilId: string, recordarme = true): Promise<string> {
@@ -81,7 +81,7 @@ export async function tokenHashSesionActual(): Promise<string | null> {
   return token ? hashToken(token) : null
 }
 
-// Sin dependencia de next/headers para que proxy.ts (sub-issue 120.2) la
+// Sin dependencia de next/headers para que proxy.ts la
 // reutilice tal cual, hasheando él mismo la cookie que lee de NextRequest.
 export async function buscarSesionPorToken(tokenHash: string): Promise<string | null> {
   return conTransaccionSistema(async (client) => {

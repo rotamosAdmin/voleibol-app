@@ -7,12 +7,12 @@ import { extraerPrimeraCapa, obtenerTextoLegalVigente } from '@/lib/textosLegale
 import { crearToken } from './tokens'
 
 /**
- * Genera un token de invitación (`crearToken`, tipo `invitacion`) para un
- * perfil ya creado y le envía el enlace por email para que fije su
- * contraseña inicial. Sustituye a `supabaseAdmin.auth.admin.inviteUserByEmail`
- * (sub-issue 120.4, issue #180) — llamada por `POST /api/entrenadores`
- * justo después de insertar el perfil. `rol` solo cambia el texto del
- * email: la misma ruta también invita administradores, no solo entrenadores.
+ * Genera un token de invitación (`crearToken`, tipo `invitacion`) para una
+ * cuenta ya creada y le envía el enlace por email para que fije su
+ * contraseña inicial. La llaman las altas con email (`POST /api/entrenadores`,
+ * `/api/deportistas`, `/api/familias`, `lib/familia/altaTutor.ts` y la
+ * importación de deportistas) justo después de insertar la cuenta. `rol`
+ * solo cambia el texto del email.
  */
 type RolInvitacion = 'admin' | 'secretaria' | 'director_tecnico' | 'responsable_material' | 'arbitro' | 'entrenador' | 'deportista' | 'tutor'
 

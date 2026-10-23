@@ -11,8 +11,8 @@ const DURACION_MS: Record<TipoTokenCredencial | 'cambio_email', number> = {
 }
 
 // Genera un token de un solo uso (recuperación de contraseña o invitación),
-// lo guarda hasheado en tokens_credencial y devuelve el token en claro (para
-// incluirlo en el enlace del email — nadie lo llama todavía).
+// lo guarda hasheado en tokens_credencial y devuelve el token en claro, para
+// el enlace del email.
 export async function crearToken(perfilId: string, tipo: TipoTokenCredencial): Promise<string> {
   const token = randomBytes(32).toString('hex')
   const expiraEn = new Date(Date.now() + DURACION_MS[tipo])
