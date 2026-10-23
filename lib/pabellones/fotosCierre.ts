@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { crearClienteSupabaseAdmin } from '@/lib/supabaseAdmin'
 import { BUCKET_FOTOS_INCIDENCIAS } from '@/lib/fotoIncidencia'
-import { extensionFotoIncidencia, motivoFotoNoValida } from '@/lib/formatoFotoIncidencia'
+import { procesarFotoIncidencia } from '@/lib/fotoIncidenciaSubida'
 import { PREFIJO_FOTOS_CIERRE, horaSubidaDeRutaFotoCierre, rutaFotoCierre } from './checklist'
 
 // Feature #450: fotos de la checklist de cierre. Mismo bucket privado que las
@@ -16,14 +16,15 @@ export async function subirFotoCierre(
   fecha: string,
   foto: File
 ): Promise<{ ok: true; ruta: string; subidaEn: Date } | { ok: false; error: string }> {
-  const motivo = motivoFotoNoValida(foto)
-  if (motivo) return { ok: false, error: motivo }
+  // Techdebt #906: se sube la foto recodificada (JPEG sin EXIF), no el archivo recibido.
+  const procesada = await procesarFotoIncidencia(foto)
+  if (!procesada.ok) return procesada
 
   const subidaEn = new Date()
-  const ruta = rutaFotoCierre(pabellonId, fecha, subidaEn.getTime(), randomUUID(), extensionFotoIncidencia(foto.type))
+  const ruta = rutaFotoCierre(pabellonId, fecha, subidaEn.getTime(), randomUUID(), procesada.foto.extension)
   const { error } = await crearClienteSupabaseAdmin()
     .storage.from(BUCKET_FOTOS_INCIDENCIAS)
-    .upload(ruta, foto, { contentType: foto.type })
+    .upload(ruta, procesada.foto.contenido, { contentType: procesada.foto.tipo })
   if (error) return { ok: false, error: 'No se ha podido subir la foto: ' + error.message }
   return { ok: true, ruta, subidaEn }
 }

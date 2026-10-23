@@ -6,7 +6,8 @@ import FormField from './FormField'
 import PageHeader from './PageHeader'
 import PrimaryButton from './PrimaryButton'
 import VolleyballIcon from './VolleyballIcon'
-import { FORMATOS_FOTO_ADMITIDOS, FORMATOS_FOTO_ETIQUETA, TAMANO_MAXIMO_FOTO_MB, motivoFotoNoValida } from '@/lib/formatoFotoIncidencia'
+import { FORMATOS_FOTO_ADMITIDOS, FORMATOS_FOTO_ETIQUETA, TAMANO_MAXIMO_ORIGINAL_FOTO_MB, motivoFotoNoValida } from '@/lib/formatoFotoIncidencia'
+import { reducirFoto } from '@/lib/reducirImagen'
 
 const TIPOS = [
   { valor: 'red', etiqueta: 'Red' },
@@ -62,10 +63,11 @@ export default function IncidentForm({ mode, contexto, pabellones = [], onSubmit
 
   const [error, setError] = useState<string | null>(null)
   const [enviando, setEnviando] = useState(false)
+  const [reduciendo, setReduciendo] = useState(false)
 
   const canchasDelPabellon = pabellones.find((p) => p.id === pabellonId)?.canchas ?? []
 
-  function elegirFoto(archivo: File | null) {
+  async function elegirFoto(archivo: File | null) {
     setFoto(null)
     setPrevisualizacion(null)
     setFotoInvalidaMotivo(null)
@@ -78,8 +80,18 @@ export default function IncidentForm({ mode, contexto, pabellones = [], onSubmit
       return
     }
 
-    setFoto(archivo)
-    setPrevisualizacion(URL.createObjectURL(archivo))
+    // Techdebt #906: la foto del móvil se reduce aquí (JPEG, 1600 px) para
+    // que quepa en el envío; el servidor la recodifica sin EXIF.
+    setReduciendo(true)
+    const reducida = await reducirFoto(archivo)
+    setReduciendo(false)
+    if (!reducida.ok) {
+      setFotoInvalidaMotivo(reducida.error)
+      return
+    }
+
+    setFoto(reducida.foto)
+    setPrevisualizacion(URL.createObjectURL(reducida.foto))
   }
 
   async function enviar(evento: React.FormEvent) {
@@ -200,7 +212,7 @@ export default function IncidentForm({ mode, contexto, pabellones = [], onSubmit
         <FormField
           label="Foto (opcional)"
           htmlFor="foto"
-          helper={fotoInvalidaMotivo ?? `Formatos admitidos: ${FORMATOS_FOTO_ETIQUETA} · Tamaño máximo: ${TAMANO_MAXIMO_FOTO_MB} MB`}
+          helper={fotoInvalidaMotivo ?? `Formatos admitidos: ${FORMATOS_FOTO_ETIQUETA} · Tamaño máximo: ${TAMANO_MAXIMO_ORIGINAL_FOTO_MB} MB`}
         >
           {previsualizacion ? (
             <div className="relative inline-block">
@@ -208,7 +220,7 @@ export default function IncidentForm({ mode, contexto, pabellones = [], onSubmit
               <img src={previsualizacion} alt="Previsualización de la foto de la incidencia" className="h-28 rounded-lg border border-line" />
               <button
                 type="button"
-                onClick={() => elegirFoto(null)}
+                onClick={() => void elegirFoto(null)}
                 className="absolute -right-2 -top-2 flex h-6 w-6 items-center justify-center rounded-full bg-ink text-white"
                 aria-label="Quitar foto"
               >
@@ -223,13 +235,14 @@ export default function IncidentForm({ mode, contexto, pabellones = [], onSubmit
               <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded bg-ink text-white">
                 <Camera size={14} aria-hidden="true" />
               </span>
-              Añadir foto
+              {reduciendo ? 'Preparando la foto…' : 'Añadir foto'}
               <input
                 id="foto"
                 type="file"
                 accept={FORMATOS_FOTO_ADMITIDOS.join(',')}
                 capture="environment"
-                onChange={(e) => elegirFoto(e.target.files?.[0] ?? null)}
+                disabled={reduciendo}
+                onChange={(e) => void elegirFoto(e.target.files?.[0] ?? null)}
                 className="hidden"
               />
             </label>
@@ -238,7 +251,7 @@ export default function IncidentForm({ mode, contexto, pabellones = [], onSubmit
 
         {error && <p className="font-body text-sm text-danger">{error}</p>}
 
-        <PrimaryButton type="submit" disabled={enviando} className="w-full">
+        <PrimaryButton type="submit" disabled={enviando || reduciendo} className="w-full">
           <span className="inline-flex items-center justify-center gap-2">
             {mode === 'training' ? (
               <TriangleAlert size={18} aria-hidden="true" />
