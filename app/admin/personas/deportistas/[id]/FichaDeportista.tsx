@@ -2,8 +2,7 @@
 
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
-import Link from 'next/link'
-import { ArrowLeft, User, Home, BarChart3 } from 'lucide-react'
+import { User, Home, BarChart3 } from 'lucide-react'
 import PersonHeader from '@/components/ui/PersonHeader'
 import InfoBlock from '@/components/ui/InfoBlock'
 import SegmentTabs from '@/components/ui/SegmentTabs'
@@ -12,6 +11,7 @@ import VolleyballIcon from '@/components/ui/VolleyballIcon'
 import ModalEditarDatosPersonales from '../../ModalEditarDatosPersonales'
 import ModalCrearCuentaDeportista from './ModalCrearCuentaDeportista'
 import BotonRestablecerContrasena from '../../BotonRestablecerContrasena'
+import { VolverALaLista } from '../../BloquesFichaPersona'
 import ModalEquipoDeportista from './ModalEquipoDeportista'
 import ModalDorsalPosiciones from '@/app/admin/temporadas/[id]/equipos/[equipoId]/ModalDorsalPosiciones'
 import { formatearFechaNacimiento, puedeTenerCuentaPropia } from '@/lib/fechaNacimiento'
@@ -92,10 +92,7 @@ export default function FichaDeportista({
 
   return (
     <div className="flex flex-col gap-6">
-      <Link href="/admin/personas" className="flex w-fit items-center gap-1.5 font-body text-sm text-text-secondary hover:text-ink">
-        <ArrowLeft size={16} aria-hidden="true" />
-        Volver a la lista
-      </Link>
+      <VolverALaLista />
 
       <PersonHeader
         iniciales={iniciales(deportista.nombre)}

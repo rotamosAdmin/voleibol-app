@@ -2,9 +2,7 @@
 
 import { useState } from 'react'
 import FormField from '@/components/ui/FormField'
-import Modal from '@/components/ui/Modal'
-import PrimaryButton from '@/components/ui/PrimaryButton'
-import SecondaryButton from '@/components/ui/SecondaryButton'
+import ModalFormularioGuardado, { useEnvioModal } from '@/components/ui/ModalFormularioGuardado'
 import type { ClubLiga } from '@/lib/ligas/clubesLiga'
 import type { EquipoOpcion, ParticipanteLiga } from '@/lib/ligas/edicionLiga'
 import { validarParticipanteExterno } from '@/lib/ligas/participantesLiga'
@@ -37,8 +35,7 @@ export default function ModalParticipanteLiga({
   const [equipoId, setEquipoId] = useState(equiposDisponibles[0]?.id ?? '')
   const [nombre, setNombre] = useState(participante?.nombre ?? '')
   const [errorNombre, setErrorNombre] = useState<string | undefined>()
-  const [guardando, setGuardando] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const { guardando, error, setError, enviar } = useEnvioModal()
 
   async function guardar(evento: React.FormEvent) {
     evento.preventDefault()
@@ -61,76 +58,56 @@ export default function ModalParticipanteLiga({
       envio = () =>
         participante ? renombrarEquipoDeClubLiga(edicionId, clubId, participante.id, nombre) : anadirEquipoDeClubLiga(edicionId, clubId, nombre)
     }
-    setGuardando(true)
-    try {
-      const respuesta = await envio()
-      if (respuesta.ok) {
-        onGuardado(participante ? 'Equipo actualizado.' : 'Equipo añadido.')
-        return
-      }
-      setError(respuesta.error)
-    } catch {
-      setError('No se han podido guardar los cambios. Comprueba la conexión e inténtalo de nuevo.')
-    } finally {
-      setGuardando(false)
-    }
+    await enviar(envio, { alExito: () => onGuardado(participante ? 'Equipo actualizado.' : 'Equipo añadido.') })
   }
 
   return (
-    <Modal titulo={participante ? 'Editar equipo' : `Añadir equipo a ${club.nombre}`} onCerrar={() => !guardando && onCerrar()} ancho="md" conCerrar>
-      <form onSubmit={guardar} noValidate className="flex flex-col gap-4">
-        {club.propio ? (
-          <FormField
-            label="Equipo *"
-            htmlFor="participante-equipo"
-            helper={equiposDisponibles.length === 0 ? 'Todos los equipos de la temporada ya participan.' : 'Equipos de la temporada de la edición.'}
+    <ModalFormularioGuardado
+      titulo={participante ? 'Editar equipo' : `Añadir equipo a ${club.nombre}`}
+      ancho="md"
+      guardando={guardando}
+      error={error}
+      onSubmit={guardar}
+      onCerrar={onCerrar}
+      guardarDeshabilitado={club.propio && equiposDisponibles.length === 0}
+    >
+      {club.propio ? (
+        <FormField
+          label="Equipo *"
+          htmlFor="participante-equipo"
+          helper={equiposDisponibles.length === 0 ? 'Todos los equipos de la temporada ya participan.' : 'Equipos de la temporada de la edición.'}
+        >
+          <CampoSelect
+            id="participante-equipo"
+            value={equipoId}
+            disabled={equiposDisponibles.length === 0}
+            onChange={(e) => setEquipoId(e.target.value)}
           >
-            <CampoSelect
-              id="participante-equipo"
-              value={equipoId}
-              disabled={equiposDisponibles.length === 0}
-              onChange={(e) => setEquipoId(e.target.value)}
-            >
-              {equiposDisponibles.map((equipo) => (
-                <option key={equipo.id} value={equipo.id}>
-                  {equipo.nombre}
-                </option>
-              ))}
-            </CampoSelect>
-          </FormField>
-        ) : (
-          <FormField
-            label="Nombre del equipo *"
-            htmlFor="participante-nombre"
-            error={errorNombre}
-            helper="Un club puede tener varios equipos («Club X 1», «Club X 2»); se prefieren los cruces entre clubes distintos."
-          >
-            <CampoTexto
-              id="participante-nombre"
-              value={nombre}
-              aria-invalid={!!errorNombre}
-              onChange={(e) => {
-                setNombre(e.target.value)
-                setErrorNombre(undefined)
-              }} invalido={errorNombre}
-            />
-          </FormField>
-        )}
-
-        {error && (
-          <p role="alert" className="text-sm font-body text-danger">
-            {error}
-          </p>
-        )}
-        <div className="flex justify-end gap-2">
-          <SecondaryButton type="button" onClick={onCerrar} disabled={guardando}>
-            Cancelar
-          </SecondaryButton>
-          <PrimaryButton type="submit" disabled={guardando || (club.propio && equiposDisponibles.length === 0)}>
-            {guardando ? 'Guardando…' : 'Guardar'}
-          </PrimaryButton>
-        </div>
-      </form>
-    </Modal>
+            {equiposDisponibles.map((equipo) => (
+              <option key={equipo.id} value={equipo.id}>
+                {equipo.nombre}
+              </option>
+            ))}
+          </CampoSelect>
+        </FormField>
+      ) : (
+        <FormField
+          label="Nombre del equipo *"
+          htmlFor="participante-nombre"
+          error={errorNombre}
+          helper="Un club puede tener varios equipos («Club X 1», «Club X 2»); se prefieren los cruces entre clubes distintos."
+        >
+          <CampoTexto
+            id="participante-nombre"
+            value={nombre}
+            aria-invalid={!!errorNombre}
+            onChange={(e) => {
+              setNombre(e.target.value)
+              setErrorNombre(undefined)
+            }} invalido={errorNombre}
+          />
+        </FormField>
+      )}
+    </ModalFormularioGuardado>
   )
 }

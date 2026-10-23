@@ -2,17 +2,10 @@ import { NextResponse } from 'next/server'
 import { conTransaccion } from '@/lib/db/conTransaccion'
 import { comprobarPermiso } from '@/lib/auth/permisos'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
-import { enviarInvitacion } from '@/lib/auth/invitacion'
-import { crearUsuario, existeCuentaConEmail, insertarPersona, validarEmailCuenta } from '@/lib/auth/altaUsuario'
-import { nombreCompleto, validarNombrePersona, type NombrePersona } from '@/lib/personas/nombrePersona'
-import { datosSeguros } from '@/lib/actions/erroresBD'
+import { leerDatosTutor, prepararTutor, responderAltaTutor, responderErrorAltaTutor } from '@/lib/familia/altaTutor'
 
-const ERROR_DUPLICADO = 'Ya existe una cuenta con ese email. Usa otro distinto.'
 const ERROR_SIN_HIJOS = 'Selecciona al menos un deportista para vincular a la familia.'
 const ERROR_DEPORTISTA_INVALIDO = 'Uno de los deportistas seleccionados ya no es válido.'
-const ERROR_PERSONA_INEXISTENTE = 'Esa persona ya no existe.'
-const ERROR_PERSONA_SIN_USUARIO = 'Esa persona todavía no tiene acceso propio a la aplicación.'
-const ERROR_EMAIL_ADMIN = 'Ese email está restringido y no se puede usar como tutor. Elige otro.'
 
 // Alta de tutor con cuenta propia (issue #251, Fase 1 del análisis #239;
 // modelo de familia como unidad desde la issue #302) — mismo patrón que
@@ -20,7 +13,9 @@ const ERROR_EMAIL_ADMIN = 'Ese email está restringido y no se puede usar como t
 // añadiendo una fila en familias, el vínculo del tutor como su contacto
 // principal (familia_tutores) y el vínculo con uno o varios deportistas ya
 // existentes (familiares_deportista, colgado de la familia, no del tutor).
-// Alimenta app/familia (vista mínima de hijos vinculados).
+// Alimenta app/familia (vista mínima de hijos vinculados). El alta del tutor
+// es la de `lib/familia/altaTutor.ts`, compartida con
+// POST /api/familias/[id]/tutores (techdebt #908).
 //
 // Desde la issue #304: `personaId` en vez de `nombre`/`email` vincula como
 // tutor a una persona ya existente en el club (p. ej. un deportista), sin
@@ -33,26 +28,16 @@ export async function POST(peticion: Request) {
     return NextResponse.json({ error: 'No autenticado' }, { status: 401 })
   }
 
-  const { nombre, primerApellido, segundoApellido, email, personaId, deportistaIds } = await peticion.json()
-  const vinculaPersonaExistente = !!personaId
+  const cuerpo = await peticion.json()
+  const { deportistaIds } = cuerpo
 
-  // Feature #144: nombre y apellidos por separado; el usuario lo calcula la
-  // base de datos y el email es opcional (sin él, contraseña temporal).
-  let nombreTutor: NombrePersona | null = null
-  if (!vinculaPersonaExistente) {
-    const validacionNombre = validarNombrePersona({ nombre, primerApellido, segundoApellido })
-    if (validacionNombre.error !== null) {
-      return NextResponse.json({ error: validacionNombre.error }, { status: 400 })
-    }
-    nombreTutor = validacionNombre.nombre
-  }
+  const lectura = leerDatosTutor(cuerpo)
+  if (!lectura.ok) return lectura.respuesta
+  const datos = lectura.datos
 
   if (!Array.isArray(deportistaIds) || deportistaIds.length === 0) {
     return NextResponse.json({ error: ERROR_SIN_HIJOS }, { status: 400 })
   }
-
-  const emailTrim = vinculaPersonaExistente ? null : validarEmailCuenta(email)
-  const nombreTrim = nombreTutor ? nombreCompleto(nombreTutor) : ''
 
   try {
     const resultado = await conTransaccion(async (client) => {
@@ -71,55 +56,8 @@ export async function POST(peticion: Request) {
         return { esAdmin, error: ERROR_DEPORTISTA_INVALIDO, ...sinCambios }
       }
 
-      let tutorPersonaId: string
-      let nuevoUsuarioId: string | null = null
-      let username: string | null = null
-      let requiereInvitacion = false
-      let contrasenaTemporal: string | null = null
-
-      if (vinculaPersonaExistente) {
-        const { rows: personaRows } = await client.query<{ id: string; usuario_id: string | null; es_admin_persona: boolean }>(
-          `select p.id, u.id as usuario_id,
-                  exists (select 1 from persona_roles pr where pr.persona_id = p.id and pr.rol = 'admin') as es_admin_persona
-             from personas p left join usuarios u on u.persona_id = p.id where p.id = $1`,
-          [personaId]
-        )
-        const fila = personaRows[0]
-        if (!fila) return { esAdmin, error: ERROR_PERSONA_INEXISTENTE, ...sinCambios }
-        if (!fila.usuario_id) return { esAdmin, error: ERROR_PERSONA_SIN_USUARIO, ...sinCambios }
-        if (fila.es_admin_persona) return { esAdmin, error: ERROR_EMAIL_ADMIN, ...sinCambios }
-        tutorPersonaId = fila.id
-      } else {
-        if (emailTrim) {
-          const { rows: emailAdmin } = await client.query(
-            `select 1 from usuarios u
-               join persona_roles pr on pr.persona_id = u.persona_id and pr.rol = 'admin'
-              where lower(u.email) = lower($1)`,
-            [emailTrim]
-          )
-          if (emailAdmin.length > 0) {
-            return { esAdmin, error: ERROR_EMAIL_ADMIN, ...sinCambios }
-          }
-        }
-
-        if (await existeCuentaConEmail(client, emailTrim)) {
-          return { esAdmin, error: ERROR_DUPLICADO, ...sinCambios }
-        }
-
-        tutorPersonaId = await insertarPersona(client, nombreTutor!)
-
-        const creado = await crearUsuario(client, tutorPersonaId, emailTrim)
-        nuevoUsuarioId = creado.id
-        username = creado.username
-        requiereInvitacion = creado.requiereInvitacion
-        contrasenaTemporal = creado.contrasenaTemporal
-      }
-
-      await client.query(
-        `insert into persona_roles (persona_id, rol, club_id) values ($1, 'tutor', club_unico_id())
-         on conflict (persona_id, rol, club_id) do nothing`,
-        [tutorPersonaId]
-      )
+      const tutor = await prepararTutor(client, datos)
+      if (tutor.error !== null) return { esAdmin, error: tutor.error, ...sinCambios }
 
       const { rows: familiaRows } = await client.query<{ id: string }>(
         'insert into familias (club_id) values (club_unico_id()) returning id'
@@ -128,7 +66,7 @@ export async function POST(peticion: Request) {
 
       await client.query(
         'insert into familia_tutores (familia_id, persona_id, es_contacto_principal) values ($1, $2, true)',
-        [familiaId, tutorPersonaId]
+        [familiaId, tutor.tutorPersonaId]
       )
 
       for (const deportistaId of deportistaIds) {
@@ -138,7 +76,7 @@ export async function POST(peticion: Request) {
         )
       }
 
-      return { esAdmin, error: null, nuevoUsuarioId, username, requiereInvitacion, contrasenaTemporal }
+      return { esAdmin, error: null, ...tutor }
     }, usuarioId)
 
     if (!resultado.esAdmin) {
@@ -149,22 +87,8 @@ export async function POST(peticion: Request) {
       return NextResponse.json({ error: resultado.error }, { status: 400 })
     }
 
-    if (resultado.nuevoUsuarioId && resultado.requiereInvitacion) {
-      await enviarInvitacion(resultado.nuevoUsuarioId, emailTrim!, nombreTrim, 'tutor')
-    }
-
-    // Sin email, la contraseña temporal (feature #647) solo viaja en esta respuesta.
-    return NextResponse.json({ ok: true, username: resultado.username, contrasenaTemporal: resultado.contrasenaTemporal })
+    return await responderAltaTutor(resultado, datos)
   } catch (error) {
-    const pgError = error as { code?: string }
-    if (pgError.code === '23505') {
-      return NextResponse.json({ error: ERROR_DUPLICADO }, { status: 400 })
-    }
-
-    console.error('Error al invitar familia:', datosSeguros(error))
-    return NextResponse.json(
-      { error: 'No se ha podido invitar. Inténtalo de nuevo.' },
-      { status: 500 }
-    )
+    return responderErrorAltaTutor(error, 'Error al invitar familia:')
   }
 }

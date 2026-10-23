@@ -1,7 +1,6 @@
 'use client'
 
-import { useState } from 'react'
-import { borrarEntrenamientoPuntual } from './actions'
+import { useBorrarEntrenamientoPuntual } from './useBorrarEntrenamientoPuntual'
 
 export default function FilaEntrenamientoPuntual({
   sesionId, fechaHoraTexto, duracionMin, nombreUbicacion, nombreEntrenador, etiquetaTexto, etiquetaClase,
@@ -17,32 +16,7 @@ export default function FilaEntrenamientoPuntual({
   balonesPerdidos: number
   incidenciasAbiertas: number
 }) {
-  const [error, setError] = useState<string | null>(null)
-  const [procesando, setProcesando] = useState(false)
-
-  async function borrar() {
-    let mensaje = '¿Borrar este entrenamiento puntual?'
-    if (balonesPerdidos > 0 || incidenciasAbiertas > 0) {
-      const partes: string[] = []
-      if (balonesPerdidos > 0) partes.push(`${balonesPerdidos} balón(es) perdido(s) registrado(s)`)
-      if (incidenciasAbiertas > 0) partes.push(`${incidenciasAbiertas} incidencia(s) abierta(s)`)
-      mensaje = `Este entrenamiento tiene ${partes.join(' y ')}. Al borrarlo se perderá también ese historial. ¿Borrar de todas formas?`
-    }
-    if (!confirm(mensaje)) return
-
-    setProcesando(true)
-    setError(null)
-
-    const resultado = await borrarEntrenamientoPuntual(sesionId)
-
-    setProcesando(false)
-
-    if (!resultado.ok) {
-      setError(resultado.error)
-      return
-    }
-
-  }
+  const { borrar, procesando, error } = useBorrarEntrenamientoPuntual(sesionId, balonesPerdidos, incidenciasAbiertas)
 
   return (
     <div className="p-4 flex justify-between items-center text-sm gap-3">

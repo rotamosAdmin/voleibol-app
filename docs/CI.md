@@ -646,6 +646,16 @@ un job en cola sin runner no se cobra, así que se espera. Si el job se
 cuelga ya en el runner, se cancela y se relanza. No cambiar workflows
 durante la incidencia: cada cambio en `tests.yml` relanza el CI de la PR.
 
+### Duplicación de código (techdebt #908)
+
+El job `componentes` ejecuta `npm run duplicacion` tras el lint:
+`jscpd@4.3.0` sobre `app`, `components`, `lib` y `layout` (bloques de ≥ 8
+líneas y ≥ 60 tokens, sin `design-system`), con `--threshold 1.5`. Si el
+porcentaje de líneas duplicadas supera el 1,5 %, el job falla; la medida
+tras #908 es del 1,3 % (antes, 2,9 %). Para ver los bloques:
+`npx jscpd@4 app components lib layout --min-tokens 60 --min-lines 8 --ignore "**/design-system/**"`.
+Sin base de datos ni tests: sirve el mismo `node_modules` del job.
+
 ### Dependabot (techdebt #902)
 
 `.github/dependabot.yml` abre cada semana una PR por ecosistema (npm y

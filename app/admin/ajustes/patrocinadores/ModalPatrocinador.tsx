@@ -1,10 +1,8 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
-import Modal from '@/components/ui/Modal'
+import ModalFormularioGuardado, { useEnvioModal } from '@/components/ui/ModalFormularioGuardado'
 import FormField from '@/components/ui/FormField'
-import PrimaryButton from '@/components/ui/PrimaryButton'
-import SecondaryButton from '@/components/ui/SecondaryButton'
 import { motivoImagenNoValida } from '@/lib/formatoImagenClub'
 import { reducirImagenClub } from '@/lib/reducirImagenClub'
 import {
@@ -80,8 +78,7 @@ export default function ModalPatrocinador({ patrocinador, onGuardado, onCerrar }
   const [errores, setErrores] = useState<Errores>({})
   const [logo, setLogo] = useState<{ blob: Blob; vistaPrevia: string } | null>(null)
   const [procesandoLogo, setProcesandoLogo] = useState(false)
-  const [guardando, setGuardando] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const { guardando, error, setError, enviar } = useEnvioModal()
 
   // Vista previa local (`blob:`) viva, para liberarla al sustituirla o cerrar.
   const vistaLocal = useRef<string | null>(null)
@@ -128,23 +125,15 @@ export default function ModalPatrocinador({ patrocinador, onGuardado, onCerrar }
       setErrores({ ...(validacion.ok ? {} : validacion.errores), ...(sinLogo ? { logo: 'El logotipo es obligatorio.' } : {}) })
       return
     }
-    setGuardando(true)
     const formData = new FormData()
     formData.set('datos', JSON.stringify(validacion.datos))
     if (logo) formData.set('logo', logo.blob, 'logo.png')
-    try {
-      const respuesta = await guardarPatrocinador(patrocinador?.id ?? null, formData)
-      if (respuesta.ok) {
-        onGuardado(respuesta.patrocinadores, patrocinador ? 'Patrocinador actualizado.' : 'Patrocinador añadido.')
-        return
-      }
-      setError(respuesta.error)
-      if (respuesta.errores) setErrores(respuesta.errores)
-    } catch {
-      setError('No se han podido guardar los cambios. Comprueba la conexión e inténtalo de nuevo.')
-    } finally {
-      setGuardando(false)
-    }
+    await enviar(() => guardarPatrocinador(patrocinador?.id ?? null, formData), {
+      alExito: (respuesta) => onGuardado(respuesta.patrocinadores, patrocinador ? 'Patrocinador actualizado.' : 'Patrocinador añadido.'),
+      alFallo: (respuesta) => {
+        if (respuesta.errores) setErrores(respuesta.errores)
+      },
+    })
   }
 
   function campo({ campo, tipo = 'text', ayuda, autoComplete }: Definicion) {
@@ -206,43 +195,37 @@ export default function ModalPatrocinador({ patrocinador, onGuardado, onCerrar }
   }
 
   return (
-    <Modal titulo={patrocinador ? 'Editar patrocinador' : 'Añadir patrocinador'} onCerrar={() => !guardando && onCerrar()} ancho="lg" conCerrar>
-      <form onSubmit={guardar} noValidate className="flex flex-col gap-6">
-        <p className="text-sm font-body text-text-secondary">Los campos con * son obligatorios.</p>
-        <BloqueImagenClub
-          tipo="patrocinador"
-          vistaPrevia={logo?.vistaPrevia ?? patrocinador?.logoUrl ?? null}
-          pendiente={logo !== null}
-          procesando={procesandoLogo}
-          error={errores.logo ?? null}
-          onElegir={elegirLogo}
-          obligatorio
-        />
-        {SECCIONES.map((seccion) => (
-          <fieldset key={seccion.titulo} className="flex flex-col gap-4">
-            <legend className="mb-3 font-display text-sm font-bold uppercase tracking-wide text-club">{seccion.titulo}</legend>
-            {seccion.campos.map(campo)}
-          </fieldset>
-        ))}
-        <fieldset className="flex flex-col gap-4">
-          <legend className="mb-3 font-display text-sm font-bold uppercase tracking-wide text-club">Enlaces</legend>
-          {selector('destinoLogo', OPCIONES_DESTINO_LOGO, 'Qué ocurre al pulsar el logotipo del patrocinador.')}
-          {selector('accionContacto', OPCIONES_ACCION_CONTACTO, 'Qué abre el enlace de contacto del patrocinador.')}
+    <ModalFormularioGuardado
+      titulo={patrocinador ? 'Editar patrocinador' : 'Añadir patrocinador'}
+      ancho="lg"
+      espaciado="gap-6"
+      guardando={guardando}
+      error={error}
+      onSubmit={guardar}
+      onCerrar={onCerrar}
+      guardarDeshabilitado={procesandoLogo}
+    >
+      <p className="text-sm font-body text-text-secondary">Los campos con * son obligatorios.</p>
+      <BloqueImagenClub
+        tipo="patrocinador"
+        vistaPrevia={logo?.vistaPrevia ?? patrocinador?.logoUrl ?? null}
+        pendiente={logo !== null}
+        procesando={procesandoLogo}
+        error={errores.logo ?? null}
+        onElegir={elegirLogo}
+        obligatorio
+      />
+      {SECCIONES.map((seccion) => (
+        <fieldset key={seccion.titulo} className="flex flex-col gap-4">
+          <legend className="mb-3 font-display text-sm font-bold uppercase tracking-wide text-club">{seccion.titulo}</legend>
+          {seccion.campos.map(campo)}
         </fieldset>
-        {error && (
-          <p role="alert" className="text-sm font-body text-danger">
-            {error}
-          </p>
-        )}
-        <div className="flex justify-end gap-2">
-          <SecondaryButton type="button" onClick={onCerrar} disabled={guardando}>
-            Cancelar
-          </SecondaryButton>
-          <PrimaryButton type="submit" disabled={guardando || procesandoLogo}>
-            {guardando ? 'Guardando…' : 'Guardar'}
-          </PrimaryButton>
-        </div>
-      </form>
-    </Modal>
+      ))}
+      <fieldset className="flex flex-col gap-4">
+        <legend className="mb-3 font-display text-sm font-bold uppercase tracking-wide text-club">Enlaces</legend>
+        {selector('destinoLogo', OPCIONES_DESTINO_LOGO, 'Qué ocurre al pulsar el logotipo del patrocinador.')}
+        {selector('accionContacto', OPCIONES_ACCION_CONTACTO, 'Qué abre el enlace de contacto del patrocinador.')}
+      </fieldset>
+    </ModalFormularioGuardado>
   )
 }
