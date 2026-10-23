@@ -3,6 +3,7 @@
 import { refresh } from 'next/cache'
 import { conTransaccion } from '@/lib/db/conTransaccion'
 import { comprobarPermiso } from '@/lib/auth/permisos'
+import { ErrorDeNegocio } from '@/lib/actions/erroresBD'
 import { mensajeErrorBorrado } from '@/lib/erroresSupabase'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 import { errorTemporadaCerrada, errorTemporadaCerradaPorId } from '@/lib/db/comprobarTemporadaAbierta'
@@ -102,7 +103,7 @@ export async function borrarEquipo(id: string, nombre: string): Promise<Resultad
       if (!(await comprobarPermiso(client, 'gestionarDeportivo'))) return false
 
       const errorTemporada = await errorTemporadaCerrada(client, id)
-      if (errorTemporada) throw new Error(errorTemporada)
+      if (errorTemporada) throw new ErrorDeNegocio(errorTemporada)
 
       await client.query('delete from equipos where id = $1', [id])
       return true
