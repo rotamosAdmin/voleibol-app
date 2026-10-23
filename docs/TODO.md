@@ -41,6 +41,5 @@ Este documento ya no contiene tareas. Sirve solo para orientarse.
 | Franja horaria por pabellón | #928 |
 | Excluir las canceladas de las estadísticas | #929 |
 | Sugerir dividir canchas fusionadas | #930 |
-| Condición de carrera en entrenamientos puntuales | #897 |
 | Revisar el alcance de la #207 | Obsoleta (#207 cerrada) |
 | Caché en disco de Turbopack | #931 |

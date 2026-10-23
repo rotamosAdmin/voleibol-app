@@ -13,6 +13,18 @@ export const DURACION_ENTRENAMIENTO_MINIMA_MINUTOS = 15
 export const DURACION_ENTRENAMIENTO_MAXIMA_MINUTOS = 180
 export const DURACION_ENTRENAMIENTO_POR_DEFECTO_MINUTOS = 90
 
+/**
+ * Duración de un horario o un entrenamiento puntual concretos: mayor que 0 y
+ * hasta el máximo (el mínimo de 15 es solo para la duración por defecto del
+ * club). Es también el CHECK de `eventos` y `horarios_planificados`.
+ * Devuelve el mensaje de error, o `null` si es válida.
+ */
+export function errorDuracionEntrenamiento(minutos: number): string | null {
+  if (!Number.isInteger(minutos) || minutos <= 0) return 'La hora de fin debe ser distinta de la hora de inicio.'
+  if (minutos > DURACION_ENTRENAMIENTO_MAXIMA_MINUTOS) return 'Un entrenamiento no puede durar más de 3 horas.'
+  return null
+}
+
 export type ResultadoValidarDuracion = { ok: true; minutos: number } | { ok: false; error: string }
 
 /** Valida la duración por defecto tal cual llega del formulario (texto) o de la acción. */

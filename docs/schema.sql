@@ -1064,6 +1064,11 @@ begin
     raise exception 'No tienes permiso para crear entrenamientos puntuales.' using errcode = '42501';
   end if;
 
+  -- Techdebt #897: una alta puntual a la vez por cancha y por equipo, para
+  -- que existe_solape() vea la que se acaba de confirmar (ver la migración).
+  perform pg_advisory_xact_lock(hashtext('entrenamiento_puntual_cancha:' || p_cancha_id));
+  perform pg_advisory_xact_lock(hashtext('entrenamiento_puntual_equipo:' || p_equipo_id));
+
   insert into eventos (
     tipo, equipo_id, cancha_id, fecha_hora, duracion_minutos, estado
   ) values (
@@ -3455,6 +3460,7 @@ CREATE TABLE IF NOT EXISTS "public"."equipo_deportistas" (
     "dorsal_camiseta" integer,
     "capitania" "text",
     CONSTRAINT "equipo_deportistas_capitania_check" CHECK (("capitania" = ANY (ARRAY['capitan'::"text", 'subcapitan'::"text"]))),
+    CONSTRAINT "equipo_deportistas_dorsal_camiseta_check" CHECK ((("dorsal_camiseta" IS NULL) OR (("dorsal_camiseta" >= 0) AND ("dorsal_camiseta" <= 99)))),
     CONSTRAINT "equipo_deportistas_fechas_check" CHECK ((("fecha_baja" IS NULL) OR ("fecha_baja" >= "fecha_alta")))
 );
 
@@ -3518,6 +3524,7 @@ CREATE TABLE IF NOT EXISTS "public"."eventos" (
     "conflicto_aviso" "text",
     "created_at" timestamp with time zone DEFAULT "now"() NOT NULL,
     "updated_at" timestamp with time zone DEFAULT "now"() NOT NULL,
+    CONSTRAINT "eventos_duracion_minutos_check" CHECK ((("duracion_minutos" IS NULL) OR (("duracion_minutos" > 0) AND ("duracion_minutos" <= 180)))),
     CONSTRAINT "eventos_estado_check" CHECK (("estado" = ANY (ARRAY['pendiente'::"text", 'cancelado'::"text"]))),
     CONSTRAINT "eventos_motivo_cancelacion_check" CHECK ((("motivo_cancelacion" IS NULL) OR ("motivo_cancelacion" = ANY (ARRAY['ausencia_entrenador'::"text", 'faltan_jugadores'::"text", 'problema_pabellon'::"text", 'climatologia_adversa'::"text", 'material_insuficiente'::"text", 'otros'::"text"])))),
     CONSTRAINT "eventos_tipo_check" CHECK (("tipo" = ANY (ARRAY['entrenamiento'::"text", 'partido'::"text", 'torneo'::"text", 'reunion'::"text", 'otro'::"text"])))
@@ -3572,7 +3579,8 @@ CREATE TABLE IF NOT EXISTS "public"."historial_balones" (
     "fecha_hora" timestamp with time zone DEFAULT "now"() NOT NULL,
     "origen" "text" DEFAULT 'manual'::"text" NOT NULL,
     CONSTRAINT "historial_balones_campo_check" CHECK (("campo" = ANY (ARRAY['balones_recibidos'::"text", 'balones_perdidos'::"text"]))),
-    CONSTRAINT "historial_balones_origen_check" CHECK (("origen" = ANY (ARRAY['manual'::"text", 'automatico'::"text"])))
+    CONSTRAINT "historial_balones_origen_check" CHECK (("origen" = ANY (ARRAY['manual'::"text", 'automatico'::"text"]))),
+    CONSTRAINT "historial_balones_valores_no_negativos_check" CHECK (((("valor_anterior" IS NULL) OR ("valor_anterior" >= 0)) AND (("valor_nuevo" IS NULL) OR ("valor_nuevo" >= 0))))
 );
 
 
@@ -3695,7 +3703,9 @@ CREATE TABLE IF NOT EXISTS "public"."horarios_planificados" (
     "compartido_con_id" "uuid",
     CONSTRAINT "horarios_planificados_compartido_no_autorreferencia" CHECK ((("compartido_con_id" IS NULL) OR ("compartido_con_id" <> "id"))),
     CONSTRAINT "horarios_planificados_dia_semana_check" CHECK ((("dia_semana" >= 0) AND ("dia_semana" <= 6))),
-    CONSTRAINT "horarios_planificados_fusion_no_autorreferencia" CHECK ((("fusionado_con_id" IS NULL) OR ("fusionado_con_id" <> "id")))
+    CONSTRAINT "horarios_planificados_duracion_minutos_check" CHECK ((("duracion_minutos" > 0) AND ("duracion_minutos" <= 180))),
+    CONSTRAINT "horarios_planificados_fusion_no_autorreferencia" CHECK ((("fusionado_con_id" IS NULL) OR ("fusionado_con_id" <> "id"))),
+    CONSTRAINT "horarios_planificados_vigencia_check" CHECK ((("vigente_hasta" IS NULL) OR ("vigente_hasta" >= "vigente_desde")))
 );
 
 
@@ -3833,6 +3843,7 @@ CREATE TABLE IF NOT EXISTS "public"."liga_jornadas" (
     "duracion_min" integer NOT NULL,
     "created_at" timestamp with time zone DEFAULT "now"() NOT NULL,
     CONSTRAINT "liga_jornadas_duracion_min_check" CHECK ((("duracion_min" >= 10) AND ("duracion_min" <= 300))),
+    CONSTRAINT "liga_jornadas_numero_check" CHECK (("numero" >= 1)),
     CONSTRAINT "liga_jornadas_partidos_por_equipo_check" CHECK ((("partidos_por_equipo" >= 1) AND ("partidos_por_equipo" <= 6)))
 );
 
@@ -3919,6 +3930,7 @@ CREATE TABLE IF NOT EXISTS "public"."liga_partidos" (
     CONSTRAINT "liga_partidos_distintos_check" CHECK (("local_id" <> "visitante_id")),
     CONSTRAINT "liga_partidos_estado_check" CHECK (("estado" = ANY (ARRAY['pendiente'::"text", 'en_curso'::"text", 'finalizado'::"text", 'no_jugado'::"text"]))),
     CONSTRAINT "liga_partidos_franja_check" CHECK (("franja" >= 0)),
+    CONSTRAINT "liga_partidos_parciales_no_negativos_check" CHECK (((("set1_local" IS NULL) OR ("set1_local" >= 0)) AND (("set1_visitante" IS NULL) OR ("set1_visitante" >= 0)) AND (("set2_local" IS NULL) OR ("set2_local" >= 0)) AND (("set2_visitante" IS NULL) OR ("set2_visitante" >= 0)) AND (("set3_local" IS NULL) OR ("set3_local" >= 0)) AND (("set3_visitante" IS NULL) OR ("set3_visitante" >= 0)) AND (("set4_local" IS NULL) OR ("set4_local" >= 0)) AND (("set4_visitante" IS NULL) OR ("set4_visitante" >= 0)) AND (("set5_local" IS NULL) OR ("set5_local" >= 0)) AND (("set5_visitante" IS NULL) OR ("set5_visitante" >= 0)))),
     CONSTRAINT "liga_partidos_sets_check" CHECK ((("sets_local" IS NULL) = ("sets_visitante" IS NULL)))
 );
 
@@ -3947,6 +3959,7 @@ CREATE TABLE IF NOT EXISTS "public"."liga_partidos_puntos" (
     "puntos_local" smallint NOT NULL,
     "puntos_visitante" smallint NOT NULL,
     "creado_en" timestamp with time zone DEFAULT "now"() NOT NULL,
+    CONSTRAINT "liga_partidos_puntos_no_negativos_check" CHECK ((("puntos_local" >= 0) AND ("puntos_visitante" >= 0))),
     CONSTRAINT "liga_partidos_puntos_set_numero_check" CHECK ((("set_numero" >= 1) AND ("set_numero" <= 5))),
     CONSTRAINT "liga_partidos_puntos_tipo_check" CHECK (("tipo" = ANY (ARRAY['punto'::"text", 'correccion'::"text", 'manual'::"text"])))
 );
@@ -4129,10 +4142,12 @@ CREATE TABLE IF NOT EXISTS "public"."partidos" (
     "acta_url" "text",
     "cierre_material_en" timestamp with time zone,
     "acta_liga" "jsonb",
+    CONSTRAINT "partidos_balones_no_negativos_check" CHECK (((("balones_entregados" IS NULL) OR ("balones_entregados" >= 0)) AND ("balones_no_devueltos" >= 0))),
     CONSTRAINT "partidos_estado_check" CHECK (("estado" = ANY (ARRAY['pendiente_programacion'::"text", 'confirmado'::"text", 'finalizado'::"text", 'solicitud_aplazamiento'::"text", 'aplazado'::"text", 'cancelado'::"text"]))),
     CONSTRAINT "partidos_origen_check" CHECK (("origen" = ANY (ARRAY['manual'::"text", 'sincronizado'::"text"]))),
     CONSTRAINT "partidos_posicion_propia_check" CHECK (("posicion_propia" > 0)),
     CONSTRAINT "partidos_posicion_rival_check" CHECK (("posicion_rival" > 0)),
+    CONSTRAINT "partidos_sets_no_negativos_check" CHECK (((("sets_favor" IS NULL) OR ("sets_favor" >= 0)) AND (("sets_contra" IS NULL) OR ("sets_contra" >= 0)) AND (("set1_favor" IS NULL) OR ("set1_favor" >= 0)) AND (("set1_contra" IS NULL) OR ("set1_contra" >= 0)) AND (("set2_favor" IS NULL) OR ("set2_favor" >= 0)) AND (("set2_contra" IS NULL) OR ("set2_contra" >= 0)) AND (("set3_favor" IS NULL) OR ("set3_favor" >= 0)) AND (("set3_contra" IS NULL) OR ("set3_contra" >= 0)) AND (("set4_favor" IS NULL) OR ("set4_favor" >= 0)) AND (("set4_contra" IS NULL) OR ("set4_contra" >= 0)) AND (("set5_favor" IS NULL) OR ("set5_favor" >= 0)) AND (("set5_contra" IS NULL) OR ("set5_contra" >= 0)))),
     CONSTRAINT "partidos_tipo_balon_check" CHECK (("tipo_balon" = ANY (ARRAY['v4000'::"text", 'v5000'::"text"])))
 );
 
@@ -4287,6 +4302,7 @@ CREATE TABLE IF NOT EXISTS "public"."sesiones" (
     "nota_horario_real" "text",
     "tipo_balon" "text" DEFAULT 'v4000'::"text" NOT NULL,
     "evento_id" "uuid" NOT NULL,
+    CONSTRAINT "sesiones_balones_no_negativos_check" CHECK (((("balones_recibidos" IS NULL) OR ("balones_recibidos" >= 0)) AND ("balones_perdidos" >= 0))),
     CONSTRAINT "sesiones_estado_check" CHECK (("estado" = ANY (ARRAY['pendiente'::"text", 'en_curso'::"text", 'finalizada'::"text", 'cancelada'::"text"]))),
     CONSTRAINT "sesiones_tipo_balon_check" CHECK (("tipo_balon" = ANY (ARRAY['v4000'::"text", 'v5000'::"text"])))
 );

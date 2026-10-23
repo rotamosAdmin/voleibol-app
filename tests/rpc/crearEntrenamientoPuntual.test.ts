@@ -263,6 +263,78 @@ describe('crear_entrenamiento_puntual', () => {
     ).toBe(true)
   })
 
+  it('techdebt #897: dos altas simultáneas en la misma cancha y franja — la segunda espera a que se confirme la primera y queda con su aviso e incidencia', async () => {
+    const principalId = await idDe('entrenadorPrincipal')
+    const canchaId = await crearCanchaDePrueba()
+    const equipoPrimero = await crearEquipoDePrueba()
+    const equipoSegundo = await crearEquipoDePrueba()
+    const fechaHora = '2026-06-15T10:00:00.000Z'
+
+    let avisarPrimeraCreada!: () => void
+    const primeraCreada = new Promise<void>((resolver) => (avisarPrimeraCreada = resolver))
+    let liberarPrimera!: () => void
+    const primeraPuedeConfirmar = new Promise<void>((resolver) => (liberarPrimera = resolver))
+
+    // La primera crea su puntual y se queda sin confirmar hasta que el test la suelte.
+    const primera = ejecutarComo(principalId, async (client) => {
+      try {
+        const { rows } = await client.query<{ id: string }>('select crear_entrenamiento_puntual($1, $2, $3, $4) as id', [
+          equipoPrimero,
+          canchaId,
+          fechaHora,
+          5,
+        ])
+        return rows[0].id
+      } finally {
+        avisarPrimeraCreada()
+        await primeraPuedeConfirmar
+      }
+    })
+    await primeraCreada
+
+    const segunda = ejecutarComo(principalId, async (client) => {
+      const { rows } = await client.query<{ id: string }>('select crear_entrenamiento_puntual($1, $2, $3, $4) as id', [
+        equipoSegundo,
+        canchaId,
+        fechaHora,
+        5,
+      ])
+      return rows[0].id
+    })
+
+    // Sin el bloqueo por cancha, la segunda terminaría ya, sin ver a la primera.
+    // La primera se suelta siempre, aunque falle la aserción: si no, su
+    // transacción quedaría abierta y bloquearía la limpieza.
+    let estadoSegunda: string
+    try {
+      estadoSegunda = await Promise.race([
+        segunda.then(() => 'terminada'),
+        new Promise<string>((resolver) => setTimeout(() => resolver('esperando'), 500)),
+      ])
+    } finally {
+      liberarPrimera()
+    }
+    const [resultadoPrimera, resultadoSegunda] = await Promise.all([primera, segunda])
+    expect(estadoSegunda).toBe('esperando')
+    expect(resultadoPrimera.error).toBeNull()
+    expect(resultadoSegunda.error).toBeNull()
+
+    const { data: sesiones } = await admin
+      .from('sesiones')
+      .select('id, eventos(conflicto_aviso)')
+      .in('id', [resultadoPrimera.data as string, resultadoSegunda.data as string])
+    expect(sesiones).toHaveLength(2)
+    for (const sesion of sesiones ?? []) {
+      expect(relacionUna<{ conflicto_aviso: string | null }>(sesion.eventos)?.conflicto_aviso).not.toBeNull()
+    }
+
+    const { data: incidencias } = await admin
+      .from('incidencias')
+      .select('tipo, estado')
+      .eq('sesion_id', resultadoSegunda.data as string)
+    expect(incidencias?.some((i) => i.tipo === 'conflicto_horario' && i.estado === 'abierta')).toBe(true)
+  })
+
   it('no genera aviso si esa ocurrencia del horario recurrente ya estaba cancelada de antemano', async () => {
     const principalId = await idDe('entrenadorPrincipal')
     const canchaId = await crearCanchaDePrueba()

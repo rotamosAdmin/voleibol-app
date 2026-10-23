@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { DURACION_ENTRENAMIENTO_MAXIMA_MINUTOS } from '@/lib/duracionEntrenamiento'
+import { errorDuracionEntrenamiento } from '@/lib/duracionEntrenamiento'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { ArrowLeft, CalendarPlus, Zap } from 'lucide-react'
@@ -87,13 +87,9 @@ export default function PantallaEntrenamientoPuntual({ misEquipos, todosLosEquip
 
     const duracionMinutos = duracionEnMinutos(hora, horaFin)
 
-    if (duracionMinutos <= 0) {
-      setError('La hora de fin debe ser distinta de la hora de inicio.')
-      return
-    }
-
-    if (duracionMinutos > DURACION_ENTRENAMIENTO_MAXIMA_MINUTOS) {
-      setError('Un entrenamiento no puede durar más de 3 horas.')
+    const errorDuracion = errorDuracionEntrenamiento(duracionMinutos)
+    if (errorDuracion) {
+      setError(errorDuracion)
       return
     }
 

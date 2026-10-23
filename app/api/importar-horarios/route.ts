@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server'
-import { DURACION_ENTRENAMIENTO_MAXIMA_MINUTOS } from '@/lib/duracionEntrenamiento'
+import { errorDuracionEntrenamiento } from '@/lib/duracionEntrenamiento'
 import { conTransaccion } from '@/lib/db/conTransaccion'
 import { comprobarPermiso } from '@/lib/auth/permisos'
 import { fechaHoyEnZonaClub } from '@/lib/zonaHoraria'
@@ -193,13 +193,9 @@ export async function POST(peticion: Request) {
     const inicioMin = aMinutos(horaInicio)
     const duracionMin = duracionEnMinutos(horaInicio, horaFin)
 
-    if (duracionMin <= 0) {
-      resultados.push({ fila: numeroFila, estado: 'error', mensaje: 'La hora de fin debe ser distinta de la hora de inicio.' })
-      continue
-    }
-
-    if (duracionMin > DURACION_ENTRENAMIENTO_MAXIMA_MINUTOS) {
-      resultados.push({ fila: numeroFila, estado: 'error', mensaje: 'Un entrenamiento no puede durar más de 3 horas.' })
+    const errorDuracion = errorDuracionEntrenamiento(duracionMin)
+    if (errorDuracion) {
+      resultados.push({ fila: numeroFila, estado: 'error', mensaje: errorDuracion })
       continue
     }
 
