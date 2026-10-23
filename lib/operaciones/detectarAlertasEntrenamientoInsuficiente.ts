@@ -1,5 +1,5 @@
 import type { PoolClient } from 'pg'
-import { fechaHoyEnZonaClub, sumarDias } from '@/lib/zonaHoraria'
+import { fechaHoyEnZonaClub, sumarDias, diaSemanaDe } from '@/lib/zonaHoraria'
 import { zonaClubDe } from '@/lib/club'
 import { lunesDeLaSemana } from '@/lib/calendario/obtenerSemanaEntrenamientos'
 import { alertaActiva } from '@/lib/operaciones/configuracionAlertas'
@@ -70,7 +70,7 @@ export async function detectarAlertasEntrenamientoInsuficiente(
 
     let esperado = 0
     for (let fecha = lunes; fecha <= ayer; fecha = sumarDias(fecha, 1)) {
-      const diaSemanaNum = new Date(`${fecha}T12:00:00`).getDay()
+      const diaSemanaNum = diaSemanaDe(fecha)
       for (const h of horarios) {
         if (h.dia_semana !== diaSemanaNum) continue
         if (h.fusionado_con_id && h.id > h.fusionado_con_id) continue // ya contado por su pareja

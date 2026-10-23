@@ -11,8 +11,7 @@ import type { PartidoPropuesto } from '@/lib/ligas/generadorJornada'
 import { horaDeFranja, validarDatosJornada, validarPartidosJornada } from '@/lib/ligas/jornadasLiga'
 import type { AvisoConflicto } from '@/lib/ligas/jornadasLigaDb'
 import { confirmarJornadaLiga, proponerJornadaLiga } from './jornadasLigaActions'
-
-const CLASE_CAMPO = 'h-11 w-full rounded-lg border border-line bg-surface px-3 text-sm font-body text-ink focus:border-club focus:outline-none'
+import { CampoSelect, CampoTexto } from '@/components/ui/Campo'
 
 type Faltan = { equipoId: string; faltan: number }
 
@@ -156,25 +155,25 @@ export default function ModalJornadaLiga({
         >
           <div className="grid gap-4 sm:grid-cols-2">
             <FormField label="Fecha *" htmlFor="jornada-fecha">
-              <input id="jornada-fecha" type="date" value={fecha} onChange={(e) => setFecha(e.target.value)} className={CLASE_CAMPO} />
+              <CampoTexto id="jornada-fecha" type="date" value={fecha} onChange={(e) => setFecha(e.target.value)} />
             </FormField>
             <FormField label="Pabellón *" htmlFor="jornada-pabellon">
-              <select id="jornada-pabellon" value={pabellonId} onChange={(e) => setPabellonId(e.target.value)} className={CLASE_CAMPO}>
+              <CampoSelect id="jornada-pabellon" value={pabellonId} onChange={(e) => setPabellonId(e.target.value)}>
                 {pabellones.map((p) => (
                   <option key={p.id} value={p.id}>
                     {p.nombre}
                   </option>
                 ))}
-              </select>
+              </CampoSelect>
             </FormField>
             <FormField label="Hora del primer partido *" htmlFor="jornada-hora">
-              <input id="jornada-hora" type="time" value={horaInicio} onChange={(e) => setHoraInicio(e.target.value)} className={CLASE_CAMPO} />
+              <CampoTexto id="jornada-hora" type="time" value={horaInicio} onChange={(e) => setHoraInicio(e.target.value)} />
             </FormField>
             <FormField label="Duración de cada partido (min) *" htmlFor="jornada-duracion">
-              <input id="jornada-duracion" type="number" min={10} max={300} value={duracion} onChange={(e) => setDuracion(e.target.value)} className={CLASE_CAMPO} />
+              <CampoTexto id="jornada-duracion" type="number" min={10} max={300} value={duracion} onChange={(e) => setDuracion(e.target.value)} />
             </FormField>
             <FormField label="Partidos por equipo *" htmlFor="jornada-por-equipo" helper="Normalmente 2.">
-              <input id="jornada-por-equipo" type="number" min={1} max={6} value={porEquipo} onChange={(e) => setPorEquipo(e.target.value)} className={CLASE_CAMPO} />
+              <CampoTexto id="jornada-por-equipo" type="number" min={1} max={6} value={porEquipo} onChange={(e) => setPorEquipo(e.target.value)} />
             </FormField>
           </div>
 
@@ -221,35 +220,35 @@ export default function ModalJornadaLiga({
           <ul className="flex flex-col gap-2">
             {partidos.map((p, i) => (
               <li key={i} className="flex flex-wrap items-center gap-2 rounded-lg border border-line p-2">
-                <select aria-label={`Hora del partido ${i + 1}`} value={p.franja} onChange={(e) => cambiar(i, { franja: Number(e.target.value) })} className={`${CLASE_CAMPO} w-24`}>
+                <CampoSelect aria-label={`Hora del partido ${i + 1}`} value={p.franja} onChange={(e) => cambiar(i, { franja: Number(e.target.value) })} className="w-24">
                   {(franjas.includes(p.franja) ? franjas : [...franjas, p.franja]).map((f) => (
                     <option key={f} value={f}>
                       {validacionDatos.ok ? (horaDeFranja(validacionDatos.datos.horaInicio, validacionDatos.datos.duracionMin, f) ?? '—') : f}
                     </option>
                   ))}
-                </select>
-                <select aria-label={`Cancha del partido ${i + 1}`} value={p.cancha} onChange={(e) => cambiar(i, { cancha: Number(e.target.value) === 2 ? 2 : 1 })} className={`${CLASE_CAMPO} w-32`}>
+                </CampoSelect>
+                <CampoSelect aria-label={`Cancha del partido ${i + 1}`} value={p.cancha} onChange={(e) => cambiar(i, { cancha: Number(e.target.value) === 2 ? 2 : 1 })} className="w-32">
                   {Array.from({ length: nCanchas }, (_, c) => (
                     <option key={c} value={c + 1}>
                       {pabellon?.canchas[c] ?? `Cancha ${c + 1}`}
                     </option>
                   ))}
-                </select>
-                <select aria-label={`Local del partido ${i + 1}`} value={p.localId} onChange={(e) => cambiar(i, { localId: e.target.value })} className={`${CLASE_CAMPO} min-w-0 flex-1`}>
+                </CampoSelect>
+                <CampoSelect aria-label={`Local del partido ${i + 1}`} value={p.localId} onChange={(e) => cambiar(i, { localId: e.target.value })} className="min-w-0 flex-1">
                   {equiposElegidos.map((e) => (
                     <option key={e.id} value={e.id}>
                       {e.nombre}
                     </option>
                   ))}
-                </select>
+                </CampoSelect>
                 <span className="font-body text-sm text-text-secondary">vs</span>
-                <select aria-label={`Visitante del partido ${i + 1}`} value={p.visitanteId} onChange={(e) => cambiar(i, { visitanteId: e.target.value })} className={`${CLASE_CAMPO} min-w-0 flex-1`}>
+                <CampoSelect aria-label={`Visitante del partido ${i + 1}`} value={p.visitanteId} onChange={(e) => cambiar(i, { visitanteId: e.target.value })} className="min-w-0 flex-1">
                   {equiposElegidos.map((e) => (
                     <option key={e.id} value={e.id}>
                       {e.nombre}
                     </option>
                   ))}
-                </select>
+                </CampoSelect>
                 <button
                   type="button"
                   onClick={() => setPartidos((actuales) => (actuales ?? []).filter((_, j) => j !== i))}

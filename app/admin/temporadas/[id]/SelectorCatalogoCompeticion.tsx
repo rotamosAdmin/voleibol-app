@@ -3,7 +3,7 @@ import FormField from '@/components/ui/FormField'
 import SecondaryButton from '@/components/ui/SecondaryButton'
 import type { CompeticionCatalogoDTO } from '@/lib/competiciones/proveedores/CompetitionProvider'
 import type { CatalogoOpcion } from '@/lib/temporadas/competicionesDeTemporada'
-import { CLASE_SELECT } from './CamposReglasCompeticion'
+import { CampoSelect } from '@/components/ui/Campo'
 import { claveCatalogo, etiquetaCatalogo, SIN_SELECCION } from './datosFormularioCompeticion'
 import ExploradorCatalogoCompleto from './ExploradorCatalogoCompleto'
 
@@ -47,14 +47,14 @@ export default function SelectorCatalogoCompeticion({
     <>
       {tiposDelProveedor.length > 0 && (
         <FormField label="Tipo de competición" htmlFor="competicion-tipo">
-          <select id="competicion-tipo" value={tipoSeleccionado} onChange={(e) => onTipo(e.target.value)} className={CLASE_SELECT}>
+          <CampoSelect id="competicion-tipo" value={tipoSeleccionado} onChange={(e) => onTipo(e.target.value)}>
             <option value={SIN_SELECCION}>Selecciona…</option>
             {tiposDelProveedor.map((tipo) => (
               <option key={tipo} value={tipo}>
                 {tipo}
               </option>
             ))}
-          </select>
+          </CampoSelect>
         </FormField>
       )}
 
@@ -64,12 +64,11 @@ export default function SelectorCatalogoCompeticion({
         helper={catalogoDelProveedor.length === 0 ? 'Sin catálogo todavía — actualízalo para poder elegir.' : undefined}
       >
         <div className="flex gap-2">
-          <select
+          <CampoSelect
             id="competicion-catalogo"
             value={catalogoSeleccionado}
             onChange={(e) => onCatalogo(e.target.value)}
             disabled={catalogoDelProveedor.length === 0 || (tiposDelProveedor.length > 0 && !tipoSeleccionado)}
-            className={CLASE_SELECT}
           >
             <option value={SIN_SELECCION}>Selecciona…</option>
             {catalogoDelTipo.map((c) => (
@@ -77,7 +76,7 @@ export default function SelectorCatalogoCompeticion({
                 {etiquetaCatalogo(c)}
               </option>
             ))}
-          </select>
+          </CampoSelect>
           <SecondaryButton type="button" onClick={onActualizarCatalogo} disabled={actualizandoCatalogo} className="flex shrink-0 items-center gap-2">
             <RefreshCw size={16} className={actualizandoCatalogo ? 'animate-spin' : ''} aria-hidden="true" />
             {actualizandoCatalogo ? 'Actualizando…' : 'Actualizar catálogo'}

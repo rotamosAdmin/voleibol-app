@@ -1,5 +1,5 @@
 import type { PoolClient } from 'pg'
-import { construirFechaHora, fechaHoyEnZonaClub, sumarDias } from '@/lib/zonaHoraria'
+import { construirFechaHora, fechaHoyEnZonaClub, sumarDias, diaSemanaDe } from '@/lib/zonaHoraria'
 import { rolEntrenadorEquipo } from '@/lib/rolEntrenador'
 import { canchaConPareja } from '@/lib/comparticionHorarios'
 import { aMinutos, minutosAHora } from '@/lib/minutosHorario'
@@ -13,6 +13,7 @@ import {
   type OcurrenciaCancelada,
   type SesionMaterializada,
 } from './tiposSemanaCuadrante'
+import { DURACION_ENTRENAMIENTO_POR_DEFECTO_MINUTOS } from '@/lib/duracionEntrenamiento'
 
 /**
  * Techdebt #412 (auditoría #402, Fase 2): motor de datos compartido por las
@@ -215,7 +216,7 @@ export function entradasRecurrentesDelDia(
   contexto: ContextoEntradasRecurrentes
 ): (EntradaRecurrente | EntradaRecurrenteConAcciones)[] {
   const { sesionesPorOcurrencia, motivoOcurrenciaPorClave, nombrePorEntrenadorId, huecoLibrePorSesion, huecoLibrePorOcurrencia, paraAcciones, zona } = contexto
-  const diaSemanaNum = new Date(`${fecha}T12:00:00`).getDay()
+  const diaSemanaNum = diaSemanaDe(fecha)
 
   return horarios
     .filter((h) => h.dia_semana === diaSemanaNum)
@@ -225,7 +226,7 @@ export function entradasRecurrentesDelDia(
     .filter((h) => !h.fusionado_con_id || h.id < h.fusionado_con_id)
     .map((h): EntradaRecurrente | EntradaRecurrenteConAcciones => {
       const inicio = h.hora_inicio.slice(0, 5)
-      const duracionMin = h.duracion_minutos ?? 90
+      const duracionMin = h.duracion_minutos ?? DURACION_ENTRENAMIENTO_POR_DEFECTO_MINUTOS
       const fin = minutosAHora(aMinutos(inicio) + duracionMin)
       const clave = `${h.id}_${fecha}`
       const sesionMaterializada = sesionesPorOcurrencia.get(clave)

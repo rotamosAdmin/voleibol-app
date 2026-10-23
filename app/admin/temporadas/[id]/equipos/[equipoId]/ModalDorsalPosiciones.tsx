@@ -8,6 +8,7 @@ import SecondaryButton from '@/components/ui/SecondaryButton'
 import CamposDorsalPosiciones, { useDorsalPosiciones, type PosicionDeportista } from './CamposDorsalPosiciones'
 import { guardarDorsalYPosicionesDeportista } from './deportistasActions'
 import { CAPITANIAS, esCapitania, etiquetaCapitania, type Capitania } from '@/lib/capitaniaEquipo'
+import { CampoSelect } from '@/components/ui/Campo'
 
 export type { PosicionDeportista }
 
@@ -82,17 +83,16 @@ export default function ModalDorsalPosiciones({
                 : undefined
             }
           >
-            <select
+            <CampoSelect
               id="capitania"
               value={capitaniaElegida ?? ''}
               onChange={(e) => setCapitaniaElegida(esCapitania(e.target.value) ? e.target.value : null)}
-              className="h-11 w-full rounded-lg border border-line bg-surface px-3 text-sm font-body text-ink focus:border-club"
             >
               <option value="">Ninguna</option>
               {CAPITANIAS.map((c) => (
                 <option key={c.valor} value={c.valor}>{etiquetaCapitania(c.valor, capitania.generoEquipo)}</option>
               ))}
-            </select>
+            </CampoSelect>
           </FormField>
         )}
 

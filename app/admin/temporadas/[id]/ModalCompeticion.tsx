@@ -9,9 +9,9 @@ import PrimaryButton from '@/components/ui/PrimaryButton'
 import EmptyState from '@/components/ui/EmptyState'
 import FormField from '@/components/ui/FormField'
 import { TablaClasificacionCompacta } from '@/components/deportista/ClasificacionCard'
-import { formatoFecha } from '@/lib/formatoFecha'
+import { formatoFecha, fechaCortaDeDia } from '@/lib/formatoFecha'
 import { etiquetaCompeticion } from '@/lib/competiciones/etiquetaCompeticion'
-import { ETIQUETA_MODALIDAD, etiquetaSets, fechaFinLegible } from '@/lib/competiciones/reglasCompeticion'
+import { ETIQUETA_MODALIDAD, etiquetaSets } from '@/lib/competiciones/reglasCompeticion'
 import type { FilaClasificacion } from '@/lib/competiciones/obtenerClasificaciones'
 import {
   ETIQUETA_ESTADO_SYNC,
@@ -28,6 +28,7 @@ import { borrarCompeticion } from '../competicionesCrudActions'
 import FormularioCompeticion from './FormularioCompeticion'
 import type { EquipoOpcion } from '@/lib/partidos/gestionPartidos'
 import { useZonaClub } from '@/components/ProveedorZonaClub'
+import { CampoSelect } from '@/components/ui/Campo'
 
 type ModalCompeticionProps = {
   temporadaId: string
@@ -192,21 +193,20 @@ export default function ModalCompeticion({
           <div className="min-w-0">
             {competiciones.length > 1 ? (
               <FormField label="Equipo" htmlFor="detalle-competicion-equipo">
-                <select
+                <CampoSelect
                   id="detalle-competicion-equipo"
                   value={competicion.id}
                   onChange={(e) => {
                     setSeleccionId(e.target.value)
                     setError(null)
                   }}
-                  className="h-11 w-full rounded-lg border border-line bg-surface px-3 font-body text-sm text-ink focus:border-club focus:outline-none"
                 >
                   {competiciones.map((c) => (
                     <option key={c.id} value={c.id}>
                       {c.equipoNombre}
                     </option>
                   ))}
-                </select>
+                </CampoSelect>
               </FormField>
             ) : (
               <>
@@ -235,7 +235,7 @@ export default function ModalCompeticion({
             <dt className="font-body text-xs text-text-secondary">Fecha de fin</dt>
             <dd className="font-body text-sm font-medium text-ink">
               {competicion.fechaFin
-                ? `${fechaFinLegible(competicion.fechaFin)}${competicion.terminada ? ' · ya no se sincroniza' : ''}`
+                ? `${fechaCortaDeDia(competicion.fechaFin)}${competicion.terminada ? ' · ya no se sincroniza' : ''}`
                 : 'Sin fecha de fin'}
             </dd>
           </div>

@@ -1,6 +1,7 @@
 import { CalendarDays } from 'lucide-react'
 import StatusBadge from '@/components/ui/StatusBadge'
-import { estadoTemporada, formatoFechaSolo, type TemporadaResumen } from '@/lib/temporadas/datosTemporada'
+import { estadoTemporada, type TemporadaResumen } from '@/lib/temporadas/datosTemporada'
+import { fechaCortaDeDia } from '@/lib/formatoFecha'
 
 const TONO_ESTADO = { Activa: 'exito', Inactiva: 'neutral', Cerrada: 'neutral' } as const
 
@@ -25,7 +26,7 @@ export default function FranjaTemporada({ temporada }: { temporada: TemporadaRes
             <StatusBadge label={estado} tono={TONO_ESTADO[estado]} />
           </div>
           <p className="font-body text-sm text-text-secondary">
-            {formatoFechaSolo(temporada.fecha_inicio)} – {formatoFechaSolo(temporada.fecha_fin)}
+            {fechaCortaDeDia(temporada.fecha_inicio)} – {fechaCortaDeDia(temporada.fecha_fin)}
           </p>
           <p className="font-body text-sm text-text-secondary">
             Aquí puedes configurar la temporada, los organizadores con los que se trabaja, los equipos y las competiciones.

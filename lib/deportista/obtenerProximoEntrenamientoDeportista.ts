@@ -3,6 +3,7 @@ import { fechaHoyEnZonaClub, construirFechaHora, sumarDias } from '@/lib/zonaHor
 import { obtenerZonaClub } from '@/lib/club'
 import { obtenerHorariosYEstadoReal, entradasRecurrentesDelDia, mapaSesionesPorOcurrencia } from '@/lib/calendario/construirSemanaCuadrante'
 import { horaEnZona } from '@/lib/formatoFecha'
+import { DURACION_ENTRENAMIENTO_POR_DEFECTO_MINUTOS } from '@/lib/duracionEntrenamiento'
 
 export type ProximoEntrenamientoDeportista = {
   fecha: string
@@ -161,7 +162,7 @@ export async function obtenerProximoEntrenamientoDeportista(
     .filter((s) => s.estado !== 'cancelada')
     .map((s) => {
       const horaInicio = horaEnZona(s.fecha_hora, zona)
-      const duracionMin = s.duracion_minutos ?? 90
+      const duracionMin = s.duracion_minutos ?? DURACION_ENTRENAMIENTO_POR_DEFECTO_MINUTOS
       const finMinutos = duracionMin + Number(horaInicio.slice(0, 2)) * 60 + Number(horaInicio.slice(3, 5))
       const horaFin = `${String(Math.floor((finMinutos % 1440) / 60)).padStart(2, '0')}:${String((finMinutos % 1440) % 60).padStart(2, '0')}`
       return {

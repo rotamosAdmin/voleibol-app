@@ -1,6 +1,6 @@
 import { conTransaccion } from '@/lib/db/conTransaccion'
 import { textoContraRival } from '@/lib/partidos/descanso'
-import { construirFechaHora, fechaHoyEnZonaClub, sumarDias } from '@/lib/zonaHoraria'
+import { construirFechaHora, fechaHoyEnZonaClub, sumarDias, diaSemanaDe } from '@/lib/zonaHoraria'
 import { obtenerZonaClub } from '@/lib/club'
 import { DURACION_PARTIDO_MINUTOS_POR_DEFECTO } from '@/lib/duracionPartido'
 import { textoLugarPartido } from '@/lib/partidos/lugarPartido'
@@ -19,6 +19,7 @@ import {
 } from '@/lib/calendario/construirSemanaCuadrante'
 import { obtenerPuntualesCuadrante } from '@/lib/calendario/lecturasCuadrante'
 import { horaEnZona } from '@/lib/formatoFecha'
+import { DURACION_ENTRENAMIENTO_POR_DEFECTO_MINUTOS } from '@/lib/duracionEntrenamiento'
 
 export { lunesDeLaSemana }
 
@@ -161,7 +162,7 @@ export async function obtenerSemanaEntrenamientos(
     }
     const entrenadorId = s.entrenador_real_id ?? null
     const inicio = horaEnZona(s.fecha_hora, zona)
-    const duracionMin = s.duracion_minutos ?? 90
+    const duracionMin = s.duracion_minutos ?? DURACION_ENTRENAMIENTO_POR_DEFECTO_MINUTOS
     const fin = minutosAHora(aMinutos(inicio) + duracionMin)
     const entrenadorNombre = entrenadorId ? nombrePorEntrenadorId.get(entrenadorId) ?? null : null
     const entrenadorRol = rolEntrenadorEquipo(entrenadorId, equipoParaRol)
@@ -242,7 +243,7 @@ export async function obtenerSemanaEntrenamientos(
       }
     })
 
-    const diaSemanaNum = new Date(`${fecha}T12:00:00`).getDay()
+    const diaSemanaNum = diaSemanaDe(fecha)
 
     return {
       fecha,

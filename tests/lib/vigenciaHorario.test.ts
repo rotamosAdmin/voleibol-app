@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { errorVigenciaHorario, formatearFechaVigencia, textoVigenciaHorario } from '@/lib/vigenciaHorario'
+import { errorVigenciaHorario, textoVigenciaHorario } from '@/lib/vigenciaHorario'
 
 describe('errorVigenciaHorario (feature #75)', () => {
   it('acepta una vigencia dentro de la temporada, incluso de un solo día', () => {
@@ -27,7 +27,6 @@ describe('errorVigenciaHorario (feature #75)', () => {
 
 describe('textoVigenciaHorario', () => {
   it('formatea el rango', () => {
-    expect(formatearFechaVigencia('2026-10-05')).toBe('05/10/2026')
     expect(textoVigenciaHorario('2026-09-01', '2027-06-30')).toBe('Del 01/09/2026 al 30/06/2027')
   })
 

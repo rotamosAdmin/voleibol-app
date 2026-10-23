@@ -18,6 +18,7 @@ import {
 } from '@/app/entrenador/cierre-pabellon/actions'
 import { formatoFecha } from '@/lib/formatoFecha'
 import { useZonaClub } from '@/components/ProveedorZonaClub'
+import { CampoSelect } from '@/components/ui/Campo'
 
 type Props = {
   objetivo: ObjetivoCierre
@@ -140,11 +141,10 @@ export default function ChecklistCierreModal({ objetivo, onCerrar, onCompletado,
           <label htmlFor="companero-checklist" className="font-body text-sm font-semibold text-ink">
             Reasignar a
           </label>
-          <select
+          <CampoSelect
             id="companero-checklist"
             value={companeroId}
             onChange={(e) => setCompaneroId(e.target.value)}
-            className="h-11 w-full rounded-lg border border-line bg-surface px-3 font-body text-sm text-ink focus:border-club focus:outline-none"
           >
             <option value="">Elige un entrenador del último turno</option>
             {datos.companeros.map((c) => (
@@ -152,7 +152,7 @@ export default function ChecklistCierreModal({ objetivo, onCerrar, onCompletado,
                 {c.nombre}
               </option>
             ))}
-          </select>
+          </CampoSelect>
           <div className="flex gap-3">
             <SecondaryButton type="button" onClick={() => setReasignando(false)} disabled={enviando} className="flex-1">
               Volver

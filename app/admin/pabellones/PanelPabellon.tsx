@@ -22,9 +22,9 @@ import { useAccionesPabellon } from './useAccionesPabellon'
 import AvisoAtencionPabellon from './panel/AvisoAtencionPabellon'
 import { CabeceraPanelPabellon, PiePanelPabellon } from './panel/CabeceraYPiePanel'
 import CanchasInicialesPabellon from './panel/CanchasInicialesPabellon'
-import { CLASE_CAMPO, CLASE_CAMPO_ERROR } from './panel/estilos'
 import ImagenPabellon from './panel/ImagenPabellon'
 import ListaCanchasPabellon from './panel/ListaCanchasPabellon'
+import { CampoSelect, CampoTexto } from '@/components/ui/Campo'
 
 /** Errores de validación del formulario, cada uno junto a su campo (feature #844). */
 type ErroresCampo = { nombre?: string; direccion?: string }
@@ -224,7 +224,7 @@ export default function PanelPabellon({ pabellon, proveedores, avisosBalones, so
 
           <form id={`${idPrefix}-formulario`} onSubmit={guardar} className="flex flex-col gap-4">
             <FormField label="Nombre *" htmlFor={`${idPrefix}-nombre`} tonoEtiqueta="club" error={errores.nombre}>
-              <input
+              <CampoTexto
                 id={`${idPrefix}-nombre`}
                 value={nombre}
                 onChange={(e) => {
@@ -232,41 +232,38 @@ export default function PanelPabellon({ pabellon, proveedores, avisosBalones, so
                   setErrores((e0) => ({ ...e0, nombre: undefined }))
                 }}
                 aria-invalid={errores.nombre ? true : undefined}
-                disabled={bloqueado || soloBalones}
-                className={`${CLASE_CAMPO} ${errores.nombre ? CLASE_CAMPO_ERROR : ''}`}
+                disabled={bloqueado || soloBalones} invalido={errores.nombre}
               />
             </FormField>
 
             <FormField label="Tipo *" htmlFor={`${idPrefix}-tipo`} tonoEtiqueta="club">
               <div className="relative">
                 <Building2 size={18} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-club" aria-hidden="true" />
-                <select
+                <CampoSelect
                   id={`${idPrefix}-tipo`}
                   value={tipo}
                   onChange={(e) => setTipo(e.target.value as TipoPabellon)}
-                  disabled={bloqueado || soloBalones}
-                  className={`${CLASE_CAMPO} pl-10`}
+                  disabled={bloqueado || soloBalones} className="pl-10"
                 >
                   {TIPOS_PABELLON.map((t) => (
                     <option key={t.value} value={t.value}>
                       {t.label}
                     </option>
                   ))}
-                </select>
+                </CampoSelect>
               </div>
             </FormField>
 
             <FormField label={sedePartidos ? 'Dirección *' : 'Dirección'} htmlFor={`${idPrefix}-direccion`} tonoEtiqueta="club" error={errores.direccion} helper={sedePartidos ? 'Un pabellón sede de partidos oficiales necesita dirección.' : 'Obligatoria solo si el pabellón es sede de partidos.'}>
               <div className="relative">
                 <MapPin size={18} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-club" aria-hidden="true" />
-                <input
+                <CampoTexto
                   id={`${idPrefix}-direccion`}
                   value={direccion}
                   onChange={(e) => cambiarDireccion(e.target.value)}
                   placeholder="Calle, número y localidad"
                   aria-invalid={errores.direccion ? true : undefined}
-                  disabled={bloqueado || soloBalones}
-                  className={`${CLASE_CAMPO} pl-10 ${errores.direccion ? CLASE_CAMPO_ERROR : ''}`}
+                  disabled={bloqueado || soloBalones} invalido={errores.direccion} className="pl-10"
                 />
               </div>
               {pabellon?.proveedor_direccion_nombre && proveedorDireccionId && (
@@ -298,19 +295,18 @@ export default function PanelPabellon({ pabellon, proveedores, avisosBalones, so
                   }`}
                   aria-hidden="true"
                 />
-                <select
+                <CampoSelect
                   id={`${idPrefix}-estado`}
                   value={creando || pabellon.disponible ? 'activo' : 'inactivo'}
                   disabled={creando || bloqueado || soloBalones || acciones.procesando}
                   onChange={(e) => {
                     if (e.target.value === 'inactivo') acciones.pedirCierre()
                     else void acciones.reabrir()
-                  }}
-                  className={`${CLASE_CAMPO} pl-9`}
+                  }} className="pl-9"
                 >
                   <option value="activo">Activo</option>
                   <option value="inactivo">{!creando && !pabellon.disponible && pabellon.cierre_fecha_fin ? `Inactivo (hasta ${pabellon.cierre_fecha_fin})` : 'Inactivo'}</option>
-                </select>
+                </CampoSelect>
               </div>
             </FormField>
 

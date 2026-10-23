@@ -9,6 +9,7 @@ import type { ClasificacionDeEquipo } from '@/lib/competiciones/obtenerClasifica
 import type { ResultadosDeEquipo } from '@/lib/competiciones/obtenerResultados'
 import { TablaClasificacionCompacta } from './ClasificacionCard'
 import { ListaResultadosCompacta } from './ListaResultados'
+import { CampoSelect } from '@/components/ui/Campo'
 
 type DetalleClasificacionModalProps = {
   clasificaciones: ClasificacionDeEquipo[]
@@ -91,17 +92,16 @@ export default function DetalleClasificacionModal({
       <div className="pr-8">
         {selectorEquipo && <div className="mb-4 flex flex-col">{selectorEquipo}</div>}
         {clasificaciones.length > 1 ? (
-          <select
+          <CampoSelect
             value={seleccionada.competicionId}
-            onChange={(e) => setCompeticionId(e.target.value)}
-            className="h-11 w-full rounded-lg border border-line bg-surface px-3 font-body text-sm font-medium text-ink focus:border-club focus:outline-none"
+            onChange={(e) => setCompeticionId(e.target.value)} className="font-medium"
           >
             {clasificaciones.map((c) => (
               <option key={c.competicionId} value={c.competicionId}>
                 {c.competicionEtiqueta}
               </option>
             ))}
-          </select>
+          </CampoSelect>
         ) : (
           <p className="flex min-h-11 items-center font-body text-sm font-medium text-ink">{seleccionada.competicionEtiqueta}</p>
         )}

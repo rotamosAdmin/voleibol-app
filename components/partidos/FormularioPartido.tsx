@@ -11,6 +11,7 @@ import { DURACION_PARTIDO_MINUTOS_POR_DEFECTO } from '@/lib/duracionPartido'
 import type { DatosPartido } from '@/app/admin/temporadas/partidosActions'
 import type { AccionesGestionPartidos, EquipoOpcion, EntrenadorOpcion, PabellonOpcion } from '@/lib/partidos/gestionPartidos'
 import { useZonaClub } from '@/components/ProveedorZonaClub'
+import { CampoSelect } from '@/components/ui/Campo'
 
 const SIN_ENTRENADOR = ''
 
@@ -134,18 +135,17 @@ export default function FormularioPartido({ acciones, equipos, entrenadores, pab
   return (
     <form onSubmit={crear} className="flex max-h-[75vh] flex-col gap-3 overflow-y-auto pr-1">
       <FormField label="Equipo" htmlFor="partido-equipo">
-        <select
+        <CampoSelect
           id="partido-equipo"
           value={equipoId}
           onChange={(e) => cambiarEquipo(e.target.value)}
-          className="h-11 w-full rounded-lg border border-line bg-surface px-3 text-sm font-body focus:border-club focus:outline-none"
         >
           {equipos.map((eq) => (
             <option key={eq.id} value={eq.id}>
               {eq.nombre}
             </option>
           ))}
-        </select>
+        </CampoSelect>
       </FormField>
 
       <FormField label="Rival" htmlFor="partido-rival">
@@ -186,15 +186,14 @@ export default function FormularioPartido({ acciones, equipos, entrenadores, pab
       </div>
 
       <FormField label="Sede" htmlFor="partido-sede">
-        <select
+        <CampoSelect
           id="partido-sede"
           value={esLocal ? 'local' : 'visitante'}
           onChange={(e) => setEsLocal(e.target.value === 'local')}
-          className="h-11 w-full rounded-lg border border-line bg-surface px-3 text-sm font-body focus:border-club focus:outline-none"
         >
           <option value="local">Local</option>
           <option value="visitante">Visitante</option>
-        </select>
+        </CampoSelect>
       </FormField>
 
       {esLocal ? (
@@ -261,11 +260,10 @@ export default function FormularioPartido({ acciones, equipos, entrenadores, pab
       </div>
 
       <FormField label="Entrenador" htmlFor="partido-entrenador">
-        <select
+        <CampoSelect
           id="partido-entrenador"
           value={entrenadorId}
           onChange={(e) => setEntrenadorId(e.target.value)}
-          className="h-11 w-full rounded-lg border border-line bg-surface px-3 text-sm font-body focus:border-club focus:outline-none"
         >
           <option value={SIN_ENTRENADOR}>Sin asignar</option>
           {entrenadores.map((en) => (
@@ -273,7 +271,7 @@ export default function FormularioPartido({ acciones, equipos, entrenadores, pab
               {en.nombre}
             </option>
           ))}
-        </select>
+        </CampoSelect>
       </FormField>
 
       {error && <p className="text-sm font-body text-danger">{error}</p>}

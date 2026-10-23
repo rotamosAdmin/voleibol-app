@@ -37,6 +37,7 @@ Convenciones de ubicación:
 | `PrimaryButton`, `SecondaryButton` | Botones. No se hacen botones a mano. | #72 |
 | `StatusBadge` | Insignias de estado. Prop `punto`. No se hacen insignias a mano. | #72, #843 |
 | `FormField` | Rótulo + campo + error (`error` junto al campo). Prop `tonoEtiqueta`. | #72, #843, #844 |
+| `CampoTexto`, `CampoSelect`, `CampoAreaTexto` | El control de todo formulario (`components/ui/Campo.tsx`): 44 px, borde `border-line`, foco `border-club`. Prop `invalido` (booleano o texto de error); `claseCampo()` para un control no nativo. | #910 |
 | `FilterBar` | Barra de filtros de los listados. Props `inicio` (controles a la izquierda de los filtros, p. ej. intervalo y `‹ Hoy ›`) y `fin`; `CLASE_SELECT_FILTRO_BLOQUE` para selects en bloque. Anatomía de referencia para cualquier control de periodo (ver `docs/WORKFLOW.md`). | #276, #636, #741, #843 |
 | `BarraFiltrosMovil`, `PanelFiltrosMovil` (`PanelFiltrosMovil.tsx`) | Barra plegada «Filtros (n)» y panel con «Aplicar» en móvil. | #741, #743 |
 | `SegmentTabs` | Pestañas segmentadas de estado local. Opciones con `href` cuando cada pestaña es una ruta (Ajustes); `variante="bloque"` (pestañas de Ajustes) y `"subrayado"`. | #276, #670, #672 |

@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import FormField from '@/components/ui/FormField'
 import { explorarCatalogoAction, buscarCompeticionPorIdAction, type NivelCatalogoCompleto } from '../competicionesCatalogoActions'
 import type { CompeticionCatalogoDTO, OpcionCatalogoExterno } from '@/lib/competiciones/proveedores/CompetitionProvider'
+import { CampoSelect } from '@/components/ui/Campo'
 
 type ExploradorCatalogoCompletoProps = {
   proveedorId: string
@@ -23,12 +24,11 @@ type NivelSelectProps = {
 function NivelSelect({ id, label, valor, opciones, onChange, disabled }: NivelSelectProps) {
   return (
     <FormField label={label} htmlFor={id}>
-      <select
+      <CampoSelect
         id={id}
         value={valor}
         onChange={(e) => onChange(e.target.value)}
         disabled={disabled || opciones.length === 0}
-        className="h-11 w-full rounded-lg border border-line bg-surface px-3 text-sm font-body focus:border-club focus:outline-none disabled:opacity-50"
       >
         <option value="">Selecciona…</option>
         {opciones.map((o) => (
@@ -36,7 +36,7 @@ function NivelSelect({ id, label, valor, opciones, onChange, disabled }: NivelSe
             {o.nombre}
           </option>
         ))}
-      </select>
+      </CampoSelect>
     </FormField>
   )
 }

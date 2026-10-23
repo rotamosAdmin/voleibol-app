@@ -8,6 +8,7 @@ import PrimaryButton from '@/components/ui/PrimaryButton'
 import SecondaryButton from '@/components/ui/SecondaryButton'
 import { LONGITUD_MAXIMA_EMAIL_PROTECCION_DATOS } from '@/lib/compliance/validarEmailProteccionDatos'
 import { guardarEmailProteccionDatos } from './actions'
+import { CampoTexto } from '@/components/ui/Campo'
 
 type Props = { email: string | null }
 
@@ -69,7 +70,7 @@ export default function BloqueProteccionDatosClub({ email }: Props) {
         <Modal titulo="Email de protección de datos" onCerrar={() => setEditando(false)} ancho="md" conCerrar>
           <form onSubmit={guardar} noValidate className="flex flex-col gap-4">
             <FormField label="Email *" htmlFor="email-proteccion-datos" error={errorCampo}>
-              <input
+              <CampoTexto
                 id="email-proteccion-datos"
                 type="email"
                 value={valor}
@@ -80,10 +81,7 @@ export default function BloqueProteccionDatosClub({ email }: Props) {
                 onChange={(e) => {
                   setValor(e.target.value)
                   setErrorCampo(undefined)
-                }}
-                className={`h-11 w-full rounded-lg border bg-surface px-3 text-sm font-body text-ink focus:border-club focus:outline-none ${
-                  errorCampo ? 'border-danger' : 'border-line'
-                }`}
+                }} invalido={errorCampo}
               />
             </FormField>
             <p className="flex items-start gap-2 rounded-lg bg-competicion/15 px-3 py-2 text-sm font-body text-ink">

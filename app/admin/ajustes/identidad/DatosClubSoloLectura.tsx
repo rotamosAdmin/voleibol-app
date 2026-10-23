@@ -1,6 +1,7 @@
 import { Camera, ChevronRight, ClipboardList, FileText, Globe, Mail, MapPin, Pencil, Phone, Share2, SquarePlay, ThumbsUp, AtSign } from 'lucide-react'
 import PrimaryButton from '@/components/ui/PrimaryButton'
 import { PREFIJO_RED, urlPerfilRed, webVisible, type DatosIdentidadClub, type RedSocial } from '@/lib/identidadClub'
+import { fechaCortaDeDia } from '@/lib/formatoFecha'
 
 const REDES: { red: RedSocial; nombre: string; Icono: typeof Camera }[] = [
   { red: 'redInstagram', nombre: 'Instagram', Icono: Camera },
@@ -8,11 +9,6 @@ const REDES: { red: RedSocial; nombre: string; Icono: typeof Camera }[] = [
   { red: 'redFacebook', nombre: 'Facebook', Icono: ThumbsUp },
   { red: 'redYoutube', nombre: 'YouTube', Icono: SquarePlay },
 ]
-
-function formatearFecha(iso: string): string {
-  const [anio, mes, dia] = iso.split('-')
-  return `${dia}/${mes}/${anio}`
-}
 
 function Apartado({ Icono, titulo, children }: { Icono: typeof FileText; titulo: string; children: React.ReactNode }) {
   return (
@@ -83,7 +79,7 @@ export default function DatosClubSoloLectura({ datos, onEditar }: { datos: Datos
           <dt className="text-text-secondary">Nº de registro</dt>
           <dd className="text-ink">{datos.numeroRegistro ?? '—'}</dd>
           <dt className="text-text-secondary">Fecha de constitución</dt>
-          <dd className="text-ink">{datos.fechaConstitucion ? formatearFecha(datos.fechaConstitucion) : '—'}</dd>
+          <dd className="text-ink">{datos.fechaConstitucion ? fechaCortaDeDia(datos.fechaConstitucion) : '—'}</dd>
         </dl>
       </Apartado>
 

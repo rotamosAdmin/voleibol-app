@@ -120,6 +120,12 @@ export function rangoSemana(inicioISO: string, finISO: string): string {
   return `${diaMesCorto(inicioISO)} – ${diaMesCorto(finISO)}`
 }
 
+/** «15/10/2026» a partir de «2026-10-15»: por texto, sin pasar por `Date`. */
+export function fechaCortaDeDia(fechaISO: string): string {
+  const [anio, mes, dia] = fechaISO.slice(0, 10).split('-')
+  return `${dia}/${mes}/${anio}`
+}
+
 /** «Lunes, 20 de octubre de 2026» de una fecha de calendario (o sin año). */
 export function fechaLargaDeDia(fechaISO: string, { conAnio = true }: { conAnio?: boolean } = {}): string {
   return capitalizar(

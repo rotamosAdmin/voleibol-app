@@ -871,6 +871,10 @@ Estados oficiales:
 
 Campo reutilizable para todos los formularios.
 
+### Campos de formulario (techdebt #910)
+
+El control (`input`, `select`, `textarea`) es siempre `CampoTexto`, `CampoSelect` o `CampoAreaTexto` de `components/ui/Campo.tsx`: 44 px de alto, ancho completo, borde de 1 px `border-line`, radio de 8 px, fondo `bg-surface`, texto Inter 14 px `text-ink`, foco con `border-club` y, deshabilitado, fondo `bg-marfil` con texto `text-text-secondary`. La prop `invalido` (booleano o el texto del error) pone el borde en `danger` y `aria-invalid`; `className` solo añade (p. ej. `pl-10` bajo un icono, `min-w-0`). Para un control que no es un campo nativo, `claseCampo()` da la misma clase. La clase no se escribe a mano en ningún sitio (lo comprueba `tests/lib/utilidadesComunesSinCopias.test.ts`). Quedan fuera, por ser otro control, los campos de ancho propio o de otra anatomía: el hexadecimal de `SelectorColor`, los marcadores numéricos de `BloqueResultadoManual`, `FormularioTemporada`, `MensajeEntrenadorEditable` y el modo compacto de `SelectorPabellonCancha`.
+
 ---
 
 # 8. Componentes Administración

@@ -14,32 +14,11 @@ import { construirFechaHora } from '@/lib/zonaHoraria'
 import { tipoBalonDeEquipo } from '@/lib/clasificacionEquipos'
 import { comprobarConflictoHorarioPuntual, crearEntrenamientoPuntual } from './actions'
 import { useZonaClub } from '@/components/ProveedorZonaClub'
+import { aMinutos, minutosAHora, duracionEnMinutos } from '@/lib/minutosHorario'
 
 type Equipo = { id: string; nombre: string; tipo_liga: string | null }
 
 const OTRO_EQUIPO = '__otro__'
-
-function aMinutos(horaHHMM: string): number {
-  const [h, m] = horaHHMM.split(':').map(Number)
-  return h * 60 + m
-}
-
-function minutosAHora(totalMinutos: number): string {
-  const minutosEnDia = ((totalMinutos % 1440) + 1440) % 1440
-  const horas = Math.floor(minutosEnDia / 60)
-  const minutos = minutosEnDia % 60
-  return `${String(horas).padStart(2, '0')}:${String(minutos).padStart(2, '0')}`
-}
-
-// Duración real entre dos horas del día, contemplando que el entrenamiento
-// cruce la medianoche (p. ej. 23:30 a 00:30 son 60 minutos, no un valor
-// negativo). Aritmética pura sobre las horas introducidas por el usuario —
-// no depende de la hora ni la zona horaria del servidor.
-function duracionEnMinutos(horaInicio: string, horaFin: string): number {
-  if (horaInicio === horaFin) return 0
-  const diferencia = aMinutos(horaFin) - aMinutos(horaInicio)
-  return diferencia > 0 ? diferencia : diferencia + 1440
-}
 
 type Props = {
   misEquipos: Equipo[]

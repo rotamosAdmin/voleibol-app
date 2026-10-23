@@ -18,9 +18,7 @@ import {
 import { avisoNombreCortoNoEncaja } from '@/lib/partirNombreClub'
 import { useZonaClub } from '@/components/ProveedorZonaClub'
 import { fechaHoyEnZonaClub } from '@/lib/zonaHoraria'
-
-const CLASE_CAMPO =
-  'h-11 w-full rounded-lg border bg-surface px-3 text-sm font-body text-ink focus:border-club focus:outline-none'
+import { CampoTexto } from '@/components/ui/Campo'
 
 type Definicion = {
   campo: CampoIdentidadClub
@@ -122,7 +120,7 @@ export default function ModalDatosClub({ datos, erroresIniciales, onAplicar, onC
       campo === 'fechaConstitucion' ? undefined : campo.startsWith('red') ? LONGITUD_MAXIMA_ENLACE_RED : LONGITUD_MAXIMA[campo]
     return (
       <FormField key={campo} label={obligatorio ? `${etiqueta} *` : etiqueta} htmlFor={id} error={error} helper={ayuda}>
-        <input
+        <CampoTexto
           id={id}
           type={tipo}
           value={borrador[campo]}
@@ -133,8 +131,7 @@ export default function ModalDatosClub({ datos, erroresIniciales, onAplicar, onC
           onChange={(e) => {
             setBorrador((anterior) => ({ ...anterior, [campo]: e.target.value }))
             if (error) setErrores((anteriores) => sinCampo(anteriores, campo))
-          }}
-          className={`${CLASE_CAMPO} ${error ? 'border-danger' : 'border-line'}`}
+          }} invalido={error}
         />
       </FormField>
     )

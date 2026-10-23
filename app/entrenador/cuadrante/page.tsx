@@ -1,6 +1,6 @@
 import { redirect } from 'next/navigation'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
-import { fechaHoyEnZonaClub, sumarDias } from '@/lib/zonaHoraria'
+import { fechaHoyEnZonaClub, sumarDias, diaSemanaDe } from '@/lib/zonaHoraria'
 import { ordenarPabellonesConCanchas } from '@/lib/ordenarCanchas'
 import { cargarCuadranteEntrenador } from '@/lib/calendario/cargarCuadranteEntrenador'
 import {
@@ -110,7 +110,7 @@ export default async function PaginaCuadranteEntrenador({
   const dias = diasDeLaSemana.map((fecha) => {
     const entradas = entradasDelDia(fecha)
     const esHoy = fecha === hoy
-    const diaSemanaNum = new Date(`${fecha}T12:00:00`).getDay()
+    const diaSemanaNum = diaSemanaDe(fecha)
 
     return {
       fecha,

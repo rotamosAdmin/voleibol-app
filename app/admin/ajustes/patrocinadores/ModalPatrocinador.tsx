@@ -20,9 +20,7 @@ import {
 } from '@/lib/patrocinadores'
 import BloqueImagenClub from '../identidad/BloqueImagenClub'
 import { guardarPatrocinador } from './actions'
-
-const CLASE_CAMPO =
-  'h-11 w-full rounded-lg border bg-surface px-3 text-sm font-body text-ink focus:border-club focus:outline-none'
+import { CampoSelect, CampoTexto } from '@/components/ui/Campo'
 
 type Definicion = { campo: CampoTextoPatrocinador; tipo?: 'text' | 'email' | 'tel' | 'url'; ayuda?: string; autoComplete?: string }
 
@@ -162,7 +160,7 @@ export default function ModalPatrocinador({ patrocinador, onGuardado, onCerrar }
         error={errorCampo}
         helper={ayuda}
       >
-        <input
+        <CampoTexto
           id={id}
           type={tipo}
           value={borrador[campo]}
@@ -173,8 +171,7 @@ export default function ModalPatrocinador({ patrocinador, onGuardado, onCerrar }
           onChange={(e) => {
             setBorrador((anterior) => ({ ...anterior, [campo]: e.target.value }))
             if (errorCampo) quitarError(campo)
-          }}
-          className={`${CLASE_CAMPO} ${errorCampo ? 'border-danger' : 'border-line'}`}
+          }} invalido={errorCampo}
         />
       </FormField>
     )
@@ -189,22 +186,21 @@ export default function ModalPatrocinador({ patrocinador, onGuardado, onCerrar }
     const errorCampo = errores[nombre]
     return (
       <FormField label={`${ETIQUETA_CAMPO_PATROCINADOR[nombre]} *`} htmlFor={id} error={errorCampo} helper={ayuda}>
-        <select
+        <CampoSelect
           id={id}
           value={borrador[nombre]}
           aria-invalid={!!errorCampo}
           onChange={(e) => {
             setBorrador((anterior) => ({ ...anterior, [nombre]: e.target.value }))
             if (errorCampo) quitarError(nombre)
-          }}
-          className={`${CLASE_CAMPO} ${errorCampo ? 'border-danger' : 'border-line'}`}
+          }} invalido={errorCampo}
         >
           {opciones.map((opcion) => (
             <option key={opcion.valor} value={opcion.valor}>
               {opcion.etiqueta}
             </option>
           ))}
-        </select>
+        </CampoSelect>
       </FormField>
     )
   }

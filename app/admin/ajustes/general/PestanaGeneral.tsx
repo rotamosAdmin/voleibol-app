@@ -13,10 +13,9 @@ import {
 } from '@/lib/duracionEntrenamiento'
 import { guardarAjustesGenerales } from './actions'
 import { useAvisoCambiosSinGuardar } from '@/lib/useAvisoCambiosSinGuardar'
+import { CampoSelect } from '@/components/ui/Campo'
 
 const AVISO_SALIR = 'Tienes cambios sin guardar en General. ¿Salir y descartarlos?'
-
-const CLASE_CAMPO = 'h-11 w-full rounded-lg border border-line bg-surface px-3 text-sm font-body text-ink'
 
 type PestanaGeneralProps = {
   duracionEntrenamientoMinutos: number
@@ -120,7 +119,7 @@ export default function PestanaGeneral({ duracionEntrenamientoMinutos, zonaHorar
           error={errorZona ?? undefined}
           className="border-b border-line md:pr-6"
         >
-          <select
+          <CampoSelect
             id="ajuste-zona-horaria"
             value={zona}
             aria-invalid={!!errorZona}
@@ -128,15 +127,14 @@ export default function PestanaGeneral({ duracionEntrenamientoMinutos, zonaHorar
               setZona(e.target.value)
               setErrorZona(null)
               setResultado(null)
-            }}
-            className={`${CLASE_CAMPO} focus:border-club focus:outline-none ${errorZona ? 'border-danger' : ''}`}
+            }} invalido={errorZona}
           >
             {opcionesZona.map((o) => (
               <option key={o.valor} value={o.valor}>
                 {o.etiqueta}
               </option>
             ))}
-          </select>
+          </CampoSelect>
         </Bloque>
 
         <Bloque
@@ -146,9 +144,9 @@ export default function PestanaGeneral({ duracionEntrenamientoMinutos, zonaHorar
           descripcion="Idioma por defecto de la aplicación. (Próximamente más idiomas)."
           className="border-b border-line md:border-l md:pl-6"
         >
-          <select id="ajuste-idioma" disabled value="es" className={`${CLASE_CAMPO} disabled:bg-marfil`}>
+          <CampoSelect id="ajuste-idioma" disabled value="es">
             <option value="es">Español</option>
-          </select>
+          </CampoSelect>
         </Bloque>
 
         <div className="border-b border-line md:col-span-2">

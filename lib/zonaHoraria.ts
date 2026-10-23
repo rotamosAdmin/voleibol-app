@@ -137,6 +137,11 @@ export function sumarDias(fechaISO: string, n: number): string {
   return d.toISOString().slice(0, 10)
 }
 
+/** Día de la semana (0 = domingo … 6 = sábado) de una fecha de calendario (YYYY-MM-DD), sin zona. */
+export function diaSemanaDe(fechaISO: string): number {
+  return new Date(`${fechaISO}T12:00:00Z`).getUTCDay()
+}
+
 /** Primer día (01) del mes de una fecha (YYYY-MM-DD). */
 export function primerDiaDelMes(fechaISO: string): string {
   return fechaISO.slice(0, 8) + '01'

@@ -1,8 +1,7 @@
 import FormField from '@/components/ui/FormField'
 import type { Pabellon } from '@/lib/pabellonCancha'
 import type { ModoOcupacion } from '@/lib/partidos/useOcupacionPartido'
-
-const CLASES_CAMPO = 'h-11 w-full rounded-lg border border-line bg-surface px-3 text-sm font-body focus:border-club focus:outline-none'
+import { CampoSelect } from '@/components/ui/Campo'
 
 type SelectorOcupacionPartidoProps = {
   pabellones: Pabellon[]
@@ -38,23 +37,23 @@ export default function SelectorOcupacionPartido({
       <div className="flex gap-3">
         <div className="min-w-0 flex-1">
           <FormField label="Pabellón" htmlFor={`${idPrefix}pabellon`}>
-            <select id={`${idPrefix}pabellon`} value={pabellonId} onChange={(e) => onChangePabellon(e.target.value)} className={CLASES_CAMPO}>
+            <CampoSelect id={`${idPrefix}pabellon`} value={pabellonId} onChange={(e) => onChangePabellon(e.target.value)}>
               <option value="">Selecciona…</option>
               {pabellones.map((p) => (
                 <option key={p.id} value={p.id}>
                   {p.nombre}
                 </option>
               ))}
-            </select>
+            </CampoSelect>
           </FormField>
         </div>
         {canchasDelPabellon.length > 1 && (
           <div className="min-w-0 flex-1">
             <FormField label="Ocupa" htmlFor={`${idPrefix}ocupa`}>
-              <select id={`${idPrefix}ocupa`} value={modo} onChange={(e) => onChangeModo(e.target.value as ModoOcupacion)} className={CLASES_CAMPO}>
+              <CampoSelect id={`${idPrefix}ocupa`} value={modo} onChange={(e) => onChangeModo(e.target.value as ModoOcupacion)}>
                 <option value="completo">Pabellón completo</option>
                 <option value="algunas">Solo algunas canchas</option>
-              </select>
+              </CampoSelect>
             </FormField>
           </div>
         )}

@@ -48,8 +48,8 @@ export type PropuestaEntrenadorFusion = {
  * varios simultáneos la fusión sería ambigua (¿con cuál de las dos?), así
  * que ese caso mantiene el aviso de solo lectura de siempre (`confirm()`) y
  * no llama a este hook — cada pantalla decide cuál de los dos caminos toca,
- * igual que ya hacen con `seSolapanHorarios()` (duplicada a propósito en las
- * cuatro, no es este hook quien filtra el resultado de
+ * igual que ya hacen con `seSolapanHorarios()` (de `lib/minutosHorario.ts`;
+ * no es este hook quien filtra el resultado de
  * `comprobarSolapamientoHorarios`).
  *
  * Issue #261: si se decide fusionar y los dos horarios tienen entrenador

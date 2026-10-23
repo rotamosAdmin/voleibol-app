@@ -17,6 +17,7 @@ import CamposManualesCompeticion from './CamposManualesCompeticion'
 import CamposReglasCompeticion from './CamposReglasCompeticion'
 import SelectorCatalogoCompeticion from './SelectorCatalogoCompeticion'
 import { claveCatalogo, datosDeCompeticion, PROVEEDOR_MANUAL, SIN_SELECCION } from './datosFormularioCompeticion'
+import { CampoSelect } from '@/components/ui/Campo'
 
 type FormularioCompeticionProps = {
   /** Feature #751: temporada de cuyos datos del club sale el catálogo («Actualizar catálogo»). */
@@ -199,23 +200,22 @@ export default function FormularioCompeticion({ temporadaId, equipos, proveedore
         htmlFor="competicion-equipo"
         helper={competicion ? 'El equipo no se puede cambiar — para eso hay que borrar y crear otro enlace.' : undefined}
       >
-        <select
+        <CampoSelect
           id="competicion-equipo"
           value={equipoId}
           onChange={(e) => setEquipoId(e.target.value)}
           disabled={!!competicion}
-          className="h-11 w-full rounded-lg border border-line bg-surface px-3 text-sm font-body focus:border-club focus:outline-none disabled:opacity-50"
         >
           {equipos.map((eq) => (
             <option key={eq.id} value={eq.id}>
               {eq.nombre}
             </option>
           ))}
-        </select>
+        </CampoSelect>
       </FormField>
 
       <FormField label="Proveedor" htmlFor="competicion-proveedor">
-        <select
+        <CampoSelect
           id="competicion-proveedor"
           value={proveedorId}
           onChange={(e) => {
@@ -224,14 +224,13 @@ export default function FormularioCompeticion({ temporadaId, equipos, proveedore
             setCatalogoSeleccionado(SIN_SELECCION)
             setExploradorAbierto(false)
           }}
-          className="h-11 w-full rounded-lg border border-line bg-surface px-3 text-sm font-body focus:border-club focus:outline-none"
         >
           {proveedores.map((p) => (
             <option key={p.id} value={p.id}>
               {p.nombre}
             </option>
           ))}
-        </select>
+        </CampoSelect>
       </FormField>
 
 

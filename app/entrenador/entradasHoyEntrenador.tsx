@@ -11,6 +11,7 @@ import { entrenamientoTerminado } from '@/lib/entrenamientoTerminado'
 import { textoEnfrentamiento } from '@/lib/partidos/posicionEquipo'
 import { canchaConPareja } from '@/lib/comparticionHorarios'
 import { horaEnZona } from '@/lib/formatoFecha'
+import { DURACION_ENTRENAMIENTO_POR_DEFECTO_MINUTOS } from '@/lib/duracionEntrenamiento'
 
 const BADGE_ESTADO: Record<string, { texto: string; tono: 'exito' | 'advertencia' | 'error' | 'neutral' }> = {
   pendiente: { texto: 'Pendiente', tono: 'advertencia' },
@@ -85,7 +86,7 @@ const cancelada = sesion.estado === 'cancelada'
 const finalizada = sesion.estado === 'finalizada'
 
 const inicio = new Date(sesion.fecha_hora)
-const fin = new Date(inicio.getTime() + (sesion.duracion_minutos ?? 90) * 60000)
+const fin = new Date(inicio.getTime() + (sesion.duracion_minutos ?? DURACION_ENTRENAMIENTO_POR_DEFECTO_MINUTOS) * 60000)
 // Bugfix #146: un entrenamiento terminado se queda como esté — ni
 // cancelar ni deshacer.
 const terminado = entrenamientoTerminado(sesion.fecha_hora, sesion.duracion_minutos)

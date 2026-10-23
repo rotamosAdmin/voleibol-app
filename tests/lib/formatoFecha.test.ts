@@ -4,6 +4,7 @@ import {
   diaMesCorto,
   diaMesHora,
   fechaCorta,
+  fechaCortaDeDia,
   fechaHoraCompleta,
   fechaLarga,
   fechaLargaDeDia,
@@ -72,6 +73,8 @@ describe('fechas de calendario, sin zona', () => {
     expect(rangoSemana('2026-10-05', '2026-10-11')).toBe('5 oct – 11 oct')
     expect(fechaLargaDeDia('2026-10-20')).toBe('Martes, 20 de octubre de 2026')
     expect(fechaLargaDeDia('2026-10-20', { conAnio: false })).toBe('Martes, 20 de octubre')
+    expect(fechaCortaDeDia('2026-10-05')).toBe('05/10/2026')
+    expect(fechaCortaDeDia('2026-10-05T10:00:00+02:00')).toBe('05/10/2026')
     expect(formatearDiaCalendario('2026-10-01', { month: 'long', year: 'numeric' })).toBe('octubre de 2026')
   })
 })

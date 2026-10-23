@@ -10,6 +10,7 @@ import { fechaHoraCompleta, fechaNumerica, horaEnZona } from './formatoFecha'
 import { obtenerZonaClub } from './club'
 import { nombreDia } from './diasSemana'
 import { destinatariosParaEnvio, type ResultadoNotificacion } from './notificacionesComun'
+import { DURACION_ENTRENAMIENTO_POR_DEFECTO_MINUTOS } from '@/lib/duracionEntrenamiento'
 
 /**
  * A partir de la fecha/hora de inicio de un entrenamiento y su duración
@@ -26,7 +27,7 @@ function formatearFechaHoraCompleta(
   zona: string
 ): { fechaConDia: string; rangoHoras: string; duracionTexto: string | null } {
   const inicio = new Date(fechaHoraISO)
-  const duracion = duracionMinutos ?? 90
+  const duracion = duracionMinutos ?? DURACION_ENTRENAMIENTO_POR_DEFECTO_MINUTOS
 
   const { diaSemana } = fechaHoyEnZonaClub(zona, inicio)
   const horaInicio = horaEnZona(inicio, zona)

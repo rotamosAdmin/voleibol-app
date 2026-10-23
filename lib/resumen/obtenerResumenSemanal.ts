@@ -1,6 +1,6 @@
 import { conTransaccion } from '@/lib/db/conTransaccion'
 import { comprobarPermiso } from '@/lib/auth/permisos'
-import { fechaHoyEnZonaClub, sumarDias } from '@/lib/zonaHoraria'
+import { fechaHoyEnZonaClub, sumarDias, diaSemanaDe } from '@/lib/zonaHoraria'
 import { obtenerZonaClub } from '@/lib/club'
 import { lunesDeLaSemana } from '@/lib/calendario/obtenerSemanaEntrenamientos'
 import { obtenerMiSemanaEntrenador, type EventoMiSemanaEntrenador } from '@/lib/entrenador/obtenerMiSemanaEntrenador'
@@ -78,7 +78,7 @@ export async function obtenerResumenSemanal(
     const activos = dia.eventos.filter((e) => !e.cancelado)
     return {
       fecha: dia.fecha,
-      letra: LETRA_DIA[new Date(`${dia.fecha}T12:00:00`).getDay()],
+      letra: LETRA_DIA[diaSemanaDe(dia.fecha)],
       diaNumero: String(Number(dia.fecha.slice(8, 10))),
       esHoy: dia.esHoy,
       entrenamientos: activos.filter((e) => e.tipo === 'entrenamiento').length,

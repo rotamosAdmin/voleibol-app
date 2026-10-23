@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { errorDuracionEntrenamiento } from '@/lib/duracionEntrenamiento'
+import { DURACION_ENTRENAMIENTO_POR_DEFECTO_MINUTOS, errorDuracionEntrenamiento } from '@/lib/duracionEntrenamiento'
 import { nombreDia } from '@/lib/diasSemana'
 import { fechaHoyEnZonaClub } from '@/lib/zonaHoraria'
 import { errorVigenciaHorario, textoVigenciaHorario } from '@/lib/vigenciaHorario'
@@ -64,7 +64,7 @@ export default function FilaHorarioEquipo({
   const [diaSemana, setDiaSemana] = useState(String(horario.dia_semana))
   const [hora, setHora] = useState(horario.hora_inicio.slice(0, 5))
   const [horaFin, setHoraFin] = useState(
-    minutosAHora(aMinutos(horario.hora_inicio.slice(0, 5)) + (horario.duracion_minutos ?? 90))
+    minutosAHora(aMinutos(horario.hora_inicio.slice(0, 5)) + (horario.duracion_minutos ?? DURACION_ENTRENAMIENTO_POR_DEFECTO_MINUTOS))
   )
 
   function cambiarHoraInicio(nuevaHora: string) {
@@ -131,7 +131,7 @@ export default function FilaHorarioEquipo({
       const activo = h.vigente_desde <= hoy && (!h.vigente_hasta || h.vigente_hasta >= hoy)
       if (!activo) return false
       const inicioExistente = aMinutos(h.hora_inicio.slice(0, 5))
-      const finExistente = inicioExistente + (h.duracion_minutos ?? 90)
+      const finExistente = inicioExistente + (h.duracion_minutos ?? DURACION_ENTRENAMIENTO_POR_DEFECTO_MINUTOS)
       return seSolapanHorarios(diaSemanaNum, inicioNuevo, finNuevo, h.dia_semana, inicioExistente, finExistente)
     })
 
@@ -330,7 +330,7 @@ export default function FilaHorarioEquipo({
   }
 
   const horaInicio = horario.hora_inicio.slice(0, 5)
-  const duracionMin = horario.duracion_minutos ?? 90
+  const duracionMin = horario.duracion_minutos ?? DURACION_ENTRENAMIENTO_POR_DEFECTO_MINUTOS
   const horaFinTexto = minutosAHora(aMinutos(horaInicio) + duracionMin)
   // Issue #261: un par fusionado se presenta como un único entrenamiento —
   // "Cancha 1 + Cancha 2" deja claro que son dos pistas a la vez, sin

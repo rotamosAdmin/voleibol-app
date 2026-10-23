@@ -5,6 +5,7 @@ import { construirFechaHora } from '@/lib/zonaHoraria'
 import { obtenerPartidosSemanaCuadrante, obtenerPuntualesCuadrante } from './lecturasCuadrante'
 import { mapaNombresEntrenadores, obtenerHorariosYEstadoReal, obtenerPabellonesConCanchas } from './construirSemanaCuadrante'
 import type { PartidoCuadranteEntrenador } from './entradasCuadranteEntrenador'
+import { DURACION_ENTRENAMIENTO_POR_DEFECTO_MINUTOS } from '@/lib/duracionEntrenamiento'
 
 /**
  * Todo lo que lee el Cuadrante del entrenador para una semana, en una sola
@@ -105,7 +106,7 @@ export async function cargarCuadranteEntrenador(args: { usuarioId: string; zona:
       const fechaHoraISO = construirFechaHora(zona, o.fecha, horario.hora_inicio.slice(0, 5))
       huecoLibrePorOcurrencia.set(
         `${o.horario_planificado_id}_${o.fecha}`,
-        await huecoLibreEnCancha(client, horario.canchas.id, fechaHoraISO, horario.duracion_minutos ?? 90)
+        await huecoLibreEnCancha(client, horario.canchas.id, fechaHoraISO, horario.duracion_minutos ?? DURACION_ENTRENAMIENTO_POR_DEFECTO_MINUTOS)
       )
     }
 

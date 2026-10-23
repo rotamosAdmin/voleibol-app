@@ -1,3 +1,5 @@
+import { DURACION_ENTRENAMIENTO_POR_DEFECTO_MINUTOS } from '@/lib/duracionEntrenamiento'
+
 /**
  * Feature #827: entrenamiento compartido entre dos equipos (p. ej. ADULTOS 1
  * y ADULTOS 2, que entrenan juntos). Dos horarios planificados de equipos
@@ -44,7 +46,7 @@ export function parejaCompartible<T extends HorarioCandidatoComparticion>(
   if (candidato.equipo_id === franja.equipoId) return null
   if (candidato.dia_semana !== franja.diaSemana) return null
   if (candidato.hora_inicio.slice(0, 5) !== franja.horaInicio.slice(0, 5)) return null
-  if ((candidato.duracion_minutos ?? 90) !== franja.duracionMinutos) return null
+  if ((candidato.duracion_minutos ?? DURACION_ENTRENAMIENTO_POR_DEFECTO_MINUTOS) !== franja.duracionMinutos) return null
   if (candidato.compartido_con_id && candidato.compartido_con_id !== (franja.horarioId ?? null)) return null
   return candidato
 }

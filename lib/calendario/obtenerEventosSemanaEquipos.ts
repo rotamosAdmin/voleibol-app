@@ -6,6 +6,7 @@ import { obtenerHorariosYEstadoReal, entradasRecurrentesDelDia, mapaSesionesPorO
 import type { FilaSesionPuntual, ProximoEntrenamientoDeportista } from '@/lib/deportista/obtenerProximoEntrenamientoDeportista'
 import type { ProximoPartidoDeportista } from '@/lib/deportista/obtenerProximoPartidoDeportista'
 import { sqlConvocadaEnPartido } from '@/lib/deportista/convocatoria'
+import { DURACION_ENTRENAMIENTO_POR_DEFECTO_MINUTOS } from '@/lib/duracionEntrenamiento'
 
 export type EntrenamientoSemana = ProximoEntrenamientoDeportista & { cancelado: boolean }
 export type PartidoSemana = ProximoPartidoDeportista & { cancelado: boolean }
@@ -190,7 +191,7 @@ export async function obtenerEventosSemanaEquipos(
     const fecha = fechaHoyEnZonaClub(zona, new Date(s.fecha_hora)).fechaISO
     if (!diasDeLaSemana.includes(fecha)) continue
     const horaInicio = horaEnZona(s.fecha_hora, zona)
-    const duracionMin = s.duracion_minutos ?? 90
+    const duracionMin = s.duracion_minutos ?? DURACION_ENTRENAMIENTO_POR_DEFECTO_MINUTOS
     const finMinutosTotal = duracionMin + Number(horaInicio.slice(0, 2)) * 60 + Number(horaInicio.slice(3, 5))
     const horaFin = `${String(Math.floor((finMinutosTotal % 1440) / 60)).padStart(2, '0')}:${String(finMinutosTotal % 1440 % 60).padStart(2, '0')}`
     agregar(fecha, {

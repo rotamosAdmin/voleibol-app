@@ -12,7 +12,6 @@ import Modal from '@/components/ui/Modal'
 import SecondaryButton from '@/components/ui/SecondaryButton'
 import StatusBadge from '@/components/ui/StatusBadge'
 import { etiquetaCompeticion } from '@/lib/competiciones/etiquetaCompeticion'
-import { fechaFinLegible } from '@/lib/competiciones/reglasCompeticion'
 import {
   ESTADOS_SYNC,
   ETIQUETA_ESTADO_SYNC,
@@ -31,6 +30,7 @@ import type { EquipoOpcion } from '@/lib/partidos/gestionPartidos'
 import { sincronizarCompeticionAction, sincronizarTemporadaAction } from '../../competicionesSincronizacionActions'
 import FormularioCompeticion from '../FormularioCompeticion'
 import ModalCompeticion from '../ModalCompeticion'
+import { fechaCortaDeDia } from '@/lib/formatoFecha'
 
 type FiltrosBarra = Omit<FiltrosCompeticiones, 'busqueda'>
 
@@ -120,7 +120,7 @@ export default function CompeticionesExplorer({
       <span className="flex flex-col items-start gap-0.5">
         <StatusBadge label={ETIQUETA_ESTADO_SYNC[c.estadoSync] ?? c.estadoSync} tono={TONO_ESTADO_SYNC[c.estadoSync] ?? 'neutral'} />
         {c.estadoSync === 'error' && error && <span className="line-clamp-2 font-body text-xs text-danger">{error}</span>}
-        {c.terminada && c.fechaFin && <span className="font-body text-xs text-text-secondary">Terminada el {fechaFinLegible(c.fechaFin)}</span>}
+        {c.terminada && c.fechaFin && <span className="font-body text-xs text-text-secondary">Terminada el {fechaCortaDeDia(c.fechaFin)}</span>}
       </span>
     )
   }
@@ -185,7 +185,7 @@ export default function CompeticionesExplorer({
     const error = competicion.estadoSync === 'error' ? mensajeErrorSincronizacion(competicion.ultimoError) : null
     if (error) datos.push({ icono: <CircleAlert size={16} />, etiqueta: 'Motivo', valor: error })
     if (competicion.terminada && competicion.fechaFin) {
-      datos.push({ icono: <CalendarDays size={16} />, etiqueta: 'Terminada', valor: fechaFinLegible(competicion.fechaFin) })
+      datos.push({ icono: <CalendarDays size={16} />, etiqueta: 'Terminada', valor: fechaCortaDeDia(competicion.fechaFin) })
     }
 
     return (

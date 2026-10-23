@@ -9,6 +9,7 @@ import SecondaryButton from '@/components/ui/SecondaryButton'
 import { MAX_TEXTO_ITEM_CHECKLIST, type ItemChecklist } from '@/lib/pabellones/checklist'
 import CierresPabellonModal from './CierresPabellonModal'
 import { eliminarItemChecklist, guardarItemChecklist, moverItemChecklist, type ResultadoChecklist } from './checklistActions'
+import { CampoTexto } from '@/components/ui/Campo'
 
 type Props = {
   pabellonId: string
@@ -20,8 +21,6 @@ type Props = {
 
 type Edicion = { id: string | null; texto: string; requiereFoto: boolean }
 
-const CLASE_CAMPO =
-  'h-11 w-full rounded-lg border border-line bg-surface px-3 text-sm font-body text-ink focus:border-club focus:outline-none'
 const CLASE_ICONO =
   'flex h-9 w-9 items-center justify-center rounded-lg text-club hover:bg-marfil disabled:opacity-40 disabled:hover:bg-transparent'
 
@@ -146,13 +145,12 @@ export default function ChecklistPabellon({ pabellonId, pabellonNombre, items, s
       {edicion && (
         <form onSubmit={guardar} className="flex flex-col gap-3 rounded-lg border border-line p-3">
           <FormField label={edicion.id ? 'Editar elemento' : 'Nuevo elemento'} htmlFor={`${idPrefix}-texto`} tonoEtiqueta="club">
-            <input
+            <CampoTexto
               id={`${idPrefix}-texto`}
               value={edicion.texto}
               maxLength={MAX_TEXTO_ITEM_CHECKLIST}
               onChange={(e) => setEdicion({ ...edicion, texto: e.target.value })}
               placeholder="Puerta de entrada bien cerrada"
-              className={CLASE_CAMPO}
             />
           </FormField>
           <Interruptor activo={edicion.requiereFoto} onCambiar={(v) => setEdicion({ ...edicion, requiereFoto: v })} etiqueta="Pedir foto" />

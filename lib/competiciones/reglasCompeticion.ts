@@ -1,3 +1,4 @@
+import { fechaCortaDeDia } from '@/lib/formatoFecha'
 
 /**
  * Feature #764: modalidad, sets por partido y fecha de fin de una
@@ -70,12 +71,6 @@ export function sqlCompeticionVigente(alias: string): string {
   return `(${alias}.fecha_fin is null or ${alias}.fecha_fin >= fecha_hoy_club())`
 }
 
-/** `YYYY-MM-DD` → `DD/MM/AAAA`. */
-export function fechaFinLegible(fechaFin: string): string {
-  const [anio, mes, dia] = fechaFin.split('-')
-  return `${dia}/${mes}/${anio}`
-}
-
 export function errorCompeticionTerminada(fechaFin: string): string {
-  return `La competición terminó el ${fechaFinLegible(fechaFin)}: ya no se sincroniza. Quita o retrasa la fecha de fin para volver a sincronizarla.`
+  return `La competición terminó el ${fechaCortaDeDia(fechaFin)}: ya no se sincroniza. Quita o retrasa la fecha de fin para volver a sincronizarla.`
 }

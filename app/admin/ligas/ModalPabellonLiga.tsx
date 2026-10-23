@@ -14,9 +14,7 @@ import {
 } from '@/lib/ligas/pabellonesLiga'
 import { anadirPabellonDelClubLiga, guardarPabellonExternoLiga } from './edicionLigaActions'
 import { type ResultadoEdicionLiga } from './ligasComun'
-
-const CLASE_CAMPO =
-  'h-11 w-full rounded-lg border bg-surface px-3 text-sm font-body text-ink focus:border-club focus:outline-none'
+import { CampoSelect, CampoTexto } from '@/components/ui/Campo'
 
 type Origen = 'club' | 'externo'
 
@@ -110,12 +108,11 @@ export default function ModalPabellonLiga({
   function campoTexto(id: string, etiqueta: string, campo: keyof ErroresPabellonExterno, valor: string, poner: (valor: string) => void) {
     return (
       <FormField label={`${etiqueta} *`} htmlFor={id} error={errores[campo]}>
-        <input
+        <CampoTexto
           id={id}
           value={valor}
           aria-invalid={!!errores[campo]}
-          onChange={(e) => editar(campo, poner, e.target.value)}
-          className={`${CLASE_CAMPO} ${errores[campo] ? 'border-danger' : 'border-line'}`}
+          onChange={(e) => editar(campo, poner, e.target.value)} invalido={errores[campo]}
         />
       </FormField>
     )
@@ -128,10 +125,10 @@ export default function ModalPabellonLiga({
       <form onSubmit={guardar} noValidate className="flex flex-col gap-4">
         {!pabellon && (
           <FormField label="Tipo de pabellón *" htmlFor="pabellon-origen">
-            <select id="pabellon-origen" value={origen} onChange={(e) => setOrigen(e.target.value as Origen)} className={`${CLASE_CAMPO} border-line`}>
+            <CampoSelect id="pabellon-origen" value={origen} onChange={(e) => setOrigen(e.target.value as Origen)}>
               <option value="club">Pabellón del club</option>
               <option value="externo">Pabellón externo</option>
-            </select>
+            </CampoSelect>
           </FormField>
         )}
 
@@ -142,38 +139,37 @@ export default function ModalPabellonLiga({
               htmlFor="pabellon-club"
               helper={sinPabellonesClub ? 'El club no tiene pabellones dados de alta.' : 'Los de Administración › Pabellones.'}
             >
-              <select
+              <CampoSelect
                 id="pabellon-club"
                 value={pabellonId}
                 disabled={sinPabellonesClub}
                 onChange={(e) => elegirPabellon(e.target.value)}
-                className={`${CLASE_CAMPO} border-line`}
               >
                 {pabellonesClub.map((p) => (
                   <option key={p.id} value={p.id}>
                     {p.nombre}
                   </option>
                 ))}
-              </select>
+              </CampoSelect>
             </FormField>
             <FormField label="Primera cancha *" htmlFor="pabellon-cancha-1">
-              <select id="pabellon-cancha-1" value={cancha1Id} onChange={(e) => setCancha1Id(e.target.value)} className={`${CLASE_CAMPO} border-line`}>
+              <CampoSelect id="pabellon-cancha-1" value={cancha1Id} onChange={(e) => setCancha1Id(e.target.value)}>
                 {(elegido?.canchas ?? []).map((c) => (
                   <option key={c.id} value={c.id}>
                     {c.nombre}
                   </option>
                 ))}
-              </select>
+              </CampoSelect>
             </FormField>
             <FormField label="Segunda cancha" htmlFor="pabellon-cancha-2" helper="Opcional si el pabellón tiene una sola pista.">
-              <select id="pabellon-cancha-2" value={cancha2Id} onChange={(e) => setCancha2Id(e.target.value)} className={`${CLASE_CAMPO} border-line`}>
+              <CampoSelect id="pabellon-cancha-2" value={cancha2Id} onChange={(e) => setCancha2Id(e.target.value)}>
                 <option value="">Sin segunda cancha</option>
                 {(elegido?.canchas ?? []).map((c) => (
                   <option key={c.id} value={c.id}>
                     {c.nombre}
                   </option>
                 ))}
-              </select>
+              </CampoSelect>
             </FormField>
           </>
         ) : (

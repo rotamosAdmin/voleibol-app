@@ -10,6 +10,7 @@ import { obtenerPabellonesExternos } from './actions'
 import { type ProveedorFederacionOpcion } from './pabellonesComun'
 import { componerDireccionExterna } from './direccionExterna'
 import type { PabellonExternoDTO } from '@/lib/competiciones/proveedores/CompetitionProvider'
+import { CampoSelect } from '@/components/ui/Campo'
 
 type DireccionElegida = { direccion: string; proveedorId: string; externalId: string }
 
@@ -18,9 +19,6 @@ type Props = {
   onSeleccionado: (datos: DireccionElegida) => void
   onCerrar: () => void
 }
-
-const SELECT_CLASE =
-  'h-11 w-full rounded-lg border border-line bg-surface px-3 text-sm font-body focus:border-club focus:outline-none'
 
 /**
  * Modal "proveedor → pabellón" (issue #509): la búsqueda no cabe inline en
@@ -74,7 +72,7 @@ export default function SelectorDireccionFederacion({ proveedores, onSeleccionad
       <div className="flex flex-col gap-3">
         <FormField label="Proveedor" htmlFor="selector-direccion-proveedor">
           <div className="flex gap-2">
-            <select
+            <CampoSelect
               id="selector-direccion-proveedor"
               value={proveedorId}
               onChange={(e) => {
@@ -84,14 +82,13 @@ export default function SelectorDireccionFederacion({ proveedores, onSeleccionad
                 setError(null)
                 setEnlaceError(null)
               }}
-              className={SELECT_CLASE}
             >
               {proveedores.map((p) => (
                 <option key={p.id} value={p.id}>
                   {p.nombre}
                 </option>
               ))}
-            </select>
+            </CampoSelect>
             <SecondaryButton type="button" onClick={buscar} disabled={buscando || !proveedorId} className="shrink-0">
               {buscando ? 'Buscando…' : 'Buscar'}
             </SecondaryButton>
@@ -100,11 +97,10 @@ export default function SelectorDireccionFederacion({ proveedores, onSeleccionad
 
         {pabellones && (
           <FormField label="Pabellón" htmlFor="selector-direccion-pabellon">
-            <select
+            <CampoSelect
               id="selector-direccion-pabellon"
               value={pabellonElegidoId}
               onChange={(e) => setPabellonElegidoId(e.target.value)}
-              className={SELECT_CLASE}
             >
               <option value="">Selecciona…</option>
               {pabellones.map((p) => (
@@ -112,7 +108,7 @@ export default function SelectorDireccionFederacion({ proveedores, onSeleccionad
                   {p.nombre}
                 </option>
               ))}
-            </select>
+            </CampoSelect>
           </FormField>
         )}
 

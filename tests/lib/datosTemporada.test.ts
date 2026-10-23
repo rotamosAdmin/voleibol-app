@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { estadoTemporada, formatoFechaSolo, validarDatosTemporada, primerErrorTemporada } from '@/lib/temporadas/datosTemporada'
+import { estadoTemporada, validarDatosTemporada, primerErrorTemporada } from '@/lib/temporadas/datosTemporada'
 
 describe('validarDatosTemporada (feature #749)', () => {
   it('sin errores con nombre y fechas en orden (fin igual a inicio vale)', () => {
@@ -25,11 +25,7 @@ describe('validarDatosTemporada (feature #749)', () => {
   })
 })
 
-describe('formatoFechaSolo / estadoTemporada', () => {
-  it('formatea dd/mm/aaaa sin pasar por Date', () => {
-    expect(formatoFechaSolo('2025-09-01')).toBe('01/09/2025')
-  })
-
+describe('estadoTemporada', () => {
   it('cerrada prevalece sobre activa', () => {
     expect(estadoTemporada({ activa: true, cerrada: true })).toBe('Cerrada')
     expect(estadoTemporada({ activa: true, cerrada: false })).toBe('Activa')
