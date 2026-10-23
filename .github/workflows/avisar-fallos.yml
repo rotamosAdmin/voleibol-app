@@ -4,7 +4,9 @@ name: Avisar de fallos programados
 # avisa, y no siempre, a quien tocó el cron por última vez). Este abre una
 # issue por workflow fallido, o comenta en la que ya esté abierta, y GitHub
 # la notifica por email a la dueña del repositorio. Solo las ejecuciones
-# programadas: una lanzada a mano ya la está mirando alguien.
+# programadas, y las de «Publicar web pública» lanzadas por el cron externo
+# (llegan como `workflow_dispatch`, feature #1012): una lanzada a mano ya la
+# está mirando alguien.
 #
 # Al añadir un workflow con `schedule`, añadir su `name:` a la lista.
 # Los de cron HTTP (cerrar sesiones, purga, competiciones, partidos) ya
@@ -31,7 +33,9 @@ permissions:
 jobs:
   avisar:
     if: >-
-      github.event.workflow_run.event == 'schedule' &&
+      (github.event.workflow_run.event == 'schedule' ||
+        (github.event.workflow_run.event == 'workflow_dispatch' &&
+          github.event.workflow_run.name == 'Publicar web pública')) &&
       contains(fromJSON('["failure", "timed_out", "startup_failure"]'), github.event.workflow_run.conclusion)
     runs-on: ubuntu-latest
     timeout-minutes: 5
