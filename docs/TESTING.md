@@ -134,6 +134,30 @@ autorización y errores»).
 Sin sesión, una acción responde `ERROR_SESION_CADUCADA` («Tu sesión ha
 caducado…»), también las que antes respondían «No tienes permiso».
 
+Techdebt #895, tres pruebas sistemáticas sobre todos los puntos de entrada
+(el inventario está en `tests/setup/puntosDeEntradaServidor.ts`):
+
+- **Estática** (`tests/lib/autorizacionAcciones.test.ts`): recorre con el
+  compilador de TypeScript cada función exportada de un fichero
+  `'use server'` y cada `GET`/`POST`/… de `app/api`, y falla si no llega
+  —ella o una función de su mismo fichero— a una comprobación de sesión,
+  permiso o secreto de cron. Lo público a propósito va en `PUBLICAS` con su
+  motivo; un envoltorio de módulo que agrupa el permiso de varias acciones,
+  en `ENVOLTORIOS` (el test comprueba que el propio envoltorio llega a una
+  comprobación). Si una entrada de `PUBLICAS` desaparece o pasa a comprobar
+  la sesión, el test pide quitarla.
+- **Sin sesión** (`tests/lib/autorizacionAccionesAnonimo.test.ts`): importa
+  cada acción y ruta no públicas y las llama sin cookie, con UUID ficticios
+  como argumentos. Ninguna puede abrir una transacción (ni de usuario ni de
+  sistema, medido con `contarTransacciones`), una acción no devuelve
+  `{ ok: true }` y una ruta responde 401 o 403. No escribe nada: no necesita
+  limpieza.
+- **Matriz TS ↔ SQL** (`tests/rpc/matrizPermisosSql.test.ts`): crea un
+  usuario por rol (y uno sin roles) en una transacción de dueño que acaba en
+  `ROLLBACK` y compara cada función SQL de permisos (`es_admin()`,
+  `puede_gestionar_personas()`…) con `tienePermiso()`. Una función de
+  permisos nueva se añade a `FUNCIONES_SQL`.
+
 ### Fechas relativas al reloj real
 
 Un test que guarde en la base o compare contra `now()`/`new Date()` una

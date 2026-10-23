@@ -7,7 +7,7 @@ import { obtenerDatosExportablesPersona } from '@/lib/compliance/exportarDatosPe
 import { fechaHoyEnZonaClub } from '@/lib/zonaHoraria'
 import { interpretarFechaNacimiento, type FechaNacimiento } from '@/lib/fechaNacimiento'
 import { validarNombrePersona } from '@/lib/personas/nombrePersona'
-import { obtenerZonaClub } from '@/lib/club'
+import { obtenerZonaClub, zonaClubDe } from '@/lib/club'
 import { ERROR_NO_ADMIN, type ResultadoPersonas, esLaPersonaActual } from './personasComun'
 import { errorDeAccion, mensajeDeAccion } from '@/lib/actions/erroresBD'
 
@@ -51,16 +51,17 @@ export async function actualizarDatosPersona(
   if (validacionNombre.error !== null) return { ok: false, error: validacionNombre.error }
   const nombre = validacionNombre.nombre
 
-  let fecha: FechaNacimiento | null = null
-  if (datos.fechaNacimiento !== undefined) {
-    const interpretada = interpretarFechaNacimiento(datos.fechaNacimiento, fechaHoyEnZonaClub(await obtenerZonaClub()).fechaISO)
-    if (interpretada.error) return { ok: false, error: interpretada.error }
-    fecha = interpretada.fecha
-  }
-
   const resultado = await accionConPermiso<ResultadoPersonas>(
     (client) => comprobarPermisoSobrePersonas(client, [personaId]),
     async (client) => {
+      // La zona del club se lee ya con sesión y permiso: sin sesión no se toca la base (techdebt #895).
+      let fecha: FechaNacimiento | null = null
+      if (datos.fechaNacimiento !== undefined) {
+        const interpretada = interpretarFechaNacimiento(datos.fechaNacimiento, fechaHoyEnZonaClub(await zonaClubDe(client)).fechaISO)
+        if (interpretada.error) return { ok: false, error: interpretada.error }
+        fecha = interpretada.fecha
+      }
+
       await client.query(
         `update personas set nombre_pila = $1, primer_apellido = $2, segundo_apellido = $3,
                 telefono = $4, email = $5, direccion = $6
@@ -193,12 +194,11 @@ export async function alternarActivoFamilia(familiaId: string, activo: boolean):
  * también puede darse de baja.
  */
 export async function darDeBajaPersona(personaId: string): Promise<ResultadoPersonas> {
-  const hoy = fechaHoyEnZonaClub(await obtenerZonaClub()).fechaISO
-
   return accionConPermiso<ResultadoPersonas>(
     (client) => comprobarPermisoSobrePersonas(client, [personaId]),
     async (client) => {
       if (await esLaPersonaActual(client, personaId)) return { ok: false, error: 'No puedes darte de baja a ti mismo.' }
+      const hoy = fechaHoyEnZonaClub(await zonaClubDe(client)).fechaISO
 
       const { rowCount } = await client.query(
         'update personas set fecha_baja = $1 where id = $2 and fecha_baja is null',
