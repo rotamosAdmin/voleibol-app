@@ -76,7 +76,7 @@ export async function POST(peticion: Request) {
         )
       }
 
-      return { esAdmin, error: null, ...tutor }
+      return { esAdmin, ...tutor }
     }, usuarioId)
 
     if (!resultado.esAdmin) {

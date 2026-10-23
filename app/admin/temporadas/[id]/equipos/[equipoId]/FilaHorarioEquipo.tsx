@@ -38,7 +38,7 @@ type Horario = {
 
 export default function FilaHorarioEquipo({
   horario, equipoId, equipo, pabellones, entrenadores, nombreCancha, nombrePabellon, nombreEntrenador,
-  horarioPareja, equipoCompartido, finTemporada,
+  horarioPareja, equipoCompartido, finTemporada, duracionPorDefectoMinutos,
 }: {
   horario: Horario
   equipoId: string
@@ -57,17 +57,18 @@ export default function FilaHorarioEquipo({
   equipoCompartido?: string | null
   /** Feature #75: fin de la temporada del equipo (YYYY-MM-DD): fecha de fin por defecto y tope. */
   finTemporada: string
+  /** Ajustes › General (feature #674): solo propone la hora de fin al mover el inicio sin fin; no cambia la duración de un horario existente. */
+  duracionPorDefectoMinutos: number
 }) {
   const zona = useZonaClub()
   const [editando, setEditando] = useState(false)
   const [vigenteDesde, setVigenteDesde] = useState(horario.vigente_desde)
   const [vigenteHasta, setVigenteHasta] = useState(horario.vigente_hasta ?? finTemporada)
   const [diaSemana, setDiaSemana] = useState(String(horario.dia_semana))
-  // La edición propone siempre los 90 min por defecto (no el ajuste del club).
   const { hora, horaFin, setHoraFin, cambiarHoraInicio } = useHorasHorario(
     horario.hora_inicio.slice(0, 5),
     minutosAHora(aMinutos(horario.hora_inicio.slice(0, 5)) + (horario.duracion_minutos ?? DURACION_ENTRENAMIENTO_POR_DEFECTO_MINUTOS)),
-    DURACION_ENTRENAMIENTO_POR_DEFECTO_MINUTOS
+    duracionPorDefectoMinutos
   )
 
   const { pabellonId, canchaId, cambiarPabellon, setCanchaId } = usePabellonCancha(pabellones, horario.cancha_id)

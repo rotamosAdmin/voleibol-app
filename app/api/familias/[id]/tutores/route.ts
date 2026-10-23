@@ -50,7 +50,7 @@ export async function POST(peticion: Request, { params }: { params: Promise<{ id
         [familiaId, tutor.tutorPersonaId]
       )
 
-      return { esAdmin, error: null, ...tutor }
+      return { esAdmin, ...tutor }
     }, usuarioId)
 
     if (!resultado.esAdmin) {

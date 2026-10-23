@@ -75,6 +75,7 @@ function renderFila(props: Partial<Parameters<typeof FilaHorarioEquipo>[0]> = {}
       nombrePabellon="Benlliure"
       nombreEntrenador="Marta Ruiz"
       finTemporada="2027-06-30"
+      duracionPorDefectoMinutos={90}
       {...props}
     />
   )
