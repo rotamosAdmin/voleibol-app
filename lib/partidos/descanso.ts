@@ -20,6 +20,12 @@ export function esEquipoDescanso(nombre: string | null | undefined): boolean {
 export const SQL_SIN_DESCANSO = `btrim(pcm.local_nombre) !~* '^descansa([^[:alnum:]]|$)' and btrim(pcm.visitante_nombre) !~* '^descansa([^[:alnum:]]|$)'`
 
 /**
+ * Fragmento SQL (sobre `partidos` con alias `p`) que deja fuera los partidos
+ * cuyo rival es «DESCANSA»: no se juegan, así que no son «próximos».
+ */
+export const SQL_RIVAL_NO_DESCANSA = `btrim(p.rival) !~* '^descansa([^[:alnum:]]|$)'`
+
+/**
  * La jornada ha terminado cuando tiene encuentros y todos (menos el de
  * «DESCANSA») están finalizados. Equivale a `jornada_terminada` de
  * `obtenerPartidosAdmin`; la web pública lo calcula con esto sobre los

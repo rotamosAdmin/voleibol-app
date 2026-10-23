@@ -46,6 +46,16 @@ describe('BloqueProximosPartidos', () => {
     expect(screen.getByText('Federado')).toBeInTheDocument()
   })
 
+  it('la casilla de fecha va rellena (bg-club/10, sin borde) con los textos en text-club', () => {
+    render(<BloqueProximosPartidos partidos={[PARTIDO_FEDERADO]} hrefVerTodos="/admin/temporadas" />)
+
+    const casilla = screen.getByText('27').parentElement!
+    expect(casilla).toHaveClass('bg-club/10')
+    expect(casilla).not.toHaveClass('border')
+    expect(screen.getByText('27')).toHaveClass('text-club')
+    expect(screen.getByText('SEP')).toHaveClass('text-club')
+  })
+
   it('feature #799: con la posición de cada equipo al comenzar el partido', () => {
     render(<BloqueProximosPartidos partidos={[{ ...PARTIDO_FEDERADO, posicionPropia: 3, posicionRival: 5 }]} hrefVerTodos="/admin/temporadas" />)
 

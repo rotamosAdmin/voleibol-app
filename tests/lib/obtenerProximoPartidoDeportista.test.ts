@@ -191,6 +191,25 @@ describe('obtenerProximoPartidoDeportista', () => {
     expect(await obtenerProximoPartidoDeportista([equipoId], usuarioPruebaId)).toBeNull()
   })
 
+  it('un descanso (rival «DESCANSA») se salta a favor del siguiente partido real', async () => {
+    const equipoId = await crearEquipoDePrueba()
+    const { fechaISO: hoy } = fechaHoyEnZonaClub(zona)
+    await crearPartidoDePrueba({
+      equipoId,
+      fechaHoraISO: construirFechaHora(zona, sumarDias(hoy, 1), '10:00'),
+      rival: 'DESCANSA',
+    })
+    await crearPartidoDePrueba({
+      equipoId,
+      fechaHoraISO: construirFechaHora(zona, sumarDias(hoy, 2), '10:00'),
+      rival: 'Siguiente',
+    })
+
+    const proximo = await obtenerProximoPartidoDeportista([equipoId], usuarioPruebaId)
+
+    expect(proximo?.rival).toBe('Siguiente')
+  })
+
   it('un partido cancelado se salta a favor del siguiente no cancelado', async () => {
     const equipoId = await crearEquipoDePrueba()
     const { fechaISO: hoy } = fechaHoyEnZonaClub(zona)

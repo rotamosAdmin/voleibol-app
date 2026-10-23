@@ -100,7 +100,7 @@ Convenciones de ubicación:
 
 | Componente | Uso y reglas | Origen |
 |---|---|---|
-| `CalendarioPartidosCard` | Calendario de partidos. Props `soloResultados`, `pieDetalleProximo`. | #532, #547 |
+| `CalendarioPartidosCard` | Calendario de partidos. Props `soloResultados`, `pieDetalleProximo`; los descansos no cuentan como próximos. | #532, #547, #1002 |
 | `DetalleProximoPartidoModal` | Detalle de un partido pendiente. Props `pie`, `sinAsistencia`, `conCalendario`. | #546, #587, #807 |
 | `DetallePartidoJugadoModal` | Detalle de un partido jugado. Prop `pie` («Gestionar partido»). | #755 |
 | `CabeceraDetallePartido` | Cabecera del detalle (fecha, escudos, Maps, «Información del partido»). Prop `conCalendario`. | #587, #807 |

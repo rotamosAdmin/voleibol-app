@@ -282,10 +282,9 @@ de la épica #377). Integrados en `app/deportista/page.tsx` desde la issue
   fila, solo cambian título/icono/filtro). Fila con el mismo patrón que `BloqueProximosPartidos`
   (issue #382), salvo un detalle propio de este mockup: la casilla de fecha
   va rellena (`bg-club/10`, sin borde) con día de la semana, número y mes en
-  `text-club`, no bordeada con `text-ink`/`text-text-secondary`
-  (`BloqueProximosPartidos` sí lleva borde) — corregido en la issue #481
-  (el mock la establece rellena, la implementación original la dejó con el
-  mismo fondo que la tarjeta). El badge de cada fila (y las
+  `text-club`, igual que `BloqueProximosPartidos` (el mock la establece
+  rellena, no con el mismo fondo que la tarjeta). Los descansos (rival
+  «DESCANSA») no cuentan como próximos (sí salen en el calendario completo). El badge de cada fila (y las
   pestañas "Todos"/"Liga"/"Amistoso" del mockup del modal) reutilizan el
   `tipoLiga` real del equipo (`claseTipoLiga`/`TIPOS_LIGA`) en vez de esa
   distinción literal — decisión explícita del usuario, mismo criterio ya

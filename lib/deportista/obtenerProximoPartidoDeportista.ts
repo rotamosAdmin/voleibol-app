@@ -1,5 +1,6 @@
 import { conTransaccion } from '@/lib/db/conTransaccion'
 import { sqlConvocadaEnPartido, sqlEstadoConvocatoria, type EstadoConvocatoria } from './convocatoria'
+import { SQL_RIVAL_NO_DESCANSA } from '@/lib/partidos/descanso'
 
 export type ProximoPartidoDeportista = {
   id: string
@@ -61,7 +62,7 @@ export type ProximoPartidoDeportista = {
 const ESTADOS_EXCLUIDOS = ['cancelado', 'finalizado']
 
 /**
- * Próximo partido no cancelado/finalizado de cualquiera de los equipos del
+ * Próximo partido no cancelado/finalizado (ni de descanso, rival «DESCANSA») de cualquiera de los equipos del
  * deportista (issue #432) — mismo criterio de consulta que
  * `app/entrenador/partido/page.tsx`, acotado por `equipo_id` en vez de
  * `entrenador_id` (un deportista no depende de quién entrena el partido).
@@ -116,6 +117,7 @@ export async function obtenerProximoPartidoDeportista(
               or ${sqlConvocadaEnPartido('coalesce($3::uuid, (select persona_id from usuarios where id = $4))')})
          and e.fecha_hora >= now()
          and p.estado <> all($2::text[])
+         and ${SQL_RIVAL_NO_DESCANSA}
        order by e.fecha_hora asc
        limit 1`,
       [equipoIds, ESTADOS_EXCLUIDOS, personaDeportistaId ?? null, usuarioId || null]

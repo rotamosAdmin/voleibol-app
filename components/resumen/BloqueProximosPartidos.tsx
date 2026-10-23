@@ -67,10 +67,10 @@ export default function BloqueProximosPartidos({ partidos, hrefVerTodos }: Bloqu
               href={`/admin/partidos?inicio=${partido.fecha}`}
               className="flex items-center gap-3 border-b border-line py-3 last:border-b-0 hover:bg-marfil"
             >
-              <div className="flex w-12 shrink-0 flex-col items-center rounded-lg border border-line px-1 py-1 font-body text-xs leading-tight">
-                <span className="text-text-secondary">{partido.diaSemanaCorta}</span>
-                <span className="text-base font-bold text-ink">{partido.diaNumero}</span>
-                <span className="text-text-secondary">{partido.mesCorto}</span>
+              <div className="flex w-12 shrink-0 flex-col items-center rounded-lg bg-club/10 px-1 py-1 font-body text-xs leading-tight">
+                <span className="text-club">{partido.diaSemanaCorta}</span>
+                <span className="text-base font-bold text-club">{partido.diaNumero}</span>
+                <span className="text-club">{partido.mesCorto}</span>
               </div>
 
               <div className="min-w-0 flex-1">
