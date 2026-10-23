@@ -1,9 +1,7 @@
 'use server'
 
 import { refresh } from 'next/cache'
-import { conTransaccion } from '@/lib/db/conTransaccion'
-import { comprobarPermiso } from '@/lib/auth/permisos'
-import { obtenerUsuarioActual } from '@/lib/auth/sesion'
+import { accionConPermiso, opcionesAccion } from '@/lib/actions/accion'
 import { errorTemporadaCerrada, errorTemporadaCerradaPorId } from '@/lib/db/comprobarTemporadaAbierta'
 import { CompetitionService } from '@/lib/competiciones/CompetitionService'
 import { construirAdaptador } from '@/lib/competiciones/proveedores/construirAdaptador'
@@ -11,7 +9,7 @@ import { sincronizarCompeticionesDeTemporada } from '@/lib/competiciones/sincron
 import { contextoDeCompeticion } from '@/lib/competiciones/contextoOrganizador'
 import { obtenerFilasClasificacion, type FilaClasificacion } from '@/lib/competiciones/obtenerClasificaciones'
 import { conEnlace, ERROR_NO_ADMIN, type ResultadoCompeticiones } from './competicionesResultado'
-import { ErrorDeNegocio, ERROR_SESION_CADUCADA, errorDeAccion } from '@/lib/actions/erroresBD'
+import { ErrorDeNegocio, errorDeAccion } from '@/lib/actions/erroresBD'
 
 /**
  * Sincroniza una competición ya enlazada (issue #359) — resuelve el
@@ -22,13 +20,9 @@ import { ErrorDeNegocio, ERROR_SESION_CADUCADA, errorDeAccion } from '@/lib/acti
  * sincronización real), pero igualmente comprobado aquí por si acaso.
  */
 export async function sincronizarCompeticionAction(competicionId: string): Promise<ResultadoCompeticiones> {
-  const usuarioId = await obtenerUsuarioActual()
-  if (!usuarioId) return { ok: false, error: ERROR_SESION_CADUCADA }
-
-  try {
-    const previo = await conTransaccion(async (client) => {
-      if (!(await comprobarPermiso(client, 'gestionarDeportivo'))) return { esAdmin: false as const, adaptador: null, contexto: null }
-
+  const previo = await accionConPermiso(
+    'gestionarDeportivo',
+    async (client) => {
       const { rows } = await client.query<{ adaptador: string; equipo_id: string }>(
         `select pc.adaptador, c.equipo_id
            from competiciones c
@@ -36,17 +30,18 @@ export async function sincronizarCompeticionAction(competicionId: string): Promi
           where c.id = $1`,
         [competicionId]
       )
-      if (!rows[0]) return { esAdmin: true as const, adaptador: null, contexto: null }
+      if (!rows[0]) return { ok: false as const, error: 'La competición no existe.' }
 
       const errorTemporada = await errorTemporadaCerrada(client, rows[0].equipo_id)
       if (errorTemporada) throw new ErrorDeNegocio(errorTemporada)
 
-      return { esAdmin: true as const, adaptador: rows[0].adaptador, contexto: await contextoDeCompeticion(client, competicionId) }
-    }, usuarioId)
+      return { ok: true as const, adaptador: rows[0].adaptador, contexto: await contextoDeCompeticion(client, competicionId) }
+    },
+    opcionesAccion('No se ha podido sincronizar', { errorSinPermiso: ERROR_NO_ADMIN })
+  )
+  if (!previo.ok) return previo
 
-    if (!previo.esAdmin) return { ok: false, error: ERROR_NO_ADMIN }
-    if (!previo.adaptador) return { ok: false, error: 'La competición no existe.' }
-
+  try {
     const servicio = new CompetitionService(construirAdaptador(previo.adaptador, previo.contexto ?? undefined))
     const resultado = conEnlace(await servicio.sincronizarCompeticion(competicionId), previo.adaptador, previo.contexto)
     refresh() // el historial de sincronizaciones se escribe también si falla
@@ -94,13 +89,9 @@ type FilaPartidoActualizable = {
  * traer el oficial en cuanto la federación lo publique.
  */
 export async function actualizarResultadoPartidoAction(partidoId: string): Promise<ResultadoCompeticiones> {
-  const usuarioId = await obtenerUsuarioActual()
-  if (!usuarioId) return { ok: false, error: ERROR_SESION_CADUCADA }
-
-  try {
-    const previo = await conTransaccion(async (client) => {
-      if (!(await comprobarPermiso(client, 'gestionarDeportivo'))) return { esAdmin: false as const }
-
+  const previo = await accionConPermiso(
+    'gestionarDeportivo',
+    async (client) => {
       const { rows } = await client.query<FilaPartidoActualizable>(
         `select
            p.estado, p.origen, p.resultado_manual,
@@ -147,15 +138,17 @@ export async function actualizarResultadoPartidoAction(partidoId: string): Promi
       if (errorTemporada) throw new ErrorDeNegocio(errorTemporada)
 
       return {
-        esAdmin: true as const,
+        ok: true as const,
         competicionId: partido.competicion_id,
         adaptador: partido.adaptador!,
         contexto: await contextoDeCompeticion(client, partido.competicion_id),
       }
-    }, usuarioId)
+    },
+    opcionesAccion('No se ha podido sincronizar', { errorSinPermiso: ERROR_NO_ADMIN })
+  )
+  if (!previo.ok) return previo
 
-    if (!previo.esAdmin) return { ok: false, error: ERROR_NO_ADMIN }
-
+  try {
     const servicio = new CompetitionService(construirAdaptador(previo.adaptador, previo.contexto ?? undefined))
     const resultado = conEnlace(await servicio.sincronizarCompeticion(previo.competicionId), previo.adaptador, previo.contexto)
     refresh() // el historial de sincronizaciones se escribe también si falla
@@ -179,21 +172,20 @@ export type ResultadoSincronizacionTemporada = { ok: true; sincronizadas: number
  * impide sincronizar el resto, igual que ese cron.
  */
 export async function sincronizarTemporadaAction(temporadaId: string): Promise<ResultadoSincronizacionTemporada> {
-  const usuarioId = await obtenerUsuarioActual()
-  if (!usuarioId) return { ok: false, error: ERROR_SESION_CADUCADA }
-
-  try {
-    const esAdmin = await conTransaccion(async (client) => {
-      if (!(await comprobarPermiso(client, 'gestionarDeportivo'))) return false
-
+  const permiso = await accionConPermiso<{ ok: true }>(
+    'gestionarDeportivo',
+    async (client) => {
       const errorTemporada = await errorTemporadaCerradaPorId(client, temporadaId)
       if (errorTemporada) throw new ErrorDeNegocio(errorTemporada)
 
-      return true
-    }, usuarioId)
+      return { ok: true }
+    },
+    opcionesAccion('No se ha podido sincronizar la temporada', { errorSinPermiso: ERROR_NO_ADMIN })
+  )
+  if (!permiso.ok) return permiso
 
-    if (!esAdmin) return { ok: false, error: ERROR_NO_ADMIN }
-
+  // La sincronización de la federación va fuera de la transacción de comprobación.
+  try {
     const resultados = await sincronizarCompeticionesDeTemporada(temporadaId)
     const errores = resultados.filter((r) => !r.resultado.ok).length
     refresh()
@@ -212,18 +204,9 @@ export type ResultadoClasificacionCompeticion = { ok: true; filas: FilaClasifica
  * temporada. Solo lectura: se permite también en una temporada cerrada.
  */
 export async function obtenerClasificacionCompeticionAction(competicionId: string): Promise<ResultadoClasificacionCompeticion> {
-  const usuarioId = await obtenerUsuarioActual()
-  if (!usuarioId) return { ok: false, error: ERROR_SESION_CADUCADA }
-
-  try {
-    const filas = await conTransaccion(async (client) => {
-      if (!(await comprobarPermiso(client, 'gestionarDeportivo'))) return null
-      return obtenerFilasClasificacion(client, competicionId)
-    }, usuarioId)
-
-    if (!filas) return { ok: false, error: ERROR_NO_ADMIN }
-    return { ok: true, filas }
-  } catch (error) {
-    return errorDeAccion(error, 'No se ha podido cargar la clasificación')
-  }
+  return accionConPermiso<ResultadoClasificacionCompeticion>(
+    'gestionarDeportivo',
+    async (client) => ({ ok: true, filas: await obtenerFilasClasificacion(client, competicionId) }),
+    opcionesAccion('No se ha podido cargar la clasificación', { errorSinPermiso: ERROR_NO_ADMIN })
+  )
 }

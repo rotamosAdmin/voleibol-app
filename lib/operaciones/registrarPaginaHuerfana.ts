@@ -1,5 +1,8 @@
 'use server'
 
+// Sin permiso de rol: basta una sesión y escribe con `conTransaccionSistema`,
+// así que no pasa por accion.ts.
+
 import { conTransaccionSistema } from '@/lib/db/conTransaccion'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 import { obtenerIdentidad } from '@/lib/auth/roles'

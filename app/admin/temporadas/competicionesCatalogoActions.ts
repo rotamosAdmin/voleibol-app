@@ -1,16 +1,16 @@
 'use server'
 
 import { refresh } from 'next/cache'
-import { conTransaccion } from '@/lib/db/conTransaccion'
-import { comprobarPermiso } from '@/lib/auth/permisos'
-import { obtenerUsuarioActual } from '@/lib/auth/sesion'
+import { accionConPermiso, opcionesAccion } from '@/lib/actions/accion'
 import { errorTemporadaCerradaPorId } from '@/lib/db/comprobarTemporadaAbierta'
 import { CompetitionService, type ResultadoBusquedaCatalogo } from '@/lib/competiciones/CompetitionService'
 import { construirAdaptador } from '@/lib/competiciones/proveedores/construirAdaptador'
 import { contextoDeTemporada } from '@/lib/competiciones/contextoOrganizador'
 import type { CompetitionProvider, OpcionCatalogoExterno } from '@/lib/competiciones/proveedores/CompetitionProvider'
 import { conEnlace, ERROR_NO_ADMIN, type ResultadoCompeticiones } from './competicionesResultado'
-import { ErrorDeNegocio, ERROR_SESION_CADUCADA, errorDeAccion } from '@/lib/actions/erroresBD'
+import { ErrorDeNegocio, errorDeAccion } from '@/lib/actions/erroresBD'
+
+const ERROR_PROVEEDOR_NO_DISPONIBLE = 'El proveedor no existe o no está activo.'
 
 /**
  * Refresca `catalogo_competiciones_proveedor` para un proveedor con catálogo
@@ -26,13 +26,9 @@ import { ErrorDeNegocio, ERROR_SESION_CADUCADA, errorDeAccion } from '@/lib/acti
  * `temporadaId` (la temporada en cuya pantalla se está enlazando).
  */
 export async function actualizarCatalogoDeProveedor(proveedorId: string, temporadaId: string): Promise<ResultadoCompeticiones> {
-  const usuarioId = await obtenerUsuarioActual()
-  if (!usuarioId) return { ok: false, error: ERROR_SESION_CADUCADA }
-
-  try {
-    const previo = await conTransaccion(async (client) => {
-      if (!(await comprobarPermiso(client, 'gestionarDeportivo'))) return { esAdmin: false as const, proveedor: null, contexto: null }
-
+  const previo = await accionConPermiso(
+    'gestionarDeportivo',
+    async (client) => {
       // Feature #754: en una temporada cerrada no se enlaza nada, así que
       // tampoco se descubre su catálogo.
       const errorTemporada = await errorTemporadaCerradaPorId(client, temporadaId)
@@ -42,17 +38,16 @@ export async function actualizarCatalogoDeProveedor(proveedorId: string, tempora
         'select adaptador, nombre from proveedores_competicion where id = $1 and activo = true',
         [proveedorId]
       )
-      return {
-        esAdmin: true as const,
-        proveedor: rows[0] ?? null,
-        contexto: await contextoDeTemporada(client, temporadaId, proveedorId),
-      }
-    }, usuarioId)
+      const contexto = await contextoDeTemporada(client, temporadaId, proveedorId)
+      if (!rows[0]) return { ok: false as const, error: ERROR_PROVEEDOR_NO_DISPONIBLE }
+      if (!contexto) return { ok: false as const, error: 'La temporada no existe.' }
+      return { ok: true as const, proveedor: rows[0], contexto }
+    },
+    opcionesAccion('No se ha podido actualizar el catálogo', { errorSinPermiso: ERROR_NO_ADMIN })
+  )
+  if (!previo.ok) return previo
 
-    if (!previo.esAdmin) return { ok: false, error: ERROR_NO_ADMIN }
-    if (!previo.proveedor) return { ok: false, error: 'El proveedor no existe o no está activo.' }
-    if (!previo.contexto) return { ok: false, error: 'La temporada no existe.' }
-
+  try {
     const { adaptador, nombre } = previo.proveedor
     const servicio = new CompetitionService(construirAdaptador(adaptador, previo.contexto))
     const resultado = conEnlace(await servicio.actualizarCatalogo(proveedorId, nombre), adaptador, previo.contexto)
@@ -64,24 +59,24 @@ export async function actualizarCatalogoDeProveedor(proveedorId: string, tempora
 }
 
 /**
- * Comprueba `es_admin()` y resuelve el `adaptador` de un proveedor activo, en
- * una sola transacción — compartido por `buscarCompeticionPorIdAction()` y
- * `explorarCatalogoAction()` (issue #524), mismo criterio ya usado por
+ * Comprueba `gestionarDeportivo` y resuelve el `adaptador` de un proveedor
+ * activo, en una sola transacción — compartido por `buscarCompeticionPorIdAction()`
+ * y `explorarCatalogoAction()` (issue #524), mismo criterio ya usado por
  * `actualizarCatalogoDeProveedor()`/`sincronizarCompeticionAction()`.
  */
-async function resolverProveedorActivoComoAdmin(
-  usuarioId: string,
-  proveedorId: string
-): Promise<{ esAdmin: boolean; adaptador: string | null }> {
-  return conTransaccion(async (client) => {
-    if (!(await comprobarPermiso(client, 'gestionarDeportivo'))) return { esAdmin: false, adaptador: null }
-
-    const { rows } = await client.query<{ adaptador: string }>(
-      'select adaptador from proveedores_competicion where id = $1 and activo = true',
-      [proveedorId]
-    )
-    return { esAdmin: true, adaptador: rows[0]?.adaptador ?? null }
-  }, usuarioId)
+function resolverProveedorActivo(proveedorId: string, accion: string) {
+  return accionConPermiso(
+    'gestionarDeportivo',
+    async (client) => {
+      const { rows } = await client.query<{ adaptador: string }>(
+        'select adaptador from proveedores_competicion where id = $1 and activo = true',
+        [proveedorId]
+      )
+      if (!rows[0]) return { ok: false as const, error: ERROR_PROVEEDOR_NO_DISPONIBLE }
+      return { ok: true as const, adaptador: rows[0].adaptador }
+    },
+    opcionesAccion(accion, { errorSinPermiso: ERROR_NO_ADMIN })
+  )
 }
 
 /**
@@ -94,17 +89,13 @@ async function resolverProveedorActivoComoAdmin(
  * competición deje de existir).
  */
 export async function buscarCompeticionPorIdAction(proveedorId: string, externalId: string): Promise<ResultadoBusquedaCatalogo> {
-  const usuarioId = await obtenerUsuarioActual()
-  if (!usuarioId) return { ok: false, error: ERROR_SESION_CADUCADA }
-
   const idBuscado = externalId.trim()
   if (!idBuscado) return { ok: false, error: 'Escribe el id de la competición.' }
 
-  try {
-    const previo = await resolverProveedorActivoComoAdmin(usuarioId, proveedorId)
-    if (!previo.esAdmin) return { ok: false, error: ERROR_NO_ADMIN }
-    if (!previo.adaptador) return { ok: false, error: 'El proveedor no existe o no está activo.' }
+  const previo = await resolverProveedorActivo(proveedorId, 'No se ha podido buscar la competición')
+  if (!previo.ok) return previo
 
+  try {
     const servicio = new CompetitionService(construirAdaptador(previo.adaptador))
     const resultado = await servicio.buscarCompeticionPorId(proveedorId, idBuscado)
     if (resultado.ok) refresh()
@@ -155,14 +146,10 @@ export async function explorarCatalogoAction(
   nivel: NivelCatalogoCompleto,
   idPadre?: string
 ): Promise<ResultadoExploracionCatalogo> {
-  const usuarioId = await obtenerUsuarioActual()
-  if (!usuarioId) return { ok: false, error: ERROR_SESION_CADUCADA }
+  const previo = await resolverProveedorActivo(proveedorId, 'No se ha podido explorar el catálogo')
+  if (!previo.ok) return previo
 
   try {
-    const previo = await resolverProveedorActivoComoAdmin(usuarioId, proveedorId)
-    if (!previo.esAdmin) return { ok: false, error: ERROR_NO_ADMIN }
-    if (!previo.adaptador) return { ok: false, error: 'El proveedor no existe o no está activo.' }
-
     const opciones = await explorarNivel(construirAdaptador(previo.adaptador), nivel, idPadre)
     return { ok: true, opciones }
   } catch (error) {

@@ -1,9 +1,9 @@
 'use server'
 
-import { conTransaccion } from '@/lib/db/conTransaccion'
+import { accionConSesion, lecturaConPermiso } from '@/lib/actions/accion'
+import { cualquierSesion } from '@/lib/actions/autorizaciones'
 import { notificarCambioEntrenadorSesion } from '@/lib/notificarSesion'
 import { enSegundoPlano } from '@/lib/segundoPlano'
-import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 
 export type ReasignacionSesionHoy = { entrenador_real_nombre: string }
 
@@ -30,17 +30,18 @@ export async function comprobarReasignacionSesionPlanificadaHoy(
   horarioId: string,
   nuevoEntrenadorHabitualId: string
 ): Promise<ReasignacionSesionHoy[]> {
-  const usuarioId = await obtenerUsuarioActual()
-  if (!usuarioId) return []
-
   try {
-    return await conTransaccion(async (client) => {
-      const { rows } = await client.query<ReasignacionSesionHoy>(
-        'select * from comprobar_reasignacion_sesion_planificada_hoy($1, $2)',
-        [horarioId, nuevoEntrenadorHabitualId]
-      )
-      return rows
-    }, usuarioId)
+    return await lecturaConPermiso<ReasignacionSesionHoy[]>(
+      cualquierSesion,
+      async (client) => {
+        const { rows } = await client.query<ReasignacionSesionHoy>(
+          'select * from comprobar_reasignacion_sesion_planificada_hoy($1, $2)',
+          [horarioId, nuevoEntrenadorHabitualId]
+        )
+        return rows
+      },
+      []
+    )
   } catch {
     return []
   }
@@ -60,32 +61,30 @@ export async function sincronizarEntrenadorSesionPlanificadaHoy(
   horarioId: string,
   deshacerReasignacion: boolean
 ): Promise<void> {
-  const usuarioId = await obtenerUsuarioActual()
-  if (!usuarioId) return
-
-  try {
-    const cambios = await conTransaccion(async (client) => {
+  // Si quien llama no es admin (o cualquier otro fallo), la acción no sincroniza
+  // nada ni avisa por email: el fallo queda solo en el log.
+  const resultado = await accionConSesion<{ ok: true; cambios: CambioEntrenadorSesion[] }>(
+    async (client) => {
       const { rows } = await client.query<CambioEntrenadorSesion>(
         'select * from sincronizar_entrenador_sesion_planificada_hoy($1, $2)',
         [horarioId, deshacerReasignacion]
       )
-      return rows
-    }, usuarioId)
+      return { ok: true, cambios: rows }
+    },
+    { contexto: 'sincronizarEntrenadorSesionPlanificadaHoy:' }
+  )
+  if (!resultado.ok) return
 
-    for (const cambio of cambios) {
-      enSegundoPlano('cambio de entrenador de sesión', () =>
-        notificarCambioEntrenadorSesion({
-          entrenadorAnteriorId: cambio.entrenador_anterior_id,
-          entrenadorNuevoNombre: cambio.entrenador_nuevo_nombre,
-          equipoNombre: cambio.equipo_nombre,
-          pabellonNombre: cambio.pabellon_nombre,
-          canchaNombre: cambio.cancha_nombre,
-          fechaHora: cambio.fecha_hora,
-        })
-      )
-    }
-  } catch {
-    // Mismo comportamiento que antes: si quien llama no es admin (o
-    // cualquier otro fallo), no se sincroniza nada ni se avisa por email.
+  for (const cambio of resultado.cambios) {
+    enSegundoPlano('cambio de entrenador de sesión', () =>
+      notificarCambioEntrenadorSesion({
+        entrenadorAnteriorId: cambio.entrenador_anterior_id,
+        entrenadorNuevoNombre: cambio.entrenador_nuevo_nombre,
+        equipoNombre: cambio.equipo_nombre,
+        pabellonNombre: cambio.pabellon_nombre,
+        canchaNombre: cambio.cancha_nombre,
+        fechaHora: cambio.fecha_hora,
+      })
+    )
   }
 }

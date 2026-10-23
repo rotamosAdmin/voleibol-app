@@ -2,8 +2,7 @@
 
 import { revalidatePath } from 'next/cache'
 import { conTransaccion } from '@/lib/db/conTransaccion'
-import { obtenerUsuarioActual } from '@/lib/auth/sesion'
-import { comprobarPermiso } from '@/lib/auth/permisos'
+import { autorizarPermiso } from '@/lib/actions/accion'
 import { obtenerConfiguracionGuardadaClub, obtenerIdentidadClub, obtenerZonaClub, type IdentidadClub } from '@/lib/club'
 import { construirConfiguracionPortable, nombreArchivoConfiguracion } from '@/lib/configuracionPortable'
 import { validarIdentidadClub, type CampoIdentidadClub } from '@/lib/identidadClub'
@@ -45,11 +44,10 @@ function accionImagen(formData: FormData, tipo: TipoImagenClub): { archivo: File
  * las recién subidas y la fila queda como estaba.
  */
 export async function guardarIdentidadClub(formData: FormData): Promise<ResultadoGuardarIdentidad> {
-  const usuarioId = await obtenerUsuarioActual()
-  if (!usuarioId) return { ok: false, error: 'Tu sesión ha caducado. Vuelve a iniciar sesión.' }
-
-  const autorizado = await conTransaccion((client) => comprobarPermiso(client, 'gestionarClub'), usuarioId)
-  if (!autorizado) return { ok: false, error: 'No tienes permiso para cambiar la identidad del club.' }
+  // Las imágenes se procesan y suben fuera de la transacción: solo se autoriza antes.
+  const autorizado = await autorizarPermiso('gestionarClub', 'No tienes permiso para cambiar la identidad del club.')
+  if (!autorizado.ok) return autorizado
+  const { usuarioId } = autorizado
 
   let entrada: unknown
   try {
@@ -156,11 +154,8 @@ export type ResultadoExportarConfiguracion =
  * formulario. Solo `gestionarClub`. Sin datos operativos ni credenciales.
  */
 export async function exportarConfiguracionClub(): Promise<ResultadoExportarConfiguracion> {
-  const usuarioId = await obtenerUsuarioActual()
-  if (!usuarioId) return { ok: false, error: 'Tu sesión ha caducado. Vuelve a iniciar sesión.' }
-
-  const autorizado = await conTransaccion((client) => comprobarPermiso(client, 'gestionarClub'), usuarioId)
-  if (!autorizado) return { ok: false, error: 'No tienes permiso para exportar la configuración del club.' }
+  const autorizado = await autorizarPermiso('gestionarClub', 'No tienes permiso para exportar la configuración del club.')
+  if (!autorizado.ok) return autorizado
 
   try {
     const [guardada, version, zona] = await Promise.all([obtenerConfiguracionGuardadaClub(), obtenerVersionAplicacion(), obtenerZonaClub()])

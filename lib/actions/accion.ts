@@ -2,7 +2,7 @@ import type { PoolClient } from 'pg'
 import { conTransaccion } from '@/lib/db/conTransaccion'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 import { comprobarPermiso, type Permiso } from '@/lib/auth/permisos'
-import { datosSeguros, ERROR_GENERICO, ERROR_SESION_CADUCADA, ERROR_SIN_PERMISO, traducirErrorBD } from './erroresBD'
+import { datosSeguros, ERROR_GENERICO, ERROR_SESION_CADUCADA, ERROR_SIN_PERMISO, esClaveDuplicada, traducirErrorBD } from './erroresBD'
 
 /**
  * Envoltorio común de las Server Actions que escriben o leen con permiso
@@ -26,8 +26,30 @@ export type OpcionesAccion = {
   errorGenerico?: string
   /** Mensaje si la persona no tiene el permiso. */
   errorSinPermiso?: string
-  /** Traducción propia de un error de la base (p. ej. `mensajeErrorBorrado`); sustituye a `traducirErrorBD`. */
+  /** Texto de una clave única repetida (23505), en lugar del genérico de `traducirErrorBD`. */
+  duplicado?: string
+  /** Traducción propia de un error de la base (p. ej. `mensajeErrorBorrado`); sustituye a `traducirErrorBD` y a `duplicado`. */
   traducirError?: (error: unknown) => string
+}
+
+/**
+ * Opciones para una acción con nombre («No se ha podido guardar»): el log es
+ * «<accion>:» y el mensaje genérico «<accion>. Inténtalo de nuevo.».
+ */
+export function opcionesAccion(accion: string, resto: Omit<OpcionesAccion, 'contexto'> = {}): OpcionesAccion {
+  return { contexto: `${accion}:`, errorGenerico: `${accion}. Inténtalo de nuevo.`, ...resto }
+}
+
+/**
+ * Quién puede hacer la acción: un permiso del rol o, cuando depende de a quién
+ * afecta (`comprobarPermisoSobrePersonas`), de varios permisos a la vez o de la
+ * pertenencia (`puedeEditarSesion`), una comprobación propia dentro de la
+ * transacción.
+ */
+export type Autorizacion = Permiso | ((client: PoolClient, usuarioId: string) => Promise<boolean>)
+
+function estaAutorizado(client: PoolClient, usuarioId: string, autorizacion: Autorizacion): Promise<boolean> {
+  return typeof autorizacion === 'function' ? autorizacion(client, usuarioId) : comprobarPermiso(client, autorizacion)
 }
 
 /**
@@ -46,21 +68,39 @@ export async function accionConSesion<R extends { ok: boolean }>(
     return await conTransaccion((client) => fn(client, usuarioId), usuarioId)
   } catch (error) {
     console.error(opciones.contexto, datosSeguros(error))
-    return { ok: false, error: opciones.traducirError?.(error) ?? traducirErrorBD(error, opciones.errorGenerico ?? ERROR_GENERICO) }
+    const mensaje =
+      opciones.traducirError?.(error) ??
+      (opciones.duplicado && esClaveDuplicada(error) ? opciones.duplicado : traducirErrorBD(error, opciones.errorGenerico ?? ERROR_GENERICO))
+    return { ok: false, error: mensaje }
   }
 }
 
 export async function accionConPermiso<R extends { ok: boolean }>(
-  permiso: Permiso,
+  autorizacion: Autorizacion,
   fn: (client: PoolClient, usuarioId: string) => Promise<R>,
   opciones: OpcionesAccion
 ): Promise<R | ErrorAccion> {
   return accionConSesion<R>(async (client, usuarioId) => {
-    if (!(await comprobarPermiso(client, permiso))) {
+    if (!(await estaAutorizado(client, usuarioId, autorizacion))) {
       return { ok: false, error: opciones.errorSinPermiso ?? ERROR_SIN_PERMISO }
     }
     return fn(client, usuarioId)
   }, opciones)
+}
+
+/**
+ * Lectura con permiso para las funciones que no devuelven `{ ok, error }` sino
+ * el dato (o un valor vacío): sin sesión o sin permiso devuelve `sinAcceso`, y
+ * un fallo de la base se propaga, como en una lectura cualquiera.
+ */
+export async function lecturaConPermiso<T>(
+  autorizacion: Autorizacion,
+  fn: (client: PoolClient, usuarioId: string) => Promise<T>,
+  sinAcceso: T
+): Promise<T> {
+  const usuarioId = await obtenerUsuarioActual()
+  if (!usuarioId) return sinAcceso
+  return conTransaccion(async (client) => ((await estaAutorizado(client, usuarioId, autorizacion)) ? fn(client, usuarioId) : sinAcceso), usuarioId)
 }
 
 /**

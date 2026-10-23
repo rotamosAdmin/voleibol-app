@@ -90,18 +90,30 @@ export function datosSeguros(error: unknown): { tipo: string; codigo?: string; r
   }
 }
 
+/** `true` si el error es una clave única repetida (23505). */
+export function esClaveDuplicada(error: unknown): boolean {
+  return codigoSqlstate(error) === '23505'
+}
+
+/**
+ * Texto de un fallo de una Server Action: `accion` es el nombre de lo que
+ * falló («No se ha podido guardar»); sin traducción posible, el mensaje es
+ * «<accion>. Inténtalo de nuevo.». `duplicado` sustituye al texto de una
+ * clave única repetida (23505).
+ */
+export function mensajeDeAccion(error: unknown, accion: string, opciones: { duplicado?: string } = {}): string {
+  if (opciones.duplicado && esClaveDuplicada(error)) return opciones.duplicado
+  return traducirErrorBD(error, `${accion}. Inténtalo de nuevo.`)
+}
+
 /**
  * Respuesta de error de una Server Action que captura un fallo propio (fuera de
  * `accionConPermiso`): registra solo `datosSeguros(error)` y devuelve
- * `{ ok: false, error }` con el texto traducido. `accion` es el nombre de lo
- * que falló («No se ha podido guardar»); sin traducción posible, el mensaje
- * es «<accion>. Inténtalo de nuevo.». `duplicado` sustituye al texto de una
- * clave única repetida (23505).
+ * `{ ok: false, error }` con `mensajeDeAccion`.
  */
 export function errorDeAccion(error: unknown, accion: string, opciones: { duplicado?: string } = {}): { ok: false; error: string } {
   console.error(`${accion}:`, datosSeguros(error))
-  if (opciones.duplicado && codigoSqlstate(error) === '23505') return { ok: false, error: opciones.duplicado }
-  return { ok: false, error: traducirErrorBD(error, `${accion}. Inténtalo de nuevo.`) }
+  return { ok: false, error: mensajeDeAccion(error, accion, opciones) }
 }
 
 /** `true` si el error viene de Postgres (lleva un SQLSTATE): su `message` no se enseña. */

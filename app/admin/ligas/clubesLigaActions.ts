@@ -1,10 +1,11 @@
 'use server'
 
 import { conTransaccion } from '@/lib/db/conTransaccion'
+import { accionConPermiso, autorizarPermiso } from '@/lib/actions/accion'
 import { borrarImagenesClub, procesarImagenClub, subirImagenClub } from '@/lib/imagenesClub'
 import { actualizarClubLiga, crearClubLiga, eliminarClubLiga } from '@/lib/ligas/clubesLiga'
 import { validarClubLiga } from '@/lib/ligas/clubesLigaValidacion'
-import { ERROR_GENERICO, type ResultadoEdicionLiga, autorizar, revalidar } from './ligasComun'
+import { ERROR_GENERICO, ERROR_SIN_PERMISO_LIGAS, type ResultadoEdicionLiga, opcionesLigas, revalidar } from './ligasComun'
 import { esUuid } from '@/lib/validacion'
 
 export type ResultadoClubLiga = { ok: true } | { ok: false; error: string; errores?: Record<string, string> }
@@ -26,7 +27,8 @@ async function subirEscudoClub(formData: FormData): Promise<{ ok: true; url: str
  * escudo → escribir (ya confirmado, borrar el anterior).
  */
 export async function guardarClubLiga(edicionId: string, clubId: number | null, formData: FormData): Promise<ResultadoClubLiga> {
-  const autorizacion = await autorizar()
+  // El escudo se sube fuera de la transacción: solo se autoriza antes.
+  const autorizacion = await autorizarPermiso('gestionarDeportivo', ERROR_SIN_PERMISO_LIGAS)
   if (!autorizacion.ok) return autorizacion
   if (!esUuid(edicionId) || (clubId !== null && !Number.isInteger(clubId))) return { ok: false, error: 'La edición ya no existe. Recarga la página.' }
   const validacion = validarClubLiga({
@@ -62,16 +64,14 @@ export async function guardarClubLiga(edicionId: string, clubId: number | null, 
 
 /** Borra un club sin equipos en la liga (y su escudo). */
 export async function eliminarClubDeLiga(edicionId: string, clubId: number): Promise<ResultadoEdicionLiga> {
-  const autorizacion = await autorizar()
-  if (!autorizacion.ok) return autorizacion
   if (!esUuid(edicionId) || !Number.isInteger(clubId)) return { ok: false, error: 'El club ya no existe. Recarga la página.' }
-  try {
-    const resultado = await conTransaccion((client) => eliminarClubLiga(client, edicionId, clubId), autorizacion.usuarioId)
-    if (!resultado.ok) return resultado
-    await borrarImagenesClub([resultado.escudoUrl])
-  } catch {
-    return { ok: false, error: ERROR_GENERICO }
-  }
+  const resultado = await accionConPermiso(
+    'gestionarDeportivo',
+    (client) => eliminarClubLiga(client, edicionId, clubId),
+    opcionesLigas('Error al eliminar el club de la liga:')
+  )
+  if (!resultado.ok) return resultado
+  await borrarImagenesClub([resultado.escudoUrl])
   revalidar()
   return { ok: true }
 }

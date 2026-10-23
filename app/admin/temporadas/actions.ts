@@ -1,9 +1,7 @@
 'use server'
 
 import { refresh } from 'next/cache'
-import { conTransaccion } from '@/lib/db/conTransaccion'
-import { comprobarPermiso } from '@/lib/auth/permisos'
-import { obtenerUsuarioActual } from '@/lib/auth/sesion'
+import { accionConPermiso, opcionesAccion } from '@/lib/actions/accion'
 import { errorTemporadaCerradaPorId } from '@/lib/db/comprobarTemporadaAbierta'
 import { adaptadorObtieneActas } from '@/lib/competiciones/proveedores/construirAdaptador'
 import { primerErrorTemporada } from '@/lib/temporadas/datosTemporada'
@@ -14,7 +12,7 @@ import {
 } from '@/lib/temporadas/organizadoresDeTemporada'
 import type { OrganizadorCatalogo, OrganizadorSeleccionado } from '@/lib/temporadas/organizadoresTemporada'
 import { ERROR_NO_ADMIN, type ResultadoTemporadas } from './temporadasComun'
-import { ErrorDeNegocio, ERROR_SESION_CADUCADA, errorDeAccion } from '@/lib/actions/erroresBD'
+import { ErrorDeNegocio } from '@/lib/actions/erroresBD'
 
 /**
  * `temporadas.activa` tiene `DEFAULT true` (issue #248 — pensado solo para la
@@ -29,17 +27,13 @@ export async function crearTemporada(
   fechaFin: string,
   organizadores: OrganizadorSeleccionado[] = []
 ): Promise<ResultadoTemporadas> {
-  const usuarioId = await obtenerUsuarioActual()
-  if (!usuarioId) return { ok: false, error: ERROR_SESION_CADUCADA }
-
   // Feature #749: lo mismo que valida el formulario, también en servidor.
   const errorValidacion = primerErrorTemporada({ nombre, fechaInicio, fechaFin })
   if (errorValidacion) return { ok: false, error: errorValidacion }
 
-  try {
-    const esAdmin = await conTransaccion(async (client) => {
-      if (!(await comprobarPermiso(client, 'gestionarDeportivo'))) return false
-
+  const resultado = await accionConPermiso<ResultadoTemporadas>(
+    'gestionarDeportivo',
+    async (client) => {
       const { rows } = await client.query<{ id: string }>(
         'insert into temporadas (nombre, fecha_inicio, fecha_fin, activa) values ($1, $2, $3, false) returning id',
         [nombre.trim(), fechaInicio, fechaFin]
@@ -48,15 +42,15 @@ export async function crearTemporada(
       // Feature #750: los organizadores elegidos en el alta (propuestos desde la temporada más reciente).
       const errorOrganizadores = await guardarOrganizadoresDeTemporada(client, rows[0].id, organizadores)
       if (errorOrganizadores) throw new ErrorDeNegocio(errorOrganizadores)
-      return true
-    }, usuarioId)
-
-    if (!esAdmin) return { ok: false, error: ERROR_NO_ADMIN }
-    refresh()
-    return { ok: true }
-  } catch (error) {
-    return errorDeAccion(error, 'No se ha podido crear la temporada', { duplicado: 'Ya existe una temporada con ese nombre. Elige uno distinto.' })
-  }
+      return { ok: true }
+    },
+    opcionesAccion('No se ha podido crear la temporada', {
+      errorSinPermiso: ERROR_NO_ADMIN,
+      duplicado: 'Ya existe una temporada con ese nombre. Elige uno distinto.',
+    })
+  )
+  if (resultado.ok) refresh()
+  return resultado
 }
 
 /**
@@ -67,20 +61,15 @@ export async function crearTemporada(
 export async function obtenerOrganizadoresParaNuevaTemporada(): Promise<
   { ok: true; catalogo: OrganizadorCatalogo[]; propuesta: OrganizadorSeleccionado[] } | { ok: false; error: string }
 > {
-  const usuarioId = await obtenerUsuarioActual()
-  if (!usuarioId) return { ok: false, error: ERROR_SESION_CADUCADA }
-
-  try {
-    const datos = await conTransaccion(async (client) => {
-      if (!(await comprobarPermiso(client, 'gestionarDeportivo'))) return null
-      return { catalogo: await obtenerCatalogoOrganizadores(client), propuesta: await obtenerPropuestaOrganizadores(client) }
-    }, usuarioId)
-
-    if (!datos) return { ok: false, error: ERROR_NO_ADMIN }
-    return { ok: true, ...datos }
-  } catch (error) {
-    return errorDeAccion(error, 'No se han podido cargar los organizadores')
-  }
+  return accionConPermiso<{ ok: true; catalogo: OrganizadorCatalogo[]; propuesta: OrganizadorSeleccionado[] }>(
+    'gestionarDeportivo',
+    async (client) => ({
+      ok: true,
+      catalogo: await obtenerCatalogoOrganizadores(client),
+      propuesta: await obtenerPropuestaOrganizadores(client),
+    }),
+    opcionesAccion('No se han podido cargar los organizadores', { errorSinPermiso: ERROR_NO_ADMIN })
+  )
 }
 
 /**
@@ -88,27 +77,20 @@ export async function obtenerOrganizadoresParaNuevaTemporada(): Promise<
  * temporada. Solo se activa si su adaptador sabe obtener actas.
  */
 export async function actualizarOfreceActaOrganizador(proveedorId: string, ofreceActa: boolean): Promise<ResultadoTemporadas> {
-  const usuarioId = await obtenerUsuarioActual()
-  if (!usuarioId) return { ok: false, error: ERROR_SESION_CADUCADA }
-
-  try {
-    const resultado = await conTransaccion(async (client) => {
-      if (!(await comprobarPermiso(client, 'gestionarDeportivo'))) return ERROR_NO_ADMIN
-
+  const resultado = await accionConPermiso<ResultadoTemporadas>(
+    'gestionarDeportivo',
+    async (client) => {
       const { rows } = await client.query<{ adaptador: string }>('select adaptador from proveedores_competicion where id = $1', [proveedorId])
-      if (!rows[0]) return 'El organizador no existe.'
-      if (ofreceActa && !adaptadorObtieneActas(rows[0].adaptador)) return 'Este organizador no permite obtener actas.'
+      if (!rows[0]) return { ok: false, error: 'El organizador no existe.' }
+      if (ofreceActa && !adaptadorObtieneActas(rows[0].adaptador)) return { ok: false, error: 'Este organizador no permite obtener actas.' }
 
       await client.query('update proveedores_competicion set ofrece_acta = $1 where id = $2', [ofreceActa, proveedorId])
-      return null
-    }, usuarioId)
-
-    if (resultado) return { ok: false, error: resultado }
-    refresh()
-    return { ok: true }
-  } catch (error) {
-    return errorDeAccion(error, 'No se ha podido guardar')
-  }
+      return { ok: true }
+    },
+    opcionesAccion('No se ha podido guardar', { errorSinPermiso: ERROR_NO_ADMIN })
+  )
+  if (resultado.ok) refresh()
+  return resultado
 }
 
 export async function actualizarTemporada(
@@ -118,17 +100,13 @@ export async function actualizarTemporada(
   fechaFin: string,
   organizadores?: OrganizadorSeleccionado[]
 ): Promise<ResultadoTemporadas> {
-  const usuarioId = await obtenerUsuarioActual()
-  if (!usuarioId) return { ok: false, error: ERROR_SESION_CADUCADA }
-
   // Feature #749: lo mismo que valida el formulario, también en servidor.
   const errorValidacion = primerErrorTemporada({ nombre, fechaInicio, fechaFin })
   if (errorValidacion) return { ok: false, error: errorValidacion }
 
-  try {
-    const esAdmin = await conTransaccion(async (client) => {
-      if (!(await comprobarPermiso(client, 'gestionarDeportivo'))) return false
-
+  const resultado = await accionConPermiso<ResultadoTemporadas>(
+    'gestionarDeportivo',
+    async (client) => {
       const errorTemporada = await errorTemporadaCerradaPorId(client, id)
       if (errorTemporada) throw new ErrorDeNegocio(errorTemporada)
 
@@ -142,15 +120,15 @@ export async function actualizarTemporada(
         const errorOrganizadores = await guardarOrganizadoresDeTemporada(client, id, organizadores)
         if (errorOrganizadores) throw new ErrorDeNegocio(errorOrganizadores)
       }
-      return true
-    }, usuarioId)
-
-    if (!esAdmin) return { ok: false, error: ERROR_NO_ADMIN }
-    refresh()
-    return { ok: true }
-  } catch (error) {
-    return errorDeAccion(error, 'No se ha podido guardar', { duplicado: 'Ya existe otra temporada con ese nombre. Elige uno distinto.' })
-  }
+      return { ok: true }
+    },
+    opcionesAccion('No se ha podido guardar', {
+      errorSinPermiso: ERROR_NO_ADMIN,
+      duplicado: 'Ya existe otra temporada con ese nombre. Elige uno distinto.',
+    })
+  )
+  if (resultado.ok) refresh()
+  return resultado
 }
 
 /**
@@ -162,21 +140,17 @@ export async function actualizarTemporada(
  * defecto; los ya existentes no se tocan.
  */
 export async function activarTemporada(id: string): Promise<ResultadoTemporadas> {
-  const usuarioId = await obtenerUsuarioActual()
-  if (!usuarioId) return { ok: false, error: ERROR_SESION_CADUCADA }
-
-  try {
-    const resultado = await conTransaccion(async (client): Promise<string | true> => {
-      if (!(await comprobarPermiso(client, 'gestionarDeportivo'))) return ERROR_NO_ADMIN
-
+  const resultado = await accionConPermiso<ResultadoTemporadas>(
+    'gestionarDeportivo',
+    async (client) => {
       // Feature #749: una temporada cerrada no se puede activar (antes de
       // desactivar la actual, para no dejar el club sin temporada activa).
       const { rows } = await client.query<{ nombre: string; cerrada: boolean }>(
         'select nombre, cerrada from temporadas where id = $1',
         [id]
       )
-      if (!rows[0]) return 'La temporada seleccionada no existe.'
-      if (rows[0].cerrada) return `La temporada "${rows[0].nombre}" está cerrada: no se puede activar.`
+      if (!rows[0]) return { ok: false, error: 'La temporada seleccionada no existe.' }
+      if (rows[0].cerrada) return { ok: false, error: `La temporada "${rows[0].nombre}" está cerrada: no se puede activar.` }
 
       await client.query(
         `update temporadas set activa = false
@@ -185,15 +159,12 @@ export async function activarTemporada(id: string): Promise<ResultadoTemporadas>
         [id]
       )
       await client.query('update temporadas set activa = true where id = $1', [id])
-      return true
-    }, usuarioId)
-
-    if (resultado !== true) return { ok: false, error: resultado }
-    refresh()
-    return { ok: true }
-  } catch (error) {
-    return errorDeAccion(error, 'No se ha podido activar la temporada')
-  }
+      return { ok: true }
+    },
+    opcionesAccion('No se ha podido activar la temporada', { errorSinPermiso: ERROR_NO_ADMIN })
+  )
+  if (resultado.ok) refresh()
+  return resultado
 }
 
 /**
@@ -206,24 +177,17 @@ export async function activarTemporada(id: string): Promise<ResultadoTemporadas>
  * los usa, no mediante RLS (mismo criterio que el resto de `lib/db/`).
  */
 export async function cerrarTemporada(id: string): Promise<ResultadoTemporadas> {
-  const usuarioId = await obtenerUsuarioActual()
-  if (!usuarioId) return { ok: false, error: ERROR_SESION_CADUCADA }
-
-  try {
-    const esAdmin = await conTransaccion(async (client) => {
-      if (!(await comprobarPermiso(client, 'gestionarDeportivo'))) return false
-
+  const resultado = await accionConPermiso<ResultadoTemporadas>(
+    'gestionarDeportivo',
+    async (client, usuarioId) => {
       await client.query(
         'update temporadas set cerrada = true, cerrada_en = now(), cerrada_por = $1 where id = $2 and cerrada = false',
         [usuarioId, id]
       )
-      return true
-    }, usuarioId)
-
-    if (!esAdmin) return { ok: false, error: ERROR_NO_ADMIN }
-    refresh()
-    return { ok: true }
-  } catch (error) {
-    return errorDeAccion(error, 'No se ha podido cerrar la temporada')
-  }
+      return { ok: true }
+    },
+    opcionesAccion('No se ha podido cerrar la temporada', { errorSinPermiso: ERROR_NO_ADMIN })
+  )
+  if (resultado.ok) refresh()
+  return resultado
 }

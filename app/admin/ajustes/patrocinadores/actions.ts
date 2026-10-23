@@ -7,7 +7,7 @@ import { listarPatrocinadores } from '@/lib/obtenerPatrocinadores'
 import { validarPatrocinador, type CampoPatrocinador, type Patrocinador } from '@/lib/patrocinadores'
 import { datosSeguros } from '@/lib/actions/erroresBD'
 import { esUuid } from '@/lib/validacion'
-import { autorizarPermiso } from '@/lib/actions/accion'
+import { accionConPermiso, autorizarPermiso } from '@/lib/actions/accion'
 
 export type ResultadoPatrocinadores =
   | { ok: true; patrocinadores: Patrocinador[] }
@@ -16,10 +16,8 @@ export type ResultadoPatrocinadores =
 const ERROR_GENERICO = 'No se han podido guardar los cambios. Inténtalo de nuevo.'
 const ERROR_NO_EXISTE = 'El patrocinador ya no existe. Recarga la página.'
 
-/** Usuario con `gestionarClub`, o el error que devolver. Solo el admin (feature #812). */
-function autorizar() {
-  return autorizarPermiso('gestionarClub', 'No tienes permiso para gestionar los patrocinadores.')
-}
+/** Solo el admin gestiona los patrocinadores (`gestionarClub`, feature #812). */
+const ERROR_SIN_PERMISO = 'No tienes permiso para gestionar los patrocinadores.'
 
 /** Login, cabecera y footer (#813-#815) muestran los patrocinadores en toda la app. */
 function revalidar() {
@@ -57,7 +55,8 @@ function leerDatos(formData: FormData) {
  * al crear; al editar, sin archivo nuevo se conserva.
  */
 export async function guardarPatrocinador(id: string | null, formData: FormData): Promise<ResultadoPatrocinadores> {
-  const autorizacion = await autorizar()
+  // El logotipo se sube fuera de la transacción: solo se autoriza antes.
+  const autorizacion = await autorizarPermiso('gestionarClub', ERROR_SIN_PERMISO)
   if (!autorizacion.ok) return autorizacion
   if (id !== null && !esUuid(id)) return { ok: false, error: ERROR_NO_EXISTE }
 
@@ -134,24 +133,21 @@ export async function guardarPatrocinador(id: string | null, formData: FormData)
 
 /** Activa o desactiva un patrocinador sin eliminarlo: desactivado, no se muestra en ningún sitio. */
 export async function cambiarActivoPatrocinador(id: string, activo: boolean): Promise<ResultadoPatrocinadores> {
-  const autorizacion = await autorizar()
-  if (!autorizacion.ok) return autorizacion
   if (!esUuid(id) || typeof activo !== 'boolean') return { ok: false, error: ERROR_NO_EXISTE }
-  try {
-    const patrocinadores = await conTransaccion(async (client) => {
+  const resultado = await accionConPermiso<ResultadoPatrocinadores>(
+    'gestionarClub',
+    async (client) => {
       const { rowCount } = await client.query(
         `update patrocinadores set activo = $1, updated_at = now() where id = $2`,
         [activo, id]
       )
-      return rowCount === 1 ? listarPatrocinadores(client, { soloActivos: false }) : null
-    }, autorizacion.usuarioId)
-    if (!patrocinadores) return { ok: false, error: ERROR_NO_EXISTE }
-    revalidar()
-    return { ok: true, patrocinadores }
-  } catch (error) {
-    console.error('cambiarActivoPatrocinador:', datosSeguros(error))
-    return { ok: false, error: ERROR_GENERICO }
-  }
+      if (rowCount !== 1) return { ok: false, error: ERROR_NO_EXISTE }
+      return { ok: true, patrocinadores: await listarPatrocinadores(client, { soloActivos: false }) }
+    },
+    { contexto: 'cambiarActivoPatrocinador:', errorSinPermiso: ERROR_SIN_PERMISO }
+  )
+  if (resultado.ok) revalidar()
+  return resultado
 }
 
 /**
@@ -160,17 +156,16 @@ export async function cambiarActivoPatrocinador(id: string, activo: boolean): Pr
  * transacción). En el extremo no hace nada.
  */
 export async function moverPatrocinador(id: string, direccion: 'subir' | 'bajar'): Promise<ResultadoPatrocinadores> {
-  const autorizacion = await autorizar()
-  if (!autorizacion.ok) return autorizacion
   if (!esUuid(id) || (direccion !== 'subir' && direccion !== 'bajar')) return { ok: false, error: ERROR_NO_EXISTE }
-  try {
-    const patrocinadores = await conTransaccion(async (client) => {
+  const resultado = await accionConPermiso<ResultadoPatrocinadores>(
+    'gestionarClub',
+    async (client) => {
       // Bloquea la lista entera: dos movimientos a la vez no se cruzan.
       const { rows } = await client.query<{ id: string; orden: number }>(
         `select id, orden from patrocinadores order by orden for update`
       )
       const posicion = rows.findIndex((fila) => fila.id === id)
-      if (posicion === -1) return null
+      if (posicion === -1) return { ok: false, error: ERROR_NO_EXISTE }
       const vecino = rows[direccion === 'subir' ? posicion - 1 : posicion + 1]
       if (vecino) {
         await client.query(
@@ -179,39 +174,37 @@ export async function moverPatrocinador(id: string, direccion: 'subir' | 'bajar'
           [id, vecino.id, vecino.orden, rows[posicion].orden]
         )
       }
-      return listarPatrocinadores(client, { soloActivos: false })
-    }, autorizacion.usuarioId)
-    if (!patrocinadores) return { ok: false, error: ERROR_NO_EXISTE }
-    revalidar()
-    return { ok: true, patrocinadores }
-  } catch (error) {
-    console.error('moverPatrocinador:', datosSeguros(error))
-    return { ok: false, error: ERROR_GENERICO }
-  }
+      return { ok: true, patrocinadores: await listarPatrocinadores(client, { soloActivos: false }) }
+    },
+    { contexto: 'moverPatrocinador:', errorSinPermiso: ERROR_SIN_PERMISO }
+  )
+  if (resultado.ok) revalidar()
+  return resultado
 }
 
 /** Elimina un patrocinador (la pantalla lo confirma antes) y, ya confirmado, su logotipo del bucket. */
 export async function eliminarPatrocinador(id: string): Promise<ResultadoPatrocinadores> {
-  const autorizacion = await autorizar()
-  if (!autorizacion.ok) return autorizacion
   if (!esUuid(id)) return { ok: false, error: ERROR_NO_EXISTE }
-  try {
-    const resultado = await conTransaccion(async (client) => {
+  const resultado = await accionConPermiso<{ ok: true; logoUrl: string; patrocinadores: Patrocinador[] } | { ok: false; error: string }>(
+    'gestionarClub',
+    async (client) => {
       const { rows } = await client.query<{ logoUrl: string }>(
         `delete from patrocinadores where id = $1 returning logo_url as "logoUrl"`,
         [id]
       )
-      if (rows.length === 0) return null
-      return { logoUrl: rows[0].logoUrl, patrocinadores: await listarPatrocinadores(client, { soloActivos: false }) }
-    }, autorizacion.usuarioId)
-    if (!resultado) return { ok: false, error: ERROR_NO_EXISTE }
-    await borrarImagenesClub([resultado.logoUrl])
-    revalidar()
-    return { ok: true, patrocinadores: resultado.patrocinadores }
-  } catch (error) {
-    console.error('eliminarPatrocinador:', datosSeguros(error))
-    return { ok: false, error: 'No se ha podido eliminar el patrocinador. Inténtalo de nuevo.' }
-  }
+      if (rows.length === 0) return { ok: false, error: ERROR_NO_EXISTE }
+      return { ok: true, logoUrl: rows[0].logoUrl, patrocinadores: await listarPatrocinadores(client, { soloActivos: false }) }
+    },
+    {
+      contexto: 'eliminarPatrocinador:',
+      errorGenerico: 'No se ha podido eliminar el patrocinador. Inténtalo de nuevo.',
+      errorSinPermiso: ERROR_SIN_PERMISO,
+    }
+  )
+  if (!resultado.ok) return resultado
+  await borrarImagenesClub([resultado.logoUrl])
+  revalidar()
+  return { ok: true, patrocinadores: resultado.patrocinadores }
 }
 
 export type ResultadoOrdenAleatorio = { ok: true; ordenAleatorio: boolean } | { ok: false; error: string }
@@ -223,18 +216,17 @@ export type ResultadoOrdenAleatorio = { ok: true; ordenAleatorio: boolean } | { 
  * base de datos; `gestionarClub`, la de la aplicación (como Ajustes › General).
  */
 export async function cambiarOrdenAleatorioPatrocinadores(ordenAleatorio: boolean): Promise<ResultadoOrdenAleatorio> {
-  const autorizacion = await autorizar()
-  if (!autorizacion.ok) return autorizacion
   if (typeof ordenAleatorio !== 'boolean') return { ok: false, error: ERROR_GENERICO }
-  try {
-    await conTransaccion(async (client) => {
+  const resultado = await accionConPermiso<{ ok: true }>(
+    'gestionarClub',
+    async (client) => {
       const { rowCount } = await client.query(`update clubes set patrocinadores_orden_aleatorio = $1`, [ordenAleatorio])
       if (rowCount !== 1) throw new Error('clubes: fila no actualizada')
-    }, autorizacion.usuarioId)
-  } catch (error) {
-    console.error('cambiarOrdenAleatorioPatrocinadores:', datosSeguros(error))
-    return { ok: false, error: ERROR_GENERICO }
-  }
+      return { ok: true }
+    },
+    { contexto: 'cambiarOrdenAleatorioPatrocinadores:', errorSinPermiso: ERROR_SIN_PERMISO }
+  )
+  if (!resultado.ok) return resultado
   revalidar()
   return { ok: true, ordenAleatorio }
 }

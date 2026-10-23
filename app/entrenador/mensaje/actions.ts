@@ -1,5 +1,8 @@
 'use server'
 
+// Solo toma el usuario de la sesión y delega en `lib/entrenador/` (que abre su
+// propia transacción): no abre ninguna aquí, así que no pasa por accion.ts.
+
 import { revalidatePath } from 'next/cache'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 import {

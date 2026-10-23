@@ -2,9 +2,8 @@
 
 import { refresh } from 'next/cache'
 import type { PoolClient } from 'pg'
-import { conTransaccion } from '@/lib/db/conTransaccion'
-import { obtenerUsuarioActual } from '@/lib/auth/sesion'
-import { comprobarPermiso } from '@/lib/auth/permisos'
+import { accionConPermiso, accionConSesion, opcionesAccion } from '@/lib/actions/accion'
+import { esEntrenadorOAdmin, puedeLlevarPartido } from '@/lib/actions/autorizaciones'
 import { errorTemporadaCerrada } from '@/lib/db/comprobarTemporadaAbierta'
 import {
   asignarCierrePendiente,
@@ -23,7 +22,7 @@ import { avisarIncidenciasBalones, sincronizarBalonesAlCerrar, sincronizarBalone
 import { borrarFotosCierre, existeFotoCierre, subirFotoCierre } from '@/lib/pabellones/fotosCierre'
 import { puedeEditarSesion } from '@/lib/entrenador/puedeEditarSesion'
 import { idSesionPareja } from '@/lib/db/fusionHorarios'
-import { ERROR_SESION_CADUCADA, errorDeAccion } from '@/lib/actions/erroresBD'
+import { errorDeAccion } from '@/lib/actions/erroresBD'
 
 // Feature #450: checklist de cierre del pabellón. Al cerrar la última
 // actividad del día en un pabellón con checklist (un entrenamiento, o un
@@ -45,6 +44,11 @@ export type DatosChecklistCierre = {
 }
 
 export type ResultadoCierre = { ok: true } | { ok: false; error: string }
+
+const ERROR_SIN_PERMISO_CIERRE = 'No tienes permiso sobre este cierre.'
+const ERROR_SIN_PERMISO_FOTO = 'No tienes permiso para subir esta foto.'
+const ERROR_SIN_CHECKLIST = 'Ya no hace falta pasar la checklist.'
+const ERROR_COMPLETAR = 'No se ha podido completar la checklist'
 
 type Resuelto = { ref: ReferenciaCierre; sesionIds: string[]; partidoId: string | null }
 
@@ -70,7 +74,7 @@ async function resolverObjetivo(client: PoolClient, objetivo: ObjetivoCierre, us
       [objetivo.id]
     )
     const fila = rows[0]
-    if (!fila || !(fila.es_admin || (fila.responsable_id === usuarioId && (await comprobarPermiso(client, 'accederEntrenador'))))) return null
+    if (!fila || !(await puedeLlevarPartido(client, fila.es_admin, fila.responsable_id, usuarioId))) return null
     if (!fila.es_local || fila.estado === 'cancelado' || fila.estado === 'aplazado') return null
     if (await errorTemporadaCerrada(client, fila.equipo_id)) return null
     const ref = await referenciaDePartido(client, objetivo.id)
@@ -117,10 +121,8 @@ async function necesitaChecklist(client: PoolClient, resuelto: Resuelto, objetiv
 export async function cargarChecklistCierre(
   objetivo: ObjetivoCierre
 ): Promise<({ ok: true } & DatosChecklistCierre) | { ok: false; error: string }> {
-  const usuarioId = await obtenerUsuarioActual()
-  if (!usuarioId) return { ok: false, error: ERROR_SESION_CADUCADA }
-  try {
-    return await conTransaccion(async (client) => {
+  return accionConSesion<({ ok: true } & DatosChecklistCierre) | { ok: false; error: string }>(
+    async (client, usuarioId) => {
       const resuelto = await resolverObjetivo(client, objetivo, usuarioId)
       if (!resuelto) return { ok: false as const, error: 'No tienes permiso sobre este cierre.' }
       const { requiere, items } = await necesitaChecklist(client, resuelto, objetivo)
@@ -134,19 +136,15 @@ export async function cargarChecklistCierre(
         items,
         companeros: await entrenadoresDelUltimoTurno(client, resuelto.ref, usuarioId),
       }
-    }, usuarioId)
-  } catch (error) {
-    return errorDeAccion(error, 'No se ha podido cargar la checklist')
-  }
+    },
+    opcionesAccion('No se ha podido cargar la checklist')
+  )
 }
 
 /** Sube una foto de un elemento nada más elegirla (una por petición: el cuerpo de una Server Action admite 1 MB). */
 export async function subirFotoChecklist(
   formData: FormData
 ): Promise<{ ok: true; ruta: string; subidaEn: string } | { ok: false; error: string }> {
-  const usuarioId = await obtenerUsuarioActual()
-  if (!usuarioId) return { ok: false, error: ERROR_SESION_CADUCADA }
-
   const pabellonId = String(formData.get('pabellonId') ?? '')
   const fecha = String(formData.get('fecha') ?? '')
   const foto = formData.get('foto')
@@ -154,16 +152,15 @@ export async function subirFotoChecklist(
     return { ok: false, error: 'Datos de la foto no válidos.' }
   }
 
-  try {
-    const autorizado = await conTransaccion(async (client) => {
-      if (!(await comprobarPermiso(client, 'accederEntrenador')) && !(await comprobarPermiso(client, 'gestionarClub'))) return false
+  const autorizado = await accionConPermiso<{ ok: true } | { ok: false; error: string }>(
+    esEntrenadorOAdmin,
+    async (client) => {
       const { rows } = await client.query('select 1 from pabellones where id = $1', [pabellonId])
-      return rows.length > 0
-    }, usuarioId)
-    if (!autorizado) return { ok: false, error: 'No tienes permiso para subir esta foto.' }
-  } catch (error) {
-    return errorDeAccion(error, 'No se ha podido subir la foto')
-  }
+      return rows.length > 0 ? { ok: true } : { ok: false, error: ERROR_SIN_PERMISO_FOTO }
+    },
+    opcionesAccion('No se ha podido subir la foto', { errorSinPermiso: ERROR_SIN_PERMISO_FOTO })
+  )
+  if (!autorizado.ok) return autorizado
 
   const resultado = await subirFotoCierre(pabellonId, fecha, foto)
   return resultado.ok ? { ok: true, ruta: resultado.ruta, subidaEn: resultado.subidaEn.toISOString() } : resultado
@@ -174,25 +171,28 @@ export async function completarChecklistCierre(
   objetivo: ObjetivoCierre,
   marcas: Record<string, MarcaChecklist>
 ): Promise<ResultadoCierre> {
-  const usuarioId = await obtenerUsuarioActual()
-  if (!usuarioId) return { ok: false, error: ERROR_SESION_CADUCADA }
-
-  try {
-    // Fuera de la transacción: comprobar los ficheros es una llamada a Storage.
-    const previo = await conTransaccion(async (client) => {
+  // Fuera de la transacción: comprobar los ficheros es una llamada a Storage.
+  const previo = await accionConSesion<
+    { ok: true; resuelto: Resuelto; items: ItemChecklist[] } | { ok: false; error: string }
+  >(
+    async (client, usuarioId) => {
       const resuelto = await resolverObjetivo(client, objetivo, usuarioId)
-      if (!resuelto) return null
-      return { resuelto, ...(await necesitaChecklist(client, resuelto, objetivo)) }
-    }, usuarioId)
-    if (!previo) return { ok: false, error: 'No tienes permiso sobre este cierre.' }
-    if (!previo.requiere) return { ok: false, error: 'Ya no hace falta pasar la checklist.' }
+      if (!resuelto) return { ok: false, error: ERROR_SIN_PERMISO_CIERRE }
+      const { requiere, items } = await necesitaChecklist(client, resuelto, objetivo)
+      if (!requiere) return { ok: false, error: ERROR_SIN_CHECKLIST }
+      return { ok: true, resuelto, items }
+    },
+    opcionesAccion(ERROR_COMPLETAR)
+  )
+  if (!previo.ok) return previo
 
-    const pendientes = itemsSinCompletar(previo.items, marcas)
-    if (pendientes.length > 0) {
-      return { ok: false, error: `Faltan ${pendientes.length} elemento(s) por completar.` }
-    }
+  const pendientes = itemsSinCompletar(previo.items, marcas)
+  if (pendientes.length > 0) {
+    return { ok: false, error: `Faltan ${pendientes.length} elemento(s) por completar.` }
+  }
 
-    const fotos = new Map<string, FotoSubida>()
+  const fotos = new Map<string, FotoSubida>()
+  try {
     for (const item of previo.items) {
       const ruta = marcas[item.id]?.fotoRuta
       if (!ruta) continue
@@ -200,30 +200,32 @@ export async function completarChecklistCierre(
       if (!subidaEn || !(await existeFotoCierre(ruta))) return { ok: false, error: `La foto de «${item.texto}» no es válida. Vuelve a subirla.` }
       fotos.set(item.id, { itemId: item.id, ruta, subidaEn })
     }
-
-    let incidenciaIds: Array<string | null> = []
-    const resultado = await conTransaccion(async (client) => {
-      const resuelto = await resolverObjetivo(client, objetivo, usuarioId)
-      if (!resuelto) return 'permiso' as const
-      const { requiere, items } = await necesitaChecklist(client, resuelto, objetivo)
-      if (!requiere) return 'sobra' as const
-      // Si los elementos cambiaron entre la carga y ahora, no se da por buena una marca vieja.
-      if (items.length !== previo.items.length || itemsSinCompletar(items, marcas).length > 0) return 'cambio' as const
-      await guardarCierreCompletado(client, resuelto.ref, usuarioId, items, fotos)
-      incidenciaIds = await cerrarActividad(client, objetivo, resuelto)
-      return 'ok' as const
-    }, usuarioId)
-
-    if (resultado !== 'ok') await borrarFotosCierre([...fotos.values()].map((f) => f.ruta))
-    if (resultado === 'permiso') return { ok: false, error: 'No tienes permiso sobre este cierre.' }
-    if (resultado === 'sobra') return { ok: false, error: 'Ya no hace falta pasar la checklist.' }
-    if (resultado === 'cambio') return { ok: false, error: 'La checklist ha cambiado. Ábrela de nuevo.' }
-    avisarIncidenciasBalones(incidenciaIds)
-    refresh()
-    return { ok: true }
   } catch (error) {
-    return errorDeAccion(error, 'No se ha podido completar la checklist')
+    return errorDeAccion(error, ERROR_COMPLETAR)
   }
+
+  const resultado = await accionConSesion<{ ok: true; incidenciaIds: Array<string | null> } | { ok: false; error: string }>(
+    async (client, usuarioId) => {
+      const resuelto = await resolverObjetivo(client, objetivo, usuarioId)
+      if (!resuelto) return { ok: false, error: ERROR_SIN_PERMISO_CIERRE }
+      const { requiere, items } = await necesitaChecklist(client, resuelto, objetivo)
+      if (!requiere) return { ok: false, error: ERROR_SIN_CHECKLIST }
+      // Si los elementos cambiaron entre la carga y ahora, no se da por buena una marca vieja.
+      if (items.length !== previo.items.length || itemsSinCompletar(items, marcas).length > 0) {
+        return { ok: false, error: 'La checklist ha cambiado. Ábrela de nuevo.' }
+      }
+      await guardarCierreCompletado(client, resuelto.ref, usuarioId, items, fotos)
+      return { ok: true, incidenciaIds: await cerrarActividad(client, objetivo, resuelto) }
+    },
+    opcionesAccion(ERROR_COMPLETAR)
+  )
+  if (!resultado.ok) {
+    await borrarFotosCierre([...fotos.values()].map((f) => f.ruta))
+    return resultado
+  }
+  avisarIncidenciasBalones(resultado.incidenciaIds)
+  refresh()
+  return { ok: true }
 }
 
 /**
@@ -232,30 +234,26 @@ export async function completarChecklistCierre(
  * de la otra persona, que la ve en su dashboard.
  */
 export async function reasignarChecklistCierre(objetivo: ObjetivoCierre, nuevoUsuarioId: string): Promise<ResultadoCierre> {
-  const usuarioId = await obtenerUsuarioActual()
-  if (!usuarioId) return { ok: false, error: ERROR_SESION_CADUCADA }
-
-  try {
-    let incidenciaIds: Array<string | null> = []
-    const resultado = await conTransaccion(async (client) => {
+  const resultado = await accionConSesion<{ ok: true; incidenciaIds: Array<string | null> } | { ok: false; error: string }>(
+    async (client, usuarioId) => {
       const resuelto = await resolverObjetivo(client, objetivo, usuarioId)
-      if (!resuelto) return { ok: false as const, error: 'No tienes permiso sobre este cierre.' }
+      if (!resuelto) return { ok: false, error: ERROR_SIN_PERMISO_CIERRE }
       const { requiere } = await necesitaChecklist(client, resuelto, objetivo)
-      if (!requiere) return { ok: false as const, error: 'Ya no hace falta pasar la checklist.' }
+      if (!requiere) return { ok: false, error: ERROR_SIN_CHECKLIST }
       const companeros = await entrenadoresDelUltimoTurno(client, resuelto.ref, usuarioId)
       if (!companeros.some((c) => c.id === nuevoUsuarioId)) {
-        return { ok: false as const, error: 'Solo puedes reasignarla a un entrenador del último turno.' }
+        return { ok: false, error: 'Solo puedes reasignarla a un entrenador del último turno.' }
       }
-      incidenciaIds = await cerrarActividad(client, objetivo, resuelto)
+      const incidenciaIds = await cerrarActividad(client, objetivo, resuelto)
       await asignarCierrePendiente(client, resuelto.ref, nuevoUsuarioId)
-      refresh()
-      return { ok: true as const }
-    }, usuarioId)
-    avisarIncidenciasBalones(incidenciaIds)
-    return resultado
-  } catch (error) {
-    return errorDeAccion(error, 'No se ha podido reasignar')
-  }
+      return { ok: true, incidenciaIds }
+    },
+    opcionesAccion('No se ha podido reasignar')
+  )
+  if (!resultado.ok) return resultado
+  avisarIncidenciasBalones(resultado.incidenciaIds)
+  refresh()
+  return { ok: true }
 }
 
 /**
@@ -266,24 +264,21 @@ export async function reasignarChecklistCierre(objetivo: ObjetivoCierre, nuevoUs
 export async function cerrarPartidoMaterial(
   partidoId: string
 ): Promise<{ ok: true } | { ok: false; error: string; requiereChecklist?: true }> {
-  const usuarioId = await obtenerUsuarioActual()
-  if (!usuarioId) return { ok: false, error: ERROR_SESION_CADUCADA }
-
-  try {
-    let incidenciaIds: Array<string | null> = []
-    const resultado = await conTransaccion(async (client) => {
+  const resultado = await accionConSesion<
+    { ok: true; incidenciaIds: Array<string | null> } | { ok: false; error: string; requiereChecklist?: true }
+  >(
+    async (client, usuarioId) => {
       const objetivo: ObjetivoCierre = { tipo: 'partido', id: partidoId }
       const resuelto = await resolverObjetivo(client, objetivo, usuarioId)
-      if (!resuelto) return { ok: false as const, error: 'No tienes permiso sobre este partido' }
+      if (!resuelto) return { ok: false, error: 'No tienes permiso sobre este partido' }
       const { requiere } = await necesitaChecklist(client, resuelto, objetivo)
-      if (requiere) return { ok: false as const, error: 'Completa la checklist del pabellón para cerrar el partido.', requiereChecklist: true as const }
-      incidenciaIds = await cerrarActividad(client, objetivo, resuelto)
-      refresh()
-      return { ok: true as const }
-    }, usuarioId)
-    avisarIncidenciasBalones(incidenciaIds)
-    return resultado
-  } catch (error) {
-    return errorDeAccion(error, 'No se ha podido finalizar')
-  }
+      if (requiere) return { ok: false, error: 'Completa la checklist del pabellón para cerrar el partido.', requiereChecklist: true }
+      return { ok: true, incidenciaIds: await cerrarActividad(client, objetivo, resuelto) }
+    },
+    opcionesAccion('No se ha podido finalizar')
+  )
+  if (!resultado.ok) return resultado
+  avisarIncidenciasBalones(resultado.incidenciaIds)
+  refresh()
+  return { ok: true }
 }

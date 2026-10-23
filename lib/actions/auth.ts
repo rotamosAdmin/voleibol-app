@@ -1,5 +1,9 @@
 'use server'
 
+// Autenticación: el login y la recuperación no tienen sesión, y el cambio de
+// contraseña inicial y el acuse de privacidad se piden antes de cualquier
+// permiso de rol. Sin permiso que comprobar: no pasa por accion.ts.
+
 import { randomBytes } from 'node:crypto'
 import { conTransaccion, conTransaccionSistema } from '@/lib/db/conTransaccion'
 import { hashContrasena, verificarContrasena } from '@/lib/auth/contrasena'

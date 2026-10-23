@@ -1,26 +1,20 @@
 'use server'
 
 import { refresh } from 'next/cache'
-import { conTransaccion } from '@/lib/db/conTransaccion'
-import { comprobarPermiso } from '@/lib/auth/permisos'
+import { accionConPermiso, accionConSesion, opcionesAccion } from '@/lib/actions/accion'
 import { errorTemporadaCerrada } from '@/lib/db/comprobarTemporadaAbierta'
 import { conflictosPartidoDeEstaTransaccion, notificarConflictosPartido } from '@/lib/partidos/conflictosPartido'
-import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 import { ERROR_NO_ADMIN, type ResultadoEquipoFicha, avisarIncidenciasResueltas } from './fichaEquipoComun'
-import { ErrorDeNegocio, ERROR_SESION_CADUCADA, errorDeAccion } from '@/lib/actions/erroresBD'
+import { ErrorDeNegocio } from '@/lib/actions/erroresBD'
 
 export async function actualizarEntrenadoresEquipo(
   equipoId: string,
   principal: string,
   segundo: string
 ): Promise<ResultadoEquipoFicha> {
-  const usuarioId = await obtenerUsuarioActual()
-  if (!usuarioId) return { ok: false, error: ERROR_SESION_CADUCADA }
-
-  try {
-    const conflictos = await conTransaccion(async (client) => {
-      if (!(await comprobarPermiso(client, 'gestionarDeportivo'))) return null
-
+  const resultado = await accionConPermiso(
+    'gestionarDeportivo',
+    async (client) => {
       const errorTemporada = await errorTemporadaCerrada(client, equipoId)
       if (errorTemporada) throw new ErrorDeNegocio(errorTemporada)
 
@@ -31,28 +25,23 @@ export async function actualizarEntrenadoresEquipo(
         'update equipos set entrenador_principal_id = $1, entrenador_secundario_id = $2 where id = $3',
         [principal || null, segundo || null, equipoId]
       )
-      return conflictosPartidoDeEstaTransaccion(client)
-    }, usuarioId)
-
-    if (!conflictos) return { ok: false, error: ERROR_NO_ADMIN }
-    notificarConflictosPartido(conflictos)
-    refresh()
-    return { ok: true }
-  } catch (error) {
-    return errorDeAccion(error, 'No se ha podido guardar')
-  }
+      return { ok: true as const, conflictos: await conflictosPartidoDeEstaTransaccion(client) }
+    },
+    opcionesAccion('No se ha podido guardar', { errorSinPermiso: ERROR_NO_ADMIN })
+  )
+  if (!resultado.ok) return resultado
+  notificarConflictosPartido(resultado.conflictos)
+  refresh()
+  return { ok: true }
 }
 
 export async function borrarEntrenamientoPuntual(sesionId: string): Promise<ResultadoEquipoFicha> {
-  const usuarioId = await obtenerUsuarioActual()
-  if (!usuarioId) return { ok: false, error: ERROR_SESION_CADUCADA }
-
-  try {
-    // borrar_entrenamiento_puntual() es SECURITY DEFINER y ya comprueba
-    // es_admin() internamente (raise exception si no) — basta con
-    // invocarla dentro de la misma transacción que fija app.current_user_id,
-    // sin duplicar el chequeo aquí (techdebt #152).
-    const incidenciasResueltas = await conTransaccion(async (client) => {
+  // borrar_entrenamiento_puntual() es SECURITY DEFINER y ya comprueba
+  // es_admin() internamente (raise exception si no) — basta con
+  // invocarla dentro de la misma transacción que fija app.current_user_id,
+  // sin duplicar el chequeo aquí (techdebt #152): solo se exige la sesión.
+  const resultado = await accionConSesion<{ ok: true; incidenciasResueltas: { incidencia_id: string }[] }>(
+    async (client) => {
       const { rows: sesionRows } = await client.query<{ equipo_id: string }>(
         `select e.equipo_id
            from sesiones s
@@ -69,18 +58,18 @@ export async function borrarEntrenamientoPuntual(sesionId: string): Promise<Resu
         'select * from borrar_entrenamiento_puntual($1)',
         [sesionId]
       )
-      return rows
-    }, usuarioId)
+      return { ok: true, incidenciasResueltas: rows }
+    },
+    opcionesAccion('No se ha podido borrar')
+  )
+  if (!resultado.ok) return resultado
 
-    // Si alguna otra sesión de la misma cancha tenía un aviso de conflicto
-    // precisamente contra esta, la RPC ya lo ha resuelto — avisa por email de
-    // que ya no hay conflicto, igual que al cancelar o borrar un horario. Ya
-    // en el servidor, se llama directamente a notificarConflictoResuelto() en
-    // vez de hacer fetch a /api/notificar-conflicto-resuelto.
-    await avisarIncidenciasResueltas(incidenciasResueltas)
-    refresh()
-    return { ok: true }
-  } catch (error) {
-    return errorDeAccion(error, 'No se ha podido borrar')
-  }
+  // Si alguna otra sesión de la misma cancha tenía un aviso de conflicto
+  // precisamente contra esta, la RPC ya lo ha resuelto — avisa por email de
+  // que ya no hay conflicto, igual que al cancelar o borrar un horario. Ya
+  // en el servidor, se llama directamente a notificarConflictoResuelto() en
+  // vez de hacer fetch a /api/notificar-conflicto-resuelto.
+  await avisarIncidenciasResueltas(resultado.incidenciasResueltas)
+  refresh()
+  return { ok: true }
 }
