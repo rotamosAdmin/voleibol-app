@@ -1,9 +1,9 @@
 'use server'
 
 import { refresh } from 'next/cache'
-import { conTransaccion } from '@/lib/db/conTransaccion'
+import { accionConPermiso, opcionesAccion } from '@/lib/actions/accion'
 import { comprobarPermisoSobrePersonas } from '@/lib/auth/permisos'
-import { obtenerUsuarioActual, revocarSesionesUsuario } from '@/lib/auth/sesion'
+import { revocarSesionesUsuario } from '@/lib/auth/sesion'
 import { enviarEnlaceRecuperacion } from '@/lib/auth/recuperacion'
 import { fijarContrasenaTemporal } from '@/lib/auth/restablecerAcceso'
 import { olvidarFallosLogin } from '@/lib/auth/limiteIntentos'
@@ -21,18 +21,18 @@ import { errorDeAccion } from '@/lib/actions/erroresBD'
  * (`comprobarPermisoSobrePersonas`).
  */
 export async function enviarEnlaceRestablecerContrasenaPersona(personaId: string): Promise<ResultadoPersonas> {
-  const usuarioId = await obtenerUsuarioActual()
-  if (!usuarioId) return { ok: false, error: ERROR_NO_ADMIN }
+  // El email se envía fuera de la transacción: dentro solo se comprueba el permiso y la cuenta.
+  const cuenta = await accionConPermiso<ResultadoPersonas>(
+    (client) => comprobarPermisoSobrePersonas(client, [personaId]),
+    async (client) => {
+      const { rows } = await client.query('select 1 from usuarios where persona_id = $1 and activo', [personaId])
+      return rows.length > 0 ? { ok: true } : { ok: false, error: 'Esta persona no tiene una cuenta activa.' }
+    },
+    opcionesAccion('No se ha podido enviar el enlace', { errorSinPermiso: ERROR_NO_ADMIN })
+  )
+  if (!cuenta.ok) return cuenta
 
   try {
-    const cuentaActiva = await conTransaccion(async (client) => {
-      if (!(await comprobarPermisoSobrePersonas(client, [personaId]))) return null
-      const { rows } = await client.query('select 1 from usuarios where persona_id = $1 and activo', [personaId])
-      return rows.length > 0
-    }, usuarioId)
-    if (cuentaActiva === null) return { ok: false, error: ERROR_NO_ADMIN }
-    if (!cuentaActiva) return { ok: false, error: 'Esta persona no tiene una cuenta activa.' }
-
     if (!(await enviarEnlaceRecuperacion(personaId))) {
       return { ok: false, error: 'Esta cuenta no tiene ningún email al que enviar el enlace. Genera una contraseña temporal.' }
     }
@@ -52,17 +52,17 @@ export type ResultadoContrasenaTemporal = { ok: true; contrasena: string } | { o
  * quita los bloqueos de login de la cuenta. Mismo permiso que el enlace.
  */
 export async function generarContrasenaTemporalPersona(personaId: string): Promise<ResultadoContrasenaTemporal> {
-  const usuarioId = await obtenerUsuarioActual()
-  if (!usuarioId) return { ok: false, error: ERROR_NO_ADMIN }
+  const resultado = await accionConPermiso<{ ok: true; usuarioId: string; contrasena: string } | { ok: false; error: string }>(
+    (client) => comprobarPermisoSobrePersonas(client, [personaId]),
+    async (client, usuarioId) => {
+      const fijada = await fijarContrasenaTemporal(client, personaId, usuarioId)
+      return fijada ? { ok: true, ...fijada } : { ok: false, error: 'Esta persona no tiene una cuenta activa.' }
+    },
+    opcionesAccion('No se ha podido generar la contraseña', { errorSinPermiso: ERROR_NO_ADMIN })
+  )
+  if (!resultado.ok) return resultado
 
   try {
-    const resultado = await conTransaccion(async (client) => {
-      if (!(await comprobarPermisoSobrePersonas(client, [personaId]))) return 'sin-permiso' as const
-      return fijarContrasenaTemporal(client, personaId, usuarioId)
-    }, usuarioId)
-    if (resultado === 'sin-permiso') return { ok: false, error: ERROR_NO_ADMIN }
-    if (!resultado) return { ok: false, error: 'Esta persona no tiene una cuenta activa.' }
-
     await revocarSesionesUsuario(resultado.usuarioId)
     await olvidarFallosLogin(resultado.usuarioId, true)
     refresh()

@@ -1,7 +1,6 @@
 import { refresh, revalidatePath } from 'next/cache'
 import type { PoolClient } from 'pg'
-import { conTransaccion } from '@/lib/db/conTransaccion'
-import { autorizarPermiso } from '@/lib/actions/accion'
+import { accionConPermiso, type OpcionesAccion } from '@/lib/actions/accion'
 import { type ErroresReglasLiga } from '@/lib/ligas/reglasLiga'
 import { esUuid } from '@/lib/validacion'
 
@@ -11,9 +10,12 @@ export type ResultadoLiga =
 
 export const ERROR_GENERICO = 'No se han podido guardar los cambios. Inténtalo de nuevo.'
 
-/** Usuario con `gestionarDeportivo` (admin y director técnico), o el error que devolver. */
-export function autorizar() {
-  return autorizarPermiso('gestionarDeportivo', 'No tienes permiso para gestionar las ligas.')
+/** Las ligas las gestiona quien tiene `gestionarDeportivo` (admin y director técnico). */
+export const ERROR_SIN_PERMISO_LIGAS = 'No tienes permiso para gestionar las ligas.'
+
+/** Opciones de `accionConPermiso` de las acciones de ligas; `contexto` es el texto del log. */
+export function opcionesLigas(contexto: string): OpcionesAccion {
+  return { contexto, errorSinPermiso: ERROR_SIN_PERMISO_LIGAS }
 }
 
 /** La liga aparece también en «Organizadores» de Temporadas. Solo desde una Server Action: `refresh()` lanza fuera de ella. */
@@ -30,15 +32,9 @@ export async function escribirEnEdicion(
   ids: string[],
   escribir: (client: PoolClient) => Promise<{ ok: true } | { ok: false; error: string }>
 ): Promise<ResultadoEdicionLiga> {
-  const autorizacion = await autorizar()
-  if (!autorizacion.ok) return autorizacion
   if (!ids.every((id) => esUuid(id))) return { ok: false, error: 'La edición ya no existe. Recarga la página.' }
-  try {
-    const resultado = await conTransaccion(escribir, autorizacion.usuarioId)
-    if (!resultado.ok) return resultado
-  } catch {
-    return { ok: false, error: ERROR_GENERICO }
-  }
+  const resultado = await accionConPermiso('gestionarDeportivo', escribir, opcionesLigas('Error al escribir en la edición de la liga:'))
+  if (!resultado.ok) return resultado
   revalidar()
   return { ok: true }
 }

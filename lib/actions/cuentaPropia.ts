@@ -1,37 +1,29 @@
 'use server'
 
+import type { PoolClient } from 'pg'
 import { refresh, revalidatePath } from 'next/cache'
-import { conTransaccion } from '@/lib/db/conTransaccion'
-import { obtenerUsuarioActual } from '@/lib/auth/sesion'
+import { accionConSesion } from '@/lib/actions/accion'
 import { validarNombrePersona } from '@/lib/personas/nombrePersona'
 import { solicitarCambioEmail } from '@/lib/auth/cambioEmail'
 import { enviarEnlaceRecuperacion } from '@/lib/auth/recuperacion'
-import { datosSeguros } from '@/lib/actions/erroresBD'
+import { datosSeguros, ERROR_SESION_CADUCADA } from '@/lib/actions/erroresBD'
 
 export type ResultadoGuardarCuentaPropia =
   | { ok: true; emailPendiente: string | null }
   | { ok: false; error: string; errorEmail?: string }
 
-const ERROR_SESION = 'Tu sesión ha caducado. Vuelve a iniciar sesión.'
-
 /**
- * Usuario y persona de la sesión, de cualquier rol (feature #723: antes
+ * Persona de la cuenta de la sesión, de cualquier rol (feature #723: antes
  * solo el admin, con `gestionarClub`). Una cuenta desactivada o que aún
  * debe cambiar su contraseña inicial no puede usar estas acciones — igual
- * que `proxy.ts` no le deja abrir "Mi cuenta".
+ * que `proxy.ts` no le deja abrir "Mi cuenta". `null` si no cumple.
  */
-async function cuentaDeLaSesion(): Promise<{ usuarioId: string; personaId: string } | { error: string }> {
-  const usuarioId = await obtenerUsuarioActual()
-  if (!usuarioId) return { error: ERROR_SESION }
-
-  const personaId = await conTransaccion(async (client) => {
-    const { rows } = await client.query<{ persona_id: string }>(
-      'select persona_id from usuarios where id = $1 and activo and not debe_cambiar_contrasena',
-      [usuarioId]
-    )
-    return rows[0]?.persona_id ?? null
-  }, usuarioId)
-  return personaId ? { usuarioId, personaId } : { error: ERROR_SESION }
+async function comprobarCuentaPropia(client: PoolClient, usuarioId: string): Promise<string | null> {
+  const { rows } = await client.query<{ persona_id: string }>(
+    'select persona_id from usuarios where id = $1 and activo and not debe_cambiar_contrasena',
+    [usuarioId]
+  )
+  return rows[0]?.persona_id ?? null
 }
 
 /**
@@ -48,30 +40,33 @@ export async function guardarDatosCuentaPropia(entrada: {
   segundoApellido: string
   email: string
 }): Promise<ResultadoGuardarCuentaPropia> {
-  const cuenta = await cuentaDeLaSesion()
-  if ('error' in cuenta) return { ok: false, error: cuenta.error }
-
   const validacion = validarNombrePersona(entrada)
   if (validacion.error !== null) return { ok: false, error: validacion.error }
   const { nombrePila, primerApellido, segundoApellido } = validacion.nombre
 
-  const emailActual = await conTransaccion(async (client) => {
-    await client.query('select actualizar_nombre_cuenta_propia($1, $2, $3)', [nombrePila, primerApellido, segundoApellido])
-    const { rows } = await client.query<{ email: string | null }>('select email from usuarios where id = $1', [cuenta.usuarioId])
-    return rows[0]?.email ?? null
-  }, cuenta.usuarioId)
+  const guardado = await accionConSesion<{ ok: true; usuarioId: string; emailActual: string | null }>(
+    async (client, usuarioId) => {
+      if (!(await comprobarCuentaPropia(client, usuarioId))) return { ok: false, error: ERROR_SESION_CADUCADA }
+
+      await client.query('select actualizar_nombre_cuenta_propia($1, $2, $3)', [nombrePila, primerApellido, segundoApellido])
+      const { rows } = await client.query<{ email: string | null }>('select email from usuarios where id = $1', [usuarioId])
+      return { ok: true, usuarioId, emailActual: rows[0]?.email ?? null }
+    },
+    { contexto: 'guardarDatosCuentaPropia:' }
+  )
+  if (!guardado.ok) return guardado
 
   // El nombre se ve en la cabecera de cualquier área.
   revalidatePath('/', 'layout')
   refresh()
 
   const emailNuevo = (entrada.email ?? '').trim()
-  if (emailNuevo === '' || emailNuevo.toLowerCase() === (emailActual ?? '').toLowerCase()) {
+  if (emailNuevo === '' || emailNuevo.toLowerCase() === (guardado.emailActual ?? '').toLowerCase()) {
     return { ok: true, emailPendiente: null }
   }
 
   try {
-    const cambio = await solicitarCambioEmail(cuenta.usuarioId, emailNuevo)
+    const cambio = await solicitarCambioEmail(guardado.usuarioId, emailNuevo)
     if (!cambio.ok) return { ok: false, error: 'El nombre se ha guardado, pero el correo no.', errorEmail: cambio.error }
   } catch (error) {
     console.error('guardarDatosCuentaPropia:', datosSeguros(error))
@@ -90,14 +85,18 @@ export async function guardarDatosCuentaPropia(entrada: {
  * con solo Google no hay ninguna que cambiar.
  */
 export async function enviarEnlaceCambioContrasena(): Promise<{ ok: true } | { ok: false; error: string }> {
-  const cuenta = await cuentaDeLaSesion()
-  if ('error' in cuenta) return { ok: false, error: cuenta.error }
+  const cuenta = await accionConSesion<{ ok: true; personaId: string }>(
+    async (client, usuarioId) => {
+      const personaId = await comprobarCuentaPropia(client, usuarioId)
+      if (!personaId) return { ok: false, error: ERROR_SESION_CADUCADA }
 
-  const tieneContrasena = await conTransaccion(async (client) => {
-    const { rows } = await client.query('select 1 from usuarios where id = $1 and password_hash is not null', [cuenta.usuarioId])
-    return rows.length > 0
-  }, cuenta.usuarioId)
-  if (!tieneContrasena) return { ok: false, error: 'Tu cuenta no usa contraseña: accedes con Google.' }
+      const { rows } = await client.query('select 1 from usuarios where id = $1 and password_hash is not null', [usuarioId])
+      if (rows.length === 0) return { ok: false, error: 'Tu cuenta no usa contraseña: accedes con Google.' }
+      return { ok: true, personaId }
+    },
+    { contexto: 'enviarEnlaceCambioContrasena:' }
+  )
+  if (!cuenta.ok) return cuenta
 
   try {
     if (!(await enviarEnlaceRecuperacion(cuenta.personaId))) {

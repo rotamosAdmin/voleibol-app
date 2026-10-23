@@ -1,11 +1,9 @@
 'use server'
 
 import { refresh } from 'next/cache'
-import { conTransaccion } from '@/lib/db/conTransaccion'
-import { obtenerUsuarioActual } from '@/lib/auth/sesion'
-import { obtenerIdentidad } from '@/lib/auth/roles'
-import { puede } from '@/lib/auth/permisos'
-import { ErrorDeNegocio, ERROR_SESION_CADUCADA, errorDeAccion } from '@/lib/actions/erroresBD'
+import { accionConPermiso, opcionesAccion } from '@/lib/actions/accion'
+import { esEntrenadorOTutor } from '@/lib/actions/autorizaciones'
+import { ErrorDeNegocio } from '@/lib/actions/erroresBD'
 
 // Área fija a la que cae toda solicitud (issue #335, confirmado con el
 // usuario: una única área para todas — el admin reasigna después vía
@@ -48,19 +46,12 @@ export async function crearSolicitud(
   descripcion: string,
   partidoId?: string | null
 ): Promise<ResultadoCrearSolicitud> {
-  const usuarioId = await obtenerUsuarioActual()
-  if (!usuarioId) return { ok: false, error: ERROR_SESION_CADUCADA }
-
   const texto = descripcion.trim()
   if (!texto) return { ok: false, error: 'Describe la solicitud.' }
 
-  const identidad = await obtenerIdentidad(usuarioId)
-  if (!puede(identidad, 'accederEntrenador') && !puede(identidad, 'accederFamilia')) {
-    return { ok: false, error: 'Solo un entrenador o un tutor puede enviar una solicitud.' }
-  }
-
-  try {
-    await conTransaccion(async (client) => {
+  const resultado = await accionConPermiso<ResultadoCrearSolicitud>(
+    esEntrenadorOTutor,
+    async (client, usuarioId) => {
       if (partidoId) {
         // Feature #587: los mismos que pueden reasignarlo (reasignar_partido()).
         const { rows } = await client.query<{ puede: boolean; estado: string }>(
@@ -89,10 +80,12 @@ export async function crearSolicitud(
          values ('solicitud', $1, $2, $3, $4)`,
         [AREA_POR_DEFECTO, texto, usuarioId, partidoId ?? null]
       )
-    }, usuarioId)
-    refresh()
-    return { ok: true }
-  } catch (error) {
-    return errorDeAccion(error, 'No se ha podido enviar la solicitud')
-  }
+      return { ok: true }
+    },
+    opcionesAccion('No se ha podido enviar la solicitud', {
+      errorSinPermiso: 'Solo un entrenador o un tutor puede enviar una solicitud.',
+    })
+  )
+  if (resultado.ok) refresh()
+  return resultado
 }

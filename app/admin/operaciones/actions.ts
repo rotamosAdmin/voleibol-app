@@ -1,16 +1,13 @@
 'use server'
 
 import { refresh } from 'next/cache'
-import { conTransaccion } from '@/lib/db/conTransaccion'
-import { comprobarPermiso } from '@/lib/auth/permisos'
-import { obtenerUsuarioActual } from '@/lib/auth/sesion'
+import { accionConPermiso, lecturaConPermiso, opcionesAccion } from '@/lib/actions/accion'
 import { crearClienteSupabaseAdmin } from '@/lib/supabaseAdmin'
 import { BUCKET_FOTOS_INCIDENCIAS, firmarUrlFotoIncidencia } from '@/lib/fotoIncidencia'
 import { esCodigoAlerta, type ConfiguracionAlerta } from '@/lib/operaciones/configuracionAlertas'
 import { comprobarOperacionesVisibles } from '@/lib/operaciones/visibilidad'
 import { condicionSolicitudRestablecimiento } from '@/lib/operaciones/solicitudRestablecimiento'
 import { generarContrasenaTemporalPersona, type ResultadoContrasenaTemporal } from '@/app/admin/personas/cuentaPersonaActions'
-import { ERROR_SESION_CADUCADA, errorDeAccion } from '@/lib/actions/erroresBD'
 
 export type ResultadoOperaciones = { ok: true } | { ok: false; error: string }
 
@@ -20,6 +17,7 @@ export type ResultadoOperaciones = { ok: true } | { ok: false; error: string }
 // toca las suyas). Eliminar y configurar alertas siguen siendo solo del
 // admin (`gestionarClub`).
 const ERROR_SIN_PERMISO = 'No tienes permiso para hacer esto.'
+const ERROR_SOLO_ADMIN = 'Solo un administrador puede hacer esto.'
 
 export type HistorialResponsableOperacion = {
   id: string
@@ -45,23 +43,16 @@ export type HistorialResponsableOperacion = {
  * `tipo === 'incidencia'` en `ModalOperacion`.
  */
 export async function actualizarEstadoIncidencia(id: string, nuevoEstado: string): Promise<ResultadoOperaciones> {
-  const usuarioId = await obtenerUsuarioActual()
-  if (!usuarioId) return { ok: false, error: ERROR_SESION_CADUCADA }
-
-  try {
-    const esAdmin = await conTransaccion(async (client) => {
-      if (!(await comprobarOperacionesVisibles(client, [id]))) return false
-
+  const resultado = await accionConPermiso<ResultadoOperaciones>(
+    (client) => comprobarOperacionesVisibles(client, [id]),
+    async (client) => {
       await client.query('update incidencias set estado = $1 where id = $2', [nuevoEstado, id])
-      return true
-    }, usuarioId)
-
-    if (!esAdmin) return { ok: false, error: ERROR_SIN_PERMISO }
-    refresh()
-    return { ok: true }
-  } catch (error) {
-    return errorDeAccion(error, 'No se ha podido actualizar')
-  }
+      return { ok: true }
+    },
+    opcionesAccion('No se ha podido actualizar', { errorSinPermiso: ERROR_SIN_PERMISO })
+  )
+  if (resultado.ok) refresh()
+  return resultado
 }
 
 /**
@@ -75,13 +66,9 @@ export async function reasignarOperacion(
   areaNueva: string,
   responsableNuevoId: string | null
 ): Promise<ResultadoOperaciones> {
-  const usuarioId = await obtenerUsuarioActual()
-  if (!usuarioId) return { ok: false, error: ERROR_SESION_CADUCADA }
-
-  try {
-    return await conTransaccion(async (client) => {
-      if (!(await comprobarOperacionesVisibles(client, [operacionId]))) return { ok: false, error: ERROR_SIN_PERMISO }
-
+  const resultado = await accionConPermiso<ResultadoOperaciones>(
+    (client) => comprobarOperacionesVisibles(client, [operacionId]),
+    async (client, usuarioId) => {
       const { rows: actuales } = await client.query<{ area_responsable: string; responsable_id: string | null }>(
         'select area_responsable, responsable_id from operaciones where id = $1',
         [operacionId]
@@ -102,12 +89,12 @@ export async function reasignarOperacion(
         [operacionId, anterior.area_responsable, areaNueva, anterior.responsable_id, responsableNuevoId, usuarioId]
       )
 
-      refresh()
       return { ok: true }
-    }, usuarioId)
-  } catch (error) {
-    return errorDeAccion(error, 'No se ha podido reasignar')
-  }
+    },
+    opcionesAccion('No se ha podido reasignar', { errorSinPermiso: ERROR_SIN_PERMISO })
+  )
+  if (resultado.ok) refresh()
+  return resultado
 }
 
 /**
@@ -124,27 +111,23 @@ export async function crearTarea(datos: {
   areaResponsable: string
   prioridad: string | null
 }): Promise<{ ok: true; id: string } | { ok: false; error: string }> {
-  const usuarioId = await obtenerUsuarioActual()
-  if (!usuarioId) return { ok: false, error: ERROR_SESION_CADUCADA }
-
   if (!datos.descripcion.trim()) return { ok: false, error: 'Describe la tarea.' }
 
-  try {
-    return await conTransaccion(async (client) => {
-      if (!(await comprobarPermiso(client, 'accederOperaciones'))) return { ok: false, error: ERROR_SIN_PERMISO }
-
+  const resultado = await accionConPermiso<{ ok: true; id: string }>(
+    'accederOperaciones',
+    async (client, usuarioId) => {
       const { rows } = await client.query<{ id: string }>(
         `insert into operaciones (tipo, area_responsable, prioridad, descripcion, creador_id)
          values ('tarea', $1, $2, $3, $4)
          returning id`,
         [datos.areaResponsable, datos.prioridad, datos.descripcion.trim(), usuarioId]
       )
-      refresh()
       return { ok: true, id: rows[0].id }
-    }, usuarioId)
-  } catch (error) {
-    return errorDeAccion(error, 'No se ha podido crear la tarea')
-  }
+    },
+    opcionesAccion('No se ha podido crear la tarea', { errorSinPermiso: ERROR_SIN_PERMISO })
+  )
+  if (resultado.ok) refresh()
+  return resultado
 }
 
 /**
@@ -157,13 +140,9 @@ export async function crearTarea(datos: {
  * aplique. Alerta/solicitud (issues #335-336) podrán reutilizarla tal cual.
  */
 export async function actualizarEstadoOperacion(id: string, nuevoEstado: string): Promise<ResultadoOperaciones> {
-  const usuarioId = await obtenerUsuarioActual()
-  if (!usuarioId) return { ok: false, error: ERROR_SESION_CADUCADA }
-
-  try {
-    const esAdmin = await conTransaccion(async (client) => {
-      if (!(await comprobarOperacionesVisibles(client, [id]))) return false
-
+  const resultado = await accionConPermiso<ResultadoOperaciones>(
+    (client) => comprobarOperacionesVisibles(client, [id]),
+    async (client, usuarioId) => {
       await client.query(
         `update operaciones
             set estado = $1,
@@ -172,15 +151,12 @@ export async function actualizarEstadoOperacion(id: string, nuevoEstado: string)
           where id = $3`,
         [nuevoEstado, usuarioId, id]
       )
-      return true
-    }, usuarioId)
-
-    if (!esAdmin) return { ok: false, error: ERROR_SIN_PERMISO }
-    refresh()
-    return { ok: true }
-  } catch (error) {
-    return errorDeAccion(error, 'No se ha podido actualizar')
-  }
+      return { ok: true }
+    },
+    opcionesAccion('No se ha podido actualizar', { errorSinPermiso: ERROR_SIN_PERMISO })
+  )
+  if (resultado.ok) refresh()
+  return resultado
 }
 
 /**
@@ -193,14 +169,11 @@ export async function actualizarEstadoOperacion(id: string, nuevoEstado: string)
  * de tipos, directamente sobre "operaciones".
  */
 export async function resolverOperacionesEnMasa(ids: string[]): Promise<ResultadoOperaciones> {
-  const usuarioId = await obtenerUsuarioActual()
-  if (!usuarioId) return { ok: false, error: ERROR_SESION_CADUCADA }
   if (ids.length === 0) return { ok: true }
 
-  try {
-    const esAdmin = await conTransaccion(async (client) => {
-      if (!(await comprobarOperacionesVisibles(client, ids))) return false
-
+  const resultado = await accionConPermiso<ResultadoOperaciones>(
+    (client) => comprobarOperacionesVisibles(client, ids),
+    async (client, usuarioId) => {
       await client.query(`update incidencias set estado = 'resuelta' where id = any($1::uuid[]) and estado = 'abierta'`, [ids])
       await client.query(
         `update operaciones
@@ -208,15 +181,12 @@ export async function resolverOperacionesEnMasa(ids: string[]): Promise<Resultad
           where id = any($1::uuid[]) and tipo <> 'incidencia' and estado = 'abierta'`,
         [ids, usuarioId]
       )
-      return true
-    }, usuarioId)
-
-    if (!esAdmin) return { ok: false, error: ERROR_SIN_PERMISO }
-    refresh()
-    return { ok: true }
-  } catch (error) {
-    return errorDeAccion(error, 'No se han podido resolver')
-  }
+      return { ok: true }
+    },
+    opcionesAccion('No se han podido resolver', { errorSinPermiso: ERROR_SIN_PERMISO })
+  )
+  if (resultado.ok) refresh()
+  return resultado
 }
 
 /**
@@ -232,32 +202,25 @@ export async function resolverOperacionesEnMasa(ids: string[]): Promise<Resultad
  * no existe y un archivo suelto no rompe nada.
  */
 export async function eliminarOperacionesEnMasa(ids: string[]): Promise<ResultadoOperaciones> {
-  const usuarioId = await obtenerUsuarioActual()
-  if (!usuarioId) return { ok: false, error: ERROR_SESION_CADUCADA }
   if (ids.length === 0) return { ok: true }
 
-  let rutas: string[]
-  try {
-    const resultado = await conTransaccion(async (client) => {
-      if (!(await comprobarPermiso(client, 'gestionarClub'))) return null
-
+  const resultado = await accionConPermiso<{ ok: true; rutas: string[] }>(
+    'gestionarClub',
+    async (client) => {
       const { rows } = await client.query<{ foto_ruta: string | null }>(
         'delete from incidencias where id = any($1::uuid[]) returning foto_ruta',
         [ids]
       )
       await client.query('delete from operaciones where id = any($1::uuid[])', [ids])
-      return rows.map((fila) => fila.foto_ruta).filter((ruta): ruta is string => !!ruta)
-    }, usuarioId)
+      return { ok: true, rutas: rows.map((fila) => fila.foto_ruta).filter((ruta): ruta is string => !!ruta) }
+    },
+    opcionesAccion('No se han podido eliminar', { errorSinPermiso: ERROR_SOLO_ADMIN })
+  )
+  if (!resultado.ok) return resultado
 
-    if (resultado === null) return { ok: false, error: 'Solo un administrador puede hacer esto.' }
-    rutas = resultado
-  } catch (error) {
-    return errorDeAccion(error, 'No se han podido eliminar')
-  }
-
-  if (rutas.length > 0) {
+  if (resultado.rutas.length > 0) {
     try {
-      await crearClienteSupabaseAdmin().storage.from(BUCKET_FOTOS_INCIDENCIAS).remove(rutas)
+      await crearClienteSupabaseAdmin().storage.from(BUCKET_FOTOS_INCIDENCIAS).remove(resultado.rutas)
     } catch {
       // Ver comentario de la función: un archivo huérfano no justifica
       // devolver error de una eliminación que ya se ha confirmado.
@@ -277,14 +240,11 @@ export async function eliminarOperacionesEnMasa(ids: string[]): Promise<Resultad
  * "operaciones". Mismo patrón admin-only que el resto de la bandeja.
  */
 export async function guardarConfiguracionAlertas(configuracion: ConfiguracionAlerta[]): Promise<ResultadoOperaciones> {
-  const usuarioId = await obtenerUsuarioActual()
-  if (!usuarioId) return { ok: false, error: ERROR_SESION_CADUCADA }
   if (configuracion.some((c) => !esCodigoAlerta(c.codigo))) return { ok: false, error: 'Alerta desconocida' }
 
-  try {
-    const esAdmin = await conTransaccion(async (client) => {
-      if (!(await comprobarPermiso(client, 'gestionarClub'))) return false
-
+  const resultado = await accionConPermiso<ResultadoOperaciones>(
+    'gestionarClub',
+    async (client, usuarioId) => {
       for (const { codigo, activa } of configuracion) {
         await client.query(
           `insert into configuracion_alertas (codigo, activa, actualizado_por)
@@ -294,15 +254,12 @@ export async function guardarConfiguracionAlertas(configuracion: ConfiguracionAl
           [codigo, activa, usuarioId]
         )
       }
-      return true
-    }, usuarioId)
-
-    if (!esAdmin) return { ok: false, error: 'Solo un administrador puede hacer esto.' }
-    refresh()
-    return { ok: true }
-  } catch (error) {
-    return errorDeAccion(error, 'No se ha podido guardar')
-  }
+      return { ok: true }
+    },
+    opcionesAccion('No se ha podido guardar', { errorSinPermiso: ERROR_SOLO_ADMIN })
+  )
+  if (resultado.ok) refresh()
+  return resultado
 }
 
 /**
@@ -312,64 +269,63 @@ export async function guardarConfiguracionAlertas(configuracion: ConfiguracionAl
  * que el resto de la bandeja. null si no hay foto o Storage falla.
  */
 export async function obtenerUrlFotoIncidencia(incidenciaId: string): Promise<string | null> {
-  const usuarioId = await obtenerUsuarioActual()
-  if (!usuarioId) return null
-
-  const ruta = await conTransaccion(async (client) => {
-    if (!(await comprobarOperacionesVisibles(client, [incidenciaId]))) return null
-    const { rows } = await client.query<{ foto_ruta: string | null }>(
-      'select foto_ruta from incidencias where id = $1',
-      [incidenciaId]
-    )
-    return rows[0]?.foto_ruta ?? null
-  }, usuarioId)
+  const ruta = await lecturaConPermiso(
+    (client) => comprobarOperacionesVisibles(client, [incidenciaId]),
+    async (client) => {
+      const { rows } = await client.query<{ foto_ruta: string | null }>(
+        'select foto_ruta from incidencias where id = $1',
+        [incidenciaId]
+      )
+      return rows[0]?.foto_ruta ?? null
+    },
+    null
+  )
 
   return ruta ? firmarUrlFotoIncidencia(ruta) : null
 }
 
 export async function obtenerHistorialOperacion(operacionId: string): Promise<HistorialResponsableOperacion[]> {
-  const usuarioId = await obtenerUsuarioActual()
-  if (!usuarioId) return []
-
-  return conTransaccion(async (client) => {
-    if (!(await comprobarOperacionesVisibles(client, [operacionId]))) return []
-
-    const { rows } = await client.query<{
-      id: string
-      area_anterior: string | null
-      area_nueva: string | null
-      fecha_hora: string
-      responsable_anterior_nombre: string | null
-      responsable_nuevo_nombre: string | null
-      cambiado_por_nombre: string | null
-    }>(
-      `select
-         hor.id, hor.area_anterior, hor.area_nueva, hor.fecha_hora,
-         antp.nombre as responsable_anterior_nombre,
-         nuep.nombre as responsable_nuevo_nombre,
-         camp.nombre as cambiado_por_nombre
-       from historial_operaciones_responsable hor
-       left join usuarios ant on ant.id = hor.responsable_anterior_id
-       left join personas antp on antp.id = ant.persona_id
-       left join usuarios nue on nue.id = hor.responsable_nuevo_id
-       left join personas nuep on nuep.id = nue.persona_id
-       left join usuarios cam on cam.id = hor.cambiado_por
-       left join personas camp on camp.id = cam.persona_id
-      where hor.operacion_id = $1
-      order by hor.fecha_hora desc`,
-      [operacionId]
-    )
-
-    return rows.map((fila) => ({
-      id: fila.id,
-      areaAnterior: fila.area_anterior,
-      areaNueva: fila.area_nueva,
-      responsableAnteriorNombre: fila.responsable_anterior_nombre,
-      responsableNuevoNombre: fila.responsable_nuevo_nombre,
-      cambiadoPorNombre: fila.cambiado_por_nombre,
-      fechaHora: fila.fecha_hora,
-    }))
-  }, usuarioId)
+  return lecturaConPermiso<HistorialResponsableOperacion[]>(
+    (client) => comprobarOperacionesVisibles(client, [operacionId]),
+    async (client) => {
+      const { rows } = await client.query<{
+        id: string
+        area_anterior: string | null
+        area_nueva: string | null
+        fecha_hora: string
+        responsable_anterior_nombre: string | null
+        responsable_nuevo_nombre: string | null
+        cambiado_por_nombre: string | null
+      }>(
+        `select
+           hor.id, hor.area_anterior, hor.area_nueva, hor.fecha_hora,
+           antp.nombre as responsable_anterior_nombre,
+           nuep.nombre as responsable_nuevo_nombre,
+           camp.nombre as cambiado_por_nombre
+         from historial_operaciones_responsable hor
+         left join usuarios ant on ant.id = hor.responsable_anterior_id
+         left join personas antp on antp.id = ant.persona_id
+         left join usuarios nue on nue.id = hor.responsable_nuevo_id
+         left join personas nuep on nuep.id = nue.persona_id
+         left join usuarios cam on cam.id = hor.cambiado_por
+         left join personas camp on camp.id = cam.persona_id
+        where hor.operacion_id = $1
+        order by hor.fecha_hora desc`,
+        [operacionId]
+      )
+  
+      return rows.map((fila) => ({
+        id: fila.id,
+        areaAnterior: fila.area_anterior,
+        areaNueva: fila.area_nueva,
+        responsableAnteriorNombre: fila.responsable_anterior_nombre,
+        responsableNuevoNombre: fila.responsable_nuevo_nombre,
+        cambiadoPorNombre: fila.cambiado_por_nombre,
+        fechaHora: fila.fecha_hora,
+      }))
+    },
+    []
+  )
 }
 
 /**
@@ -380,23 +336,20 @@ export async function obtenerHistorialOperacion(operacionId: string): Promise<Hi
  * resuelta la solicitud.
  */
 export async function generarContrasenaTemporalDesdeSolicitud(operacionId: string): Promise<ResultadoContrasenaTemporal> {
-  const usuarioId = await obtenerUsuarioActual()
-  if (!usuarioId) return { ok: false, error: ERROR_SESION_CADUCADA }
-
-  try {
-    const personaId = await conTransaccion(async (client) => {
-      if (!(await comprobarOperacionesVisibles(client, [operacionId]))) return null
+  const solicitud = await accionConPermiso<{ ok: true; personaId: string } | { ok: false; error: string }>(
+    (client) => comprobarOperacionesVisibles(client, [operacionId]),
+    async (client) => {
       const { rows } = await client.query<{ persona_id: string }>(
         `select o.persona_id from operaciones o
           where o.id = $1 and o.estado = 'abierta' and ${condicionSolicitudRestablecimiento('o')}`,
         [operacionId]
       )
-      return rows[0]?.persona_id ?? null
-    }, usuarioId)
-    if (!personaId) return { ok: false, error: 'Esta operación no es una solicitud de restablecimiento abierta.' }
+      if (!rows[0]?.persona_id) return { ok: false, error: 'Esta operación no es una solicitud de restablecimiento abierta.' }
+      return { ok: true, personaId: rows[0].persona_id }
+    },
+    opcionesAccion('No se ha podido generar la contraseña', { errorSinPermiso: ERROR_SIN_PERMISO })
+  )
+  if (!solicitud.ok) return solicitud
 
-    return generarContrasenaTemporalPersona(personaId)
-  } catch (error) {
-    return errorDeAccion(error, 'No se ha podido generar la contraseña')
-  }
+  return generarContrasenaTemporalPersona(solicitud.personaId)
 }

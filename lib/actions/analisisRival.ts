@@ -1,7 +1,7 @@
 'use server'
 
-import { conTransaccion } from '@/lib/db/conTransaccion'
-import { obtenerUsuarioActual } from '@/lib/auth/sesion'
+import { lecturaConPermiso } from '@/lib/actions/accion'
+import { cualquierSesion } from '@/lib/actions/autorizaciones'
 import { obtenerFilasClasificacion } from '@/lib/competiciones/obtenerClasificaciones'
 import { obtenerPartidosCompeticion } from '@/lib/competiciones/obtenerPartidosCompeticion'
 import { obtenerPartidosCalendarioPorIds } from '@/lib/deportista/obtenerCalendarioPartidosDeportista'
@@ -16,10 +16,7 @@ import { resultadosRestoJornada, type ResultadosJornada } from '@/lib/partidos/r
  * los permisos de quien pregunta o no tiene competición sincronizada.
  */
 export async function obtenerAnalisisRivalAction(partidoId: string): Promise<AnalisisRival | null> {
-  const usuarioId = await obtenerUsuarioActual()
-  if (!usuarioId) return null
-
-  return conTransaccion(async (client) => {
+  return lecturaConPermiso<AnalisisRival | null>(cualquierSesion, async (client, usuarioId) => {
     const [partido] = await obtenerPartidosCalendarioPorIds(client, [partidoId], usuarioId)
     if (!partido?.competicionId) return null
 
@@ -31,7 +28,7 @@ export async function obtenerAnalisisRivalAction(partidoId: string): Promise<Ana
     const partidosCompeticion = await obtenerPartidosCalendarioPorIds(client, rows.map((r) => r.id), usuarioId)
     const todosLosPartidos = await obtenerPartidosCompeticion(client, partido.competicionId)
     return calcularAnalisisRival(partido, filas, partidosCompeticion, todosLosPartidos)
-  }, usuarioId)
+  }, null)
 }
 
 /**
@@ -41,14 +38,11 @@ export async function obtenerAnalisisRivalAction(partidoId: string): Promise<Ana
  * quien pregunta, no tiene competición sincronizada o no tiene jornada.
  */
 export async function obtenerResultadosJornadaAction(partidoId: string): Promise<ResultadosJornada | null> {
-  const usuarioId = await obtenerUsuarioActual()
-  if (!usuarioId) return null
-
-  return conTransaccion(async (client) => {
+  return lecturaConPermiso<ResultadosJornada | null>(cualquierSesion, async (client, usuarioId) => {
     const [partido] = await obtenerPartidosCalendarioPorIds(client, [partidoId], usuarioId)
     if (!partido?.competicionId) return null
 
     const partidosCompeticion = await obtenerPartidosCompeticion(client, partido.competicionId)
     return resultadosRestoJornada(partido, partidosCompeticion, partido.proveedorCode)
-  }, usuarioId)
+  }, null)
 }

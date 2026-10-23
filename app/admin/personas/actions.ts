@@ -1,16 +1,15 @@
 'use server'
 
 import { refresh } from 'next/cache'
-import { conTransaccion } from '@/lib/db/conTransaccion'
-import { comprobarPermiso, comprobarPermisoSobrePersonas } from '@/lib/auth/permisos'
+import { accionConPermiso, accionConSesion, opcionesAccion } from '@/lib/actions/accion'
+import { comprobarPermisoSobrePersonas } from '@/lib/auth/permisos'
 import { obtenerDatosExportablesPersona } from '@/lib/compliance/exportarDatosPersona'
 import { fechaHoyEnZonaClub } from '@/lib/zonaHoraria'
-import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 import { interpretarFechaNacimiento, type FechaNacimiento } from '@/lib/fechaNacimiento'
 import { validarNombrePersona } from '@/lib/personas/nombrePersona'
 import { obtenerZonaClub } from '@/lib/club'
 import { ERROR_NO_ADMIN, type ResultadoPersonas, esLaPersonaActual } from './personasComun'
-import { ERROR_SESION_CADUCADA, errorDeAccion } from '@/lib/actions/erroresBD'
+import { errorDeAccion, mensajeDeAccion } from '@/lib/actions/erroresBD'
 
 /**
  * Sustituye a `actualizarNombreEntrenador`/`actualizarNombreDeportista`/
@@ -48,9 +47,6 @@ export async function actualizarDatosPersona(
     mayorDe14SinFecha?: boolean
   }
 ): Promise<ResultadoPersonas> {
-  const usuarioId = await obtenerUsuarioActual()
-  if (!usuarioId) return { ok: false, error: ERROR_SESION_CADUCADA }
-
   const validacionNombre = validarNombrePersona(datos)
   if (validacionNombre.error !== null) return { ok: false, error: validacionNombre.error }
   const nombre = validacionNombre.nombre
@@ -62,10 +58,9 @@ export async function actualizarDatosPersona(
     fecha = interpretada.fecha
   }
 
-  try {
-    const esAdmin = await conTransaccion(async (client) => {
-      if (!(await comprobarPermisoSobrePersonas(client, [personaId]))) return false
-
+  const resultado = await accionConPermiso<ResultadoPersonas>(
+    (client) => comprobarPermisoSobrePersonas(client, [personaId]),
+    async (client) => {
       await client.query(
         `update personas set nombre_pila = $1, primer_apellido = $2, segundo_apellido = $3,
                 telefono = $4, email = $5, direccion = $6
@@ -97,18 +92,20 @@ export async function actualizarDatosPersona(
       if (datos.email !== undefined) {
         await client.query("update usuarios set email = nullif($1, '') where persona_id = $2", [datos.email.trim(), personaId])
       }
-      return true
-    }, usuarioId)
-
-    if (!esAdmin) return { ok: false, error: ERROR_NO_ADMIN }
-    refresh()
-    return { ok: true }
-  } catch (error) {
-    const { constraint } = error as { constraint?: string }
-    const duplicado =
-      constraint === 'usuarios_email_unico' ? 'Ya existe otra cuenta con ese email. Elige uno distinto.' : 'Ya existe otro registro con esos datos.'
-    return errorDeAccion(error, 'No se ha podido guardar', { duplicado })
-  }
+      return { ok: true }
+    },
+    opcionesAccion('No se ha podido guardar', {
+      errorSinPermiso: ERROR_NO_ADMIN,
+      traducirError: (error) => {
+        const { constraint } = error as { constraint?: string }
+        const duplicado =
+          constraint === 'usuarios_email_unico' ? 'Ya existe otra cuenta con ese email. Elige uno distinto.' : 'Ya existe otro registro con esos datos.'
+        return mensajeDeAccion(error, 'No se ha podido guardar', { duplicado })
+      },
+    })
+  )
+  if (resultado.ok) refresh()
+  return resultado
 }
 
 /**
@@ -120,12 +117,9 @@ export async function actualizarDatosPersona(
 export async function obtenerDniPersona(
   personaId: string
 ): Promise<{ ok: true; dni: string | null } | { ok: false; error: string }> {
-  const usuarioId = await obtenerUsuarioActual()
-  if (!usuarioId) return { ok: false, error: ERROR_SESION_CADUCADA }
-
-  try {
-    const resultado = await conTransaccion(async (client) => {
-      if (!(await comprobarPermisoSobrePersonas(client, [personaId]))) return null
+  return accionConPermiso<{ ok: true; dni: string | null }>(
+    (client) => comprobarPermisoSobrePersonas(client, [personaId]),
+    async (client) => {
       const { rows } = await client.query<{ dni: string | null }>(
         'select dni from datos_federativos_persona where persona_id = $1',
         [personaId]
@@ -134,42 +128,31 @@ export async function obtenerDniPersona(
       // Feature #584: cada vez que alguien ve el DNI completo queda en
       // `auditoria_datos_personales` (sin el valor visto).
       if (dni) await client.query('select registrar_lectura_dni($1)', [personaId])
-      return { dni }
-    }, usuarioId)
-
-    if (!resultado) return { ok: false, error: ERROR_NO_ADMIN }
-    return { ok: true, dni: resultado.dni }
-  } catch (error) {
-    return errorDeAccion(error, 'No se ha podido leer el DNI')
-  }
+      return { ok: true, dni }
+    },
+    opcionesAccion('No se ha podido leer el DNI', { errorSinPermiso: ERROR_NO_ADMIN })
+  )
 }
 
 /** Sustituye a `alternarActivoEntrenador`/`alternarActivoDeportista`/`alternarActivoFamilia` (issue #276). */
 export async function alternarActivoPersona(id: string, activo: boolean): Promise<ResultadoPersonas> {
-  const usuarioId = await obtenerUsuarioActual()
-  if (!usuarioId) return { ok: false, error: ERROR_SESION_CADUCADA }
+  // A quién afecta se averigua en la propia transacción: la comprobación va dentro.
+  const resultado = await accionConSesion<ResultadoPersonas>(async (client) => {
+    const { rows } = await client.query<{ persona_id: string; fecha_baja: string | null }>(
+      'select u.persona_id, p.fecha_baja from usuarios u join personas p on p.id = u.persona_id where u.id = $1',
+      [id]
+    )
+    if (!(await comprobarPermisoSobrePersonas(client, rows.map((fila) => fila.persona_id)))) return { ok: false, error: ERROR_NO_ADMIN }
+    // Feature #585: de baja, la cuenta solo se reactiva con la persona.
+    if (activo && rows[0]?.fecha_baja) {
+      return { ok: false, error: 'Esta persona está de baja: reactívala desde su ficha.' }
+    }
 
-  try {
-    const resultado = await conTransaccion(async (client): Promise<ResultadoPersonas> => {
-      const { rows } = await client.query<{ persona_id: string; fecha_baja: string | null }>(
-        'select u.persona_id, p.fecha_baja from usuarios u join personas p on p.id = u.persona_id where u.id = $1',
-        [id]
-      )
-      if (!(await comprobarPermisoSobrePersonas(client, rows.map((fila) => fila.persona_id)))) return { ok: false, error: ERROR_NO_ADMIN }
-      // Feature #585: de baja, la cuenta solo se reactiva con la persona.
-      if (activo && rows[0]?.fecha_baja) {
-        return { ok: false, error: 'Esta persona está de baja: reactívala desde su ficha.' }
-      }
-
-      await client.query('update usuarios set activo = $1 where id = $2', [activo, id])
-      refresh()
-      return { ok: true }
-    }, usuarioId)
-
-    return resultado
-  } catch (error) {
-    return errorDeAccion(error, 'No se ha podido actualizar')
-  }
+    await client.query('update usuarios set activo = $1 where id = $2', [activo, id])
+    return { ok: true }
+  }, opcionesAccion('No se ha podido actualizar'))
+  if (resultado.ok) refresh()
+  return resultado
 }
 
 /**
@@ -180,33 +163,25 @@ export async function alternarActivoPersona(id: string, activo: boolean): Promis
  * de todos los tutores vinculados, en la misma transacción.
  */
 export async function alternarActivoFamilia(familiaId: string, activo: boolean): Promise<ResultadoPersonas> {
-  const usuarioId = await obtenerUsuarioActual()
-  if (!usuarioId) return { ok: false, error: ERROR_SESION_CADUCADA }
+  // Los tutores se averiguan en la propia transacción: la comprobación va dentro.
+  const resultado = await accionConSesion<ResultadoPersonas>(async (client) => {
+    const { rows } = await client.query<{ persona_id: string }>(
+      'select persona_id from familia_tutores where familia_id = $1',
+      [familiaId]
+    )
+    if (!(await comprobarPermisoSobrePersonas(client, rows.map((fila) => fila.persona_id)))) return { ok: false, error: ERROR_NO_ADMIN }
 
-  try {
-    const esAdmin = await conTransaccion(async (client) => {
-      const { rows } = await client.query<{ persona_id: string }>(
-        'select persona_id from familia_tutores where familia_id = $1',
-        [familiaId]
-      )
-      if (!(await comprobarPermisoSobrePersonas(client, rows.map((fila) => fila.persona_id)))) return false
-
-      await client.query('update familias set activo = $1 where id = $2', [activo, familiaId])
-      await client.query(
-        `update usuarios set activo = $1
-           from familia_tutores ft
-          where ft.persona_id = usuarios.persona_id and ft.familia_id = $2`,
-        [activo, familiaId]
-      )
-      return true
-    }, usuarioId)
-
-    if (!esAdmin) return { ok: false, error: ERROR_NO_ADMIN }
-    refresh()
+    await client.query('update familias set activo = $1 where id = $2', [activo, familiaId])
+    await client.query(
+      `update usuarios set activo = $1
+         from familia_tutores ft
+        where ft.persona_id = usuarios.persona_id and ft.familia_id = $2`,
+      [activo, familiaId]
+    )
     return { ok: true }
-  } catch (error) {
-    return errorDeAccion(error, 'No se ha podido actualizar')
-  }
+  }, opcionesAccion('No se ha podido actualizar'))
+  if (resultado.ok) refresh()
+  return resultado
 }
 
 /** Sustituye a `enviarEnlaceRestablecerContrasena{Entrenador,Deportista,Familia}` (issue #276). */
@@ -218,14 +193,11 @@ export async function alternarActivoFamilia(familiaId: string, activo: boolean):
  * también puede darse de baja.
  */
 export async function darDeBajaPersona(personaId: string): Promise<ResultadoPersonas> {
-  const usuarioId = await obtenerUsuarioActual()
-  if (!usuarioId) return { ok: false, error: ERROR_SESION_CADUCADA }
-  const zona = await obtenerZonaClub()
-  const hoy = fechaHoyEnZonaClub(zona).fechaISO
+  const hoy = fechaHoyEnZonaClub(await obtenerZonaClub()).fechaISO
 
-  try {
-    const resultado = await conTransaccion(async (client): Promise<ResultadoPersonas> => {
-      if (!(await comprobarPermisoSobrePersonas(client, [personaId]))) return { ok: false, error: ERROR_NO_ADMIN }
+  return accionConPermiso<ResultadoPersonas>(
+    (client) => comprobarPermisoSobrePersonas(client, [personaId]),
+    async (client) => {
       if (await esLaPersonaActual(client, personaId)) return { ok: false, error: 'No puedes darte de baja a ti mismo.' }
 
       const { rowCount } = await client.query(
@@ -239,11 +211,9 @@ export async function darDeBajaPersona(personaId: string): Promise<ResultadoPers
         [hoy, personaId]
       )
       return { ok: true }
-    }, usuarioId)
-    return resultado
-  } catch (error) {
-    return errorDeAccion(error, 'No se ha podido dar de baja')
-  }
+    },
+    opcionesAccion('No se ha podido dar de baja', { errorSinPermiso: ERROR_NO_ADMIN })
+  )
 }
 
 /**
@@ -252,13 +222,9 @@ export async function darDeBajaPersona(personaId: string): Promise<ResultadoPers
  * el equipo. Una persona suprimida no se puede reactivar.
  */
 export async function reactivarPersona(personaId: string): Promise<ResultadoPersonas> {
-  const usuarioId = await obtenerUsuarioActual()
-  if (!usuarioId) return { ok: false, error: ERROR_SESION_CADUCADA }
-
-  try {
-    const resultado = await conTransaccion(async (client): Promise<ResultadoPersonas> => {
-      if (!(await comprobarPermisoSobrePersonas(client, [personaId]))) return { ok: false, error: ERROR_NO_ADMIN }
-
+  return accionConPermiso<ResultadoPersonas>(
+    (client) => comprobarPermisoSobrePersonas(client, [personaId]),
+    async (client) => {
       const { rowCount } = await client.query(
         'update personas set fecha_baja = null where id = $1 and fecha_baja is not null and suprimida_en is null',
         [personaId]
@@ -266,11 +232,9 @@ export async function reactivarPersona(personaId: string): Promise<ResultadoPers
       if (!rowCount) return { ok: false, error: 'Esta persona no está de baja.' }
       await client.query('update usuarios set activo = true where persona_id = $1', [personaId])
       return { ok: true }
-    }, usuarioId)
-    return resultado
-  } catch (error) {
-    return errorDeAccion(error, 'No se ha podido reactivar')
-  }
+    },
+    opcionesAccion('No se ha podido reactivar', { errorSinPermiso: ERROR_NO_ADMIN })
+  )
 }
 
 /**
@@ -281,20 +245,15 @@ export async function reactivarPersona(personaId: string): Promise<ResultadoPers
  * devuelve su motivo como error.
  */
 export async function suprimirPersona(personaId: string): Promise<ResultadoPersonas> {
-  const usuarioId = await obtenerUsuarioActual()
-  if (!usuarioId) return { ok: false, error: ERROR_SESION_CADUCADA }
-
-  try {
-    const resultado = await conTransaccion(async (client): Promise<ResultadoPersonas> => {
-      if (!(await comprobarPermiso(client, 'suprimirPersonas'))) return { ok: false, error: ERROR_NO_ADMIN }
+  // Un P0001 (RAISE EXCEPTION de suprimir_persona()) trae ya el mensaje para el usuario y el envoltorio lo deja pasar.
+  return accionConPermiso<ResultadoPersonas>(
+    'suprimirPersonas',
+    async (client) => {
       await client.query('select suprimir_persona($1)', [personaId])
       return { ok: true }
-    }, usuarioId)
-    return resultado
-  } catch (error) {
-    // P0001: RAISE EXCEPTION de suprimir_persona(), mensaje ya para el usuario (lo deja pasar errorDeAccion).
-    return errorDeAccion(error, 'No se ha podido suprimir')
-  }
+    },
+    opcionesAccion('No se ha podido suprimir', { errorSinPermiso: ERROR_NO_ADMIN })
+  )
 }
 
 /**
@@ -305,23 +264,26 @@ export async function suprimirPersona(personaId: string): Promise<ResultadoPerso
 export async function exportarDatosPersona(
   personaId: string
 ): Promise<{ ok: true; nombreArchivo: string; contenido: string } | { ok: false; error: string }> {
-  const usuarioId = await obtenerUsuarioActual()
-  if (!usuarioId) return { ok: false, error: ERROR_SESION_CADUCADA }
+  const resultado = await accionConPermiso<
+    { ok: true; datos: NonNullable<Awaited<ReturnType<typeof obtenerDatosExportablesPersona>>> } | { ok: false; error: string }
+  >(
+    (client) => comprobarPermisoSobrePersonas(client, [personaId]),
+    async (client) => {
+      const exportables = await obtenerDatosExportablesPersona(client, personaId)
+      if (!exportables) return { ok: false, error: ERROR_NO_ADMIN }
+      await client.query('select registrar_exportacion_datos($1)', [personaId])
+      return { ok: true, datos: exportables }
+    },
+    opcionesAccion('No se han podido exportar los datos', { errorSinPermiso: ERROR_NO_ADMIN })
+  )
+  if (!resultado.ok) return resultado
 
   try {
-    const datos = await conTransaccion(async (client) => {
-      if (!(await comprobarPermisoSobrePersonas(client, [personaId]))) return null
-      const exportables = await obtenerDatosExportablesPersona(client, personaId)
-      if (exportables) await client.query('select registrar_exportacion_datos($1)', [personaId])
-      return exportables
-    }, usuarioId)
-
-    if (!datos) return { ok: false, error: ERROR_NO_ADMIN }
     const fecha = fechaHoyEnZonaClub(await obtenerZonaClub()).fechaISO
     return {
       ok: true,
       nombreArchivo: `datos-personales-${personaId}-${fecha}.json`,
-      contenido: JSON.stringify(datos, null, 2),
+      contenido: JSON.stringify(resultado.datos, null, 2),
     }
   } catch (error) {
     return errorDeAccion(error, 'No se han podido exportar los datos')

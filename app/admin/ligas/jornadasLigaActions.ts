@@ -1,13 +1,13 @@
 'use server'
 
 import { refresh, revalidatePath } from 'next/cache'
-import { conTransaccion } from '@/lib/db/conTransaccion'
+import { accionConPermiso } from '@/lib/actions/accion'
 import { fijarSorteo } from '@/lib/ligas/clasificacionDb'
 import type { PartidoPropuesto } from '@/lib/ligas/generadorJornada'
 import { validarDatosJornada, type DatosJornada } from '@/lib/ligas/jornadasLiga'
 import { confirmarJornada, eliminarJornada, eliminarPartidoLiga, proponerJornada, type AvisoConflicto } from '@/lib/ligas/jornadasLigaDb'
 import { conflictosPartidoDeEstaTransaccion, notificarConflictosPartido } from '@/lib/partidos/conflictosPartido'
-import { ERROR_GENERICO, type ResultadoEdicionLiga, autorizar, escribirEnEdicion } from './ligasComun'
+import { type ResultadoEdicionLiga, escribirEnEdicion, opcionesLigas } from './ligasComun'
 import { esUuid } from '@/lib/validacion'
 
 export type EntradaJornadaLiga = {
@@ -57,28 +57,24 @@ export type ResultadoProponerJornada =
 
 /** Propuesta de enfrentamientos, sin guardar nada. Otra propuesta = otra semilla (si no se indica, una al azar). */
 export async function proponerJornadaLiga(edicionId: string, entrada: unknown, semilla?: number): Promise<ResultadoProponerJornada> {
-  const autorizacion = await autorizar()
-  if (!autorizacion.ok) return autorizacion
   if (!esUuid(edicionId)) return { ok: false, error: 'La edición ya no existe. Recarga la página.' }
   const validada = validarEntradaJornada(entrada)
   if (!validada.ok) return validada
   const usada = Number.isInteger(semilla) ? (semilla as number) : Math.floor(Math.random() * 2 ** 31)
-  try {
-    const resultado = await conTransaccion(
-      (client) =>
-        proponerJornada(client, edicionId, {
-          ligaPabellonId: validada.jornada.ligaPabellonId,
-          equipoIds: validada.jornada.equipoIds,
-          partidosPorEquipo: validada.jornada.datos.partidosPorEquipo,
-          semilla: usada,
-        }),
-      autorizacion.usuarioId
-    )
-    if (!resultado.ok) return { ok: false, error: resultado.error }
-    return { ok: true, partidos: resultado.partidos, faltan: resultado.faltan, semilla: usada }
-  } catch {
-    return { ok: false, error: ERROR_GENERICO }
-  }
+  return accionConPermiso<ResultadoProponerJornada>(
+    'gestionarDeportivo',
+    async (client) => {
+      const resultado = await proponerJornada(client, edicionId, {
+        ligaPabellonId: validada.jornada.ligaPabellonId,
+        equipoIds: validada.jornada.equipoIds,
+        partidosPorEquipo: validada.jornada.datos.partidosPorEquipo,
+        semilla: usada,
+      })
+      if (!resultado.ok) return { ok: false, error: resultado.error }
+      return { ok: true, partidos: resultado.partidos, faltan: resultado.faltan, semilla: usada }
+    },
+    opcionesLigas('Error al proponer la jornada:')
+  )
 }
 
 export type ResultadoConfirmarJornada =
@@ -87,28 +83,26 @@ export type ResultadoConfirmarJornada =
 
 /** Guarda la jornada propuesta (con los cambios hechos a mano), validada de nuevo en el servidor. */
 export async function confirmarJornadaLiga(edicionId: string, entrada: unknown, partidos: unknown): Promise<ResultadoConfirmarJornada> {
-  const autorizacion = await autorizar()
-  if (!autorizacion.ok) return autorizacion
   if (!esUuid(edicionId)) return { ok: false, error: 'La edición ya no existe. Recarga la página.' }
   const validada = validarEntradaJornada(entrada)
   if (!validada.ok) return validada
   if (!Array.isArray(partidos) || !partidos.every(esPartidoPropuesto)) return { ok: false, error: 'Los partidos de la jornada no son válidos.' }
-  try {
-    const resultado = await conTransaccion(async (client) => {
+  const resultado = await accionConPermiso(
+    'gestionarDeportivo',
+    async (client) => {
       const guardada = await confirmarJornada(client, edicionId, { ...validada.jornada, partidos: partidos as PartidoPropuesto[] })
-      if (!guardada.ok) return { guardada, conflictos: null }
-      return { guardada, conflictos: await conflictosPartidoDeEstaTransaccion(client) }
-    }, autorizacion.usuarioId)
-    if (!resultado.guardada.ok) return resultado.guardada
-    notificarConflictosPartido(resultado.conflictos)
-    revalidatePath(`/admin/ligas`, 'layout')
-    revalidatePath('/admin/cuadrante')
-    revalidatePath('/admin/partidos')
-    refresh()
-    return { ok: true, avisos: resultado.guardada.avisos }
-  } catch {
-    return { ok: false, error: ERROR_GENERICO }
-  }
+      if (!guardada.ok) return guardada
+      return { ok: true as const, avisos: guardada.avisos, conflictos: await conflictosPartidoDeEstaTransaccion(client) }
+    },
+    opcionesLigas('Error al confirmar la jornada:')
+  )
+  if (!resultado.ok) return resultado
+  notificarConflictosPartido(resultado.conflictos)
+  revalidatePath(`/admin/ligas`, 'layout')
+  revalidatePath('/admin/cuadrante')
+  revalidatePath('/admin/partidos')
+  refresh()
+  return { ok: true, avisos: resultado.avisos }
 }
 
 export async function eliminarJornadaLiga(jornadaId: string): Promise<ResultadoEdicionLiga> {

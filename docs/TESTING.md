@@ -120,6 +120,20 @@ de cada uno: **no hace falta `vi.mock('next/cache')` en cada fichero**.
 - `tests/lib/refrescoDesdeAcciones.test.ts` falla si aparece un
   `router.refresh()` sin su nota `// refresh-cliente: <motivo>`.
 
+### Autorización de las Server Actions
+
+`tests/lib/accionesConAutorizacionComun.test.ts` recorre los ficheros
+`'use server'` y falla si uno importa `obtenerUsuarioActual` o
+`comprobarPermiso` (la sesión y el permiso se comprueban en
+`lib/actions/accion.ts`) o define un `autorizar()` / `cuentaDeLaSesion()`
+propio. Una acción sin sesión (login, solicitudes anónimas) se añade a
+`EXCEPCIONES` con su motivo; el propio test falla si una excepción deja de
+hacer falta. Ver `docs/ARCHITECTURE.md` §Patrones («Server Actions:
+autorización y errores»).
+
+Sin sesión, una acción responde `ERROR_SESION_CADUCADA` («Tu sesión ha
+caducado…»), también las que antes respondían «No tienes permiso».
+
 ### Fechas relativas al reloj real
 
 Un test que guarde en la base o compare contra `now()`/`new Date()` una

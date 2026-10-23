@@ -1,15 +1,13 @@
 'use server'
 
 import { refresh } from 'next/cache'
-import { conTransaccion } from '@/lib/db/conTransaccion'
-import { comprobarPermiso } from '@/lib/auth/permisos'
-import { obtenerUsuarioActual } from '@/lib/auth/sesion'
+import { accionConPermiso, opcionesAccion } from '@/lib/actions/accion'
 import { errorTemporadaCerrada } from '@/lib/db/comprobarTemporadaAbierta'
 import { conflictosPartidoDeEstaTransaccion, notificarConflictosPartido } from '@/lib/partidos/conflictosPartido'
 import { guardarOcupacionEvento, guardarOcupacionManual, type OcupacionPartido } from '@/lib/partidos/ocupacionPartido'
 import { validarResultadoManual, type DatosResultadoManual } from '@/lib/partidos/resultadoManual'
 import { ERROR_NO_ADMIN, type ResultadoTemporadas } from './temporadasComun'
-import { ErrorDeNegocio, ERROR_SESION_CADUCADA, errorDeAccion } from '@/lib/actions/erroresBD'
+import { ErrorDeNegocio } from '@/lib/actions/erroresBD'
 
 export type DatosPartido = {
   equipoId: string
@@ -54,13 +52,10 @@ export async function comprobarConflictoHorarioPartido(
   duracionMinutos: number,
   equipoId: string
 ): Promise<{ ok: true; conflictos: ConflictoHorarioPartido[] } | { ok: false; error: string }> {
-  const usuarioId = await obtenerUsuarioActual()
-  if (!usuarioId) return { ok: false, error: ERROR_SESION_CADUCADA }
-
-  try {
-    const conflictos = await conTransaccion(async (client) => {
-      // Bugfix #652: expone equipos y horarios — solo para quien gestiona lo deportivo.
-      if (!(await comprobarPermiso(client, 'gestionarDeportivo'))) return null
+  // Bugfix #652: expone equipos y horarios — solo para quien gestiona lo deportivo.
+  return accionConPermiso<{ ok: true; conflictos: ConflictoHorarioPartido[] }>(
+    'gestionarDeportivo',
+    async (client) => {
       // Feature #841: un partido puede ocupar varias canchas (o el pabellón
       // entero): se comprueba cada una y se descartan los avisos repetidos.
       const vistos = new Set<string>()
@@ -77,14 +72,10 @@ export async function comprobarConflictoHorarioPartido(
           conflictos.push(fila)
         }
       }
-      return conflictos
-    }, usuarioId)
-
-    if (!conflictos) return { ok: false, error: ERROR_NO_ADMIN }
-    return { ok: true, conflictos }
-  } catch (error) {
-    return errorDeAccion(error, 'No se ha podido comprobar disponibilidad')
-  }
+      return { ok: true, conflictos }
+    },
+    opcionesAccion('No se ha podido comprobar disponibilidad', { errorSinPermiso: ERROR_NO_ADMIN })
+  )
 }
 
 /**
@@ -98,16 +89,12 @@ export async function comprobarConflictoHorarioPartido(
  * `canchas.pabellon_id` al leer.
  */
 export async function crearPartido(datos: DatosPartido): Promise<ResultadoTemporadas> {
-  const usuarioId = await obtenerUsuarioActual()
-  if (!usuarioId) return { ok: false, error: ERROR_SESION_CADUCADA }
-
   const errorValidacion = validarDatosPartido(datos)
   if (errorValidacion) return { ok: false, error: errorValidacion }
 
-  try {
-    const conflictos = await conTransaccion(async (client) => {
-      if (!(await comprobarPermiso(client, 'gestionarDeportivo'))) return null
-
+  const resultado = await accionConPermiso(
+    'gestionarDeportivo',
+    async (client) => {
       const errorTemporada = await errorTemporadaCerrada(client, datos.equipoId)
       if (errorTemporada) throw new ErrorDeNegocio(errorTemporada)
 
@@ -137,30 +124,24 @@ export async function crearPartido(datos: DatosPartido): Promise<ResultadoTempor
       await guardarOcupacionEvento(client, eventoId, datos.esLocal ? datos.ocupacion : null)
       // Feature #587: los triggers de partidos/eventos recalculan los solapes
       // de entrenador; aquí solo se recogen para avisar por email.
-      return conflictosPartidoDeEstaTransaccion(client)
-    }, usuarioId)
-
-    if (!conflictos) return { ok: false, error: ERROR_NO_ADMIN }
-    notificarConflictosPartido(conflictos)
-    refresh()
-    return { ok: true }
-  } catch (error) {
-    return errorDeAccion(error, 'No se ha podido crear el partido')
-  }
+      return { ok: true as const, conflictos: await conflictosPartidoDeEstaTransaccion(client) }
+    },
+    opcionesAccion('No se ha podido crear el partido', { errorSinPermiso: ERROR_NO_ADMIN })
+  )
+  if (!resultado.ok) return resultado
+  notificarConflictosPartido(resultado.conflictos)
+  refresh()
+  return { ok: true }
 }
 
 /** Edición de cualquiera de los campos de alta de un partido (issue #346) — el cambio de estado va aparte, ver `cambiarEstadoPartido`. */
 export async function actualizarPartido(partidoId: string, datos: DatosPartido): Promise<ResultadoTemporadas> {
-  const usuarioId = await obtenerUsuarioActual()
-  if (!usuarioId) return { ok: false, error: ERROR_SESION_CADUCADA }
-
   const errorValidacion = validarDatosPartido(datos)
   if (errorValidacion) return { ok: false, error: errorValidacion }
 
-  try {
-    const conflictos = await conTransaccion(async (client) => {
-      if (!(await comprobarPermiso(client, 'gestionarDeportivo'))) return null
-
+  const resultado = await accionConPermiso(
+    'gestionarDeportivo',
+    async (client) => {
       const { rows: partidoRows } = await client.query<{ evento_id: string; equipo_id: string }>(
         `select p.evento_id, e.equipo_id
            from partidos p
@@ -168,7 +149,7 @@ export async function actualizarPartido(partidoId: string, datos: DatosPartido):
           where p.id = $1`,
         [partidoId]
       )
-      if (partidoRows.length === 0) return null
+      if (partidoRows.length === 0) return { ok: false as const, error: ERROR_NO_ADMIN }
       const { evento_id: eventoId, equipo_id: equipoActualId } = partidoRows[0]
 
       const errorTemporada =
@@ -195,16 +176,14 @@ export async function actualizarPartido(partidoId: string, datos: DatosPartido):
       await guardarOcupacionManual(client, partidoId, eventoId, datos.esLocal ? datos.ocupacion : null)
       // Feature #587: los triggers de partidos/eventos recalculan los solapes
       // de entrenador; aquí solo se recogen para avisar por email.
-      return conflictosPartidoDeEstaTransaccion(client)
-    }, usuarioId)
-
-    if (!conflictos) return { ok: false, error: ERROR_NO_ADMIN }
-    notificarConflictosPartido(conflictos)
-    refresh()
-    return { ok: true }
-  } catch (error) {
-    return errorDeAccion(error, 'No se ha podido guardar el partido')
-  }
+      return { ok: true as const, conflictos: await conflictosPartidoDeEstaTransaccion(client) }
+    },
+    opcionesAccion('No se ha podido guardar el partido', { errorSinPermiso: ERROR_NO_ADMIN })
+  )
+  if (!resultado.ok) return resultado
+  notificarConflictosPartido(resultado.conflictos)
+  refresh()
+  return { ok: true }
 }
 
 /**
@@ -216,13 +195,9 @@ export async function actualizarPartido(partidoId: string, datos: DatosPartido):
  * (docs/DATABASE.md).
  */
 export async function cambiarEstadoPartido(partidoId: string, nuevoEstado: string): Promise<ResultadoTemporadas> {
-  const usuarioId = await obtenerUsuarioActual()
-  if (!usuarioId) return { ok: false, error: ERROR_SESION_CADUCADA }
-
-  try {
-    const conflictos = await conTransaccion(async (client) => {
-      if (!(await comprobarPermiso(client, 'gestionarDeportivo'))) return null
-
+  const resultado = await accionConPermiso(
+    'gestionarDeportivo',
+    async (client) => {
       const { rows: partidoRows } = await client.query<{ equipo_id: string }>(
         `select e.equipo_id
            from partidos p
@@ -230,7 +205,7 @@ export async function cambiarEstadoPartido(partidoId: string, nuevoEstado: strin
           where p.id = $1`,
         [partidoId]
       )
-      if (partidoRows.length === 0) return null
+      if (partidoRows.length === 0) return { ok: false as const, error: ERROR_NO_ADMIN }
 
       const errorTemporada = await errorTemporadaCerrada(client, partidoRows[0].equipo_id)
       if (errorTemporada) throw new ErrorDeNegocio(errorTemporada)
@@ -238,16 +213,14 @@ export async function cambiarEstadoPartido(partidoId: string, nuevoEstado: strin
       await client.query('update partidos set estado = $1 where id = $2', [nuevoEstado, partidoId])
       // Feature #587: los triggers de partidos/eventos recalculan los solapes
       // de entrenador; aquí solo se recogen para avisar por email.
-      return conflictosPartidoDeEstaTransaccion(client)
-    }, usuarioId)
-
-    if (!conflictos) return { ok: false, error: ERROR_NO_ADMIN }
-    notificarConflictosPartido(conflictos)
-    refresh()
-    return { ok: true }
-  } catch (error) {
-    return errorDeAccion(error, 'No se ha podido cambiar el estado')
-  }
+      return { ok: true as const, conflictos: await conflictosPartidoDeEstaTransaccion(client) }
+    },
+    opcionesAccion('No se ha podido cambiar el estado', { errorSinPermiso: ERROR_NO_ADMIN })
+  )
+  if (!resultado.ok) return resultado
+  notificarConflictosPartido(resultado.conflictos)
+  refresh()
+  return { ok: true }
 }
 
 /**
@@ -259,13 +232,9 @@ export async function cambiarEstadoPartido(partidoId: string, nuevoEstado: strin
  * lleva asterisco mientras tanto.
  */
 export async function guardarResultadoPartido(partidoId: string, datos: DatosResultadoManual): Promise<ResultadoTemporadas> {
-  const usuarioId = await obtenerUsuarioActual()
-  if (!usuarioId) return { ok: false, error: ERROR_SESION_CADUCADA }
-
-  try {
-    const conflictos = await conTransaccion(async (client) => {
-      if (!(await comprobarPermiso(client, 'gestionarDeportivo'))) return null
-
+  const resultado = await accionConPermiso(
+    'gestionarDeportivo',
+    async (client) => {
       const { rows } = await client.query<{ equipo_id: string; empezado: boolean; sets_por_partido: number | null }>(
         `select e.equipo_id, e.fecha_hora <= now() as empezado, c.sets_por_partido
            from partidos p
@@ -275,7 +244,7 @@ export async function guardarResultadoPartido(partidoId: string, datos: DatosRes
         [partidoId]
       )
       const partido = rows[0]
-      if (!partido) return null
+      if (!partido) return { ok: false as const, error: ERROR_NO_ADMIN }
 
       const errorTemporada = await errorTemporadaCerrada(client, partido.equipo_id)
       if (errorTemporada) throw new ErrorDeNegocio(errorTemporada)
@@ -300,16 +269,14 @@ export async function guardarResultadoPartido(partidoId: string, datos: DatosRes
         ]
       )
       // Feature #587: el cambio de estado recalcula los solapes de entrenador.
-      return conflictosPartidoDeEstaTransaccion(client)
-    }, usuarioId)
-
-    if (!conflictos) return { ok: false, error: ERROR_NO_ADMIN }
-    notificarConflictosPartido(conflictos)
-    refresh()
-    return { ok: true }
-  } catch (error) {
-    return errorDeAccion(error, 'No se ha podido guardar el resultado')
-  }
+      return { ok: true as const, conflictos: await conflictosPartidoDeEstaTransaccion(client) }
+    },
+    opcionesAccion('No se ha podido guardar el resultado', { errorSinPermiso: ERROR_NO_ADMIN })
+  )
+  if (!resultado.ok) return resultado
+  notificarConflictosPartido(resultado.conflictos)
+  refresh()
+  return { ok: true }
 }
 
 /**
@@ -318,18 +285,14 @@ export async function guardarResultadoPartido(partidoId: string, datos: DatosRes
  * resultado de la federación o de uno nuevo.
  */
 export async function quitarResultadoPartido(partidoId: string): Promise<ResultadoTemporadas> {
-  const usuarioId = await obtenerUsuarioActual()
-  if (!usuarioId) return { ok: false, error: ERROR_SESION_CADUCADA }
-
-  try {
-    const conflictos = await conTransaccion(async (client) => {
-      if (!(await comprobarPermiso(client, 'gestionarDeportivo'))) return null
-
+  const resultado = await accionConPermiso(
+    'gestionarDeportivo',
+    async (client) => {
       const { rows } = await client.query<{ equipo_id: string }>(
         `select e.equipo_id from partidos p join eventos e on e.id = p.evento_id where p.id = $1`,
         [partidoId]
       )
-      if (rows.length === 0) return null
+      if (rows.length === 0) return { ok: false as const, error: ERROR_NO_ADMIN }
 
       const errorTemporada = await errorTemporadaCerrada(client, rows[0].equipo_id)
       if (errorTemporada) throw new ErrorDeNegocio(errorTemporada)
@@ -344,14 +307,12 @@ export async function quitarResultadoPartido(partidoId: string): Promise<Resulta
          where id = $1`,
         [partidoId]
       )
-      return conflictosPartidoDeEstaTransaccion(client)
-    }, usuarioId)
-
-    if (!conflictos) return { ok: false, error: ERROR_NO_ADMIN }
-    notificarConflictosPartido(conflictos)
-    refresh()
-    return { ok: true }
-  } catch (error) {
-    return errorDeAccion(error, 'No se ha podido quitar el resultado')
-  }
+      return { ok: true as const, conflictos: await conflictosPartidoDeEstaTransaccion(client) }
+    },
+    opcionesAccion('No se ha podido quitar el resultado', { errorSinPermiso: ERROR_NO_ADMIN })
+  )
+  if (!resultado.ok) return resultado
+  notificarConflictosPartido(resultado.conflictos)
+  refresh()
+  return { ok: true }
 }

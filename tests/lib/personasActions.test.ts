@@ -321,7 +321,7 @@ describe('enviarEnlaceRestablecerContrasenaPersona', () => {
 
     const resultado = await almacenCookiePeticion.run('', () => enviarEnlaceRestablecerContrasenaPersona(personaId))
 
-    expect(resultado).toEqual({ ok: false, error: 'No tienes permiso para hacer esto.' })
+    expect(resultado).toEqual({ ok: false, error: 'Tu sesión ha caducado. Vuelve a iniciar sesión.' })
     expect(sendMail).not.toHaveBeenCalled()
   })
 
@@ -443,7 +443,7 @@ describe('generarContrasenaTemporalPersona', () => {
     vi.mocked(refresh).mockClear()
     const resultado = await almacenCookiePeticion.run('', () => generarContrasenaTemporalPersona(personaId))
 
-    expect(resultado).toEqual({ ok: false, error: 'No tienes permiso para hacer esto.' })
+    expect(resultado).toEqual({ ok: false, error: 'Tu sesión ha caducado. Vuelve a iniciar sesión.' })
     expect(refresh).not.toHaveBeenCalled()
   })
 

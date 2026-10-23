@@ -1,12 +1,10 @@
 'use server'
 
 import { refresh } from 'next/cache'
-import { conTransaccion } from '@/lib/db/conTransaccion'
-import { comprobarPermiso } from '@/lib/auth/permisos'
+import { accionConPermiso, opcionesAccion } from '@/lib/actions/accion'
 import { errorTemporadaCerrada } from '@/lib/db/comprobarTemporadaAbierta'
 import { darDeAltaEnEquipo } from '@/lib/db/equipoDeportistas'
-import { obtenerUsuarioActual } from '@/lib/auth/sesion'
-import { ErrorDeNegocio, ERROR_SESION_CADUCADA, errorDeAccion } from '@/lib/actions/erroresBD'
+import { ErrorDeNegocio } from '@/lib/actions/erroresBD'
 
 export type ResultadoFamilia = { ok: true } | { ok: false; error: string }
 
@@ -19,27 +17,20 @@ const ERROR_NO_ADMIN = 'No tienes permiso para hacer esto.'
  * resto en la misma transacción antes de marcar el nuevo.
  */
 export async function marcarContactoPrincipal(familiaId: string, personaId: string): Promise<ResultadoFamilia> {
-  const usuarioId = await obtenerUsuarioActual()
-  if (!usuarioId) return { ok: false, error: ERROR_SESION_CADUCADA }
-
-  try {
-    const esAdmin = await conTransaccion(async (client) => {
-      if (!(await comprobarPermiso(client, 'gestionarPersonas'))) return false
-
+  const resultado = await accionConPermiso<ResultadoFamilia>(
+    'gestionarPersonas',
+    async (client) => {
       await client.query('update familia_tutores set es_contacto_principal = false where familia_id = $1', [familiaId])
       await client.query(
         'update familia_tutores set es_contacto_principal = true where familia_id = $1 and persona_id = $2',
         [familiaId, personaId]
       )
-      return true
-    }, usuarioId)
-
-    if (!esAdmin) return { ok: false, error: ERROR_NO_ADMIN }
-    refresh()
-    return { ok: true }
-  } catch (error) {
-    return errorDeAccion(error, 'No se ha podido actualizar')
-  }
+      return { ok: true }
+    },
+    opcionesAccion('No se ha podido actualizar', { errorSinPermiso: ERROR_NO_ADMIN })
+  )
+  if (resultado.ok) refresh()
+  return resultado
 }
 
 /**
@@ -51,13 +42,9 @@ export async function marcarContactoPrincipal(familiaId: string, personaId: stri
  * temporada, feature #638).
  */
 export async function ficharComoDeportista(personaId: string, equipoId: string): Promise<ResultadoFamilia> {
-  const usuarioId = await obtenerUsuarioActual()
-  if (!usuarioId) return { ok: false, error: ERROR_SESION_CADUCADA }
-
-  try {
-    const esAdmin = await conTransaccion(async (client) => {
-      if (!(await comprobarPermiso(client, 'gestionarPersonas'))) return false
-
+  const resultado = await accionConPermiso<ResultadoFamilia>(
+    'gestionarPersonas',
+    async (client) => {
       const errorTemporada = await errorTemporadaCerrada(client, equipoId)
       if (errorTemporada) throw new ErrorDeNegocio(errorTemporada)
 
@@ -68,33 +55,23 @@ export async function ficharComoDeportista(personaId: string, equipoId: string):
       )
       // Feature #638: rechaza un segundo equipo en la misma temporada.
       await darDeAltaEnEquipo(client, personaId, equipoId, null, [])
-      return true
-    }, usuarioId)
-
-    if (!esAdmin) return { ok: false, error: ERROR_NO_ADMIN }
-    refresh()
-    return { ok: true }
-  } catch (error) {
-    return errorDeAccion(error, 'No se ha podido fichar', { duplicado: 'Ya está de alta en ese equipo.' })
-  }
+      return { ok: true }
+    },
+    opcionesAccion('No se ha podido fichar', { errorSinPermiso: ERROR_NO_ADMIN, duplicado: 'Ya está de alta en ese equipo.' })
+  )
+  if (resultado.ok) refresh()
+  return resultado
 }
 
 export async function actualizarObservacionesFamilia(familiaId: string, observaciones: string): Promise<ResultadoFamilia> {
-  const usuarioId = await obtenerUsuarioActual()
-  if (!usuarioId) return { ok: false, error: ERROR_SESION_CADUCADA }
-
-  try {
-    const esAdmin = await conTransaccion(async (client) => {
-      if (!(await comprobarPermiso(client, 'gestionarPersonas'))) return false
-
+  const resultado = await accionConPermiso<ResultadoFamilia>(
+    'gestionarPersonas',
+    async (client) => {
       await client.query('update familias set observaciones = $1 where id = $2', [observaciones.trim() || null, familiaId])
-      return true
-    }, usuarioId)
-
-    if (!esAdmin) return { ok: false, error: ERROR_NO_ADMIN }
-    refresh()
-    return { ok: true }
-  } catch (error) {
-    return errorDeAccion(error, 'No se ha podido guardar')
-  }
+      return { ok: true }
+    },
+    opcionesAccion('No se ha podido guardar', { errorSinPermiso: ERROR_NO_ADMIN })
+  )
+  if (resultado.ok) refresh()
+  return resultado
 }

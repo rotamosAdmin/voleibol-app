@@ -1,17 +1,14 @@
 'use server'
 
-import type { PoolClient } from 'pg'
-import { conTransaccion } from '@/lib/db/conTransaccion'
+import { accionConPermiso, lecturaConPermiso, opcionesAccion } from '@/lib/actions/accion'
+import { esEntrenadorOAdmin } from '@/lib/actions/autorizaciones'
 import { errorCanchaNoDisponible } from '@/lib/db/comprobarDisponibilidadCancha'
 import { errorTemporadaCerrada } from '@/lib/db/comprobarTemporadaAbierta'
 import { notificarIncidencia } from '@/lib/notificarIncidencia'
 import { enSegundoPlano } from '@/lib/segundoPlano'
 import { ordenarPabellonesConCanchas } from '@/lib/ordenarCanchas'
-import { obtenerUsuarioActual } from '@/lib/auth/sesion'
-import { comprobarPermiso } from '@/lib/auth/permisos'
 import { obtenerDuracionEntrenamientoClub } from '@/lib/club'
 import { DURACION_ENTRENAMIENTO_POR_DEFECTO_MINUTOS } from '@/lib/duracionEntrenamiento'
-import { ERROR_SESION_CADUCADA, errorDeAccion } from '@/lib/actions/erroresBD'
 
 type CanchaPuntual = { id: string; nombre: string }
 export type PabellonPuntual = { id: string; nombre: string; canchas: CanchaPuntual[] }
@@ -20,11 +17,8 @@ export type EquipoPuntual = { id: string; nombre: string; tipo_liga: string | nu
 const ERROR_SIN_PERMISO = 'No tienes permiso para crear entrenamientos puntuales.'
 
 // Bugfix #652: entrenadores (en cualquier equipo) y el admin
-// (`gestionarClub` es solo suyo) — lo mismo que exige la función SQL
-// crear_entrenamiento_puntual(), que lo comprueba también por su cuenta.
-async function puedeCrearEntrenamientoPuntual(client: PoolClient): Promise<boolean> {
-  return (await comprobarPermiso(client, 'accederEntrenador')) || (await comprobarPermiso(client, 'gestionarClub'))
-}
+// (`gestionarClub` es solo suyo, `esEntrenadorOAdmin`) — lo mismo que exige la
+// función SQL crear_entrenamiento_puntual(), que lo comprueba también por su cuenta.
 
 export async function cargarDatosEntrenamientoPuntual(): Promise<{
   misEquipos: EquipoPuntual[]
@@ -34,12 +28,7 @@ export async function cargarDatosEntrenamientoPuntual(): Promise<{
   duracionPorDefectoMinutos: number
 }> {
   const vacio = { misEquipos: [], todosLosEquipos: [], pabellones: [], duracionPorDefectoMinutos: DURACION_ENTRENAMIENTO_POR_DEFECTO_MINUTOS }
-  const usuarioId = await obtenerUsuarioActual()
-  if (!usuarioId) return vacio
-
-  const datos = await conTransaccion(async (client) => {
-    if (!(await puedeCrearEntrenamientoPuntual(client))) return null
-
+  const datos = await lecturaConPermiso(esEntrenadorOAdmin, async (client, usuarioId) => {
     // Un mismo cliente pg no puede ejecutar consultas en paralelo (una sola
     // conexión) — secuencial, a diferencia del Promise.all() original con
     // supabase.from(), que sí abría una petición HTTP por consulta.
@@ -82,7 +71,7 @@ export async function cargarDatosEntrenamientoPuntual(): Promise<{
       todosLosEquipos: equipos,
       pabellones: ordenarPabellonesConCanchas(pabellones),
     }
-  }, usuarioId)
+  }, null)
   if (!datos) return vacio
   return { ...datos, duracionPorDefectoMinutos: await obtenerDuracionEntrenamientoClub() }
 }
@@ -95,24 +84,17 @@ export async function comprobarConflictoHorarioPuntual(
   duracionMinutos: number,
   equipoId: string
 ): Promise<{ ok: true; conflictos: ConflictoHorarioPuntual[] } | { ok: false; error: string }> {
-  const usuarioId = await obtenerUsuarioActual()
-  if (!usuarioId) return { ok: false, error: ERROR_SESION_CADUCADA }
-
-  try {
-    const conflictos = await conTransaccion(async (client) => {
-      if (!(await puedeCrearEntrenamientoPuntual(client))) return null
+  return accionConPermiso<{ ok: true; conflictos: ConflictoHorarioPuntual[] }>(
+    esEntrenadorOAdmin,
+    async (client) => {
       const { rows } = await client.query<ConflictoHorarioPuntual>(
         'select equipo_nombre, hora_texto, motivo from comprobar_conflicto_horario($1, $2, $3, $4)',
         [canchaId, fechaHora, duracionMinutos, equipoId]
       )
-      return rows
-    }, usuarioId)
-
-    if (!conflictos) return { ok: false, error: ERROR_SIN_PERMISO }
-    return { ok: true, conflictos }
-  } catch (error) {
-    return errorDeAccion(error, 'No se ha podido comprobar disponibilidad')
-  }
+      return { ok: true, conflictos: rows }
+    },
+    opcionesAccion('No se ha podido comprobar disponibilidad', { errorSinPermiso: ERROR_SIN_PERMISO })
+  )
 }
 
 export async function crearEntrenamientoPuntual(datos: {
@@ -122,20 +104,14 @@ export async function crearEntrenamientoPuntual(datos: {
   duracionMinutos: number
   tipoBalon: string
 }): Promise<{ ok: true } | { ok: false; error: string }> {
-  const usuarioId = await obtenerUsuarioActual()
-  if (!usuarioId) return { ok: false, error: ERROR_SESION_CADUCADA }
-
-  try {
-    const resultado = await conTransaccion(async (client) => {
-      if (!(await puedeCrearEntrenamientoPuntual(client))) {
-        return { errorDisponibilidad: ERROR_SIN_PERMISO, incidenciaConflictoId: null }
-      }
-
+  const resultado = await accionConPermiso<{ ok: true; incidenciaConflictoId: string | null } | { ok: false; error: string }>(
+    esEntrenadorOAdmin,
+    async (client) => {
       const errorTemporada = await errorTemporadaCerrada(client, datos.equipoId)
-      if (errorTemporada) return { errorDisponibilidad: errorTemporada, incidenciaConflictoId: null }
+      if (errorTemporada) return { ok: false, error: errorTemporada }
 
       const errorDisponibilidad = await errorCanchaNoDisponible(client, datos.canchaId)
-      if (errorDisponibilidad) return { errorDisponibilidad, incidenciaConflictoId: null }
+      if (errorDisponibilidad) return { ok: false, error: errorDisponibilidad }
 
       const { rows: disponiblesRows } = await client.query<{ disponibles: number }>(
         'select balones_disponibles_cancha($1, $2) as disponibles',
@@ -159,23 +135,22 @@ export async function crearEntrenamientoPuntual(datos: {
         `select id from incidencias where sesion_id = $1 and tipo = 'conflicto_horario' limit 1`,
         [nuevaSesionId]
       )
-      return { errorDisponibilidad: null, incidenciaConflictoId: incidenciaRows[0]?.id ?? null }
-    }, usuarioId)
+      return { ok: true, incidenciaConflictoId: incidenciaRows[0]?.id ?? null }
+    },
+    opcionesAccion('No se ha podido crear el entrenamiento', { errorSinPermiso: ERROR_SIN_PERMISO })
+  )
+  if (!resultado.ok) return resultado
 
-    if (resultado.errorDisponibilidad) return { ok: false, error: resultado.errorDisponibilidad }
-
-    // Si al crear el entrenamiento se ha detectado un solapamiento, la RPC ya
-    // ha dejado creada una incidencia de tipo conflicto_horario — hay que
-    // avisar al gestor de material por email, igual que con cualquier otra
-    // incidencia (no bloquea la creación si falla). Ya en el servidor, se
-    // llama directamente a notificarIncidencia() en vez de hacer fetch a
-    // /api/notificar-incidencia.
-    if (resultado.incidenciaConflictoId) {
-      enSegundoPlano('notificarIncidencia', () => notificarIncidencia(resultado.incidenciaConflictoId))
-    }
-
-    return { ok: true }
-  } catch (error) {
-    return errorDeAccion(error, 'No se ha podido crear el entrenamiento')
+  // Si al crear el entrenamiento se ha detectado un solapamiento, la RPC ya
+  // ha dejado creada una incidencia de tipo conflicto_horario — hay que
+  // avisar al gestor de material por email, igual que con cualquier otra
+  // incidencia (no bloquea la creación si falla). Ya en el servidor, se
+  // llama directamente a notificarIncidencia() en vez de hacer fetch a
+  // /api/notificar-incidencia.
+  const { incidenciaConflictoId } = resultado
+  if (incidenciaConflictoId) {
+    enSegundoPlano('notificarIncidencia', () => notificarIncidencia(incidenciaConflictoId))
   }
+
+  return { ok: true }
 }

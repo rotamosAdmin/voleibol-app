@@ -2,14 +2,12 @@
 
 import { refresh } from 'next/cache'
 import type { PoolClient } from 'pg'
-import { conTransaccion } from '@/lib/db/conTransaccion'
-import { comprobarPermiso } from '@/lib/auth/permisos'
+import { accionConPermiso, opcionesAccion } from '@/lib/actions/accion'
 import { errorTemporadaCerrada } from '@/lib/db/comprobarTemporadaAbierta'
 import { asignarCapitania, darDeAltaEnEquipo, reemplazarPosicionesDeportista } from '@/lib/db/equipoDeportistas'
 import { esCapitania, type Capitania } from '@/lib/capitaniaEquipo'
-import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 import { ERROR_NO_ADMIN, type ResultadoEquipoFicha } from './fichaEquipoComun'
-import { ErrorDeNegocio, ERROR_SESION_CADUCADA, errorDeAccion } from '@/lib/actions/erroresBD'
+import { ErrorDeNegocio } from '@/lib/actions/erroresBD'
 
 /** Resuelve el `equipo_id` de una fila de `equipo_deportistas`, para comprobar su temporada antes de escribir (issue #361). */
 async function equipoDeEquipoDeportista(client: PoolClient, equipoDeportistaId: string): Promise<string | null> {
@@ -18,27 +16,23 @@ async function equipoDeEquipoDeportista(client: PoolClient, equipoDeportistaId: 
 }
 
 export async function añadirDeportistaAEquipo(equipoId: string, personaId: string): Promise<ResultadoEquipoFicha> {
-  const usuarioId = await obtenerUsuarioActual()
-  if (!usuarioId) return { ok: false, error: ERROR_SESION_CADUCADA }
-
-  try {
-    const esAdmin = await conTransaccion(async (client) => {
-      if (!(await comprobarPermiso(client, 'gestionarDeportivo'))) return false
-
+  const resultado = await accionConPermiso<ResultadoEquipoFicha>(
+    'gestionarDeportivo',
+    async (client) => {
       const errorTemporada = await errorTemporadaCerrada(client, equipoId)
       if (errorTemporada) throw new ErrorDeNegocio(errorTemporada)
 
       // Feature #638: darDeAltaEnEquipo rechaza un segundo equipo en la misma temporada.
       await darDeAltaEnEquipo(client, personaId, equipoId, null, [])
-      return true
-    }, usuarioId)
-
-    if (!esAdmin) return { ok: false, error: ERROR_NO_ADMIN }
-    refresh()
-    return { ok: true }
-  } catch (error) {
-    return errorDeAccion(error, 'No se ha podido añadir', { duplicado: 'Ese deportista ya está de alta en este equipo.' })
-  }
+      return { ok: true }
+    },
+    opcionesAccion('No se ha podido añadir', {
+      errorSinPermiso: ERROR_NO_ADMIN,
+      duplicado: 'Ese deportista ya está de alta en este equipo.',
+    })
+  )
+  if (resultado.ok) refresh()
+  return resultado
 }
 
 export async function guardarDorsalYPosicionesDeportista(
@@ -50,14 +44,11 @@ export async function guardarDorsalYPosicionesDeportista(
   // deportista) no se toca.
   capitania?: Capitania | null
 ): Promise<ResultadoEquipoFicha> {
-  const usuarioId = await obtenerUsuarioActual()
-  if (!usuarioId) return { ok: false, error: ERROR_SESION_CADUCADA }
   if (capitania !== undefined && capitania !== null && !esCapitania(capitania)) return { ok: false, error: 'Capitanía no válida.' }
 
-  try {
-    const esAdmin = await conTransaccion(async (client) => {
-      if (!(await comprobarPermiso(client, 'gestionarDeportivo'))) return false
-
+  const resultado = await accionConPermiso<ResultadoEquipoFicha>(
+    'gestionarDeportivo',
+    async (client) => {
       const equipoId = await equipoDeEquipoDeportista(client, equipoDeportistaId)
       const errorTemporada = equipoId ? await errorTemporadaCerrada(client, equipoId) : null
       if (errorTemporada) throw new ErrorDeNegocio(errorTemporada)
@@ -69,25 +60,21 @@ export async function guardarDorsalYPosicionesDeportista(
 
       await reemplazarPosicionesDeportista(client, equipoDeportistaId, posiciones)
       if (capitania !== undefined) await asignarCapitania(client, equipoDeportistaId, capitania)
-      return true
-    }, usuarioId)
-
-    if (!esAdmin) return { ok: false, error: ERROR_NO_ADMIN }
-    refresh()
-    return { ok: true }
-  } catch (error) {
-    return errorDeAccion(error, 'No se ha podido guardar', { duplicado: 'No puede haber una posición repetida ni más de una posición principal.' })
-  }
+      return { ok: true }
+    },
+    opcionesAccion('No se ha podido guardar', {
+      errorSinPermiso: ERROR_NO_ADMIN,
+      duplicado: 'No puede haber una posición repetida ni más de una posición principal.',
+    })
+  )
+  if (resultado.ok) refresh()
+  return resultado
 }
 
 export async function darDeBajaDeportista(equipoDeportistaId: string): Promise<ResultadoEquipoFicha> {
-  const usuarioId = await obtenerUsuarioActual()
-  if (!usuarioId) return { ok: false, error: ERROR_SESION_CADUCADA }
-
-  try {
-    const esAdmin = await conTransaccion(async (client) => {
-      if (!(await comprobarPermiso(client, 'gestionarDeportivo'))) return false
-
+  const resultado = await accionConPermiso<ResultadoEquipoFicha>(
+    'gestionarDeportivo',
+    async (client) => {
       const equipoId = await equipoDeEquipoDeportista(client, equipoDeportistaId)
       const errorTemporada = equipoId ? await errorTemporadaCerrada(client, equipoId) : null
       if (errorTemporada) throw new ErrorDeNegocio(errorTemporada)
@@ -96,13 +83,10 @@ export async function darDeBajaDeportista(equipoDeportistaId: string): Promise<R
         'update equipo_deportistas set fecha_baja = current_date where id = $1 and fecha_baja is null',
         [equipoDeportistaId]
       )
-      return true
-    }, usuarioId)
-
-    if (!esAdmin) return { ok: false, error: ERROR_NO_ADMIN }
-    refresh()
-    return { ok: true }
-  } catch (error) {
-    return errorDeAccion(error, 'No se ha podido dar de baja')
-  }
+      return { ok: true }
+    },
+    opcionesAccion('No se ha podido dar de baja', { errorSinPermiso: ERROR_NO_ADMIN })
+  )
+  if (resultado.ok) refresh()
+  return resultado
 }

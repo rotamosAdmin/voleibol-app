@@ -2,16 +2,16 @@
 
 import { textoContraRival } from '@/lib/partidos/descanso'
 import { randomUUID } from 'node:crypto'
-import { conTransaccion } from '@/lib/db/conTransaccion'
+import { accionConPermiso, accionConSesion, lecturaConPermiso, opcionesAccion } from '@/lib/actions/accion'
+import { cualquierSesion } from '@/lib/actions/autorizaciones'
 import { notificarIncidencia } from '@/lib/notificarIncidencia'
 import { enSegundoPlano } from '@/lib/segundoPlano'
 import { ordenarPabellonesConCanchas } from '@/lib/ordenarCanchas'
-import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 import { crearClienteSupabaseAdmin } from '@/lib/supabaseAdmin'
 import { BUCKET_FOTOS_INCIDENCIAS } from '@/lib/fotoIncidencia'
 import { extensionFotoIncidencia, motivoFotoNoValida } from '@/lib/formatoFotoIncidencia'
 import type { ContextoEntrenamientoIncidencia, PabellonIncidencia } from '@/components/ui/IncidentForm'
-import { ErrorDeNegocio, ERROR_SESION_CADUCADA, errorDeAccion, datosSeguros } from '@/lib/actions/erroresBD'
+import { ErrorDeNegocio, datosSeguros } from '@/lib/actions/erroresBD'
 
 // Mismas formas que usa el componente presentacional — se reexportan aquí
 // en vez de redeclararlas para que ambos lados de la Server Action (esta
@@ -23,10 +23,7 @@ export async function cargarContextoIncidencia(
   sesionId: string | null,
   partidoId: string | null
 ): Promise<{ contexto: ContextoIncidencia | null; pabellones: PabellonIncidencia[] }> {
-  const usuarioId = await obtenerUsuarioActual()
-  if (!usuarioId) return { contexto: null, pabellones: [] }
-
-  return conTransaccion(async (client) => {
+  return lecturaConPermiso<{ contexto: ContextoIncidencia | null; pabellones: PabellonIncidencia[] }>(cualquierSesion, async (client) => {
     if (sesionId) {
       const { rows: permiso } = await client.query<{ puede: boolean }>(
         'select puede_reportar_incidencia($1, null) as puede',
@@ -124,7 +121,7 @@ export async function cargarContextoIncidencia(
       canchas: canchas.filter((c) => c.pabellon_id === p.id).map((c) => ({ id: c.id, nombre: c.nombre })),
     }))
     return { contexto: null, pabellones: ordenarPabellonesConCanchas(listaPabellones) }
-  }, usuarioId)
+  }, { contexto: null, pabellones: [] })
 }
 
 export async function crearIncidencia(datos: {
@@ -137,24 +134,22 @@ export async function crearIncidencia(datos: {
   foto: File | null
   fotoErrorPrevio: string | null
 }): Promise<{ ok: true; id: string; avisoFoto: string | null } | { ok: false; error: string }> {
-  const usuarioId = await obtenerUsuarioActual()
-  if (!usuarioId) return { ok: false, error: ERROR_SESION_CADUCADA }
-
   // Antes de subir nada (bugfix #652): la subida usa la service role, así
   // que comprobar el permiso después dejaba a cualquier usuario con sesión
   // subir ficheros al bucket, huérfanos aunque la incidencia se rechazara.
-  try {
-    const puede = await conTransaccion(async (client) => {
+  const previo = await accionConPermiso<{ ok: true; usuarioId: string }>(
+    async (client) => {
       const { rows } = await client.query<{ puede: boolean }>('select puede_reportar_incidencia($1, $2) as puede', [
         datos.sesionId,
         datos.partidoId,
       ])
       return rows[0]?.puede ?? false
-    }, usuarioId)
-    if (!puede) return { ok: false, error: 'No tienes permiso para reportar esta incidencia.' }
-  } catch (error) {
-    return errorDeAccion(error, 'No se ha podido enviar la incidencia')
-  }
+    },
+    async (_client, usuarioId) => ({ ok: true, usuarioId }),
+    opcionesAccion('No se ha podido enviar la incidencia', { errorSinPermiso: 'No tienes permiso para reportar esta incidencia.' })
+  )
+  if (!previo.ok) return previo
+  const { usuarioId } = previo
 
   // El formulario ya valida la foto, pero la acción se puede llamar sin él.
   if (datos.foto) {
@@ -190,8 +185,8 @@ export async function crearIncidencia(datos: {
     }
   }
 
-  try {
-    const nuevaIncidenciaId = await conTransaccion(async (client) => {
+  const alta = await accionConSesion<{ ok: true; id: string }>(
+    async (client) => {
       // Se repite dentro de la transacción del insert: la policy de INSERT
       // de `incidencias` también la exige.
       const { rows: permiso } = await client.query<{ puede: boolean }>(
@@ -217,19 +212,21 @@ export async function crearIncidencia(datos: {
           usuarioId,
         ]
       )
-      return rows[0].id
-    }, usuarioId)
-
-    // Avisar al admin por email — no bloquea ni afecta a la confirmación que
-    // ve el entrenador, aunque el envío del correo fallara. Ya en el
-    // servidor, se llama directamente a notificarIncidencia() en vez de
-    // hacer fetch a /api/notificar-incidencia.
-    enSegundoPlano('notificarIncidencia', () => notificarIncidencia(nuevaIncidenciaId))
-
-    return { ok: true, id: nuevaIncidenciaId, avisoFoto: fotoError }
-  } catch (error) {
+      return { ok: true, id: rows[0].id }
+    },
+    opcionesAccion('No se ha podido enviar la incidencia')
+  )
+  if (!alta.ok) {
     // Sin incidencia que la referencie, la foto quedaría huérfana en el bucket.
     if (fotoRuta) await supabaseAdmin.storage.from(BUCKET_FOTOS_INCIDENCIAS).remove([fotoRuta]).catch(() => {})
-    return errorDeAccion(error, 'No se ha podido enviar la incidencia')
+    return alta
   }
+
+  // Avisar al admin por email — no bloquea ni afecta a la confirmación que
+  // ve el entrenador, aunque el envío del correo fallara. Ya en el
+  // servidor, se llama directamente a notificarIncidencia() en vez de
+  // hacer fetch a /api/notificar-incidencia.
+  enSegundoPlano('notificarIncidencia', () => notificarIncidencia(alta.id))
+
+  return { ok: true, id: alta.id, avisoFoto: fotoError }
 }

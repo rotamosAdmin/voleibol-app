@@ -2,9 +2,7 @@
 
 import { refresh } from 'next/cache'
 import { randomUUID } from 'node:crypto'
-import { conTransaccion } from '@/lib/db/conTransaccion'
-import { comprobarPermiso } from '@/lib/auth/permisos'
-import { obtenerUsuarioActual } from '@/lib/auth/sesion'
+import { accionConPermiso, opcionesAccion } from '@/lib/actions/accion'
 import { errorTemporadaCerrada } from '@/lib/db/comprobarTemporadaAbierta'
 import { CompetitionService } from '@/lib/competiciones/CompetitionService'
 import { construirAdaptador } from '@/lib/competiciones/proveedores/construirAdaptador'
@@ -12,18 +10,18 @@ import { contextoDeCompeticion } from '@/lib/competiciones/contextoOrganizador'
 import { errorReglasCompeticion, type ReglasCompeticion } from '@/lib/competiciones/reglasCompeticion'
 import type { PoolClient } from 'pg'
 import { ERROR_NO_ADMIN, type ResultadoCompeticiones } from './competicionesResultado'
-import { ErrorDeNegocio, ERROR_SESION_CADUCADA, errorDeAccion } from '@/lib/actions/erroresBD'
+import { ErrorDeNegocio, errorDeAccion } from '@/lib/actions/erroresBD'
 
 const ERROR_DUPLICADA = 'Ese equipo ya tiene esa competición enlazada con este proveedor.'
 
 /**
- * Mensaje de un fallo de crear/editar/borrar (feature #754): los errores
- * que lanzan estas acciones (`ErrorDeNegocio`: temporada cerrada, organizador
- * no habilitado…) se muestran tal cual; los de Postgres no, que llevan nombres
- * de tablas y restricciones — se quedan en el log del servidor, sin detalles.
+ * Opciones de crear/editar/borrar (feature #754): los errores que lanzan estas
+ * acciones (`ErrorDeNegocio`: temporada cerrada, organizador no habilitado…)
+ * se muestran tal cual; los de Postgres no, que llevan nombres de tablas y
+ * restricciones — se quedan en el log del servidor, sin detalles.
  */
-function mensajeDeFallo(prefijo: string, error: unknown): string {
-  return errorDeAccion(error, prefijo, { duplicado: ERROR_DUPLICADA }).error
+function opciones(accion: string) {
+  return opcionesAccion(accion, { errorSinPermiso: ERROR_NO_ADMIN, duplicado: ERROR_DUPLICADA })
 }
 
 /**
@@ -67,9 +65,6 @@ export type DatosCompeticion = {
  * muestra en ningún sitio de la interfaz.
  */
 export async function crearCompeticion(datos: DatosCompeticion): Promise<ResultadoCompeticiones> {
-  const usuarioId = await obtenerUsuarioActual()
-  if (!usuarioId) return { ok: false, error: ERROR_SESION_CADUCADA }
-
   if (!datos.equipoId) return { ok: false, error: 'Selecciona el equipo.' }
   if (!datos.proveedorId) return { ok: false, error: 'Selecciona el proveedor.' }
   const errorReglas = errorReglasCompeticion(datos)
@@ -77,10 +72,9 @@ export async function crearCompeticion(datos: DatosCompeticion): Promise<Resulta
 
   const externalId = datos.externalId?.trim() || `manual-${randomUUID()}`
 
-  try {
-    const esAdmin = await conTransaccion(async (client) => {
-      if (!(await comprobarPermiso(client, 'gestionarDeportivo'))) return false
-
+  const resultado = await accionConPermiso<ResultadoCompeticiones>(
+    'gestionarDeportivo',
+    async (client) => {
       const errorTemporada = await errorTemporadaCerrada(client, datos.equipoId)
       if (errorTemporada) throw new ErrorDeNegocio(errorTemporada)
 
@@ -108,15 +102,12 @@ export async function crearCompeticion(datos: DatosCompeticion): Promise<Resulta
           datos.fechaFin,
         ]
       )
-      return true
-    }, usuarioId)
-
-    if (!esAdmin) return { ok: false, error: ERROR_NO_ADMIN }
-    refresh()
-    return { ok: true }
-  } catch (error) {
-    return { ok: false, error: mensajeDeFallo('No se ha podido crear la competición', error) }
-  }
+      return { ok: true }
+    },
+    opciones('No se ha podido crear la competición')
+  )
+  if (resultado.ok) refresh()
+  return resultado
 }
 
 /**
@@ -137,19 +128,15 @@ export async function crearCompeticion(datos: DatosCompeticion): Promise<Resulta
  * reintentable con "Sincronizar ahora").
  */
 export async function actualizarCompeticion(competicionId: string, datos: DatosCompeticion): Promise<ResultadoCompeticiones> {
-  const usuarioId = await obtenerUsuarioActual()
-  if (!usuarioId) return { ok: false, error: ERROR_SESION_CADUCADA }
-
   if (!datos.proveedorId) return { ok: false, error: 'Selecciona el proveedor.' }
   const errorReglas = errorReglasCompeticion(datos)
   if (errorReglas) return { ok: false, error: errorReglas }
 
   const externalId = datos.externalId?.trim() || `manual-${randomUUID()}`
 
-  try {
-    const resultado = await conTransaccion(async (client) => {
-      if (!(await comprobarPermiso(client, 'gestionarDeportivo'))) return { esAdmin: false as const, adaptador: null, contexto: null }
-
+  const previo = await accionConPermiso(
+    'gestionarDeportivo',
+    async (client) => {
       const { rows } = await client.query<{ equipo_id: string; proveedor_id: string; external_id: string }>(
         'select equipo_id, proveedor_id, external_id from competiciones where id = $1',
         [competicionId]
@@ -197,31 +184,34 @@ export async function actualizarCompeticion(competicionId: string, datos: DatosC
       )
 
       const cambioVinculo = actual.proveedor_id !== datos.proveedorId || actual.external_id !== externalId
-      if (!cambioVinculo) return { esAdmin: true as const, adaptador: null, contexto: null }
+      if (!cambioVinculo) return { ok: true as const, adaptador: null, contexto: null }
 
       const { rows: proveedorRows } = await client.query<{ adaptador: string }>(
         'select adaptador from proveedores_competicion where id = $1',
         [datos.proveedorId]
       )
       return {
-        esAdmin: true as const,
+        ok: true as const,
         adaptador: proveedorRows[0]?.adaptador ?? null,
         contexto: await contextoDeCompeticion(client, competicionId),
       }
-    }, usuarioId)
+    },
+    opciones('No se ha podido actualizar la competición')
+  )
+  if (!previo.ok) return previo
 
-    if (!resultado.esAdmin) return { ok: false, error: ERROR_NO_ADMIN }
-
-    if (resultado.adaptador) {
-      const servicio = new CompetitionService(construirAdaptador(resultado.adaptador, resultado.contexto ?? undefined))
+  // La sincronización va fuera de la transacción: la edición del vínculo ya está guardada.
+  try {
+    if (previo.adaptador) {
+      const servicio = new CompetitionService(construirAdaptador(previo.adaptador, previo.contexto ?? undefined))
       await servicio.sincronizarCompeticion(competicionId)
     }
-
-    refresh()
-    return { ok: true }
   } catch (error) {
-    return { ok: false, error: mensajeDeFallo('No se ha podido actualizar la competición', error) }
+    return errorDeAccion(error, 'No se ha podido actualizar la competición', { duplicado: ERROR_DUPLICADA })
   }
+
+  refresh()
+  return { ok: true }
 }
 
 /**
@@ -232,16 +222,12 @@ export async function actualizarCompeticion(competicionId: string, datos: DatosC
  * acabar la competición. No dispara ninguna sincronización.
  */
 export async function actualizarReglasCompeticion(competicionId: string, reglas: ReglasCompeticion): Promise<ResultadoCompeticiones> {
-  const usuarioId = await obtenerUsuarioActual()
-  if (!usuarioId) return { ok: false, error: ERROR_SESION_CADUCADA }
-
   const errorReglas = errorReglasCompeticion(reglas)
   if (errorReglas) return { ok: false, error: errorReglas }
 
-  try {
-    const esAdmin = await conTransaccion(async (client) => {
-      if (!(await comprobarPermiso(client, 'gestionarDeportivo'))) return false
-
+  const resultado = await accionConPermiso<ResultadoCompeticiones>(
+    'gestionarDeportivo',
+    async (client) => {
       const { rows } = await client.query<{ equipo_id: string }>('select equipo_id from competiciones where id = $1', [competicionId])
       if (!rows[0]) throw new ErrorDeNegocio('La competición no existe.')
 
@@ -254,15 +240,12 @@ export async function actualizarReglasCompeticion(competicionId: string, reglas:
           where id = $4`,
         [reglas.modalidad, reglas.setsPorPartido, reglas.fechaFin, competicionId]
       )
-      return true
-    }, usuarioId)
-
-    if (!esAdmin) return { ok: false, error: ERROR_NO_ADMIN }
-    refresh()
-    return { ok: true }
-  } catch (error) {
-    return { ok: false, error: mensajeDeFallo('No se ha podido actualizar la competición', error) }
-  }
+      return { ok: true }
+    },
+    opciones('No se ha podido actualizar la competición')
+  )
+  if (resultado.ok) refresh()
+  return resultado
 }
 
 /**
@@ -285,13 +268,9 @@ export async function actualizarReglasCompeticion(competicionId: string, reglas:
  * `asistencias_evento` y `sesiones` de esos partidos.
  */
 export async function borrarCompeticion(competicionId: string): Promise<ResultadoCompeticiones> {
-  const usuarioId = await obtenerUsuarioActual()
-  if (!usuarioId) return { ok: false, error: ERROR_SESION_CADUCADA }
-
-  try {
-    const resultado = await conTransaccion(async (client) => {
-      if (!(await comprobarPermiso(client, 'gestionarDeportivo'))) return { esAdmin: false as const }
-
+  const resultado = await accionConPermiso<ResultadoCompeticiones>(
+    'gestionarDeportivo',
+    async (client) => {
       const { rows } = await client.query<{ equipo_id: string }>(
         'select equipo_id from competiciones where id = $1',
         [competicionId]
@@ -311,13 +290,10 @@ export async function borrarCompeticion(competicionId: string): Promise<Resultad
 
       await client.query('delete from competiciones where id = $1', [competicionId])
 
-      return { esAdmin: true as const }
-    }, usuarioId)
-
-    if (!resultado.esAdmin) return { ok: false, error: ERROR_NO_ADMIN }
-    refresh()
-    return { ok: true }
-  } catch (error) {
-    return { ok: false, error: mensajeDeFallo('No se ha podido borrar la competición', error) }
-  }
+      return { ok: true }
+    },
+    opciones('No se ha podido borrar la competición')
+  )
+  if (resultado.ok) refresh()
+  return resultado
 }

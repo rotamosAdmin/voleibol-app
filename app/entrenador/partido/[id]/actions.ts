@@ -1,16 +1,16 @@
 'use server'
 
 import type { PoolClient } from 'pg'
-import { conTransaccion } from '@/lib/db/conTransaccion'
+import { accionConSesion, opcionesAccion } from '@/lib/actions/accion'
+import { puedeLlevarPartido } from '@/lib/actions/autorizaciones'
 import { errorTemporadaCerrada } from '@/lib/db/comprobarTemporadaAbierta'
-import { obtenerUsuarioActual } from '@/lib/auth/sesion'
-import { comprobarPermiso } from '@/lib/auth/permisos'
 import { ERROR_CONTADOR_BALONES, esContadorBalonesValido } from '@/lib/pabellones/tiposBalon'
 import { avisarIncidenciasBalones, sincronizarBalonesPartido } from '@/lib/pabellones/incidenciasBalones'
 import { conflictosPartidoDeEstaTransaccion, notificarConflictosPartido } from '@/lib/partidos/conflictosPartido'
-import { ERROR_SESION_CADUCADA, errorDeAccion } from '@/lib/actions/erroresBD'
 
 export type ResultadoPartido = { ok: true } | { ok: false; error: string }
+
+const ERROR_SIN_PERMISO_PARTIDO = 'No tienes permiso sobre este partido'
 
 // Replica la policy "Entrenador actualiza su partido o admin todos" — la
 // conexión pg no pasa por PostgREST, así que un UPDATE directo sobre
@@ -44,8 +44,7 @@ async function puedeEditarBalonesPartido(
   const fila = rows[0]
   if (!fila) return { autorizado: false, errorTemporada: null }
   // Quien lo lleva debe seguir teniendo el permiso de entrenador (techdebt #893).
-  const puedeEditarPartido =
-    fila.es_admin || (fila.responsable_id === usuarioId && (await comprobarPermiso(client, 'accederEntrenador')))
+  const puedeEditarPartido = await puedeLlevarPartido(client, fila.es_admin, fila.responsable_id, usuarioId)
   const autorizado = puedeEditarPartido && fila.es_local && fila.estado !== 'cancelado' && fila.estado !== 'aplazado'
   if (!autorizado) return { autorizado: false, errorTemporada: null }
 
@@ -54,24 +53,15 @@ async function puedeEditarBalonesPartido(
 }
 
 export async function actualizarBalonesEntregados(partidoId: string, valor: number): Promise<ResultadoPartido> {
-  const usuarioId = await obtenerUsuarioActual()
-  if (!usuarioId) return { ok: false, error: ERROR_SESION_CADUCADA }
   if (!esContadorBalonesValido(valor)) return { ok: false, error: ERROR_CONTADOR_BALONES }
 
-  try {
-    const resultado = await conTransaccion(async (client) => {
-      const { autorizado, errorTemporada } = await puedeEditarBalonesPartido(client, partidoId, usuarioId)
-      if (!autorizado) return { autorizado: false as const, errorTemporada }
+  return accionConSesion<ResultadoPartido>(async (client, usuarioId) => {
+    const { autorizado, errorTemporada } = await puedeEditarBalonesPartido(client, partidoId, usuarioId)
+    if (!autorizado) return { ok: false, error: errorTemporada ?? ERROR_SIN_PERMISO_PARTIDO }
 
-      await client.query('update partidos set balones_entregados = $1 where id = $2', [valor, partidoId])
-      return { autorizado: true as const, errorTemporada: null }
-    }, usuarioId)
-
-    if (!resultado.autorizado) return { ok: false, error: resultado.errorTemporada ?? 'No tienes permiso sobre este partido' }
+    await client.query('update partidos set balones_entregados = $1 where id = $2', [valor, partidoId])
     return { ok: true }
-  } catch (error) {
-    return errorDeAccion(error, 'No se ha podido guardar')
-  }
+  }, opcionesAccion('No se ha podido guardar'))
 }
 
 // `todosDevueltos = true` limpia siempre `balones_no_devueltos` a 0 — evita
@@ -83,17 +73,14 @@ export async function actualizarDevolucionBalones(
   todosDevueltos: boolean,
   balonesNoDevueltos: number
 ): Promise<ResultadoPartido> {
-  const usuarioId = await obtenerUsuarioActual()
-  if (!usuarioId) return { ok: false, error: ERROR_SESION_CADUCADA }
   if (typeof todosDevueltos !== 'boolean' || (!todosDevueltos && !esContadorBalonesValido(balonesNoDevueltos))) {
     return { ok: false, error: ERROR_CONTADOR_BALONES }
   }
 
-  try {
-    let incidenciaId: string | null = null
-    const resultado = await conTransaccion(async (client) => {
+  const resultado = await accionConSesion<{ ok: true; incidenciaId: string | null } | { ok: false; error: string }>(
+    async (client, usuarioId) => {
       const { autorizado, errorTemporada } = await puedeEditarBalonesPartido(client, partidoId, usuarioId)
-      if (!autorizado) return { autorizado: false as const, errorTemporada }
+      if (!autorizado) return { ok: false, error: errorTemporada ?? ERROR_SIN_PERMISO_PARTIDO }
 
       // Feature #587: si "Balones entregados" no se ha tocado todavía, se
       // fija a la vez el valor por defecto que se estaba mostrando (total
@@ -118,16 +105,14 @@ export async function actualizarDevolucionBalones(
         'select cierre_material_en is not null as cerrado from partidos where id = $1',
         [partidoId]
       )
-      if (cierre[0]?.cerrado) incidenciaId = await sincronizarBalonesPartido(client, partidoId)
-      return { autorizado: true as const, errorTemporada: null }
-    }, usuarioId)
-
-    if (!resultado.autorizado) return { ok: false, error: resultado.errorTemporada ?? 'No tienes permiso sobre este partido' }
-    avisarIncidenciasBalones([incidenciaId])
-    return { ok: true }
-  } catch (error) {
-    return errorDeAccion(error, 'No se ha podido guardar')
-  }
+      const incidenciaId = cierre[0]?.cerrado ? await sincronizarBalonesPartido(client, partidoId) : null
+      return { ok: true, incidenciaId }
+    },
+    opcionesAccion('No se ha podido guardar')
+  )
+  if (!resultado.ok) return resultado
+  avisarIncidenciasBalones([resultado.incidenciaId])
+  return { ok: true }
 }
 
 // Feature #587: mismo comportamiento que reasignarSesion() — permisos y
@@ -136,18 +121,15 @@ export async function actualizarDevolucionBalones(
 // entrenador saliente y entrante los recalcula el trigger de partidos; aquí
 // solo se recogen para avisar por email.
 export async function reasignarPartido(partidoId: string, nuevoEntrenadorId: string | null): Promise<ResultadoPartido> {
-  const usuarioId = await obtenerUsuarioActual()
-  if (!usuarioId) return { ok: false, error: ERROR_SESION_CADUCADA }
-
-  try {
-    const conflictos = await conTransaccion(async (client) => {
+  const resultado = await accionConSesion<{ ok: true; conflictos: Awaited<ReturnType<typeof conflictosPartidoDeEstaTransaccion>> }>(
+    async (client) => {
       await client.query('select reasignar_partido($1, $2)', [partidoId, nuevoEntrenadorId])
-      return conflictosPartidoDeEstaTransaccion(client)
-    }, usuarioId)
+      return { ok: true, conflictos: await conflictosPartidoDeEstaTransaccion(client) }
+    },
+    opcionesAccion('No se ha podido reasignar')
+  )
+  if (!resultado.ok) return resultado
 
-    notificarConflictosPartido(conflictos)
-    return { ok: true }
-  } catch (error) {
-    return errorDeAccion(error, 'No se ha podido reasignar')
-  }
+  notificarConflictosPartido(resultado.conflictos)
+  return { ok: true }
 }

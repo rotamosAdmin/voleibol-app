@@ -2,8 +2,7 @@
 
 import { refresh } from 'next/cache'
 import type { PoolClient } from 'pg'
-import { conTransaccion } from '@/lib/db/conTransaccion'
-import { comprobarPermiso } from '@/lib/auth/permisos'
+import { accionConPermiso, accionConSesion, opcionesAccion } from '@/lib/actions/accion'
 import {
   fusionarHorarios,
   actualizarFusionHorario,
@@ -15,9 +14,8 @@ import { actualizarComparticionHorario } from '@/lib/db/comparticionHorarios'
 import { errorCanchaNoDisponible } from '@/lib/db/comprobarDisponibilidadCancha'
 import { errorTemporadaCerrada } from '@/lib/db/comprobarTemporadaAbierta'
 import { errorVigenciaHorario } from '@/lib/vigenciaHorario'
-import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 import { ERROR_NO_ADMIN, type ResultadoEquipoFicha, avisarIncidenciasResueltas } from './fichaEquipoComun'
-import { ErrorDeNegocio, ERROR_SESION_CADUCADA, errorDeAccion } from '@/lib/actions/erroresBD'
+import { ErrorDeNegocio } from '@/lib/actions/erroresBD'
 
 /** Resuelve el `equipo_id` de un horario planificado, para comprobar su temporada antes de escribir (issue #361). */
 async function equipoDeHorario(client: PoolClient, horarioId: string): Promise<string | null> {
@@ -65,13 +63,10 @@ export async function comprobarSolapamientoHorarios(
   horarioIdExcluir?: string,
   equipoId?: string
 ): Promise<{ ok: true; existentes: HorarioExistente[] } | { ok: false; error: string }> {
-  const usuarioId = await obtenerUsuarioActual()
-  if (!usuarioId) return { ok: false, error: ERROR_SESION_CADUCADA }
-
-  try {
-    const existentes = await conTransaccion(async (client) => {
-      // Bugfix #652: expone equipos y horarios — solo para quien gestiona lo deportivo.
-      if (!(await comprobarPermiso(client, 'gestionarDeportivo'))) return null
+  // Bugfix #652: expone equipos y horarios — solo para quien gestiona lo deportivo.
+  return accionConPermiso<{ ok: true; existentes: HorarioExistente[] }>(
+    'gestionarDeportivo',
+    async (client) => {
       const dias = [(diaSemana + 6) % 7, diaSemana, (diaSemana + 1) % 7]
       const parametros: unknown[] = [canchaId, dias, equipoId ?? null]
       let filtroExcluir = ''
@@ -104,7 +99,7 @@ export async function comprobarSolapamientoHorarios(
         parametros
       )
 
-      return rows.map((fila) => ({
+      const existentes = rows.map((fila) => ({
         id: fila.id,
         equipo_id: fila.equipo_id,
         compartido_con_id: fila.compartido_con_id,
@@ -117,13 +112,10 @@ export async function comprobarSolapamientoHorarios(
         motivo: fila.motivo,
         entrenador_habitual_id: fila.entrenador_habitual_id,
       }))
-    }, usuarioId)
-
-    if (!existentes) return { ok: false, error: ERROR_NO_ADMIN }
-    return { ok: true, existentes }
-  } catch (error) {
-    return errorDeAccion(error, 'No se ha podido comprobar disponibilidad')
-  }
+      return { ok: true, existentes }
+    },
+    opcionesAccion('No se ha podido comprobar disponibilidad', { errorSinPermiso: ERROR_NO_ADMIN })
+  )
 }
 
 export async function crearHorarioEquipo(datos: {
@@ -143,13 +135,9 @@ export async function crearHorarioEquipo(datos: {
   // el que este comparte entrenamiento.
   compartirConId?: string | null
 }): Promise<ResultadoEquipoFicha> {
-  const usuarioId = await obtenerUsuarioActual()
-  if (!usuarioId) return { ok: false, error: ERROR_SESION_CADUCADA }
-
-  try {
-    const resultado = await conTransaccion(async (client) => {
-      if (!(await comprobarPermiso(client, 'gestionarDeportivo'))) return { esAdmin: false as const }
-
+  const resultado = await accionConPermiso<ResultadoEquipoFicha>(
+    'gestionarDeportivo',
+    async (client) => {
       const errorTemporada = await errorTemporadaCerrada(client, datos.equipoId)
       if (errorTemporada) throw new ErrorDeNegocio(errorTemporada)
 
@@ -157,7 +145,7 @@ export async function crearHorarioEquipo(datos: {
       if (errorVigencia) throw new ErrorDeNegocio(errorVigencia)
 
       const errorDisponibilidad = await errorCanchaNoDisponible(client, datos.canchaId)
-      if (errorDisponibilidad) return { esAdmin: true as const, errorDisponibilidad }
+      if (errorDisponibilidad) return { ok: false, error: errorDisponibilidad }
 
       const { rows: nuevo } = await client.query<{ id: string }>(
         `insert into horarios_planificados (equipo_id, cancha_id, dia_semana, hora_inicio, duracion_minutos, entrenador_habitual_id, vigente_desde, vigente_hasta)
@@ -174,16 +162,12 @@ export async function crearHorarioEquipo(datos: {
       if (datos.compartirConId) {
         await actualizarComparticionHorario(client, nuevo[0].id, datos.compartirConId)
       }
-      return { esAdmin: true as const, errorDisponibilidad: null }
-    }, usuarioId)
-
-    if (!resultado.esAdmin) return { ok: false, error: ERROR_NO_ADMIN }
-    if (resultado.errorDisponibilidad) return { ok: false, error: resultado.errorDisponibilidad }
-    refresh()
-    return { ok: true }
-  } catch (error) {
-    return errorDeAccion(error, 'No se ha podido crear')
-  }
+      return { ok: true }
+    },
+    opcionesAccion('No se ha podido crear', { errorSinPermiso: ERROR_NO_ADMIN })
+  )
+  if (resultado.ok) refresh()
+  return resultado
 }
 
 export async function guardarHorarioEquipo(
@@ -201,13 +185,9 @@ export async function guardarHorarioEquipo(
     compartirConId?: string | null
   }
 ): Promise<ResultadoEquipoFicha> {
-  const usuarioId = await obtenerUsuarioActual()
-  if (!usuarioId) return { ok: false, error: ERROR_SESION_CADUCADA }
-
-  try {
-    const resultado = await conTransaccion(async (client) => {
-      if (!(await comprobarPermiso(client, 'gestionarDeportivo'))) return { esAdmin: false as const }
-
+  const resultado = await accionConPermiso<ResultadoEquipoFicha>(
+    'gestionarDeportivo',
+    async (client) => {
       const equipoId = await equipoDeHorario(client, horarioId)
       const errorTemporada = equipoId ? await errorTemporadaCerrada(client, equipoId) : null
       if (errorTemporada) throw new ErrorDeNegocio(errorTemporada)
@@ -216,7 +196,7 @@ export async function guardarHorarioEquipo(
       if (errorVigencia) throw new ErrorDeNegocio(errorVigencia)
 
       const errorDisponibilidad = await errorCanchaNoDisponible(client, datos.canchaId)
-      if (errorDisponibilidad) return { esAdmin: true as const, errorDisponibilidad }
+      if (errorDisponibilidad) return { ok: false, error: errorDisponibilidad }
 
       await client.query(
         `update horarios_planificados
@@ -230,50 +210,36 @@ export async function guardarHorarioEquipo(
       await actualizarComparticionHorario(client, horarioId, datos.compartirConId ?? null)
       await sincronizarEntrenadorFusion(client, horarioId, datos.entrenadorId)
       await propagarEntrenadorASesionesFuturas(client, horarioId, datos.entrenadorId)
-      return { esAdmin: true as const, errorDisponibilidad: null }
-    }, usuarioId)
-
-    if (!resultado.esAdmin) return { ok: false, error: ERROR_NO_ADMIN }
-    if (resultado.errorDisponibilidad) return { ok: false, error: resultado.errorDisponibilidad }
-    refresh()
-    return { ok: true }
-  } catch (error) {
-    return errorDeAccion(error, 'No se ha podido guardar')
-  }
+      return { ok: true }
+    },
+    opcionesAccion('No se ha podido guardar', { errorSinPermiso: ERROR_NO_ADMIN })
+  )
+  if (resultado.ok) refresh()
+  return resultado
 }
 
 export async function dividirHorarioEquipo(horarioId: string): Promise<ResultadoEquipoFicha> {
-  const usuarioId = await obtenerUsuarioActual()
-  if (!usuarioId) return { ok: false, error: ERROR_SESION_CADUCADA }
-
-  try {
-    const esAdmin = await conTransaccion(async (client) => {
-      if (!(await comprobarPermiso(client, 'gestionarDeportivo'))) return false
-
+  const resultado = await accionConPermiso<ResultadoEquipoFicha>(
+    'gestionarDeportivo',
+    async (client) => {
       const equipoId = await equipoDeHorario(client, horarioId)
       const errorTemporada = equipoId ? await errorTemporadaCerrada(client, equipoId) : null
       if (errorTemporada) throw new ErrorDeNegocio(errorTemporada)
 
       await dividirFusionHorario(client, horarioId)
-      return true
-    }, usuarioId)
-
-    if (!esAdmin) return { ok: false, error: ERROR_NO_ADMIN }
-    refresh()
-    return { ok: true }
-  } catch (error) {
-    return errorDeAccion(error, 'No se ha podido dividir')
-  }
+      return { ok: true }
+    },
+    opcionesAccion('No se ha podido dividir', { errorSinPermiso: ERROR_NO_ADMIN })
+  )
+  if (resultado.ok) refresh()
+  return resultado
 }
 
 export async function borrarHorarioEquipo(horarioId: string): Promise<ResultadoEquipoFicha> {
-  const usuarioId = await obtenerUsuarioActual()
-  if (!usuarioId) return { ok: false, error: ERROR_SESION_CADUCADA }
-
-  try {
-    // borrar_horario_planificado() es SECURITY DEFINER y ya comprueba
-    // es_admin() internamente — mismo motivo que borrarEntrenamientoPuntual().
-    const incidenciasResueltas = await conTransaccion(async (client) => {
+  // borrar_horario_planificado() es SECURITY DEFINER y ya comprueba
+  // es_admin() internamente — mismo motivo que borrarEntrenamientoPuntual(): solo se exige la sesión.
+  const resultado = await accionConSesion<{ ok: true; incidenciasResueltas: { incidencia_id: string }[] }>(
+    async (client) => {
       const equipoId = await equipoDeHorario(client, horarioId)
       const errorTemporada = equipoId ? await errorTemporadaCerrada(client, equipoId) : null
       if (errorTemporada) throw new ErrorDeNegocio(errorTemporada)
@@ -282,13 +248,13 @@ export async function borrarHorarioEquipo(horarioId: string): Promise<ResultadoE
         'select * from borrar_horario_planificado($1)',
         [horarioId]
       )
-      return rows
-    }, usuarioId)
+      return { ok: true, incidenciasResueltas: rows }
+    },
+    opcionesAccion('No se ha podido borrar')
+  )
+  if (!resultado.ok) return resultado
 
-    await avisarIncidenciasResueltas(incidenciasResueltas)
-    refresh()
-    return { ok: true }
-  } catch (error) {
-    return errorDeAccion(error, 'No se ha podido borrar')
-  }
+  await avisarIncidenciasResueltas(resultado.incidenciasResueltas)
+  refresh()
+  return { ok: true }
 }
