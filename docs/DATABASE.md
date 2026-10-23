@@ -1357,6 +1357,45 @@ Se utiliza únicamente cuando una operación necesita más permisos que el usuar
 
 Nunca sustituye al RLS como mecanismo general de seguridad.
 
+## Índices de las claves foráneas (techdebt #896)
+
+Toda clave foránea lleva un índice que empiece por sus columnas. Un índice
+parcial solo vale si su condición es `"<columna de la FK>" IS NOT NULL`
+(Postgres la deduce de `columna = $1`, la búsqueda que hace al borrar el
+padre), como `idx_liga_participantes_equipo_id`. Postgres no crea estos
+índices por sí solo, y sin ellos cada borrado del padre recorre la tabla hija entera una vez por fila borrada:
+pasa al sincronizar partidos (`delete from eventos using partidos`, que cae
+en cascada a `sesiones`/`partidos` y de ahí a sus historiales, `operaciones`
+e `incidencias`) y en la supresión RGPD (`DELETE FROM usuarios`, que pone a
+`NULL` las FK de una veintena de tablas). Los índices se llaman
+`idx_<tabla>_<columnas>`; si la columna se filtra junto con otra, el índice
+la incluye detrás (`eventos (equipo_id, fecha_hora)`,
+`tokens_credencial (usuario_id, tipo)`).
+
+Quedan sin índice, a propósito:
+
+- Las `club_id` → `clubes`: un club por base, y esa fila no se borra.
+- Las de las tablas de catálogo, de unas decenas de filas que no crecen con
+  la actividad: `canchas`, `pabellones`, `configuracion_alertas`,
+  `temporadas`, `horarios_planificados`, `horarios_ocurrencias_canceladas`,
+  `liga_pabellones`.
+- Las que apuntan a una tabla que nunca se borra y no se usan como filtro:
+  `aceptaciones_textos_legales.texto_legal_id` (los textos legales no se
+  borran).
+
+Además de las FK, `eventos (fecha_hora)` sirve los rangos de fechas sin
+filtro de equipo (cuadrante de admin, «Hoy en el club»).
+
+El *Performance Advisor* de Supabase sigue avisando de esas excepciones
+(`unindexed_foreign_keys`, nivel INFO): son esperadas. Su aviso
+`unused_index` tampoco sirve para quitar el índice de una FK, que solo se
+usa al borrar el padre; para decidir sobre uno se mira tras una temporada de
+uso real.
+
+Una FK nueva lleva su índice en la misma migración, o entra en la lista de
+excepciones con su motivo. Lo comprueba `tests/lib/clavesForaneasConIndice.test.ts`
+sobre `docs/schema.sql`, que además falla si una excepción ya no hace falta.
+
 ---
 
 # Desarrollo

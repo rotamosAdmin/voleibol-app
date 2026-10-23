@@ -5072,6 +5072,10 @@ CREATE INDEX "historial_cierres_automaticos_sesion_id_idx" ON "public"."historia
 
 
 
+CREATE INDEX "idx_aceptaciones_textos_legales_en_nombre_de_persona_id" ON "public"."aceptaciones_textos_legales" USING "btree" ("en_nombre_de_persona_id");
+
+
+
 CREATE INDEX "idx_asistencias_evento_deportista_id" ON "public"."asistencias_evento" USING "btree" ("deportista_id");
 
 
@@ -5080,7 +5084,23 @@ CREATE INDEX "idx_asistencias_evento_evento_id" ON "public"."asistencias_evento"
 
 
 
+CREATE INDEX "idx_asistencias_evento_respondido_por" ON "public"."asistencias_evento" USING "btree" ("respondido_por");
+
+
+
 CREATE INDEX "idx_catalogo_competiciones_proveedor_proveedor_id" ON "public"."catalogo_competiciones_proveedor" USING "btree" ("proveedor_id");
+
+
+
+CREATE INDEX "idx_cierres_pabellon_asignado_a" ON "public"."cierres_pabellon" USING "btree" ("asignado_a");
+
+
+
+CREATE INDEX "idx_cierres_pabellon_completado_por" ON "public"."cierres_pabellon" USING "btree" ("completado_por");
+
+
+
+CREATE INDEX "idx_cierres_pabellon_items_item_id" ON "public"."cierres_pabellon_items" USING "btree" ("item_id");
 
 
 
@@ -5120,11 +5140,39 @@ CREATE INDEX "idx_equipos_club_id" ON "public"."equipos" USING "btree" ("club_id
 
 
 
+CREATE INDEX "idx_equipos_entrenador_principal_id" ON "public"."equipos" USING "btree" ("entrenador_principal_id");
+
+
+
+CREATE INDEX "idx_equipos_entrenador_secundario_id" ON "public"."equipos" USING "btree" ("entrenador_secundario_id");
+
+
+
 CREATE INDEX "idx_equipos_temporada_id" ON "public"."equipos" USING "btree" ("temporada_id");
 
 
 
 CREATE INDEX "idx_evento_canchas_cancha_id" ON "public"."evento_canchas" USING "btree" ("cancha_id");
+
+
+
+CREATE INDEX "idx_eventos_cancha_id_fecha_hora" ON "public"."eventos" USING "btree" ("cancha_id", "fecha_hora");
+
+
+
+CREATE INDEX "idx_eventos_equipo_id_fecha_hora" ON "public"."eventos" USING "btree" ("equipo_id", "fecha_hora");
+
+
+
+CREATE INDEX "idx_eventos_fecha_hora" ON "public"."eventos" USING "btree" ("fecha_hora");
+
+
+
+CREATE INDEX "idx_eventos_pabellon_id" ON "public"."eventos" USING "btree" ("pabellon_id");
+
+
+
+CREATE INDEX "idx_familia_tutores_persona_id" ON "public"."familia_tutores" USING "btree" ("persona_id");
 
 
 
@@ -5136,6 +5184,78 @@ CREATE INDEX "idx_familiares_deportista_persona_deportista_id" ON "public"."fami
 
 
 
+CREATE INDEX "idx_historial_balones_cambiado_por" ON "public"."historial_balones" USING "btree" ("cambiado_por");
+
+
+
+CREATE INDEX "idx_historial_balones_sesion_id" ON "public"."historial_balones" USING "btree" ("sesion_id");
+
+
+
+CREATE INDEX "idx_historial_cancelaciones_actor_id" ON "public"."historial_cancelaciones" USING "btree" ("actor_id");
+
+
+
+CREATE INDEX "idx_historial_cancelaciones_cancha_id" ON "public"."historial_cancelaciones" USING "btree" ("cancha_id");
+
+
+
+CREATE INDEX "idx_historial_cancelaciones_equipo_id" ON "public"."historial_cancelaciones" USING "btree" ("equipo_id");
+
+
+
+CREATE INDEX "idx_historial_cancelaciones_horario_planificado_id" ON "public"."historial_cancelaciones" USING "btree" ("horario_planificado_id");
+
+
+
+CREATE INDEX "idx_historial_cancelaciones_sesion_id" ON "public"."historial_cancelaciones" USING "btree" ("sesion_id");
+
+
+
+CREATE INDEX "idx_historial_intentos_acceso_bloqueado_usuario_id" ON "public"."historial_intentos_acceso_bloqueado" USING "btree" ("usuario_id");
+
+
+
+CREATE INDEX "idx_historial_operaciones_responsable_cambiado_por" ON "public"."historial_operaciones_responsable" USING "btree" ("cambiado_por");
+
+
+
+CREATE INDEX "idx_historial_operaciones_responsable_operacion_id" ON "public"."historial_operaciones_responsable" USING "btree" ("operacion_id");
+
+
+
+CREATE INDEX "idx_historial_operaciones_responsable_responsable_anterior_id" ON "public"."historial_operaciones_responsable" USING "btree" ("responsable_anterior_id");
+
+
+
+CREATE INDEX "idx_historial_operaciones_responsable_responsable_nuevo_id" ON "public"."historial_operaciones_responsable" USING "btree" ("responsable_nuevo_id");
+
+
+
+CREATE INDEX "idx_historial_reasignaciones_entrenador_anterior_id" ON "public"."historial_reasignaciones" USING "btree" ("entrenador_anterior_id");
+
+
+
+CREATE INDEX "idx_historial_reasignaciones_entrenador_nuevo_id" ON "public"."historial_reasignaciones" USING "btree" ("entrenador_nuevo_id");
+
+
+
+CREATE INDEX "idx_historial_reasignaciones_equipo_id" ON "public"."historial_reasignaciones" USING "btree" ("equipo_id");
+
+
+
+CREATE INDEX "idx_historial_reasignaciones_partido_id" ON "public"."historial_reasignaciones" USING "btree" ("partido_id");
+
+
+
+CREATE INDEX "idx_historial_reasignaciones_reasignado_por" ON "public"."historial_reasignaciones" USING "btree" ("reasignado_por");
+
+
+
+CREATE INDEX "idx_historial_reasignaciones_sesion_id" ON "public"."historial_reasignaciones" USING "btree" ("sesion_id");
+
+
+
 CREATE INDEX "idx_historial_sincronizaciones_competicion_competicion_id" ON "public"."historial_sincronizaciones_competicion" USING "btree" ("competicion_id");
 
 
@@ -5144,15 +5264,43 @@ CREATE INDEX "idx_historial_sincronizaciones_competicion_proveedor_id" ON "publi
 
 
 
+CREATE INDEX "idx_incidencias_cancha_id" ON "public"."incidencias" USING "btree" ("cancha_id");
+
+
+
+CREATE INDEX "idx_incidencias_pabellon_id" ON "public"."incidencias" USING "btree" ("pabellon_id");
+
+
+
+CREATE INDEX "idx_incidencias_partido_id" ON "public"."incidencias" USING "btree" ("partido_id");
+
+
+
+CREATE INDEX "idx_incidencias_reportado_por" ON "public"."incidencias" USING "btree" ("reportado_por");
+
+
+
+CREATE INDEX "idx_incidencias_resuelta_por" ON "public"."incidencias" USING "btree" ("resuelta_por");
+
+
+
+CREATE INDEX "idx_incidencias_sesion_id" ON "public"."incidencias" USING "btree" ("sesion_id");
+
+
+
 CREATE INDEX "idx_liga_arbitros_asignaciones_edicion_id" ON "public"."liga_arbitros_asignaciones" USING "btree" ("edicion_id");
 
 
 
-CREATE INDEX "idx_liga_arbitros_asignaciones_jornada_id" ON "public"."liga_arbitros_asignaciones" USING "btree" ("jornada_id") WHERE ("jornada_id" IS NOT NULL);
+CREATE INDEX "idx_liga_arbitros_asignaciones_jornada_id_edicion_id" ON "public"."liga_arbitros_asignaciones" USING "btree" ("jornada_id", "edicion_id");
 
 
 
-CREATE INDEX "idx_liga_arbitros_asignaciones_partido_id" ON "public"."liga_arbitros_asignaciones" USING "btree" ("partido_id") WHERE ("partido_id" IS NOT NULL);
+CREATE INDEX "idx_liga_arbitros_asignaciones_partido_id_edicion_id" ON "public"."liga_arbitros_asignaciones" USING "btree" ("partido_id", "edicion_id");
+
+
+
+CREATE INDEX "idx_liga_arbitros_asignaciones_persona_id" ON "public"."liga_arbitros_asignaciones" USING "btree" ("persona_id");
 
 
 
@@ -5204,6 +5352,10 @@ CREATE INDEX "idx_liga_partidos_arbitro_inicia_id" ON "public"."liga_partidos" U
 
 
 
+CREATE INDEX "idx_liga_partidos_ausente_id" ON "public"."liga_partidos" USING "btree" ("ausente_id");
+
+
+
 CREATE INDEX "idx_liga_partidos_correcciones_partido_id" ON "public"."liga_partidos_correcciones" USING "btree" ("partido_id");
 
 
@@ -5217,6 +5369,10 @@ CREATE INDEX "idx_liga_partidos_edicion_id" ON "public"."liga_partidos" USING "b
 
 
 CREATE INDEX "idx_liga_partidos_jornada_id" ON "public"."liga_partidos" USING "btree" ("jornada_id");
+
+
+
+CREATE INDEX "idx_liga_partidos_jornada_id_edicion_id" ON "public"."liga_partidos" USING "btree" ("jornada_id", "edicion_id");
 
 
 
@@ -5248,11 +5404,59 @@ CREATE INDEX "idx_mensajes_equipo_lecturas_usuario_id" ON "public"."mensajes_equ
 
 
 
+CREATE INDEX "idx_operaciones_cancha_id" ON "public"."operaciones" USING "btree" ("cancha_id");
+
+
+
+CREATE INDEX "idx_operaciones_creador_id" ON "public"."operaciones" USING "btree" ("creador_id");
+
+
+
+CREATE INDEX "idx_operaciones_equipo_id" ON "public"."operaciones" USING "btree" ("equipo_id");
+
+
+
+CREATE INDEX "idx_operaciones_pabellon_id" ON "public"."operaciones" USING "btree" ("pabellon_id");
+
+
+
+CREATE INDEX "idx_operaciones_partido_id" ON "public"."operaciones" USING "btree" ("partido_id");
+
+
+
+CREATE INDEX "idx_operaciones_persona_id" ON "public"."operaciones" USING "btree" ("persona_id");
+
+
+
+CREATE INDEX "idx_operaciones_responsable_id" ON "public"."operaciones" USING "btree" ("responsable_id");
+
+
+
+CREATE INDEX "idx_operaciones_resuelta_por" ON "public"."operaciones" USING "btree" ("resuelta_por");
+
+
+
+CREATE INDEX "idx_operaciones_sesion_id" ON "public"."operaciones" USING "btree" ("sesion_id");
+
+
+
 CREATE INDEX "idx_pabellones_club_id" ON "public"."pabellones" USING "btree" ("club_id");
 
 
 
 CREATE INDEX "idx_partidos_competicion_id" ON "public"."partidos" USING "btree" ("competicion_id");
+
+
+
+CREATE INDEX "idx_partidos_convocatoria_generada_por" ON "public"."partidos" USING "btree" ("convocatoria_generada_por");
+
+
+
+CREATE INDEX "idx_partidos_entrenador_id" ON "public"."partidos" USING "btree" ("entrenador_id");
+
+
+
+CREATE INDEX "idx_partidos_entrenador_real_id" ON "public"."partidos" USING "btree" ("entrenador_real_id");
 
 
 
@@ -5268,6 +5472,18 @@ CREATE INDEX "idx_proveedores_competicion_club_id" ON "public"."proveedores_comp
 
 
 
+CREATE INDEX "idx_sesiones_autenticacion_usuario_id" ON "public"."sesiones_autenticacion" USING "btree" ("usuario_id");
+
+
+
+CREATE INDEX "idx_sesiones_entrenador_asignado_id" ON "public"."sesiones" USING "btree" ("entrenador_asignado_id");
+
+
+
+CREATE INDEX "idx_sesiones_entrenador_real_id" ON "public"."sesiones" USING "btree" ("entrenador_real_id");
+
+
+
 CREATE INDEX "idx_temporada_organizadores_club_id" ON "public"."temporada_organizadores" USING "btree" ("club_id");
 
 
@@ -5277,6 +5493,10 @@ CREATE INDEX "idx_temporada_organizadores_proveedor_id" ON "public"."temporada_o
 
 
 CREATE INDEX "idx_temporadas_club_id" ON "public"."temporadas" USING "btree" ("club_id");
+
+
+
+CREATE INDEX "idx_tokens_credencial_usuario_id_tipo" ON "public"."tokens_credencial" USING "btree" ("usuario_id", "tipo");
 
 
 
