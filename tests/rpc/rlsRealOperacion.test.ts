@@ -45,7 +45,7 @@ beforeAll(async () => {
     sesionId = await uno('insert into sesiones (evento_id, entrenador_asignado_id) values ($1, $2) returning id', [eventoId, u.entrenador])
 
     incidenciaId = limpieza.incidencia(
-      await uno(`insert into incidencias (tipo, descripcion, sesion_id, reportado_por) values ('material', 'RLS 983', $1, $2) returning id`, [sesionId, u.entrenador])
+      await uno(`select crear_incidencia('material', 'RLS 983', $2, p_sesion_id => $1) as id`, [sesionId, u.entrenador])
     )
     solicitudTutor = limpieza.operacion(
       await uno(`insert into operaciones (tipo, area_responsable, descripcion, creador_id) values ('solicitud', 'Administración', 'RLS 983', $1) returning id`, [u.tutor])
@@ -91,24 +91,37 @@ afterAll(async () => {
 
 describe('RLS real: incidencias', () => {
   const ver = 'select 1 from incidencias where id = $1'
+  // El estado, la descripción y la ubicación viven en su operación (techdebt #996).
+  const verOperacion = 'select 1 from operaciones where id = $1'
 
   it('las ve el personal del club, no deportistas ni familias', async () => {
-    for (const usuario of [u.entrenador, u.directorTecnico, u.secretaria, u.material]) expect(await filasVisibles(usuario, ver, [incidenciaId])).toBe(1)
-    for (const usuario of [u.deportista, u.tutor]) expect(await filasVisibles(usuario, ver, [incidenciaId])).toBe(0)
+    for (const usuario of [u.entrenador, u.directorTecnico, u.secretaria, u.material]) {
+      expect(await filasVisibles(usuario, ver, [incidenciaId])).toBe(1)
+      expect(await filasVisibles(usuario, verOperacion, [incidenciaId])).toBe(1)
+    }
+    for (const usuario of [u.deportista, u.tutor]) {
+      expect(await filasVisibles(usuario, ver, [incidenciaId])).toBe(0)
+      expect(await filasVisibles(usuario, verOperacion, [incidenciaId])).toBe(0)
+    }
   })
 
   it('la reporta el entrenador de la sesión, no una deportista', async () => {
-    const reportar = `insert into incidencias (tipo, descripcion, sesion_id, reportado_por) values ('material', 'Nueva', $1, $2)`
+    const reportar = `select crear_incidencia('material', 'Nueva', $2, p_sesion_id => $1)`
     expect(await filasVisibles(u.entrenador, reportar, [sesionId, u.entrenador])).toBe(1)
     await expect(filasVisibles(u.deportista, reportar, [sesionId, u.deportista])).rejects.toThrow(RLS)
   })
 
+  it('el detalle solo lo crea quien ha abierto su operación', async () => {
+    const detalle = `insert into incidencias (id, operacion_id, tipo) values ($1, $1, 'material')`
+    await expect(filasVisibles(u.entrenador, detalle, [solicitudTutor])).rejects.toThrow(RLS)
+  })
+
   it('la resuelve quien entra en Operaciones, no el entrenador; la borra solo el admin', async () => {
-    const resolver = `update incidencias set estado = 'resuelta' where id = $1`
+    const resolver = `update operaciones set estado = 'resuelta' where id = $1`
     expect(await filasVisibles(u.material, resolver, [incidenciaId])).toBe(1)
     expect(await filasVisibles(u.entrenador, resolver, [incidenciaId])).toBe(0)
 
-    const borrar = 'delete from incidencias where id = $1'
+    const borrar = 'delete from operaciones where id = $1'
     expect(await filasVisibles(u.admin, borrar, [incidenciaId])).toBe(1)
     expect(await filasVisibles(u.directorTecnico, borrar, [incidenciaId])).toBe(0)
   })

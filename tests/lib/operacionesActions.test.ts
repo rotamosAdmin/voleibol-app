@@ -17,6 +17,7 @@ import { accionComo } from '../setup/peticionComo'
 import { almacenCookiePeticion } from '../setup/mockNextHeaders'
 import { admin, crearPerfilDePrueba, personaIdDe } from '../setup/seedUsuarios'
 import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
+import { sembrarIncidencia } from '../setup/incidenciasDePrueba'
 
 const limpieza = registroDeLimpieza()
 afterAll(() => limpieza.limpiar())
@@ -55,18 +56,9 @@ async function crearOperacionDePrueba(): Promise<string> {
   await admin.from('pabellones').insert({ id: pabellonId, nombre: `Pabellón de prueba ${pabellonId}` })
   limpieza.pabellon(pabellonId)
 
-  // crear_operacion_para_incidencia() (trigger BEFORE INSERT, issue #332)
-  // crea la fila de "operaciones" en el mismo INSERT, con el mismo id —
-  // borrar_operacion_de_incidencia() (trigger AFTER DELETE) la borra junto
-  // con la incidencia, y el FK CASCADE se lleva el historial detrás.
-  const { data, error } = await admin
-    .from('incidencias')
-    .insert({ pabellon_id: pabellonId, tipo: 'otra', descripcion: 'Prueba bandeja operaciones' })
-    .select('id, operacion_id')
-    .single()
-  if (error || !data) throw new Error(`No se pudo crear la incidencia de prueba: ${error?.message}`)
-  limpieza.incidencia(data.id as string)
-  return data.operacion_id as string
+  // crear_incidencia() crea la operación y el detalle con el mismo id;
+  // borrar la operación se lleva el detalle y el historial (FK CASCADE).
+  return limpieza.incidencia(await sembrarIncidencia({ pabellonId, tipo: 'otra', descripcion: 'Prueba bandeja operaciones' }))
 }
 
 async function idPerfilPorEmail(email: string): Promise<string> {
@@ -153,30 +145,26 @@ describe('obtenerHistorialOperacion', () => {
 // Trasladado de tests/lib/incidenciasActions.test.ts (issue #333: la
 // pantalla dedicada /admin/incidencias desaparece, actualizarEstadoIncidencia
 // se traslada a app/admin/operaciones/actions.ts). `operacionId` sirve
-// también como id de la incidencia — crear_operacion_para_incidencia() los
-// iguala al crearla.
+// también como id de la incidencia — crear_incidencia() les da el mismo
+// valor.
 describe('actualizarEstadoIncidencia', () => {
-  it('un admin puede cambiar el estado de una incidencia, y se propaga a "operaciones"', async () => {
+  it('un admin puede cambiar el estado de una incidencia, y queda en "operaciones"', async () => {
     const operacionId = await crearOperacionDePrueba()
+    const idAdmin = await idPerfilPorEmail('admin@test.local')
 
     vi.mocked(refresh).mockClear()
     const resultado = await accionComo('admin', () => actualizarEstadoIncidencia(operacionId, 'resuelta'))
     expect(resultado).toEqual({ ok: true })
     expect(refresh).toHaveBeenCalled()
 
-    const { data } = await admin.from('incidencias').select('estado, resuelta_por').eq('id', operacionId).single()
-    expect(data?.estado).toBe('resuelta')
-    expect(data?.resuelta_por).not.toBeNull()
-
-    // Techdebt #332: registrar_resolucion_incidencia() propaga la
-    // resolución a la fila de "operaciones" correspondiente.
+    // registrar_resolucion_incidencia() fija quién y cuándo la resolvió.
     const { data: operacion } = await admin
       .from('operaciones')
       .select('estado, resuelta_por, resuelta_en')
       .eq('id', operacionId)
       .single()
     expect(operacion?.estado).toBe('resuelta')
-    expect(operacion?.resuelta_por).toBe(data?.resuelta_por)
+    expect(operacion?.resuelta_por).toBe(idAdmin)
     expect(operacion?.resuelta_en).not.toBeNull()
   })
 
@@ -188,7 +176,7 @@ describe('actualizarEstadoIncidencia', () => {
     expect(resultado).toEqual({ ok: false, error: 'No tienes permiso para hacer esto.' })
     expect(refresh).not.toHaveBeenCalled()
 
-    const { data } = await admin.from('incidencias').select('estado').eq('id', operacionId).single()
+    const { data } = await admin.from('operaciones').select('estado').eq('id', operacionId).single()
     expect(data?.estado).toBe('abierta')
   })
 
@@ -339,7 +327,7 @@ describe('resolverOperacionesEnMasa (issue #567)', () => {
     expect(resultado).toEqual({ ok: true })
     expect(refresh).toHaveBeenCalled()
 
-    const { data: incidencia } = await admin.from('incidencias').select('estado').eq('id', incidenciaId).single()
+    const { data: incidencia } = await admin.from('operaciones').select('estado').eq('id', incidenciaId).single()
     expect(incidencia?.estado).toBe('resuelta')
 
     const { data: operaciones } = await admin
@@ -592,14 +580,7 @@ describe('responsable de material (feature #604)', () => {
     const pabellonId = randomUUID()
     await admin.from('pabellones').insert({ id: pabellonId, nombre: `Pabellón de prueba ${pabellonId}` })
     limpieza.pabellon(pabellonId)
-    const { data, error } = await admin
-      .from('incidencias')
-      .insert({ pabellon_id: pabellonId, tipo, descripcion: `Incidencia de ${tipo}` })
-      .select('id, operacion_id')
-      .single()
-    if (error || !data) throw new Error(`No se pudo crear la incidencia de prueba: ${error?.message}`)
-    limpieza.incidencia(data.id as string)
-    return data.operacion_id as string
+    return limpieza.incidencia(await sembrarIncidencia({ pabellonId, tipo, descripcion: `Incidencia de ${tipo}` }))
   }
 
   it('resuelve una tarea del área Material', async () => {

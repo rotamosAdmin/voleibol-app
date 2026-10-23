@@ -1,5 +1,6 @@
 import type { PoolClient } from 'pg'
 import { conTransaccion, fueraDeLecturasAgrupadas } from './db/conTransaccion'
+import { obtenerConflictosDeSesiones } from './db/incidenciasDeSesiones'
 import { fechaHoyEnZonaClub, construirFechaHora, sumarDias } from './zonaHoraria'
 import { obtenerZonaClub, zonaClubDe } from './club'
 
@@ -249,11 +250,7 @@ async function materializarSesionesDeHoy(usuarioId: string) {
       // avisa al gestor de material por email — igual que al reportar una
       // incidencia manualmente.
       if (idsInsertados.length > 0) {
-        const { rows: incidenciasConflicto } = await client.query<{ id: string }>(
-          `select id from incidencias where sesion_id = any($1::uuid[]) and tipo = 'conflicto_horario'`,
-          [idsInsertados]
-        )
-        incidenciasParaNotificar = incidenciasConflicto.map((i) => i.id)
+        incidenciasParaNotificar = await obtenerConflictosDeSesiones(client, idsInsertados)
       }
     }
 

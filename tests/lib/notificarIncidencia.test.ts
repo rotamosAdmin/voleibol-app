@@ -6,6 +6,7 @@ import { obtenerClubActual } from '@/lib/club'
 import { obtenerColoresEmail } from '@/lib/email/coloresEmail'
 import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
 import { relacionUna } from '../setup/relacionUna'
+import { sembrarIncidencia } from '../setup/incidenciasDePrueba'
 import { notificarIncidencia, notificarConflictoResuelto } from '@/lib/notificarIncidencia'
 import { notificarCambioEntrenadorSesion, notificarHuecoLiberado, notificarHuecoOcupado } from '@/lib/notificarSesion'
 
@@ -121,14 +122,9 @@ describe('notificarIncidencia', () => {
     const canchaId = await crearCanchaDePrueba()
     const equipoId = await crearEquipoDePrueba(principal.id)
     const sesionId = await crearSesionDePrueba(equipoId, canchaId, principal.id)
-    const { data: incidencia, error } = await admin
-      .from('incidencias')
-      .insert({ sesion_id: sesionId, tipo: 'red', descripcion: 'Red rota', reportado_por: principal.id })
-      .select('id')
-      .single()
-    if (error || !incidencia) throw new Error('No se pudo crear la incidencia de prueba')
+    const incidenciaId = await sembrarIncidencia({ sesionId, tipo: 'red', descripcion: 'Red rota', reportadoPor: principal.id })
 
-    const resultado = await notificarIncidencia(incidencia.id)
+    const resultado = await notificarIncidencia(incidenciaId)
 
     expect(resultado).toEqual({ ok: true })
     expect(sendMail).toHaveBeenCalledTimes(1)
@@ -154,13 +150,7 @@ describe('notificarIncidencia', () => {
     const canchaId = await crearCanchaDePrueba()
     const equipoId = await crearEquipoDePrueba(principal.id)
     const sesionId = await crearSesionDePrueba(equipoId, canchaId, principal.id)
-    const { data: incidencia, error } = await admin
-      .from('incidencias')
-      .insert({ sesion_id: sesionId, tipo: 'red', foto_ruta: 'usuario-1/foto.jpg', reportado_por: principal.id })
-      .select('id')
-      .single()
-    if (error || !incidencia) throw new Error('No se pudo crear la incidencia de prueba')
-    return incidencia.id
+    return sembrarIncidencia({ sesionId, tipo: 'red', fotoRuta: 'usuario-1/foto.jpg', reportadoPor: principal.id })
   }
 
   it('con foto, la adjunta y la incrusta por cid: en vez de enlazarla', async () => {
@@ -201,21 +191,11 @@ describe('notificarConflictoResuelto', () => {
     const canchaId = await crearCanchaDePrueba()
     const equipoId = await crearEquipoDePrueba(principal.id)
     const sesionId = await crearSesionDePrueba(equipoId, canchaId, principal.id)
-    const { data: incidencia, error } = await admin
-      .from('incidencias')
-      .insert({
-        sesion_id: sesionId,
-        tipo: 'conflicto_horario',
-        descripcion: 'Detalle del conflicto',
-        estado: 'resuelta',
-        resuelta_por: perfilAdmin.id,
-        resuelta_en: new Date().toISOString(),
-      })
-      .select('id')
-      .single()
-    if (error || !incidencia) throw new Error('No se pudo crear la incidencia de prueba')
+    const incidenciaId = await sembrarIncidencia({ sesionId, tipo: 'conflicto_horario', descripcion: 'Detalle del conflicto' })
+    await admin.from('operaciones').update({ estado: 'resuelta' }).eq('id', incidenciaId)
+    await admin.from('operaciones').update({ resuelta_por: perfilAdmin.id }).eq('id', incidenciaId)
 
-    const resultado = await notificarConflictoResuelto(incidencia.id)
+    const resultado = await notificarConflictoResuelto(incidenciaId)
 
     expect(resultado).toEqual({ ok: true })
     expect(destinatariosDelUltimoEnvio()).toContain('admin@test.local')

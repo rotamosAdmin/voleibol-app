@@ -2339,7 +2339,7 @@ Familias:
   duplicados) pero opcional — la cuenta siempre tiene usuario (feature
   #144); el de contacto, también opcional
 - Columna "Incidencias" con dato real solo en Entrenadores (vía
-  `incidencias.reportado_por`) — Deportistas muestra "—", sin relación
+  `operaciones.creador_id` de sus incidencias) — Deportistas muestra "—", sin relación
   incidencia↔deportista todavía
 - Alimenta la lista de "deportistas disponibles" para fichar por equipo
   (ficha de equipo, Admin)
@@ -2534,13 +2534,13 @@ elemento de menú para toda la bandeja, no uno por tipo de operación):
     minutos al abrirse y, si Storage falla, avisa "No se ha podido cargar
     la foto." en vez de mostrar una miniatura rota
   - Marcar resuelta/reabrir, para incidencia y tarea:
-    - Incidencia: `actualizarEstadoIncidencia` (trasladada desde la antigua
-      `/admin/incidencias`) sigue escribiendo sobre `incidencias.estado`,
-      que se propaga a `operaciones.estado` por trigger (issue #332)
+    - Incidencia: `actualizarEstadoIncidencia` escribe `operaciones.estado`;
+      `resuelta_en`/`resuelta_por` los pone el trigger
+      `registrar_resolucion_incidencia()`
     - Tarea (issue #334), solicitud (issue #335) y alerta (issue #336):
       `actualizarEstadoOperacion` escribe directamente sobre
-      `operaciones.estado`/`resuelta_en`/`resuelta_por` — sin tabla propia
-      ni trigger que lo propague, a diferencia de incidencia
+      `operaciones.estado`/`resuelta_en`/`resuelta_por` — el trigger solo
+      se aplica a las incidencias
   - Reasignar responsable/área, con el historial de reasignaciones de esa
     operación (`historial_operaciones_responsable`, issue #331 — sin
     función que la usara hasta esta issue)
@@ -2551,14 +2551,13 @@ elemento de menú para toda la bandeja, no uno por tipo de operación):
   (`Trash2`). Solo cuentan las seleccionadas que siguen visibles con los
   filtros actuales. Ambas, admin-only y en una única transacción:
   - `resolverOperacionesEnMasa()`: resuelve solo las abiertas (las ya
-    resueltas conservan `resuelta_en`/`resuelta_por`); incidencia vía
-    `incidencias.estado` (trigger), el resto directamente en `operaciones`
+    resueltas conservan `resuelta_en`/`resuelta_por`), todas sobre
+    `operaciones`
   - `eliminarOperacionesEnMasa()`: pide confirmación en un `Modal` (con
     aviso si hay alertas: las de entrenamiento insuficiente de la semana en
     curso se regeneran al recargar si la condición sigue cumpliéndose).
-    Incidencia se borra desde `incidencias` (el trigger
-    `borrar_operacion_de_incidencia()` borra su operación), el resto desde
-    `operaciones`; el historial de reasignaciones cae en cascada. Las fotos
+    Se borran de `operaciones`; el detalle de las incidencias y el
+    historial de reasignaciones caen en cascada. Las fotos
     de las incidencias borradas se eliminan después del bucket
     `incidencias` de Storage (si falla, la eliminación no se deshace)
   - Fuera de alcance: reabrir y reasignar en masa

@@ -371,12 +371,13 @@ Lo que NUNCA hay que escribir: crear el dato, hacer varios `expect()`, y
 borrar el dato en la última línea del `it` sin `try/finally` ni registro
 previo.
 
-**Caso aparte, `incidencias`/`operaciones`:** no hace falta registrar ni
-borrar la `operacion` asociada a una `incidencia`: los triggers
-`al_crear_incidencia_generar_operacion`/`al_borrar_incidencia_borrar_operacion`
-la crean y la borran solos, en el mismo INSERT/DELETE de la incidencia.
-Borrar la `incidencia` (o dejar que `borrarPabellonDePrueba`/
-`borrarEquipoDePrueba` la borren en cascada) es suficiente. Solo las
+**Caso aparte, `incidencias`/`operaciones`:** una incidencia de prueba se
+siembra con `sembrarIncidencia()` y se lee con `leerIncidencias()` /
+`leerIncidencia()` (`tests/setup/incidenciasDePrueba.ts`), que juntan la
+operación y el detalle (docs/DATABASE.md §«Operaciones e incidencias»).
+Basta con `limpieza.incidencia(id)`: borra la operación y el detalle cae en
+cascada (o dejar que `borrarPabellonDePrueba`/`borrarEquipoDePrueba` la
+borren). Solo las
 `operaciones` de tipo `tarea`/`alerta`/`solicitud` (sin incidencia detrás)
 necesitan su propio `limpieza.operacion(id)`.
 

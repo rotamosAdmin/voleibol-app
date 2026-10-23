@@ -4,6 +4,7 @@ import { admin, crearPerfilDePrueba, USUARIOS_PRUEBA } from '../setup/seedUsuari
 import { ejecutarComo } from '../setup/ejecutarComo'
 import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
 import { conTransaccionPropietario } from '../setup/conTransaccionPropietario'
+import { leerIncidencias } from '../setup/incidenciasDePrueba'
 
 // Feature #587: entrenador responsable de un partido (migración
 // 1791021836464_587-entrenador-partido). Cubre, contra la BD real:
@@ -82,13 +83,7 @@ async function partido(partidoId: string) {
 }
 
 async function conflictos(partidoId: string): Promise<string[]> {
-  return conTransaccionPropietario(async (client) => {
-    const { rows } = await client.query<{ estado: string }>(
-      `select estado from incidencias where partido_id = $1 and tipo = 'conflicto_horario' order by fecha_hora`,
-      [partidoId]
-    )
-    return rows.map((r) => r.estado)
-  })
+  return (await leerIncidencias({ partidoId, tipo: 'conflicto_horario' })).map((r) => r.estado)
 }
 
 async function sql(texto: string, params: unknown[] = []) {
@@ -227,12 +222,13 @@ describe('solape de partidos de un mismo entrenador', () => {
     const partidoB = await crearPartido(equipoB, FUTURO_MAS_1H)
 
     const { rows } = await sql(
-      `select i.partido_id, i.descripcion, eq.nombre as equipo, p.rival
+      `select o.partido_id, o.descripcion, eq.nombre as equipo, p.rival
          from incidencias i
-         join partidos p on p.id = i.partido_id
+         join operaciones o on o.id = i.operacion_id
+         join partidos p on p.id = o.partido_id
          join eventos e on e.id = p.evento_id
          join equipos eq on eq.id = e.equipo_id
-        where i.partido_id = any($1::uuid[]) and i.tipo = 'conflicto_horario'`,
+        where o.partido_id = any($1::uuid[]) and i.tipo = 'conflicto_horario'`,
       [[partidoA, partidoB]]
     )
     const fila = (id: string) => rows.find((r) => r.partido_id === id)

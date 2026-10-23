@@ -3,6 +3,7 @@ import { describe, it, expect, afterAll } from 'vitest'
 import { admin, USUARIOS_PRUEBA } from '../setup/seedUsuarios'
 import { ejecutarComo } from '../setup/ejecutarComo'
 import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
+import { leerIncidencia, leerIncidencias } from '../setup/incidenciasDePrueba'
 import { relacionUna } from '../setup/relacionUna'
 
 // Regresión de la techdebt #150: comprobar_conflicto_al_generar_sesion()
@@ -133,12 +134,7 @@ describe('comprobar_conflicto_al_generar_sesion', () => {
     expect(await conflictoAvisoDeSesion(sesionNuevaId)).not.toBeNull()
     expect(await conflictoAvisoDeSesion(sesionExistenteId)).not.toBeNull()
 
-    const { data: incidencia } = await admin
-      .from('incidencias')
-      .select('tipo, estado, reportado_por')
-      .eq('sesion_id', sesionNuevaId)
-      .eq('tipo', 'conflicto_horario')
-      .single()
+    const incidencia = await leerIncidencia({ sesionId: sesionNuevaId, tipo: 'conflicto_horario' })
 
     expect(incidencia?.estado).toBe('abierta')
     expect(incidencia?.reportado_por).toBe(principalId)
@@ -173,12 +169,7 @@ describe('comprobar_conflicto_al_generar_sesion', () => {
     expect(await conflictoAvisoDeSesion(sesionNuevaId)).not.toBeNull()
     expect(await conflictoAvisoDeSesion(sesionExistenteId)).toContain('otra cancha')
 
-    const { data: incidencia } = await admin
-      .from('incidencias')
-      .select('estado')
-      .eq('sesion_id', sesionNuevaId)
-      .eq('tipo', 'conflicto_horario')
-      .maybeSingle()
+    const [incidencia] = await leerIncidencias({ sesionId: sesionNuevaId, tipo: 'conflicto_horario' })
     expect(incidencia?.estado).toBe('abierta')
   })
 
@@ -246,13 +237,7 @@ describe('comprobar_conflicto_al_generar_sesion', () => {
     expect(await conflictoAvisoDeSesion(sesionNuevaId)).toBeNull()
     expect(await conflictoAvisoDeSesion(sesionExistenteId)).toBeNull()
 
-    const { data: incidencia } = await admin
-      .from('incidencias')
-      .select('id')
-      .eq('sesion_id', sesionNuevaId)
-      .eq('tipo', 'conflicto_horario')
-      .maybeSingle()
-    expect(incidencia).toBeNull()
+    expect(await leerIncidencias({ sesionId: sesionNuevaId, tipo: 'conflicto_horario' })).toEqual([])
   })
 
   it('una sesión que nace ya cancelada no genera ningún conflicto ni incidencia', async () => {
@@ -279,13 +264,6 @@ describe('comprobar_conflicto_al_generar_sesion', () => {
     )
     expect(error).toBeNull()
 
-    const { data: incidencia } = await admin
-      .from('incidencias')
-      .select('id')
-      .eq('sesion_id', sesionCanceladaId)
-      .eq('tipo', 'conflicto_horario')
-      .maybeSingle()
-
-    expect(incidencia).toBeNull()
+    expect(await leerIncidencias({ sesionId: sesionCanceladaId, tipo: 'conflicto_horario' })).toEqual([])
   })
 })

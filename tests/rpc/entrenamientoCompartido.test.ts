@@ -3,6 +3,7 @@ import { describe, it, expect, afterAll } from 'vitest'
 import { admin, USUARIOS_PRUEBA } from '../setup/seedUsuarios'
 import { ejecutarComo } from '../setup/ejecutarComo'
 import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
+import { leerIncidencias } from '../setup/incidenciasDePrueba'
 import { relacionUna } from '../setup/relacionUna'
 import { actualizarComparticionHorario } from '@/lib/db/comparticionHorarios'
 
@@ -132,12 +133,6 @@ describe('entrenamiento compartido (feature #827)', () => {
 
     expect(await conflictoAvisoDeSesion(sesionA)).toBeNull()
     expect(await conflictoAvisoDeSesion(sesionB)).toBeNull()
-    const { data: incidencia } = await admin
-      .from('incidencias')
-      .select('id')
-      .eq('sesion_id', sesionB)
-      .eq('tipo', 'conflicto_horario')
-      .maybeSingle()
-    expect(incidencia).toBeNull()
+    expect(await leerIncidencias({ sesionId: sesionB, tipo: 'conflicto_horario' })).toEqual([])
   })
 })

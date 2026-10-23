@@ -4,6 +4,7 @@ import { accionConPermiso, lecturaConPermiso, opcionesAccion } from '@/lib/actio
 import { esEntrenadorOAdmin } from '@/lib/actions/autorizaciones'
 import { errorCanchaNoDisponible } from '@/lib/db/comprobarDisponibilidadCancha'
 import { errorTemporadaCerrada } from '@/lib/db/comprobarTemporadaAbierta'
+import { obtenerConflictosDeSesiones } from '@/lib/db/incidenciasDeSesiones'
 import { notificarIncidencia } from '@/lib/notificarIncidencia'
 import { enSegundoPlano } from '@/lib/segundoPlano'
 import { ordenarPabellonesConCanchas } from '@/lib/ordenarCanchas'
@@ -134,11 +135,8 @@ export async function crearEntrenamientoPuntual(datos: {
       )
       const nuevaSesionId = sesionRows[0].id
 
-      const { rows: incidenciaRows } = await client.query<{ id: string }>(
-        `select id from incidencias where sesion_id = $1 and tipo = 'conflicto_horario' limit 1`,
-        [nuevaSesionId]
-      )
-      return { ok: true, incidenciaConflictoId: incidenciaRows[0]?.id ?? null }
+      const [incidenciaConflictoId] = await obtenerConflictosDeSesiones(client, [nuevaSesionId])
+      return { ok: true, incidenciaConflictoId: incidenciaConflictoId ?? null }
     },
     opcionesAccion('No se ha podido crear el entrenamiento', { errorSinPermiso: ERROR_SIN_PERMISO })
   )

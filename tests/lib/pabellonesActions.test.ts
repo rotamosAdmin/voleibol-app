@@ -20,6 +20,7 @@ import {
 import { accionComo } from '../setup/peticionComo'
 import { admin, USUARIOS_PRUEBA } from '../setup/seedUsuarios'
 import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
+import { leerIncidencia } from '../setup/incidenciasDePrueba'
 
 const limpieza = registroDeLimpieza()
 afterAll(() => limpieza.limpiar())
@@ -383,21 +384,14 @@ describe('cerrarPabellon / reabrirPabellon', () => {
     expect(fila?.cerrado_en).toBeTruthy()
     expect(fila?.cerrado_por).toBe(adminId)
 
-    const { data: incidencia } = await admin
-      .from('incidencias')
-      .select('operacion_id, tipo, descripcion, pabellon_id, cancha_id, estado, reportado_por')
-      .eq('pabellon_id', pabellonId)
-      .eq('tipo', 'cierre_recurso')
-      .single()
+    const incidencia = await leerIncidencia({ pabellonId, tipo: 'cierre_recurso' })
     expect(incidencia?.estado).toBe('abierta')
     expect(incidencia?.cancha_id).toBeNull()
     expect(incidencia?.reportado_por).toBe(adminId)
     expect(incidencia?.descripcion).toContain('Obras planificadas')
     expect(incidencia?.descripcion).toContain('Equipo de prueba')
 
-    // Techdebt #332: el cierre de recurso sigue insertando solo en
-    // "incidencias" — es crear_operacion_para_incidencia() quien crea la
-    // cabecera en "operaciones" a partir de ese INSERT.
+    // crear_incidencia() da de alta la cabecera en "operaciones".
     const { data: operacion } = await admin
       .from('operaciones')
       .select('tipo, estado, area_responsable, pabellon_id')
@@ -417,12 +411,7 @@ describe('cerrarPabellon / reabrirPabellon', () => {
     expect(cerrado).toEqual({ ok: true })
     expect(refresh).toHaveBeenCalled()
 
-    const { data: incidenciaAntes } = await admin
-      .from('incidencias')
-      .select('id, estado')
-      .eq('pabellon_id', pabellonId)
-      .eq('tipo', 'cierre_recurso')
-      .single()
+    const incidenciaAntes = await leerIncidencia({ pabellonId, tipo: 'cierre_recurso' })
 
     vi.mocked(refresh).mockClear()
     const reabierto = await accionComo('admin', () => reabrirPabellon(pabellonId))
@@ -436,7 +425,7 @@ describe('cerrarPabellon / reabrirPabellon', () => {
       .single()
     expect(fila).toEqual({ disponible: true, cierre_fecha_fin: null, cerrado_en: null, cerrado_por: null })
 
-    const { data: incidenciaDespues } = await admin.from('incidencias').select('estado').eq('id', incidenciaAntes!.id).single()
+    const incidenciaDespues = await leerIncidencia({ id: incidenciaAntes.id })
     expect(incidenciaDespues?.estado).toBe('abierta')
   })
 
@@ -475,12 +464,7 @@ describe('cerrarCancha / reabrirCancha', () => {
     expect(fila?.disponible).toBe(false)
     expect(fila?.cerrado_por).toBe(adminId)
 
-    const { data: incidencia } = await admin
-      .from('incidencias')
-      .select('pabellon_id, cancha_id, descripcion')
-      .eq('cancha_id', canchaId)
-      .eq('tipo', 'cierre_recurso')
-      .single()
+    const incidencia = await leerIncidencia({ canchaId, tipo: 'cierre_recurso' })
     expect(incidencia?.pabellon_id).toBe(pabellonId)
     expect(incidencia?.descripcion).toContain('Suelo dañado')
   })

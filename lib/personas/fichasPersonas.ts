@@ -205,7 +205,7 @@ export async function obtenerEntrenadorFicha(client: PoolClient, usuarioId: stri
        join persona_roles pr on pr.persona_id = p.id and pr.rol = 'entrenador'
        left join datos_federativos_persona dfp on dfp.persona_id = p.id
        left join lateral (
-         select count(*) as total from incidencias i where i.reportado_por = u.id
+         select count(*) as total from operaciones o where o.tipo = 'incidencia' and o.creador_id = u.id
        ) inc on true
       where u.id = $1`,
     [usuarioId]

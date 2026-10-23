@@ -3,6 +3,7 @@ import { describe, it, expect, afterAll } from 'vitest'
 import { admin, USUARIOS_PRUEBA } from '../setup/seedUsuarios'
 import { ejecutarComo } from '../setup/ejecutarComo'
 import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
+import { leerIncidencias } from '../setup/incidenciasDePrueba'
 import { relacionUna } from '../setup/relacionUna'
 
 // --- Ayudas locales a este fichero -----------------------------------
@@ -139,17 +140,13 @@ describe('crear_entrenamiento_puntual', () => {
     expect(relacionUna<{ conflicto_aviso: string | null }>(existente?.eventos)?.conflicto_aviso).not.toBeNull()
     expect(relacionUna<{ conflicto_aviso: string | null }>(nueva?.eventos)?.conflicto_aviso).not.toBeNull()
 
-    const { data: incidencias } = await admin
-      .from('incidencias')
-      .select('operacion_id, tipo, estado')
-      .eq('sesion_id', sesionNuevaId as string)
+    const incidencias = await leerIncidencias({ sesionId: sesionNuevaId as string })
 
     expect(
       incidencias?.some((i) => i.tipo === 'conflicto_horario' && i.estado === 'abierta')
     ).toBe(true)
 
-    // Techdebt #332: crear_entrenamiento_puntual() inserta en "incidencias"
-    // sin tocar — es crear_operacion_para_incidencia() quien sincroniza.
+    // crear_entrenamiento_puntual() la da de alta con crear_incidencia().
     const operacionId = incidencias?.find((i) => i.tipo === 'conflicto_horario')?.operacion_id
     const { data: operacion } = await admin.from('operaciones').select('tipo, estado, sesion_id').eq('id', operacionId).single()
     expect(operacion?.tipo).toBe('incidencia')
@@ -254,10 +251,7 @@ describe('crear_entrenamiento_puntual', () => {
       .single()
     expect(relacionUna<{ conflicto_aviso: string | null }>(nueva?.eventos)?.conflicto_aviso).not.toBeNull()
 
-    const { data: incidencias } = await admin
-      .from('incidencias')
-      .select('tipo, estado')
-      .eq('sesion_id', sesionNuevaId as string)
+    const incidencias = await leerIncidencias({ sesionId: sesionNuevaId as string })
     expect(
       incidencias?.some((i) => i.tipo === 'conflicto_horario' && i.estado === 'abierta')
     ).toBe(true)
@@ -328,10 +322,7 @@ describe('crear_entrenamiento_puntual', () => {
       expect(relacionUna<{ conflicto_aviso: string | null }>(sesion.eventos)?.conflicto_aviso).not.toBeNull()
     }
 
-    const { data: incidencias } = await admin
-      .from('incidencias')
-      .select('tipo, estado')
-      .eq('sesion_id', resultadoSegunda.data as string)
+    const incidencias = await leerIncidencias({ sesionId: resultadoSegunda.data as string })
     expect(incidencias?.some((i) => i.tipo === 'conflicto_horario' && i.estado === 'abierta')).toBe(true)
   })
 
@@ -438,10 +429,7 @@ describe('crear_entrenamiento_puntual', () => {
 
     expect(relacionUna<{ conflicto_aviso: string | null }>(nueva?.eventos)?.conflicto_aviso).not.toBeNull()
 
-    const { data: incidencias } = await admin
-      .from('incidencias')
-      .select('tipo, estado')
-      .eq('sesion_id', sesionId as string)
+    const incidencias = await leerIncidencias({ sesionId: sesionId as string })
     expect(
       incidencias?.some((i) => i.tipo === 'conflicto_horario' && i.estado === 'abierta')
     ).toBe(true)

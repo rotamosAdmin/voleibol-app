@@ -11,6 +11,7 @@ import { validarBalonesAGuardar, type TipoBalonId } from '@/lib/pabellones/tipos
 import { construirResumenAfectados, type FilaAfectado } from '@/lib/pabellones/resumenAfectados'
 import { esTipoPabellon, validarDescripcionPabellon, validarNombrePabellon, type TipoPabellon } from '@/lib/pabellones/tipos'
 import { zonaClubDe } from '@/lib/club'
+import { altaIncidencia } from '@/lib/operaciones/altaIncidencia'
 import { type CanchaNueva, ERROR_NO_ADMIN, type ResultadoPabellones, type ResultadoPabellonesExternos, guardarBalones } from './pabellonesComun'
 
 const ERROR_SEDE_PARTIDOS_SIN_DIRECCION = 'Un pabellón sede de partidos necesita dirección — escríbela o impórtala desde un proveedor de competiciones.'
@@ -213,11 +214,12 @@ export async function cerrarPabellon(id: string, motivo: string, fechaFin: strin
         [fechaFin, usuarioId, id]
       )
 
-      await client.query(
-        `insert into incidencias (tipo, descripcion, pabellon_id, reportado_por)
-         values ('cierre_recurso', $1, $2, $3)`,
-        [`${motivo}\n\n${construirResumenAfectados(afectados, await zonaClubDe(client))}`, id, usuarioId]
-      )
+      await altaIncidencia(client, {
+        tipo: 'cierre_recurso',
+        descripcion: `${motivo}\n\n${construirResumenAfectados(afectados, await zonaClubDe(client))}`,
+        reportadoPor: usuarioId,
+        pabellonId: id,
+      })
       return { ok: true }
     },
     { contexto: 'Error al cerrar el pabellón:', errorGenerico: 'No se ha podido cerrar el pabellón. Inténtalo de nuevo.', errorSinPermiso: ERROR_NO_ADMIN }

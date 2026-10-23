@@ -6,6 +6,7 @@ import { mensajeErrorBorrado } from '@/lib/erroresSupabase'
 import { validarBalonesAGuardar, type BalonesAGuardar } from '@/lib/pabellones/tiposBalon'
 import { construirResumenAfectados, type FilaAfectado } from '@/lib/pabellones/resumenAfectados'
 import { zonaClubDe } from '@/lib/club'
+import { altaIncidencia } from '@/lib/operaciones/altaIncidencia'
 import { ERROR_NO_ADMIN, type ResultadoPabellones, guardarBalones } from './pabellonesComun'
 
 /**
@@ -113,14 +114,16 @@ export async function cerrarCancha(id: string, motivo: string, fechaFin: string 
         [fechaFin, usuarioId, id]
       )
 
-      // La incidencia general exige pabellon_id (incidencia_tiene_ubicacion):
-      // cancha_id sola no basta, igual que ya exige el selector del
-      // formulario de incidencia general (docs/ARCHITECTURE.md, IncidentForm).
-      await client.query(
-        `insert into incidencias (tipo, descripcion, pabellon_id, cancha_id, reportado_por)
-         values ('cierre_recurso', $1, $2, $3, $4)`,
-        [`${motivo}\n\n${construirResumenAfectados(afectados, await zonaClubDe(client))}`, pabellonId, id, usuarioId]
-      )
+      // La incidencia general lleva siempre su pabellón además de la cancha,
+      // igual que exige el selector del formulario de incidencia general
+      // (docs/ARCHITECTURE.md, IncidentForm).
+      await altaIncidencia(client, {
+        tipo: 'cierre_recurso',
+        descripcion: `${motivo}\n\n${construirResumenAfectados(afectados, await zonaClubDe(client))}`,
+        reportadoPor: usuarioId,
+        pabellonId,
+        canchaId: id,
+      })
       return { ok: true }
     },
     { contexto: 'Error al cerrar la cancha:', errorGenerico: 'No se ha podido cerrar la cancha. Inténtalo de nuevo.', errorSinPermiso: ERROR_NO_ADMIN }

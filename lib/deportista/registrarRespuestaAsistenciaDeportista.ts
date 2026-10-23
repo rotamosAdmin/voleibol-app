@@ -1,5 +1,6 @@
 import type { PoolClient } from 'pg'
 import { conTransaccion } from '@/lib/db/conTransaccion'
+import { obtenerConflictosDeSesiones } from '@/lib/db/incidenciasDeSesiones'
 import { materializarOcurrencia } from '@/lib/generarSesiones'
 import { notificarIncidencia } from '@/lib/notificarIncidencia'
 
@@ -95,11 +96,8 @@ export async function registrarRespuestaAsistenciaDeportista(
       // incidencia (mismo trigger que ya dispara asegurarSesionesDeHoy),
       // avisa al gestor de material por email — mismo criterio ahí.
       if (materializado.sesionRecienInsertada) {
-        const { rows: incidenciaConflicto } = await client.query<{ id: string }>(
-          `select id from incidencias where sesion_id = $1 and tipo = 'conflicto_horario'`,
-          [materializado.sesionId]
-        )
-        incidenciaParaNotificar = incidenciaConflicto[0]?.id ?? null
+        const [incidenciaConflicto] = await obtenerConflictosDeSesiones(client, [materializado.sesionId])
+        incidenciaParaNotificar = incidenciaConflicto ?? null
       }
     }
 

@@ -37,7 +37,7 @@ export async function obtenerEstadisticasEntrenadores(
 }
 
 export async function contarIncidenciasAbiertas(client: PoolClient): Promise<number> {
-  const { rows } = await client.query<{ total: number }>(`select count(*)::int as total from incidencias where estado = 'abierta'`)
+  const { rows } = await client.query<{ total: number }>(`select count(*)::int as total from operaciones where tipo = 'incidencia' and estado = 'abierta'`)
   return rows[0]?.total ?? 0
 }
 

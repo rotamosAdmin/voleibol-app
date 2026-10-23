@@ -236,11 +236,13 @@ beforeAll(async () => {
     ['incidenciaConFoto', `incidencias/${randomUUID()}.jpg`],
   ] as const) {
     s[clave] = limpieza.incidencia(
-      await insertarUno(
-        `insert into incidencias (tipo, descripcion, estado, reportado_por, resuelta_por, fecha_hora, resuelta_en, pabellon_id, foto_ruta)
-         values ('red', 'Red rota', 'resuelta', $1, $1, '1999-11-02 10:00+01', '1999-11-03 10:00+01', $2, $3) returning id`,
-        [adminId, pabellonId, foto]
-      )
+      await insertarUno(`select crear_incidencia('red', 'Red rota', $1, p_pabellon_id => $2, p_foto_ruta => $3) as id`, [adminId, pabellonId, foto])
+    )
+    // Primero el estado (el trigger pone resuelta_en) y después las fechas de 1999.
+    await consultar(`update operaciones set estado = 'resuelta' where id = $1`, [s[clave]])
+    await consultar(
+      `update operaciones set resuelta_por = $2, fecha_hora = '1999-11-02 10:00+01', resuelta_en = '1999-11-03 10:00+01' where id = $1`,
+      [s[clave], adminId]
     )
   }
 
@@ -414,7 +416,7 @@ describe('purgarDatosVencidos', () => {
     expect(resultado.operaciones_resumidas).toBeGreaterThanOrEqual(2)
 
     expect(await consultar('select 1 from operaciones where id = $1', [s.tareaAbierta])).toHaveLength(1)
-    const [conFoto] = await consultar('select reportado_por, resuelta_por from incidencias where id = $1', [s.incidenciaConFoto])
+    const [conFoto] = await consultar('select creador_id as reportado_por, resuelta_por from operaciones where id = $1', [s.incidenciaConFoto])
     expect(conFoto).toEqual({ reportado_por: null, resuelta_por: null })
   })
 

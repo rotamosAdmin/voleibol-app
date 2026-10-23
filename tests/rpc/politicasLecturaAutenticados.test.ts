@@ -527,26 +527,44 @@ describe('GRANT EXECUTE en funciones RPC internas (issue #308, avisos Supabase)'
 })
 
 describe('policy "Cualquier autenticado puede reportar una incidencia" — vía PostgREST, sin fallback', () => {
+  // Una incidencia se abre en "operaciones" (con crear_incidencia(), que
+  // tampoco es invocable desde la Data API).
   it('un usuario anónimo no puede insertar una incidencia general', async () => {
-    const { error } = await clienteAnonimo().from('incidencias').insert({
+    const { error } = await clienteAnonimo().from('operaciones').insert({
+      tipo: 'incidencia',
+      area_responsable: 'Administración',
       pabellon_id: PABELLON_SEED_ID,
-      tipo: 'otra',
       descripcion: 'Incidencia anónima de prueba',
-      estado: 'abierta',
     })
     expect(error).not.toBeNull()
+
+    const { error: errorRpc } = await clienteAnonimo().rpc('crear_incidencia', {
+      p_tipo: 'otra',
+      p_descripcion: 'Incidencia anónima de prueba',
+      p_reportado_por: null,
+      p_pabellon_id: PABELLON_SEED_ID,
+    })
+    expect(errorRpc).not.toBeNull()
   })
 
   it('un usuario autenticado tampoco puede insertar una incidencia general vía PostgREST', async () => {
     const ajenoId = await idDe('entrenadorAjeno')
     const cliente = await clienteAutenticadoAjeno()
-    const { error } = await cliente.from('incidencias').insert({
+    const { error } = await cliente.from('operaciones').insert({
+      tipo: 'incidencia',
+      area_responsable: 'Administración',
       pabellon_id: PABELLON_SEED_ID,
-      tipo: 'otra',
       descripcion: 'Incidencia autenticada de prueba',
-      estado: 'abierta',
-      reportado_por: ajenoId,
+      creador_id: ajenoId,
     })
     expect(error).not.toBeNull()
+
+    const { error: errorRpc } = await cliente.rpc('crear_incidencia', {
+      p_tipo: 'otra',
+      p_descripcion: 'Incidencia autenticada de prueba',
+      p_reportado_por: ajenoId,
+      p_pabellon_id: PABELLON_SEED_ID,
+    })
+    expect(errorRpc).not.toBeNull()
   })
 })

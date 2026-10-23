@@ -8,8 +8,8 @@ import type { Rol } from '@/lib/auth/roles'
  *
  * - director técnico (feature #603): área "Dirección Técnica".
  * - responsable de material (feature #604): área "Material" y, además, las
- *   incidencias de subtipo `material` — el trigger que las crea las mete
- *   todas en "Administración" (`crear_operacion_para_incidencia()`).
+ *   incidencias de subtipo `material` — `crear_incidencia()` las mete
+ *   todas en "Administración".
  *
  * En ambos casos, también las asignadas a alguien de ese rol y las que ha
  * abierto alguien de ese rol. Con varios roles, la unión. El admin

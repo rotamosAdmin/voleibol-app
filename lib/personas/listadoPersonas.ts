@@ -115,7 +115,7 @@ export async function obtenerEntrenadoresListado(client: PoolClient): Promise<En
           where e.entrenador_principal_id = u.id or e.entrenador_secundario_id = u.id
        ) eq on true
        left join lateral (
-         select count(*) as total from incidencias i where i.reportado_por = u.id
+         select count(*) as total from operaciones o where o.tipo = 'incidencia' and o.creador_id = u.id
        ) inc on true
       order by p.nombre`
   )
