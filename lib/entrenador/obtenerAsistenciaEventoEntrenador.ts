@@ -1,6 +1,6 @@
 import { conTransaccion } from '@/lib/db/conTransaccion'
 import type { EstadoAsistenciaDeportista } from '@/lib/deportista/registrarRespuestaAsistenciaDeportista'
-import { UUID } from './obtenerMisEquiposEntrenador'
+import { esUuid } from '@/lib/validacion'
 
 export type AsistenciaJugadora = {
   personaId: string
@@ -31,7 +31,7 @@ export type AsistenciaJugadora = {
  * convocadas — quien está fuera no puede responder.
  */
 export async function obtenerAsistenciaEventoEntrenador(usuarioId: string, eventoId: string): Promise<AsistenciaJugadora[] | null> {
-  if (!UUID.test(eventoId)) return null
+  if (!esUuid(eventoId)) return null
 
   return conTransaccion(async (client) => {
     const { rows: evento } = await client.query<{ equipo_id: string }>(

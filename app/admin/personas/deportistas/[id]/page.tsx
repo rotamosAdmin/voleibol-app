@@ -15,14 +15,13 @@ import {
   obtenerTutoresDeDeportista,
 } from '@/lib/personas/fichasPersonas'
 import FichaDeportista, { type DatosFichaDeportista } from './FichaDeportista'
-
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+import { esUuid } from '@/lib/validacion'
 
 export default async function PaginaFichaDeportista({ params }: { params: Promise<{ id: string }> }) {
   const identidad = await exigirPermiso('gestionarPersonas')
   const { id } = await params
   const usuarioId = await obtenerUsuarioActual()
-  if (!usuarioId || !UUID.test(id)) notFound()
+  if (!usuarioId || !esUuid(id)) notFound()
 
   const datos = await conTransaccion(async (client) => {
     if (!(await comprobarPermiso(client, 'gestionarPersonas'))) return null

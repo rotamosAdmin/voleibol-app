@@ -7,7 +7,8 @@ import type { PartidoPropuesto } from '@/lib/ligas/generadorJornada'
 import { validarDatosJornada, type DatosJornada } from '@/lib/ligas/jornadasLiga'
 import { confirmarJornada, eliminarJornada, eliminarPartidoLiga, proponerJornada, type AvisoConflicto } from '@/lib/ligas/jornadasLigaDb'
 import { conflictosPartidoDeEstaTransaccion, notificarConflictosPartido } from '@/lib/partidos/conflictosPartido'
-import { ERROR_GENERICO, RE_UUID, type ResultadoEdicionLiga, autorizar, escribirEnEdicion } from './ligasComun'
+import { ERROR_GENERICO, type ResultadoEdicionLiga, autorizar, escribirEnEdicion } from './ligasComun'
+import { esUuid } from '@/lib/validacion'
 
 export type EntradaJornadaLiga = {
   ligaPabellonId: string
@@ -30,8 +31,8 @@ function validarEntradaJornada(entrada: unknown): { ok: true; jornada: JornadaVa
     partidosPorEquipo: e.partidosPorEquipo,
   })
   if (!datos.ok) return datos
-  if (typeof e.ligaPabellonId !== 'string' || !RE_UUID.test(e.ligaPabellonId)) return { ok: false, error: 'Elige un pabellón de la liga.' }
-  if (!Array.isArray(e.equipoIds) || !e.equipoIds.every((id) => typeof id === 'string' && RE_UUID.test(id))) {
+  if (!esUuid(e.ligaPabellonId)) return { ok: false, error: 'Elige un pabellón de la liga.' }
+  if (!Array.isArray(e.equipoIds) || !e.equipoIds.every((id) => esUuid(id))) {
     return { ok: false, error: 'Elige los equipos de la jornada.' }
   }
   return { ok: true, jornada: { ligaPabellonId: e.ligaPabellonId, equipoIds: e.equipoIds as string[], datos: datos.datos } }
@@ -42,9 +43,9 @@ function esPartidoPropuesto(valor: unknown): valor is PartidoPropuesto {
   return (
     !!p &&
     typeof p.localId === 'string' &&
-    RE_UUID.test(p.localId) &&
+    esUuid(p.localId) &&
     typeof p.visitanteId === 'string' &&
-    RE_UUID.test(p.visitanteId) &&
+    esUuid(p.visitanteId) &&
     Number.isInteger(p.franja) &&
     (p.cancha === 1 || p.cancha === 2)
   )
@@ -58,7 +59,7 @@ export type ResultadoProponerJornada =
 export async function proponerJornadaLiga(edicionId: string, entrada: unknown, semilla?: number): Promise<ResultadoProponerJornada> {
   const autorizacion = await autorizar()
   if (!autorizacion.ok) return autorizacion
-  if (!RE_UUID.test(edicionId)) return { ok: false, error: 'La edición ya no existe. Recarga la página.' }
+  if (!esUuid(edicionId)) return { ok: false, error: 'La edición ya no existe. Recarga la página.' }
   const validada = validarEntradaJornada(entrada)
   if (!validada.ok) return validada
   const usada = Number.isInteger(semilla) ? (semilla as number) : Math.floor(Math.random() * 2 ** 31)
@@ -88,7 +89,7 @@ export type ResultadoConfirmarJornada =
 export async function confirmarJornadaLiga(edicionId: string, entrada: unknown, partidos: unknown): Promise<ResultadoConfirmarJornada> {
   const autorizacion = await autorizar()
   if (!autorizacion.ok) return autorizacion
-  if (!RE_UUID.test(edicionId)) return { ok: false, error: 'La edición ya no existe. Recarga la página.' }
+  if (!esUuid(edicionId)) return { ok: false, error: 'La edición ya no existe. Recarga la página.' }
   const validada = validarEntradaJornada(entrada)
   if (!validada.ok) return validada
   if (!Array.isArray(partidos) || !partidos.every(esPartidoPropuesto)) return { ok: false, error: 'Los partidos de la jornada no son válidos.' }

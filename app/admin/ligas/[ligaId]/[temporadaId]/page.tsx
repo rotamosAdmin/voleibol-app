@@ -15,8 +15,8 @@ import { obtenerClasificacionEdicion } from '@/lib/ligas/clasificacionDb'
 import { obtenerCrucesPrevios, obtenerDuracionPartidoEdicion, obtenerJornadas } from '@/lib/ligas/jornadasLigaDb'
 import { obtenerPartidosLiga } from '@/lib/ligas/partidosLigaVista'
 import EdicionLigaExplorer from '../../EdicionLigaExplorer'
+import { esUuid } from '@/lib/validacion'
 
-const RE_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 /**
  * Edición de una liga en una temporada (feature #829): sus clubs participantes y
@@ -34,7 +34,7 @@ export default async function PaginaEdicionLiga({
   if (!usuarioId) notFound()
   const { ligaId, temporadaId } = await params
   const { pestana: pestanaPedida } = await searchParams
-  if (!RE_UUID.test(ligaId) || !RE_UUID.test(temporadaId)) notFound()
+  if (!esUuid(ligaId) || !esUuid(temporadaId)) notFound()
   const pestana = pestanaPedida === 'pabellones' || pestanaPedida === 'jornadas' || pestanaPedida === 'clasificacion' ? pestanaPedida : 'participantes'
 
   const datos = await conTransaccion(async (client) => {

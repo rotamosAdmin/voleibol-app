@@ -7,8 +7,8 @@ import { personasConEmailDeRecuperacion } from '@/lib/auth/recuperacion'
 import { fechaUltimaInvitacion, obtenerArbitroFicha } from '@/lib/personas/fichasPersonas'
 import { obtenerAsignacionesDeArbitro, obtenerEdicionesAsignables } from '@/lib/ligas/arbitrosLigaDb'
 import FichaArbitro, { type DatosFichaArbitro } from './FichaArbitro'
+import { esUuid } from '@/lib/validacion'
 
-const RE_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 /**
  * Ficha de un árbitro (feature #875): `id` es el de su cuenta (`usuarios.id`),
@@ -18,7 +18,7 @@ const RE_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 export default async function PaginaFichaArbitro({ params }: { params: Promise<{ id: string }> }) {
   const identidad = await exigirPermiso('gestionarPersonas')
   const { id } = await params
-  if (!RE_UUID.test(id)) notFound()
+  if (!esUuid(id)) notFound()
   const usuarioId = await obtenerUsuarioActual()
   if (!usuarioId) notFound()
   const puedeAsignar = puede(identidad, 'gestionarDeportivo')

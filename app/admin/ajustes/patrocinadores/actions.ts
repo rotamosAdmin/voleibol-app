@@ -2,12 +2,12 @@
 
 import { revalidatePath } from 'next/cache'
 import { conTransaccion } from '@/lib/db/conTransaccion'
-import { obtenerUsuarioActual } from '@/lib/auth/sesion'
-import { comprobarPermiso } from '@/lib/auth/permisos'
 import { borrarImagenesClub, procesarImagenClub, subirImagenClub } from '@/lib/imagenesClub'
 import { listarPatrocinadores } from '@/lib/obtenerPatrocinadores'
 import { validarPatrocinador, type CampoPatrocinador, type Patrocinador } from '@/lib/patrocinadores'
 import { datosSeguros } from '@/lib/actions/erroresBD'
+import { esUuid } from '@/lib/validacion'
+import { autorizarPermiso } from '@/lib/actions/accion'
 
 export type ResultadoPatrocinadores =
   | { ok: true; patrocinadores: Patrocinador[] }
@@ -15,15 +15,10 @@ export type ResultadoPatrocinadores =
 
 const ERROR_GENERICO = 'No se han podido guardar los cambios. Inténtalo de nuevo.'
 const ERROR_NO_EXISTE = 'El patrocinador ya no existe. Recarga la página.'
-const RE_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 /** Usuario con `gestionarClub`, o el error que devolver. Solo el admin (feature #812). */
-async function autorizar(): Promise<{ ok: true; usuarioId: string } | { ok: false; error: string }> {
-  const usuarioId = await obtenerUsuarioActual()
-  if (!usuarioId) return { ok: false, error: 'Tu sesión ha caducado. Vuelve a iniciar sesión.' }
-  const autorizado = await conTransaccion((client) => comprobarPermiso(client, 'gestionarClub'), usuarioId)
-  if (!autorizado) return { ok: false, error: 'No tienes permiso para gestionar los patrocinadores.' }
-  return { ok: true, usuarioId }
+function autorizar() {
+  return autorizarPermiso('gestionarClub', 'No tienes permiso para gestionar los patrocinadores.')
 }
 
 /** Login, cabecera y footer (#813-#815) muestran los patrocinadores en toda la app. */
@@ -64,7 +59,7 @@ function leerDatos(formData: FormData) {
 export async function guardarPatrocinador(id: string | null, formData: FormData): Promise<ResultadoPatrocinadores> {
   const autorizacion = await autorizar()
   if (!autorizacion.ok) return autorizacion
-  if (id !== null && !RE_UUID.test(id)) return { ok: false, error: ERROR_NO_EXISTE }
+  if (id !== null && !esUuid(id)) return { ok: false, error: ERROR_NO_EXISTE }
 
   const validacion = leerDatos(formData)
   const sinLogo = id === null && !(formData.get('logo') instanceof File && (formData.get('logo') as File).size > 0)
@@ -141,7 +136,7 @@ export async function guardarPatrocinador(id: string | null, formData: FormData)
 export async function cambiarActivoPatrocinador(id: string, activo: boolean): Promise<ResultadoPatrocinadores> {
   const autorizacion = await autorizar()
   if (!autorizacion.ok) return autorizacion
-  if (!RE_UUID.test(id) || typeof activo !== 'boolean') return { ok: false, error: ERROR_NO_EXISTE }
+  if (!esUuid(id) || typeof activo !== 'boolean') return { ok: false, error: ERROR_NO_EXISTE }
   try {
     const patrocinadores = await conTransaccion(async (client) => {
       const { rowCount } = await client.query(
@@ -167,7 +162,7 @@ export async function cambiarActivoPatrocinador(id: string, activo: boolean): Pr
 export async function moverPatrocinador(id: string, direccion: 'subir' | 'bajar'): Promise<ResultadoPatrocinadores> {
   const autorizacion = await autorizar()
   if (!autorizacion.ok) return autorizacion
-  if (!RE_UUID.test(id) || (direccion !== 'subir' && direccion !== 'bajar')) return { ok: false, error: ERROR_NO_EXISTE }
+  if (!esUuid(id) || (direccion !== 'subir' && direccion !== 'bajar')) return { ok: false, error: ERROR_NO_EXISTE }
   try {
     const patrocinadores = await conTransaccion(async (client) => {
       // Bloquea la lista entera: dos movimientos a la vez no se cruzan.
@@ -199,7 +194,7 @@ export async function moverPatrocinador(id: string, direccion: 'subir' | 'bajar'
 export async function eliminarPatrocinador(id: string): Promise<ResultadoPatrocinadores> {
   const autorizacion = await autorizar()
   if (!autorizacion.ok) return autorizacion
-  if (!RE_UUID.test(id)) return { ok: false, error: ERROR_NO_EXISTE }
+  if (!esUuid(id)) return { ok: false, error: ERROR_NO_EXISTE }
   try {
     const resultado = await conTransaccion(async (client) => {
       const { rows } = await client.query<{ logoUrl: string }>(

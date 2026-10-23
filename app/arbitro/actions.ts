@@ -2,14 +2,13 @@
 
 import { refresh, revalidatePath } from 'next/cache'
 import type { PoolClient } from 'pg'
-import { conTransaccion } from '@/lib/db/conTransaccion'
-import { obtenerUsuarioActual } from '@/lib/auth/sesion'
+import { accionConSesion } from '@/lib/actions/accion'
 import { comprobarPermiso } from '@/lib/auth/permisos'
 import { usuarioArbitraPartido } from '@/lib/ligas/arbitrosLigaDb'
 import { cambiarEstadoPartido, finalizarPartido, finalizarSet, guardarMarcadorParcial, marcarNoPresentado } from '@/lib/ligas/resultadosLigaDb'
 import { obtenerActaPartido, type ActaPartidoLiga } from '@/lib/ligas/actaPartidoLigaDb'
 import { ESTADOS_PARTIDO_LIGA, type Actor, type DecisionNoPresentado, type EstadoPartidoLiga } from '@/lib/ligas/resultadoPartidoLiga'
-import { datosSeguros } from '@/lib/actions/erroresBD'
+import { esUuid } from '@/lib/validacion'
 
 /**
  * Resultados de los partidos de liga (feature #831): los llevan el árbitro y
@@ -23,7 +22,6 @@ import { datosSeguros } from '@/lib/actions/erroresBD'
 export type ResultadoPartidoLiga = { ok: true } | { ok: false; error: string }
 
 const ERROR_GENERICO = 'No se ha podido guardar el resultado. Inténtalo de nuevo.'
-const RE_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 type Resultado<T extends object = object> = ({ ok: true } & T) | { ok: false; error: string }
 
@@ -37,30 +35,26 @@ async function conPermiso<T extends object = object>(
   accion: (client: PoolClient, actor: Actor) => Promise<Resultado<T>>,
   { soloOrganizador = false, lectura = false }: { soloOrganizador?: boolean; lectura?: boolean } = {}
 ): Promise<Resultado<T>> {
-  if (!RE_UUID.test(partidoId)) return { ok: false, error: 'El partido no es válido.' }
-  const usuarioId = await obtenerUsuarioActual()
-  if (!usuarioId) return { ok: false, error: 'Tu sesión ha caducado. Vuelve a iniciar sesión.' }
-  try {
-    const salida = await conTransaccion(async (client) => {
+  if (!esUuid(partidoId)) return { ok: false, error: 'El partido no es válido.' }
+  const resultado = await accionConSesion<Resultado<T>>(
+    async (client) => {
       const organizador = await comprobarPermiso(client, 'gestionarDeportivo')
-      if (soloOrganizador && !organizador) return { resultado: { ok: false, error: 'Solo el organizador de la liga puede anular un partido.' } as Resultado<T> }
+      if (soloOrganizador && !organizador) return { ok: false, error: 'Solo el organizador de la liga puede anular un partido.' }
       if (!organizador && !(await comprobarPermiso(client, 'introducirResultadosLiga'))) {
-        return { resultado: { ok: false, error: 'No tienes permiso para introducir resultados.' } as Resultado<T> }
+        return { ok: false, error: 'No tienes permiso para introducir resultados.' }
       }
       if (!organizador && !(await usuarioArbitraPartido(client, partidoId))) {
-        return { resultado: { ok: false, error: 'Ese partido no está entre los que tienes asignados.' } as Resultado<T> }
+        return { ok: false, error: 'Ese partido no está entre los que tienes asignados.' }
       }
-      return { resultado: await accion(client, organizador ? 'organizador' : 'arbitro') }
-    }, usuarioId)
-    if (salida.resultado.ok && !lectura) {
-      revalidatePath('/arbitro')
-      revalidatePath('/admin/ligas', 'layout')
-    }
-    return salida.resultado
-  } catch (error) {
-    console.error('Error al guardar el resultado de un partido de liga:', datosSeguros(error))
-    return { ok: false, error: ERROR_GENERICO }
+      return accion(client, organizador ? 'organizador' : 'arbitro')
+    },
+    { contexto: 'Error al guardar el resultado de un partido de liga:', errorGenerico: ERROR_GENERICO }
+  )
+  if (resultado.ok && !lectura) {
+    revalidatePath('/arbitro')
+    revalidatePath('/admin/ligas', 'layout')
   }
+  return resultado
 }
 
 /**

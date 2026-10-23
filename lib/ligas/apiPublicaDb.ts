@@ -14,6 +14,7 @@ import {
   type RespuestaJornadas,
   type RespuestaResultados,
 } from './apiPublica'
+import { esUuid } from '@/lib/validacion'
 
 /**
  * Lecturas de la API pública de liga (feature #834). Sin sesión: corren como
@@ -24,12 +25,6 @@ import {
  */
 
 export type TipoDatosLiga = 'jornadas' | 'resultados' | 'clasificacion'
-
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
-
-export function esUuid(valor: string): boolean {
-  return UUID.test(valor)
-}
 
 type FilaEdicion = {
   id: string

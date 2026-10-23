@@ -4,7 +4,8 @@ import { conTransaccion } from '@/lib/db/conTransaccion'
 import { borrarImagenesClub, procesarImagenClub, subirImagenClub } from '@/lib/imagenesClub'
 import { actualizarEdicion, actualizarLiga, crearEdicion, crearLiga, eliminarLiga } from '@/lib/ligas/ligasDeClub'
 import { validarNombreLiga, validarReglasLiga } from '@/lib/ligas/reglasLiga'
-import { ERROR_GENERICO, RE_UUID, type ResultadoEdicionLiga, type ResultadoLiga, autorizar, revalidar } from './ligasComun'
+import { ERROR_GENERICO, type ResultadoEdicionLiga, type ResultadoLiga, autorizar, revalidar } from './ligasComun'
+import { esUuid } from '@/lib/validacion'
 
 /** Logotipo del formulario validado y subido al bucket `club`, `null` si no hay archivo, o el error. */
 async function subirLogo(formData: FormData): Promise<{ ok: true; url: string | null } | { ok: false; error: string }> {
@@ -27,7 +28,7 @@ async function subirLogo(formData: FormData): Promise<{ ok: true; url: string | 
 export async function guardarLiga(id: string | null, formData: FormData): Promise<ResultadoLiga> {
   const autorizacion = await autorizar()
   if (!autorizacion.ok) return autorizacion
-  if (id !== null && !RE_UUID.test(id)) return { ok: false, error: 'La liga ya no existe. Recarga la página.' }
+  if (id !== null && !esUuid(id)) return { ok: false, error: 'La liga ya no existe. Recarga la página.' }
 
   const nombre = validarNombreLiga(formData.get('nombre'))
   const sinLogo = id === null && !(formData.get('logo') instanceof File && (formData.get('logo') as File).size > 0)
@@ -72,7 +73,7 @@ export async function guardarEdicionLiga(
 ): Promise<ResultadoLiga> {
   const autorizacion = await autorizar()
   if (!autorizacion.ok) return autorizacion
-  if (!RE_UUID.test(ligaId) || !RE_UUID.test(temporadaId)) return { ok: false, error: 'La liga o la temporada ya no existen. Recarga la página.' }
+  if (!esUuid(ligaId) || !esUuid(temporadaId)) return { ok: false, error: 'La liga o la temporada ya no existen. Recarga la página.' }
 
   const reglas = validarReglasLiga(reglasEntrada)
   if (!reglas.ok) return { ok: false, error: 'Revisa los campos marcados.', errores: reglas.errores }
@@ -91,7 +92,7 @@ export async function guardarEdicionLiga(
 export async function actualizarEdicionLiga(edicionId: string, reglasEntrada: unknown): Promise<ResultadoLiga> {
   const autorizacion = await autorizar()
   if (!autorizacion.ok) return autorizacion
-  if (!RE_UUID.test(edicionId)) return { ok: false, error: 'La edición ya no existe. Recarga la página.' }
+  if (!esUuid(edicionId)) return { ok: false, error: 'La edición ya no existe. Recarga la página.' }
 
   const reglas = validarReglasLiga(reglasEntrada)
   if (!reglas.ok) return { ok: false, error: 'Revisa los campos marcados.', errores: reglas.errores }
@@ -110,7 +111,7 @@ export async function actualizarEdicionLiga(edicionId: string, reglasEntrada: un
 export async function eliminarLigaDeClub(ligaId: string): Promise<ResultadoEdicionLiga> {
   const autorizacion = await autorizar()
   if (!autorizacion.ok) return autorizacion
-  if (!RE_UUID.test(ligaId)) return { ok: false, error: 'La liga ya no existe. Recarga la página.' }
+  if (!esUuid(ligaId)) return { ok: false, error: 'La liga ya no existe. Recarga la página.' }
   try {
     const resultado = await conTransaccion((client) => eliminarLiga(client, ligaId), autorizacion.usuarioId)
     if (!resultado.ok) return resultado

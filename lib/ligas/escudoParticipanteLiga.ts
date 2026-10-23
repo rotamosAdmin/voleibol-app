@@ -1,7 +1,6 @@
 import { conTransaccionSistema } from '@/lib/db/conTransaccion'
 import { leerContenidoImagenClub } from '@/lib/imagenesClub'
-
-const RE_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+import { esUuid } from '@/lib/validacion'
 
 /**
  * Escudo del club de un participante de liga, para guardarlo como los de las
@@ -11,7 +10,7 @@ const RE_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
  * no tiene escudo o la imagen no se puede leer.
  */
 export async function obtenerEscudoParticipanteLiga(participanteId: string): Promise<{ cuerpo: ArrayBuffer; contentType: string } | null> {
-  if (!RE_UUID.test(participanteId)) return null
+  if (!esUuid(participanteId)) return null
   const url = await conTransaccionSistema(async (client) => {
     const { rows } = await client.query<{ escudo_url: string | null }>(
       `select case when pa.equipo_id is not null then c.escudo_url else lc.escudo_url end as escudo_url

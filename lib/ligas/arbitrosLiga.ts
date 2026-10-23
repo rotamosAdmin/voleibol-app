@@ -8,6 +8,8 @@
  * Un partido puede tener varios árbitros.
  */
 
+import { esUuid } from '@/lib/validacion'
+
 export type NivelAsignacion = 'edicion' | 'jornada' | 'partido'
 
 export const NIVELES_ASIGNACION: readonly NivelAsignacion[] = ['edicion', 'jornada', 'partido']
@@ -54,8 +56,6 @@ export function esNivelAsignacion(valor: unknown): valor is NivelAsignacion {
   return NIVELES_ASIGNACION.some((n) => n === valor)
 }
 
-const RE_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
-
 /** Entrada de una asignación (nivel, objetivos y personas) validada, o el error que devolver. */
 export function validarEntradaAsignacion(
   nivel: unknown,
@@ -63,10 +63,10 @@ export function validarEntradaAsignacion(
   personaIds: unknown
 ): { ok: true; nivel: NivelAsignacion; objetivoIds: string[]; personaIds: string[] } | { ok: false; error: string } {
   if (!esNivelAsignacion(nivel)) return { ok: false, error: 'El nivel de la asignación no es válido.' }
-  if (!Array.isArray(objetivoIds) || objetivoIds.length === 0 || !objetivoIds.every((id) => typeof id === 'string' && RE_UUID.test(id))) {
+  if (!Array.isArray(objetivoIds) || objetivoIds.length === 0 || !objetivoIds.every((id) => esUuid(id))) {
     return { ok: false, error: 'Elige qué se arbitra.' }
   }
-  if (!Array.isArray(personaIds) || !personaIds.every((id) => typeof id === 'string' && RE_UUID.test(id))) {
+  if (!Array.isArray(personaIds) || !personaIds.every((id) => esUuid(id))) {
     return { ok: false, error: 'La persona no es válida.' }
   }
   return { ok: true, nivel, objetivoIds: Array.from(new Set(objetivoIds as string[])), personaIds: Array.from(new Set(personaIds as string[])) }

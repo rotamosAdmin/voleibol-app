@@ -5,10 +5,9 @@ import {
   type EstadoAsistenciaDeportista,
   type ObjetivoAsistencia,
 } from '@/lib/deportista/registrarRespuestaAsistenciaDeportista'
+import { esUuid } from '@/lib/validacion'
 
 const ESTADOS_VALIDOS: EstadoAsistenciaDeportista[] = ['pendiente', 'confirmado', 'rechazado']
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
-
 // Confirmación de asistencia desde la tarjeta/modal "Próximo entrenamiento"
 // (issue #435) — envuelve `registrarRespuestaAsistenciaDeportista` (issue
 // #432, hasta ahora sin interfaz) en una ruta propia porque el modal es
@@ -27,7 +26,7 @@ export async function POST(peticion: Request) {
 
   // Feature #580: el tutor responde por un hijo (`deportistaId` = personas.id).
   // Sin él, el llamante responde por sí mismo, como hasta ahora.
-  if (deportistaId !== undefined && deportistaId !== null && (typeof deportistaId !== 'string' || !UUID.test(deportistaId))) {
+  if (deportistaId !== undefined && deportistaId !== null && (!esUuid(deportistaId))) {
     return NextResponse.json({ error: 'deportistaId no es válido' }, { status: 400 })
   }
 

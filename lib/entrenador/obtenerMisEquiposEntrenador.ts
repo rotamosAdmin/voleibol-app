@@ -9,6 +9,7 @@ import { comprobarPermiso } from '@/lib/auth/permisos'
 import { calcularEdad } from '@/lib/fechaNacimiento'
 import { zonaClubDe } from '@/lib/club'
 import { fechaHoyEnZonaClub } from '@/lib/zonaHoraria'
+import { esUuid } from '@/lib/validacion'
 
 export type EquipoConDetalleEntrenador = {
   id: string
@@ -84,8 +85,6 @@ export async function obtenerMisEquiposEntrenador(usuarioId: string): Promise<Eq
   }, usuarioId)
 }
 
-export const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
-
 /**
  * Detalle de un equipo del entrenador (issue #529) — jugadoras con dorsal y
  * posición, cuerpo técnico e información, en la misma forma que
@@ -101,7 +100,7 @@ export const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{1
  */
 export async function obtenerDetalleEquipoEntrenador(usuarioId: string, equipoId: string): Promise<MiEquipoDeportista | null> {
   // Un id mal formado haría fallar el cast a uuid de Postgres: se trata igual que un equipo ajeno.
-  if (!UUID.test(equipoId)) return null
+  if (!esUuid(equipoId)) return null
   const acceso = await conTransaccion(async (client) => {
     const { rowCount } = await client.query(
       `select 1 from equipos
