@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import { restablecerContrasena } from '@/lib/actions/auth'
 import { validarContrasenaNueva } from '@/lib/auth/validarContrasena'
 import FormField from '@/components/ui/FormField'
+import { CampoTexto } from '@/components/ui/Campo'
 import PrimaryButton from '@/components/ui/PrimaryButton'
 
 export default function FormularioRestablecerContrasena({ token }: { token: string }) {
@@ -47,25 +48,23 @@ export default function FormularioRestablecerContrasena({ token }: { token: stri
   return (
     <form onSubmit={guardarContrasena} className="flex flex-col gap-4">
       <FormField label="Nueva contraseña" htmlFor="restablecer-contrasena">
-        <input
+        <CampoTexto
           id="restablecer-contrasena"
           type="password"
           required
           value={contrasena}
           onChange={(e) => setContrasena(e.target.value)}
-          className="h-11 rounded-lg border border-line px-3 text-sm font-body focus:border-club foco-campo"
           placeholder="••••••••"
         />
       </FormField>
 
       <FormField label="Repite la contraseña" htmlFor="restablecer-confirmar">
-        <input
+        <CampoTexto
           id="restablecer-confirmar"
           type="password"
           required
           value={confirmar}
           onChange={(e) => setConfirmar(e.target.value)}
-          className="h-11 rounded-lg border border-line px-3 text-sm font-body focus:border-club foco-campo"
           placeholder="••••••••"
         />
       </FormField>

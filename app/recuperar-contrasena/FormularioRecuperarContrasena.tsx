@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import { solicitarRecuperacion } from '@/lib/actions/auth'
 import FormField from '@/components/ui/FormField'
+import { CampoTexto } from '@/components/ui/Campo'
 import PrimaryButton from '@/components/ui/PrimaryButton'
 
 export default function FormularioRecuperarContrasena() {
@@ -44,7 +45,7 @@ export default function FormularioRecuperarContrasena() {
           </p>
 
           <FormField label="Correo electrónico o nombre de usuario" htmlFor="recuperar-email">
-            <input
+            <CampoTexto
               id="recuperar-email"
               type="text"
               autoComplete="username"
@@ -52,7 +53,6 @@ export default function FormularioRecuperarContrasena() {
               required
               value={identificador}
               onChange={(e) => setIdentificador(e.target.value)}
-              className="h-11 rounded-lg border border-line px-3 text-sm font-body focus:border-club foco-campo"
               placeholder="tu@correo.com"
             />
           </FormField>

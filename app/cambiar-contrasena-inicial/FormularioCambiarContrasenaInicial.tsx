@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { cambiarContrasenaInicial } from '@/lib/actions/auth'
 import { validarContrasenaNueva } from '@/lib/auth/validarContrasena'
 import FormField from '@/components/ui/FormField'
+import { CampoTexto } from '@/components/ui/Campo'
 import PrimaryButton from '@/components/ui/PrimaryButton'
 import { navegarConCargaCompleta } from '@/lib/navegacionCompleta'
 
@@ -45,25 +46,23 @@ export default function FormularioCambiarContrasenaInicial() {
   return (
     <form onSubmit={guardar} className="flex flex-col gap-4">
       <FormField label="Contraseña nueva" htmlFor="cambio-contrasena">
-        <input
+        <CampoTexto
           id="cambio-contrasena"
           type="password"
           required
           value={contrasena}
           onChange={(e) => setContrasena(e.target.value)}
-          className="h-11 rounded-lg border border-line px-3 text-sm font-body focus:border-club foco-campo"
           placeholder="••••••••"
         />
       </FormField>
 
       <FormField label="Repite la contraseña" htmlFor="cambio-confirmar">
-        <input
+        <CampoTexto
           id="cambio-confirmar"
           type="password"
           required
           value={confirmar}
           onChange={(e) => setConfirmar(e.target.value)}
-          className="h-11 rounded-lg border border-line px-3 text-sm font-body focus:border-club foco-campo"
           placeholder="••••••••"
         />
       </FormField>

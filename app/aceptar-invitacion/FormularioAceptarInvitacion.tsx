@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import { aceptarInvitacion } from '@/lib/actions/auth'
 import { validarContrasenaNueva } from '@/lib/auth/validarContrasena'
 import FormField from '@/components/ui/FormField'
+import { CampoTexto } from '@/components/ui/Campo'
 import PrimaryButton from '@/components/ui/PrimaryButton'
 
 export default function FormularioAceptarInvitacion({ token }: { token: string }) {
@@ -47,25 +48,23 @@ export default function FormularioAceptarInvitacion({ token }: { token: string }
   return (
     <form onSubmit={crearContrasena} className="flex flex-col gap-4">
       <FormField label="Contraseña" htmlFor="invitacion-contrasena">
-        <input
+        <CampoTexto
           id="invitacion-contrasena"
           type="password"
           required
           value={contrasena}
           onChange={(e) => setContrasena(e.target.value)}
-          className="h-11 rounded-lg border border-line px-3 text-sm font-body focus:border-club foco-campo"
           placeholder="••••••••"
         />
       </FormField>
 
       <FormField label="Repite la contraseña" htmlFor="invitacion-confirmar">
-        <input
+        <CampoTexto
           id="invitacion-confirmar"
           type="password"
           required
           value={confirmar}
           onChange={(e) => setConfirmar(e.target.value)}
-          className="h-11 rounded-lg border border-line px-3 text-sm font-body focus:border-club foco-campo"
           placeholder="••••••••"
         />
       </FormField>
