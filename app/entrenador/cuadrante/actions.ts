@@ -8,6 +8,7 @@ import { notificarHuecoLiberado, notificarHuecoOcupado } from '@/lib/notificarSe
 import { enSegundoPlano } from '@/lib/segundoPlano'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 import { ocurrenciaPareja, type OcurrenciaHorario } from '@/lib/db/fusionHorarios'
+import { ERROR_SESION_CADUCADA, errorDeAccion } from '@/lib/actions/erroresBD'
 
 export type ResultadoCuadrante = { ok: true } | { ok: false; error: string }
 
@@ -47,7 +48,7 @@ export async function cancelarCuadrante(
   contexto: ContextoEmailCuadrante
 ): Promise<ResultadoCuadrante> {
   const usuarioId = await obtenerUsuarioActual()
-  if (!usuarioId) return { ok: false, error: 'No autenticado' }
+  if (!usuarioId) return { ok: false, error: ERROR_SESION_CADUCADA }
 
   try {
     // cancelar_entrenamiento()/cancelar_ocurrencia_horario() son SECURITY
@@ -83,7 +84,7 @@ export async function cancelarCuadrante(
     refresh()
     return { ok: true }
   } catch (error) {
-    return { ok: false, error: 'No se ha podido cancelar: ' + (error as Error).message }
+    return errorDeAccion(error, 'No se ha podido cancelar')
   }
 }
 
@@ -101,7 +102,7 @@ export async function deshacerCancelacionCuadrante(
   contexto: ContextoEmailCuadrante
 ): Promise<ResultadoCuadrante> {
   const usuarioId = await obtenerUsuarioActual()
-  if (!usuarioId) return { ok: false, error: 'No autenticado' }
+  if (!usuarioId) return { ok: false, error: ERROR_SESION_CADUCADA }
 
   try {
     // Mismo criterio que cancelarCuadrante(): deshacer_cancelacion_entrenamiento()/
@@ -122,6 +123,6 @@ export async function deshacerCancelacionCuadrante(
     refresh()
     return { ok: true }
   } catch (error) {
-    return { ok: false, error: 'No se ha podido deshacer: ' + (error as Error).message }
+    return errorDeAccion(error, 'No se ha podido deshacer')
   }
 }

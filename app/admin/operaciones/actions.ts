@@ -10,6 +10,7 @@ import { esCodigoAlerta, type ConfiguracionAlerta } from '@/lib/operaciones/conf
 import { comprobarOperacionesVisibles } from '@/lib/operaciones/visibilidad'
 import { condicionSolicitudRestablecimiento } from '@/lib/operaciones/solicitudRestablecimiento'
 import { generarContrasenaTemporalPersona, type ResultadoContrasenaTemporal } from '@/app/admin/personas/cuentaPersonaActions'
+import { ERROR_SESION_CADUCADA, errorDeAccion } from '@/lib/actions/erroresBD'
 
 export type ResultadoOperaciones = { ok: true } | { ok: false; error: string }
 
@@ -45,7 +46,7 @@ export type HistorialResponsableOperacion = {
  */
 export async function actualizarEstadoIncidencia(id: string, nuevoEstado: string): Promise<ResultadoOperaciones> {
   const usuarioId = await obtenerUsuarioActual()
-  if (!usuarioId) return { ok: false, error: 'No autenticado' }
+  if (!usuarioId) return { ok: false, error: ERROR_SESION_CADUCADA }
 
   try {
     const esAdmin = await conTransaccion(async (client) => {
@@ -59,7 +60,7 @@ export async function actualizarEstadoIncidencia(id: string, nuevoEstado: string
     refresh()
     return { ok: true }
   } catch (error) {
-    return { ok: false, error: 'No se ha podido actualizar: ' + (error as Error).message }
+    return errorDeAccion(error, 'No se ha podido actualizar')
   }
 }
 
@@ -75,7 +76,7 @@ export async function reasignarOperacion(
   responsableNuevoId: string | null
 ): Promise<ResultadoOperaciones> {
   const usuarioId = await obtenerUsuarioActual()
-  if (!usuarioId) return { ok: false, error: 'No autenticado' }
+  if (!usuarioId) return { ok: false, error: ERROR_SESION_CADUCADA }
 
   try {
     return await conTransaccion(async (client) => {
@@ -105,7 +106,7 @@ export async function reasignarOperacion(
       return { ok: true }
     }, usuarioId)
   } catch (error) {
-    return { ok: false, error: 'No se ha podido reasignar: ' + (error as Error).message }
+    return errorDeAccion(error, 'No se ha podido reasignar')
   }
 }
 
@@ -124,7 +125,7 @@ export async function crearTarea(datos: {
   prioridad: string | null
 }): Promise<{ ok: true; id: string } | { ok: false; error: string }> {
   const usuarioId = await obtenerUsuarioActual()
-  if (!usuarioId) return { ok: false, error: 'No autenticado' }
+  if (!usuarioId) return { ok: false, error: ERROR_SESION_CADUCADA }
 
   if (!datos.descripcion.trim()) return { ok: false, error: 'Describe la tarea.' }
 
@@ -142,7 +143,7 @@ export async function crearTarea(datos: {
       return { ok: true, id: rows[0].id }
     }, usuarioId)
   } catch (error) {
-    return { ok: false, error: 'No se ha podido crear la tarea: ' + (error as Error).message }
+    return errorDeAccion(error, 'No se ha podido crear la tarea')
   }
 }
 
@@ -157,7 +158,7 @@ export async function crearTarea(datos: {
  */
 export async function actualizarEstadoOperacion(id: string, nuevoEstado: string): Promise<ResultadoOperaciones> {
   const usuarioId = await obtenerUsuarioActual()
-  if (!usuarioId) return { ok: false, error: 'No autenticado' }
+  if (!usuarioId) return { ok: false, error: ERROR_SESION_CADUCADA }
 
   try {
     const esAdmin = await conTransaccion(async (client) => {
@@ -178,7 +179,7 @@ export async function actualizarEstadoOperacion(id: string, nuevoEstado: string)
     refresh()
     return { ok: true }
   } catch (error) {
-    return { ok: false, error: 'No se ha podido actualizar: ' + (error as Error).message }
+    return errorDeAccion(error, 'No se ha podido actualizar')
   }
 }
 
@@ -193,7 +194,7 @@ export async function actualizarEstadoOperacion(id: string, nuevoEstado: string)
  */
 export async function resolverOperacionesEnMasa(ids: string[]): Promise<ResultadoOperaciones> {
   const usuarioId = await obtenerUsuarioActual()
-  if (!usuarioId) return { ok: false, error: 'No autenticado' }
+  if (!usuarioId) return { ok: false, error: ERROR_SESION_CADUCADA }
   if (ids.length === 0) return { ok: true }
 
   try {
@@ -214,7 +215,7 @@ export async function resolverOperacionesEnMasa(ids: string[]): Promise<Resultad
     refresh()
     return { ok: true }
   } catch (error) {
-    return { ok: false, error: 'No se han podido resolver: ' + (error as Error).message }
+    return errorDeAccion(error, 'No se han podido resolver')
   }
 }
 
@@ -232,7 +233,7 @@ export async function resolverOperacionesEnMasa(ids: string[]): Promise<Resultad
  */
 export async function eliminarOperacionesEnMasa(ids: string[]): Promise<ResultadoOperaciones> {
   const usuarioId = await obtenerUsuarioActual()
-  if (!usuarioId) return { ok: false, error: 'No autenticado' }
+  if (!usuarioId) return { ok: false, error: ERROR_SESION_CADUCADA }
   if (ids.length === 0) return { ok: true }
 
   let rutas: string[]
@@ -251,7 +252,7 @@ export async function eliminarOperacionesEnMasa(ids: string[]): Promise<Resultad
     if (resultado === null) return { ok: false, error: 'Solo un administrador puede hacer esto.' }
     rutas = resultado
   } catch (error) {
-    return { ok: false, error: 'No se han podido eliminar: ' + (error as Error).message }
+    return errorDeAccion(error, 'No se han podido eliminar')
   }
 
   if (rutas.length > 0) {
@@ -277,7 +278,7 @@ export async function eliminarOperacionesEnMasa(ids: string[]): Promise<Resultad
  */
 export async function guardarConfiguracionAlertas(configuracion: ConfiguracionAlerta[]): Promise<ResultadoOperaciones> {
   const usuarioId = await obtenerUsuarioActual()
-  if (!usuarioId) return { ok: false, error: 'No autenticado' }
+  if (!usuarioId) return { ok: false, error: ERROR_SESION_CADUCADA }
   if (configuracion.some((c) => !esCodigoAlerta(c.codigo))) return { ok: false, error: 'Alerta desconocida' }
 
   try {
@@ -300,7 +301,7 @@ export async function guardarConfiguracionAlertas(configuracion: ConfiguracionAl
     refresh()
     return { ok: true }
   } catch (error) {
-    return { ok: false, error: 'No se ha podido guardar: ' + (error as Error).message }
+    return errorDeAccion(error, 'No se ha podido guardar')
   }
 }
 
@@ -380,7 +381,7 @@ export async function obtenerHistorialOperacion(operacionId: string): Promise<Hi
  */
 export async function generarContrasenaTemporalDesdeSolicitud(operacionId: string): Promise<ResultadoContrasenaTemporal> {
   const usuarioId = await obtenerUsuarioActual()
-  if (!usuarioId) return { ok: false, error: 'No autenticado' }
+  if (!usuarioId) return { ok: false, error: ERROR_SESION_CADUCADA }
 
   try {
     const personaId = await conTransaccion(async (client) => {
@@ -396,6 +397,6 @@ export async function generarContrasenaTemporalDesdeSolicitud(operacionId: strin
 
     return generarContrasenaTemporalPersona(personaId)
   } catch (error) {
-    return { ok: false, error: 'No se ha podido generar la contraseña: ' + (error as Error).message }
+    return errorDeAccion(error, 'No se ha podido generar la contraseña')
   }
 }

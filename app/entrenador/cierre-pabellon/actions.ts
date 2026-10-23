@@ -23,6 +23,7 @@ import { avisarIncidenciasBalones, sincronizarBalonesAlCerrar, sincronizarBalone
 import { borrarFotosCierre, existeFotoCierre, subirFotoCierre } from '@/lib/pabellones/fotosCierre'
 import { puedeEditarSesion } from '@/lib/entrenador/puedeEditarSesion'
 import { idSesionPareja } from '@/lib/db/fusionHorarios'
+import { ERROR_SESION_CADUCADA, errorDeAccion } from '@/lib/actions/erroresBD'
 
 // Feature #450: checklist de cierre del pabellón. Al cerrar la última
 // actividad del día en un pabellón con checklist (un entrenamiento, o un
@@ -117,7 +118,7 @@ export async function cargarChecklistCierre(
   objetivo: ObjetivoCierre
 ): Promise<({ ok: true } & DatosChecklistCierre) | { ok: false; error: string }> {
   const usuarioId = await obtenerUsuarioActual()
-  if (!usuarioId) return { ok: false, error: 'No autenticado' }
+  if (!usuarioId) return { ok: false, error: ERROR_SESION_CADUCADA }
   try {
     return await conTransaccion(async (client) => {
       const resuelto = await resolverObjetivo(client, objetivo, usuarioId)
@@ -135,7 +136,7 @@ export async function cargarChecklistCierre(
       }
     }, usuarioId)
   } catch (error) {
-    return { ok: false, error: 'No se ha podido cargar la checklist: ' + (error as Error).message }
+    return errorDeAccion(error, 'No se ha podido cargar la checklist')
   }
 }
 
@@ -144,7 +145,7 @@ export async function subirFotoChecklist(
   formData: FormData
 ): Promise<{ ok: true; ruta: string; subidaEn: string } | { ok: false; error: string }> {
   const usuarioId = await obtenerUsuarioActual()
-  if (!usuarioId) return { ok: false, error: 'No autenticado' }
+  if (!usuarioId) return { ok: false, error: ERROR_SESION_CADUCADA }
 
   const pabellonId = String(formData.get('pabellonId') ?? '')
   const fecha = String(formData.get('fecha') ?? '')
@@ -161,7 +162,7 @@ export async function subirFotoChecklist(
     }, usuarioId)
     if (!autorizado) return { ok: false, error: 'No tienes permiso para subir esta foto.' }
   } catch (error) {
-    return { ok: false, error: 'No se ha podido subir la foto: ' + (error as Error).message }
+    return errorDeAccion(error, 'No se ha podido subir la foto')
   }
 
   const resultado = await subirFotoCierre(pabellonId, fecha, foto)
@@ -174,7 +175,7 @@ export async function completarChecklistCierre(
   marcas: Record<string, MarcaChecklist>
 ): Promise<ResultadoCierre> {
   const usuarioId = await obtenerUsuarioActual()
-  if (!usuarioId) return { ok: false, error: 'No autenticado' }
+  if (!usuarioId) return { ok: false, error: ERROR_SESION_CADUCADA }
 
   try {
     // Fuera de la transacción: comprobar los ficheros es una llamada a Storage.
@@ -221,7 +222,7 @@ export async function completarChecklistCierre(
     refresh()
     return { ok: true }
   } catch (error) {
-    return { ok: false, error: 'No se ha podido completar la checklist: ' + (error as Error).message }
+    return errorDeAccion(error, 'No se ha podido completar la checklist')
   }
 }
 
@@ -232,7 +233,7 @@ export async function completarChecklistCierre(
  */
 export async function reasignarChecklistCierre(objetivo: ObjetivoCierre, nuevoUsuarioId: string): Promise<ResultadoCierre> {
   const usuarioId = await obtenerUsuarioActual()
-  if (!usuarioId) return { ok: false, error: 'No autenticado' }
+  if (!usuarioId) return { ok: false, error: ERROR_SESION_CADUCADA }
 
   try {
     let incidenciaIds: Array<string | null> = []
@@ -253,7 +254,7 @@ export async function reasignarChecklistCierre(objetivo: ObjetivoCierre, nuevoUs
     avisarIncidenciasBalones(incidenciaIds)
     return resultado
   } catch (error) {
-    return { ok: false, error: 'No se ha podido reasignar: ' + (error as Error).message }
+    return errorDeAccion(error, 'No se ha podido reasignar')
   }
 }
 
@@ -266,7 +267,7 @@ export async function cerrarPartidoMaterial(
   partidoId: string
 ): Promise<{ ok: true } | { ok: false; error: string; requiereChecklist?: true }> {
   const usuarioId = await obtenerUsuarioActual()
-  if (!usuarioId) return { ok: false, error: 'No autenticado' }
+  if (!usuarioId) return { ok: false, error: ERROR_SESION_CADUCADA }
 
   try {
     let incidenciaIds: Array<string | null> = []
@@ -283,6 +284,6 @@ export async function cerrarPartidoMaterial(
     avisarIncidenciasBalones(incidenciaIds)
     return resultado
   } catch (error) {
-    return { ok: false, error: 'No se ha podido finalizar: ' + (error as Error).message }
+    return errorDeAccion(error, 'No se ha podido finalizar')
   }
 }

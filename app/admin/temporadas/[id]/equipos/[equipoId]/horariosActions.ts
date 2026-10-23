@@ -17,6 +17,7 @@ import { errorTemporadaCerrada } from '@/lib/db/comprobarTemporadaAbierta'
 import { errorVigenciaHorario } from '@/lib/vigenciaHorario'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 import { ERROR_NO_ADMIN, type ResultadoEquipoFicha, avisarIncidenciasResueltas } from './fichaEquipoComun'
+import { ErrorDeNegocio, ERROR_SESION_CADUCADA, errorDeAccion } from '@/lib/actions/erroresBD'
 
 /** Resuelve el `equipo_id` de un horario planificado, para comprobar su temporada antes de escribir (issue #361). */
 async function equipoDeHorario(client: PoolClient, horarioId: string): Promise<string | null> {
@@ -65,7 +66,7 @@ export async function comprobarSolapamientoHorarios(
   equipoId?: string
 ): Promise<{ ok: true; existentes: HorarioExistente[] } | { ok: false; error: string }> {
   const usuarioId = await obtenerUsuarioActual()
-  if (!usuarioId) return { ok: false, error: 'No autenticado' }
+  if (!usuarioId) return { ok: false, error: ERROR_SESION_CADUCADA }
 
   try {
     const existentes = await conTransaccion(async (client) => {
@@ -121,7 +122,7 @@ export async function comprobarSolapamientoHorarios(
     if (!existentes) return { ok: false, error: ERROR_NO_ADMIN }
     return { ok: true, existentes }
   } catch (error) {
-    return { ok: false, error: 'No se ha podido comprobar disponibilidad: ' + (error as Error).message }
+    return errorDeAccion(error, 'No se ha podido comprobar disponibilidad')
   }
 }
 
@@ -143,17 +144,17 @@ export async function crearHorarioEquipo(datos: {
   compartirConId?: string | null
 }): Promise<ResultadoEquipoFicha> {
   const usuarioId = await obtenerUsuarioActual()
-  if (!usuarioId) return { ok: false, error: 'No autenticado' }
+  if (!usuarioId) return { ok: false, error: ERROR_SESION_CADUCADA }
 
   try {
     const resultado = await conTransaccion(async (client) => {
       if (!(await comprobarPermiso(client, 'gestionarDeportivo'))) return { esAdmin: false as const }
 
       const errorTemporada = await errorTemporadaCerrada(client, datos.equipoId)
-      if (errorTemporada) throw new Error(errorTemporada)
+      if (errorTemporada) throw new ErrorDeNegocio(errorTemporada)
 
       const errorVigencia = await errorVigenciaDeEquipo(client, datos.equipoId, datos.vigenteDesde, datos.vigenteHasta)
-      if (errorVigencia) throw new Error(errorVigencia)
+      if (errorVigencia) throw new ErrorDeNegocio(errorVigencia)
 
       const errorDisponibilidad = await errorCanchaNoDisponible(client, datos.canchaId)
       if (errorDisponibilidad) return { esAdmin: true as const, errorDisponibilidad }
@@ -181,7 +182,7 @@ export async function crearHorarioEquipo(datos: {
     refresh()
     return { ok: true }
   } catch (error) {
-    return { ok: false, error: 'No se ha podido crear: ' + (error as Error).message }
+    return errorDeAccion(error, 'No se ha podido crear')
   }
 }
 
@@ -201,7 +202,7 @@ export async function guardarHorarioEquipo(
   }
 ): Promise<ResultadoEquipoFicha> {
   const usuarioId = await obtenerUsuarioActual()
-  if (!usuarioId) return { ok: false, error: 'No autenticado' }
+  if (!usuarioId) return { ok: false, error: ERROR_SESION_CADUCADA }
 
   try {
     const resultado = await conTransaccion(async (client) => {
@@ -209,10 +210,10 @@ export async function guardarHorarioEquipo(
 
       const equipoId = await equipoDeHorario(client, horarioId)
       const errorTemporada = equipoId ? await errorTemporadaCerrada(client, equipoId) : null
-      if (errorTemporada) throw new Error(errorTemporada)
+      if (errorTemporada) throw new ErrorDeNegocio(errorTemporada)
 
       const errorVigencia = equipoId ? await errorVigenciaDeEquipo(client, equipoId, datos.vigenteDesde, datos.vigenteHasta) : null
-      if (errorVigencia) throw new Error(errorVigencia)
+      if (errorVigencia) throw new ErrorDeNegocio(errorVigencia)
 
       const errorDisponibilidad = await errorCanchaNoDisponible(client, datos.canchaId)
       if (errorDisponibilidad) return { esAdmin: true as const, errorDisponibilidad }
@@ -237,13 +238,13 @@ export async function guardarHorarioEquipo(
     refresh()
     return { ok: true }
   } catch (error) {
-    return { ok: false, error: 'No se ha podido guardar: ' + (error as Error).message }
+    return errorDeAccion(error, 'No se ha podido guardar')
   }
 }
 
 export async function dividirHorarioEquipo(horarioId: string): Promise<ResultadoEquipoFicha> {
   const usuarioId = await obtenerUsuarioActual()
-  if (!usuarioId) return { ok: false, error: 'No autenticado' }
+  if (!usuarioId) return { ok: false, error: ERROR_SESION_CADUCADA }
 
   try {
     const esAdmin = await conTransaccion(async (client) => {
@@ -251,7 +252,7 @@ export async function dividirHorarioEquipo(horarioId: string): Promise<Resultado
 
       const equipoId = await equipoDeHorario(client, horarioId)
       const errorTemporada = equipoId ? await errorTemporadaCerrada(client, equipoId) : null
-      if (errorTemporada) throw new Error(errorTemporada)
+      if (errorTemporada) throw new ErrorDeNegocio(errorTemporada)
 
       await dividirFusionHorario(client, horarioId)
       return true
@@ -261,13 +262,13 @@ export async function dividirHorarioEquipo(horarioId: string): Promise<Resultado
     refresh()
     return { ok: true }
   } catch (error) {
-    return { ok: false, error: 'No se ha podido dividir: ' + (error as Error).message }
+    return errorDeAccion(error, 'No se ha podido dividir')
   }
 }
 
 export async function borrarHorarioEquipo(horarioId: string): Promise<ResultadoEquipoFicha> {
   const usuarioId = await obtenerUsuarioActual()
-  if (!usuarioId) return { ok: false, error: 'No autenticado' }
+  if (!usuarioId) return { ok: false, error: ERROR_SESION_CADUCADA }
 
   try {
     // borrar_horario_planificado() es SECURITY DEFINER y ya comprueba
@@ -275,7 +276,7 @@ export async function borrarHorarioEquipo(horarioId: string): Promise<ResultadoE
     const incidenciasResueltas = await conTransaccion(async (client) => {
       const equipoId = await equipoDeHorario(client, horarioId)
       const errorTemporada = equipoId ? await errorTemporadaCerrada(client, equipoId) : null
-      if (errorTemporada) throw new Error(errorTemporada)
+      if (errorTemporada) throw new ErrorDeNegocio(errorTemporada)
 
       const { rows } = await client.query<{ incidencia_id: string }>(
         'select * from borrar_horario_planificado($1)',
@@ -288,6 +289,6 @@ export async function borrarHorarioEquipo(horarioId: string): Promise<ResultadoE
     refresh()
     return { ok: true }
   } catch (error) {
-    return { ok: false, error: 'No se ha podido borrar: ' + (error as Error).message }
+    return errorDeAccion(error, 'No se ha podido borrar')
   }
 }

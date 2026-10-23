@@ -6,6 +6,7 @@ import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 import { comprobarPermiso } from '@/lib/auth/permisos'
 import { cambiarEmailProteccionDatos } from '@/lib/compliance/emailProteccionDatos'
 import { validarEmailProteccionDatos } from '@/lib/compliance/validarEmailProteccionDatos'
+import { datosSeguros } from '@/lib/actions/erroresBD'
 
 export type ResultadoGuardarEmailProteccionDatos =
   | { ok: true; email: string }
@@ -33,7 +34,7 @@ export async function guardarEmailProteccionDatos(entrada: string): Promise<Resu
     refresh()
     return { ok: true, email: validacion.email }
   } catch (error) {
-    console.error('guardarEmailProteccionDatos:', error)
+    console.error('guardarEmailProteccionDatos:', datosSeguros(error))
     return { ok: false, error: 'No se han podido guardar los cambios. Inténtalo de nuevo.' }
   }
 }

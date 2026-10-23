@@ -7,6 +7,7 @@ import { comprobarPermiso } from '@/lib/auth/permisos'
 import { borrarImagenesClub, procesarImagenClub, subirImagenClub } from '@/lib/imagenesClub'
 import { listarPatrocinadores } from '@/lib/obtenerPatrocinadores'
 import { validarPatrocinador, type CampoPatrocinador, type Patrocinador } from '@/lib/patrocinadores'
+import { datosSeguros } from '@/lib/actions/erroresBD'
 
 export type ResultadoPatrocinadores =
   | { ok: true; patrocinadores: Patrocinador[] }
@@ -122,7 +123,7 @@ export async function guardarPatrocinador(id: string | null, formData: FormData)
       return { anterior, patrocinadores: await listarPatrocinadores(client, { soloActivos: false }) }
     }, autorizacion.usuarioId)
   } catch (error) {
-    console.error('guardarPatrocinador:', error)
+    console.error('guardarPatrocinador:', datosSeguros(error))
     await borrarImagenesClub([logo.url])
     return { ok: false, error: ERROR_GENERICO }
   }
@@ -153,7 +154,7 @@ export async function cambiarActivoPatrocinador(id: string, activo: boolean): Pr
     revalidar()
     return { ok: true, patrocinadores }
   } catch (error) {
-    console.error('cambiarActivoPatrocinador:', error)
+    console.error('cambiarActivoPatrocinador:', datosSeguros(error))
     return { ok: false, error: ERROR_GENERICO }
   }
 }
@@ -189,7 +190,7 @@ export async function moverPatrocinador(id: string, direccion: 'subir' | 'bajar'
     revalidar()
     return { ok: true, patrocinadores }
   } catch (error) {
-    console.error('moverPatrocinador:', error)
+    console.error('moverPatrocinador:', datosSeguros(error))
     return { ok: false, error: ERROR_GENERICO }
   }
 }
@@ -213,7 +214,7 @@ export async function eliminarPatrocinador(id: string): Promise<ResultadoPatroci
     revalidar()
     return { ok: true, patrocinadores: resultado.patrocinadores }
   } catch (error) {
-    console.error('eliminarPatrocinador:', error)
+    console.error('eliminarPatrocinador:', datosSeguros(error))
     return { ok: false, error: 'No se ha podido eliminar el patrocinador. Inténtalo de nuevo.' }
   }
 }
@@ -236,7 +237,7 @@ export async function cambiarOrdenAleatorioPatrocinadores(ordenAleatorio: boolea
       if (rowCount !== 1) throw new Error('clubes: fila no actualizada')
     }, autorizacion.usuarioId)
   } catch (error) {
-    console.error('cambiarOrdenAleatorioPatrocinadores:', error)
+    console.error('cambiarOrdenAleatorioPatrocinadores:', datosSeguros(error))
     return { ok: false, error: ERROR_GENERICO }
   }
   revalidar()

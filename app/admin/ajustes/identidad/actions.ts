@@ -17,6 +17,7 @@ import {
 } from '@/lib/imagenesClub'
 import { obtenerVersionAplicacion } from '@/lib/versionAplicacion'
 import { fechaHoyEnZonaClub } from '@/lib/zonaHoraria'
+import { datosSeguros } from '@/lib/actions/erroresBD'
 
 export type ResultadoGuardarIdentidad =
   | { ok: true; identidad: IdentidadClub }
@@ -128,7 +129,7 @@ export async function guardarIdentidadClub(formData: FormData): Promise<Resultad
       return actual
     }, usuarioId)
   } catch (error) {
-    console.error('guardarIdentidadClub:', error)
+    console.error('guardarIdentidadClub:', datosSeguros(error))
     await borrarImagenesClub(Object.values(subidas))
     return { ok: false, error: ERROR_GENERICO }
   }
@@ -177,7 +178,7 @@ export async function exportarConfiguracionClub(): Promise<ResultadoExportarConf
       contenido: JSON.stringify(configuracion, null, 2),
     }
   } catch (error) {
-    console.error('exportarConfiguracionClub:', error)
+    console.error('exportarConfiguracionClub:', datosSeguros(error))
     return { ok: false, error: 'No se ha podido exportar la configuración. Inténtalo de nuevo.' }
   }
 }

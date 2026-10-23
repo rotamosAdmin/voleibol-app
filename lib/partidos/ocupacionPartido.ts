@@ -1,5 +1,6 @@
 import type { PoolClient } from 'pg'
 import { casarPabellonClub, type PabellonParaCasar } from './casarPabellonClub'
+import { ErrorDeNegocio } from '@/lib/actions/erroresBD'
 
 /**
  * Feature #841: dónde juega un partido local del club. `canchaIds` a `null`
@@ -26,11 +27,11 @@ export async function guardarOcupacionEvento(client: PoolClient, eventoId: strin
 
   const { rows: canchasDelPabellon } = await client.query<{ id: string }>('select id from canchas where pabellon_id = $1', [ocupacion.pabellonId])
   const idsDelPabellon = new Set(canchasDelPabellon.map((c) => c.id))
-  if (idsDelPabellon.size === 0) throw new Error('El pabellón elegido no tiene canchas.')
+  if (idsDelPabellon.size === 0) throw new ErrorDeNegocio('El pabellón elegido no tiene canchas.')
 
   const elegidas = ocupacion.canchaIds ? [...new Set(ocupacion.canchaIds)] : null
   if (elegidas && (elegidas.length === 0 || elegidas.some((id) => !idsDelPabellon.has(id)))) {
-    throw new Error('Las canchas elegidas no son del pabellón.')
+    throw new ErrorDeNegocio('Las canchas elegidas no son del pabellón.')
   }
 
   if (!elegidas) {

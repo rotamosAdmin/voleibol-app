@@ -12,23 +12,18 @@ import { contextoDeCompeticion } from '@/lib/competiciones/contextoOrganizador'
 import { errorReglasCompeticion, type ReglasCompeticion } from '@/lib/competiciones/reglasCompeticion'
 import type { PoolClient } from 'pg'
 import { ERROR_NO_ADMIN, type ResultadoCompeticiones } from './competicionesResultado'
+import { ErrorDeNegocio, ERROR_SESION_CADUCADA, errorDeAccion } from '@/lib/actions/erroresBD'
 
 const ERROR_DUPLICADA = 'Ese equipo ya tiene esa competición enlazada con este proveedor.'
 
 /**
  * Mensaje de un fallo de crear/editar/borrar (feature #754): los errores
- * que lanzan estas acciones (temporada cerrada, organizador no habilitado…)
- * se muestran tal cual; los de Postgres (con `code`) no, que llevan nombres
- * de tablas y restricciones — se quedan en el log del servidor.
+ * que lanzan estas acciones (`ErrorDeNegocio`: temporada cerrada, organizador
+ * no habilitado…) se muestran tal cual; los de Postgres no, que llevan nombres
+ * de tablas y restricciones — se quedan en el log del servidor, sin detalles.
  */
 function mensajeDeFallo(prefijo: string, error: unknown): string {
-  const pgError = error as { code?: string; message?: string }
-  if (pgError.code === '23505') return ERROR_DUPLICADA
-  if (pgError.code) {
-    console.error(prefijo, error)
-    return `${prefijo}. Inténtalo de nuevo.`
-  }
-  return `${prefijo}: ${pgError.message}`
+  return errorDeAccion(error, prefijo, { duplicado: ERROR_DUPLICADA }).error
 }
 
 /**
@@ -73,7 +68,7 @@ export type DatosCompeticion = {
  */
 export async function crearCompeticion(datos: DatosCompeticion): Promise<ResultadoCompeticiones> {
   const usuarioId = await obtenerUsuarioActual()
-  if (!usuarioId) return { ok: false, error: 'No autenticado' }
+  if (!usuarioId) return { ok: false, error: ERROR_SESION_CADUCADA }
 
   if (!datos.equipoId) return { ok: false, error: 'Selecciona el equipo.' }
   if (!datos.proveedorId) return { ok: false, error: 'Selecciona el proveedor.' }
@@ -87,10 +82,10 @@ export async function crearCompeticion(datos: DatosCompeticion): Promise<Resulta
       if (!(await comprobarPermiso(client, 'gestionarDeportivo'))) return false
 
       const errorTemporada = await errorTemporadaCerrada(client, datos.equipoId)
-      if (errorTemporada) throw new Error(errorTemporada)
+      if (errorTemporada) throw new ErrorDeNegocio(errorTemporada)
 
       const errorOrganizador = await errorOrganizadorNoHabilitado(client, datos.equipoId, datos.proveedorId)
-      if (errorOrganizador) throw new Error(errorOrganizador)
+      if (errorOrganizador) throw new ErrorDeNegocio(errorOrganizador)
 
       await client.query(
         `insert into competiciones
@@ -143,7 +138,7 @@ export async function crearCompeticion(datos: DatosCompeticion): Promise<Resulta
  */
 export async function actualizarCompeticion(competicionId: string, datos: DatosCompeticion): Promise<ResultadoCompeticiones> {
   const usuarioId = await obtenerUsuarioActual()
-  if (!usuarioId) return { ok: false, error: 'No autenticado' }
+  if (!usuarioId) return { ok: false, error: ERROR_SESION_CADUCADA }
 
   if (!datos.proveedorId) return { ok: false, error: 'Selecciona el proveedor.' }
   const errorReglas = errorReglasCompeticion(datos)
@@ -160,22 +155,22 @@ export async function actualizarCompeticion(competicionId: string, datos: DatosC
         [competicionId]
       )
       const actual = rows[0]
-      if (!actual) throw new Error('La competición no existe.')
+      if (!actual) throw new ErrorDeNegocio('La competición no existe.')
 
       const errorTemporada = await errorTemporadaCerrada(client, actual.equipo_id)
-      if (errorTemporada) throw new Error(errorTemporada)
+      if (errorTemporada) throw new ErrorDeNegocio(errorTemporada)
 
       const { rows: partidoFinalizadoRows } = await client.query(
         `select 1 from partidos where competicion_id = $1 and estado = 'finalizado' limit 1`,
         [competicionId]
       )
       if (partidoFinalizadoRows.length > 0) {
-        throw new Error('Ya hay partidos finalizados bajo esta competición: solo se pueden cambiar la modalidad, los sets y la fecha de fin.')
+        throw new ErrorDeNegocio('Ya hay partidos finalizados bajo esta competición: solo se pueden cambiar la modalidad, los sets y la fecha de fin.')
       }
 
       if (actual.proveedor_id !== datos.proveedorId) {
         const errorOrganizador = await errorOrganizadorNoHabilitado(client, actual.equipo_id, datos.proveedorId)
-        if (errorOrganizador) throw new Error(errorOrganizador)
+        if (errorOrganizador) throw new ErrorDeNegocio(errorOrganizador)
       }
 
       await client.query(
@@ -238,7 +233,7 @@ export async function actualizarCompeticion(competicionId: string, datos: DatosC
  */
 export async function actualizarReglasCompeticion(competicionId: string, reglas: ReglasCompeticion): Promise<ResultadoCompeticiones> {
   const usuarioId = await obtenerUsuarioActual()
-  if (!usuarioId) return { ok: false, error: 'No autenticado' }
+  if (!usuarioId) return { ok: false, error: ERROR_SESION_CADUCADA }
 
   const errorReglas = errorReglasCompeticion(reglas)
   if (errorReglas) return { ok: false, error: errorReglas }
@@ -248,10 +243,10 @@ export async function actualizarReglasCompeticion(competicionId: string, reglas:
       if (!(await comprobarPermiso(client, 'gestionarDeportivo'))) return false
 
       const { rows } = await client.query<{ equipo_id: string }>('select equipo_id from competiciones where id = $1', [competicionId])
-      if (!rows[0]) throw new Error('La competición no existe.')
+      if (!rows[0]) throw new ErrorDeNegocio('La competición no existe.')
 
       const errorTemporada = await errorTemporadaCerrada(client, rows[0].equipo_id)
-      if (errorTemporada) throw new Error(errorTemporada)
+      if (errorTemporada) throw new ErrorDeNegocio(errorTemporada)
 
       await client.query(
         `update competiciones
@@ -291,7 +286,7 @@ export async function actualizarReglasCompeticion(competicionId: string, reglas:
  */
 export async function borrarCompeticion(competicionId: string): Promise<ResultadoCompeticiones> {
   const usuarioId = await obtenerUsuarioActual()
-  if (!usuarioId) return { ok: false, error: 'No autenticado' }
+  if (!usuarioId) return { ok: false, error: ERROR_SESION_CADUCADA }
 
   try {
     const resultado = await conTransaccion(async (client) => {
@@ -302,10 +297,10 @@ export async function borrarCompeticion(competicionId: string): Promise<Resultad
         [competicionId]
       )
       const actual = rows[0]
-      if (!actual) throw new Error('La competición no existe.')
+      if (!actual) throw new ErrorDeNegocio('La competición no existe.')
 
       const errorTemporada = await errorTemporadaCerrada(client, actual.equipo_id)
-      if (errorTemporada) throw new Error(errorTemporada)
+      if (errorTemporada) throw new ErrorDeNegocio(errorTemporada)
 
       await client.query(
         `delete from eventos using partidos

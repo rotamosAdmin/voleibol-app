@@ -8,6 +8,7 @@ import { leerCSV } from '@/lib/csv'
 import { parejaCompartible, type HorarioCandidatoComparticion } from '@/lib/comparticionHorarios'
 import { actualizarComparticionHorario } from '@/lib/db/comparticionHorarios'
 import { obtenerZonaClub } from '@/lib/club'
+import { datosSeguros, traducirErrorBD } from '@/lib/actions/erroresBD'
 
 const DIAS_TEXTO: Record<string, number> = {
   domingo: 0, lunes: 1, martes: 2, miercoles: 3, miércoles: 3,
@@ -319,7 +320,8 @@ export async function POST(peticion: Request) {
         return rows[0].id
       }, usuarioId)
     } catch (errorInsercion) {
-      resultados.push({ fila: numeroFila, estado: 'error', mensaje: 'No se ha podido guardar: ' + (errorInsercion as Error).message })
+      console.error('Error al guardar la fila importada:', datosSeguros(errorInsercion))
+      resultados.push({ fila: numeroFila, estado: 'error', mensaje: traducirErrorBD(errorInsercion, 'No se ha podido guardar. Inténtalo de nuevo.') })
       continue
     }
 

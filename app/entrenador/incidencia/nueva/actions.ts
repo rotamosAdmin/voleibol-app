@@ -11,6 +11,7 @@ import { crearClienteSupabaseAdmin } from '@/lib/supabaseAdmin'
 import { BUCKET_FOTOS_INCIDENCIAS } from '@/lib/fotoIncidencia'
 import { extensionFotoIncidencia, motivoFotoNoValida } from '@/lib/formatoFotoIncidencia'
 import type { ContextoEntrenamientoIncidencia, PabellonIncidencia } from '@/components/ui/IncidentForm'
+import { ErrorDeNegocio, ERROR_SESION_CADUCADA, errorDeAccion, datosSeguros } from '@/lib/actions/erroresBD'
 
 // Mismas formas que usa el componente presentacional — se reexportan aquí
 // en vez de redeclararlas para que ambos lados de la Server Action (esta
@@ -137,7 +138,7 @@ export async function crearIncidencia(datos: {
   fotoErrorPrevio: string | null
 }): Promise<{ ok: true; id: string; avisoFoto: string | null } | { ok: false; error: string }> {
   const usuarioId = await obtenerUsuarioActual()
-  if (!usuarioId) return { ok: false, error: 'No autenticado' }
+  if (!usuarioId) return { ok: false, error: ERROR_SESION_CADUCADA }
 
   // Antes de subir nada (bugfix #652): la subida usa la service role, así
   // que comprobar el permiso después dejaba a cualquier usuario con sesión
@@ -152,7 +153,7 @@ export async function crearIncidencia(datos: {
     }, usuarioId)
     if (!puede) return { ok: false, error: 'No tienes permiso para reportar esta incidencia.' }
   } catch (error) {
-    return { ok: false, error: 'No se ha podido enviar la incidencia: ' + (error as Error).message }
+    return errorDeAccion(error, 'No se ha podido enviar la incidencia')
   }
 
   // El formulario ya valida la foto, pero la acción se puede llamar sin él.
@@ -180,7 +181,8 @@ export async function crearIncidencia(datos: {
       .upload(ruta, datos.foto, { contentType: datos.foto.type })
 
     if (errorSubida) {
-      fotoError = 'No se ha podido subir: ' + errorSubida.message
+      console.error('Error al subir la foto de la incidencia:', datosSeguros(errorSubida))
+      fotoError = 'No se ha podido subir la foto. Inténtalo de nuevo.'
     } else {
       // Bucket privado (techdebt #590): se guarda la ruta, no una URL — la
       // URL firmada se genera al mostrarla (Operaciones) y el email la adjunta.
@@ -196,7 +198,7 @@ export async function crearIncidencia(datos: {
         'select puede_reportar_incidencia($1, $2) as puede',
         [datos.sesionId, datos.partidoId]
       )
-      if (!permiso[0]?.puede) throw new Error('No tienes permiso para reportar esta incidencia')
+      if (!permiso[0]?.puede) throw new ErrorDeNegocio('No tienes permiso para reportar esta incidencia')
 
       const { rows } = await client.query<{ id: string }>(
         `insert into incidencias
@@ -228,6 +230,6 @@ export async function crearIncidencia(datos: {
   } catch (error) {
     // Sin incidencia que la referencie, la foto quedaría huérfana en el bucket.
     if (fotoRuta) await supabaseAdmin.storage.from(BUCKET_FOTOS_INCIDENCIAS).remove([fotoRuta]).catch(() => {})
-    return { ok: false, error: 'No se ha podido enviar la incidencia: ' + (error as Error).message }
+    return errorDeAccion(error, 'No se ha podido enviar la incidencia')
   }
 }

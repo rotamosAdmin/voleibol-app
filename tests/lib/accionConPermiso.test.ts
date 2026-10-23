@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { traducirErrorBD, datosSeguros, ErrorDeNegocio, ERROR_GENERICO, ERROR_SESION_CADUCADA, ERROR_SIN_PERMISO } from '@/lib/actions/erroresBD'
+import { traducirErrorBD, datosSeguros, errorDeAccion, mensajeDeSincronizacion, ErrorDeNegocio, ERROR_GENERICO, ERROR_SESION_CADUCADA, ERROR_SIN_PERMISO } from '@/lib/actions/erroresBD'
 import { enteroNoNegativo, esUuid } from '@/lib/validacion'
 
 // Techdebt #894: envoltorio común de Server Actions y traducción de errores.
@@ -52,6 +52,21 @@ describe('datosSeguros', () => {
     const datos = datosSeguros(errorPg('23505'))
     expect(datos).toEqual({ tipo: 'Error', codigo: '23505', restriccion: 'x_email_key' })
     expect(JSON.stringify(datos)).not.toMatch(/ana@x\.es/)
+  })
+})
+
+describe('errorDeAccion y mensajeDeSincronizacion', () => {
+  it('errorDeAccion traduce, aplica el texto de duplicado y no registra el message', () => {
+    const registro = vi.spyOn(console, 'error').mockImplementation(() => {})
+    expect(errorDeAccion(errorPg('23505'), 'No se ha podido guardar', { duplicado: 'Ya existe.' })).toEqual({ ok: false, error: 'Ya existe.' })
+    expect(errorDeAccion(new Error('boom 10.0.0.1'), 'No se ha podido guardar')).toEqual({ ok: false, error: 'No se ha podido guardar. Inténtalo de nuevo.' })
+    expect(errorDeAccion(new ErrorDeNegocio('Esa temporada está cerrada.'), 'No se ha podido guardar')).toEqual({ ok: false, error: 'Esa temporada está cerrada.' })
+    expect(JSON.stringify(registro.mock.calls)).not.toMatch(/ana@x\.es|10\.0\.0\.1/)
+  })
+
+  it('mensajeDeSincronizacion enseña el error del proveedor pero no el de la base', () => {
+    expect(mensajeDeSincronizacion(new Error('FMVB respondió 500 en /x'))).toBe('FMVB respondió 500 en /x')
+    expect(mensajeDeSincronizacion(errorPg('23505'))).toBe('Ya existe un registro con esos datos.')
   })
 })
 

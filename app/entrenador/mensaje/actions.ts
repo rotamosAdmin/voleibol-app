@@ -13,6 +13,7 @@ import {
   type MensajeVigenteEquipo,
   type ResultadoGuardarMensajeEquipo,
 } from '@/lib/entrenador/gestionarMensajeEquipo'
+import { ERROR_SESION_CADUCADA } from '@/lib/actions/erroresBD'
 
 export type { ComunicadoVigenteEntrenador, EquipoEntrenador, MensajeVigenteEquipo }
 
@@ -35,7 +36,7 @@ export async function guardarMensaje(datos: {
   expiraFecha: string | null
 }): Promise<ResultadoGuardarMensajeEquipo> {
   const usuarioId = await obtenerUsuarioActual()
-  if (!usuarioId) return { ok: false, error: 'No autenticado' }
+  if (!usuarioId) return { ok: false, error: ERROR_SESION_CADUCADA }
   return guardarMensajeEquipo(usuarioId, datos)
 }
 
@@ -54,7 +55,7 @@ export async function guardarMensajeMultiequipo(datos: {
   expiraFecha: string | null
 }): Promise<ResultadoGuardarMensajeEquipo> {
   const usuarioId = await obtenerUsuarioActual()
-  if (!usuarioId) return { ok: false, error: 'No autenticado' }
+  if (!usuarioId) return { ok: false, error: ERROR_SESION_CADUCADA }
   const resultado = await guardarMensajeEquipos(usuarioId, datos)
   // Issue #525: la tarjeta del dashboard (/entrenador) recibe `comunicados`
   // del servidor — sin esto seguiría mostrando el comunicado anterior.

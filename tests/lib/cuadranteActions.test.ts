@@ -146,7 +146,7 @@ describe('cancelarCuadrante / deshacerCancelacionCuadrante — modo sesion', () 
     const resultado = await almacenCookiePeticion.run('', () =>
       cancelarCuadrante({ modo: 'sesion', sesionId: randomUUID() }, 'motivo', CONTEXTO)
     )
-    expect(resultado).toEqual({ ok: false, error: 'No autenticado' })
+    expect(resultado).toEqual({ ok: false, error: 'Tu sesión ha caducado. Vuelve a iniciar sesión.' })
   })
 })
 

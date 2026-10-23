@@ -10,6 +10,7 @@ import { interpretarFechaNacimiento, type FechaNacimiento } from '@/lib/fechaNac
 import { validarNombrePersona } from '@/lib/personas/nombrePersona'
 import { obtenerZonaClub } from '@/lib/club'
 import { ERROR_NO_ADMIN, type ResultadoPersonas, esLaPersonaActual } from './personasComun'
+import { ERROR_SESION_CADUCADA, errorDeAccion } from '@/lib/actions/erroresBD'
 
 /**
  * Sustituye a `actualizarNombreEntrenador`/`actualizarNombreDeportista`/
@@ -48,7 +49,7 @@ export async function actualizarDatosPersona(
   }
 ): Promise<ResultadoPersonas> {
   const usuarioId = await obtenerUsuarioActual()
-  if (!usuarioId) return { ok: false, error: 'No autenticado' }
+  if (!usuarioId) return { ok: false, error: ERROR_SESION_CADUCADA }
 
   const validacionNombre = validarNombrePersona(datos)
   if (validacionNombre.error !== null) return { ok: false, error: validacionNombre.error }
@@ -103,15 +104,10 @@ export async function actualizarDatosPersona(
     refresh()
     return { ok: true }
   } catch (error) {
-    const pgError = error as { code?: string; message?: string; constraint?: string }
-    let mensaje = 'No se ha podido guardar: ' + pgError.message
-    if (pgError.code === '23505') {
-      mensaje =
-        pgError.constraint === 'usuarios_email_unico'
-          ? 'Ya existe otra cuenta con ese email. Elige uno distinto.'
-          : 'Ya existe otro registro con esos datos.'
-    }
-    return { ok: false, error: mensaje }
+    const { constraint } = error as { constraint?: string }
+    const duplicado =
+      constraint === 'usuarios_email_unico' ? 'Ya existe otra cuenta con ese email. Elige uno distinto.' : 'Ya existe otro registro con esos datos.'
+    return errorDeAccion(error, 'No se ha podido guardar', { duplicado })
   }
 }
 
@@ -125,7 +121,7 @@ export async function obtenerDniPersona(
   personaId: string
 ): Promise<{ ok: true; dni: string | null } | { ok: false; error: string }> {
   const usuarioId = await obtenerUsuarioActual()
-  if (!usuarioId) return { ok: false, error: 'No autenticado' }
+  if (!usuarioId) return { ok: false, error: ERROR_SESION_CADUCADA }
 
   try {
     const resultado = await conTransaccion(async (client) => {
@@ -144,14 +140,14 @@ export async function obtenerDniPersona(
     if (!resultado) return { ok: false, error: ERROR_NO_ADMIN }
     return { ok: true, dni: resultado.dni }
   } catch (error) {
-    return { ok: false, error: 'No se ha podido leer el DNI: ' + (error as Error).message }
+    return errorDeAccion(error, 'No se ha podido leer el DNI')
   }
 }
 
 /** Sustituye a `alternarActivoEntrenador`/`alternarActivoDeportista`/`alternarActivoFamilia` (issue #276). */
 export async function alternarActivoPersona(id: string, activo: boolean): Promise<ResultadoPersonas> {
   const usuarioId = await obtenerUsuarioActual()
-  if (!usuarioId) return { ok: false, error: 'No autenticado' }
+  if (!usuarioId) return { ok: false, error: ERROR_SESION_CADUCADA }
 
   try {
     const resultado = await conTransaccion(async (client): Promise<ResultadoPersonas> => {
@@ -172,7 +168,7 @@ export async function alternarActivoPersona(id: string, activo: boolean): Promis
 
     return resultado
   } catch (error) {
-    return { ok: false, error: 'No se ha podido actualizar: ' + (error as Error).message }
+    return errorDeAccion(error, 'No se ha podido actualizar')
   }
 }
 
@@ -185,7 +181,7 @@ export async function alternarActivoPersona(id: string, activo: boolean): Promis
  */
 export async function alternarActivoFamilia(familiaId: string, activo: boolean): Promise<ResultadoPersonas> {
   const usuarioId = await obtenerUsuarioActual()
-  if (!usuarioId) return { ok: false, error: 'No autenticado' }
+  if (!usuarioId) return { ok: false, error: ERROR_SESION_CADUCADA }
 
   try {
     const esAdmin = await conTransaccion(async (client) => {
@@ -209,7 +205,7 @@ export async function alternarActivoFamilia(familiaId: string, activo: boolean):
     refresh()
     return { ok: true }
   } catch (error) {
-    return { ok: false, error: 'No se ha podido actualizar: ' + (error as Error).message }
+    return errorDeAccion(error, 'No se ha podido actualizar')
   }
 }
 
@@ -223,7 +219,7 @@ export async function alternarActivoFamilia(familiaId: string, activo: boolean):
  */
 export async function darDeBajaPersona(personaId: string): Promise<ResultadoPersonas> {
   const usuarioId = await obtenerUsuarioActual()
-  if (!usuarioId) return { ok: false, error: 'No autenticado' }
+  if (!usuarioId) return { ok: false, error: ERROR_SESION_CADUCADA }
   const zona = await obtenerZonaClub()
   const hoy = fechaHoyEnZonaClub(zona).fechaISO
 
@@ -246,7 +242,7 @@ export async function darDeBajaPersona(personaId: string): Promise<ResultadoPers
     }, usuarioId)
     return resultado
   } catch (error) {
-    return { ok: false, error: 'No se ha podido dar de baja: ' + (error as Error).message }
+    return errorDeAccion(error, 'No se ha podido dar de baja')
   }
 }
 
@@ -257,7 +253,7 @@ export async function darDeBajaPersona(personaId: string): Promise<ResultadoPers
  */
 export async function reactivarPersona(personaId: string): Promise<ResultadoPersonas> {
   const usuarioId = await obtenerUsuarioActual()
-  if (!usuarioId) return { ok: false, error: 'No autenticado' }
+  if (!usuarioId) return { ok: false, error: ERROR_SESION_CADUCADA }
 
   try {
     const resultado = await conTransaccion(async (client): Promise<ResultadoPersonas> => {
@@ -273,7 +269,7 @@ export async function reactivarPersona(personaId: string): Promise<ResultadoPers
     }, usuarioId)
     return resultado
   } catch (error) {
-    return { ok: false, error: 'No se ha podido reactivar: ' + (error as Error).message }
+    return errorDeAccion(error, 'No se ha podido reactivar')
   }
 }
 
@@ -286,7 +282,7 @@ export async function reactivarPersona(personaId: string): Promise<ResultadoPers
  */
 export async function suprimirPersona(personaId: string): Promise<ResultadoPersonas> {
   const usuarioId = await obtenerUsuarioActual()
-  if (!usuarioId) return { ok: false, error: 'No autenticado' }
+  if (!usuarioId) return { ok: false, error: ERROR_SESION_CADUCADA }
 
   try {
     const resultado = await conTransaccion(async (client): Promise<ResultadoPersonas> => {
@@ -296,10 +292,8 @@ export async function suprimirPersona(personaId: string): Promise<ResultadoPerso
     }, usuarioId)
     return resultado
   } catch (error) {
-    const pgError = error as { code?: string; message?: string }
-    // P0001: RAISE EXCEPTION de suprimir_persona(), mensaje ya para el usuario.
-    if (pgError.code === 'P0001') return { ok: false, error: pgError.message ?? 'No se ha podido suprimir.' }
-    return { ok: false, error: 'No se ha podido suprimir: ' + pgError.message }
+    // P0001: RAISE EXCEPTION de suprimir_persona(), mensaje ya para el usuario (lo deja pasar errorDeAccion).
+    return errorDeAccion(error, 'No se ha podido suprimir')
   }
 }
 
@@ -312,7 +306,7 @@ export async function exportarDatosPersona(
   personaId: string
 ): Promise<{ ok: true; nombreArchivo: string; contenido: string } | { ok: false; error: string }> {
   const usuarioId = await obtenerUsuarioActual()
-  if (!usuarioId) return { ok: false, error: 'No autenticado' }
+  if (!usuarioId) return { ok: false, error: ERROR_SESION_CADUCADA }
 
   try {
     const datos = await conTransaccion(async (client) => {
@@ -330,6 +324,6 @@ export async function exportarDatosPersona(
       contenido: JSON.stringify(datos, null, 2),
     }
   } catch (error) {
-    return { ok: false, error: 'No se han podido exportar los datos: ' + (error as Error).message }
+    return errorDeAccion(error, 'No se han podido exportar los datos')
   }
 }

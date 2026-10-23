@@ -25,6 +25,7 @@ import {
   limpiarActasIrregulares,
 } from './escrituraPartidosSincronizados'
 import { guardarClasificacion, guardarPosicionesAlComenzar, marcarSincronizada } from './escrituraClasificacionSincronizada'
+import { ERROR_SESION_CADUCADA, mensajeDeSincronizacion, datosSeguros } from '@/lib/actions/erroresBD'
 
 // Feature #583: la sincronización corre en nombre del admin que la lanza o,
 // desde el cron, por el camino de sistema.
@@ -67,7 +68,7 @@ export class CompetitionService {
   /** Vuelca `provider.listCompetitions()` en `catalogo_competiciones_proveedor` (upsert por `proveedor_id`/`temporada_externa`/`external_id`, ya `UNIQUE` en el esquema). */
   async actualizarCatalogo(proveedorId: string, temporadaExterna: string): Promise<ResultadoCompetitionService> {
     const usuarioId = await obtenerUsuarioActual()
-    if (!usuarioId) return { ok: false, error: 'No autenticado' }
+    if (!usuarioId) return { ok: false, error: ERROR_SESION_CADUCADA }
 
     try {
       const competiciones = await this.provider.listCompetitions(temporadaExterna)
@@ -84,7 +85,7 @@ export class CompetitionService {
       if (!esAdmin) return { ok: false, error: ERROR_NO_ADMIN }
       return { ok: true }
     } catch (error) {
-      return { ok: false, error: 'No se ha podido actualizar el catálogo: ' + (error as Error).message }
+      return { ok: false, error: 'No se ha podido actualizar el catálogo: ' + mensajeDeSincronizacion(error) }
     }
   }
 
@@ -104,7 +105,7 @@ export class CompetitionService {
    */
   async buscarCompeticionPorId(proveedorId: string, externalId: string): Promise<ResultadoBusquedaCatalogo> {
     const usuarioId = await obtenerUsuarioActual()
-    if (!usuarioId) return { ok: false, error: 'No autenticado' }
+    if (!usuarioId) return { ok: false, error: ERROR_SESION_CADUCADA }
 
     if (!this.provider.buscarPorId) {
       return { ok: false, error: 'Este proveedor no admite buscar una competición por id.' }
@@ -123,7 +124,7 @@ export class CompetitionService {
       if (!esAdmin) return { ok: false, error: ERROR_NO_ADMIN }
       return { ok: true, competicion }
     } catch (error) {
-      return { ok: false, error: 'No se ha podido buscar la competición: ' + (error as Error).message }
+      return { ok: false, error: 'No se ha podido buscar la competición: ' + mensajeDeSincronizacion(error) }
     }
   }
 
@@ -158,7 +159,7 @@ export class CompetitionService {
    */
   async sincronizarCompeticion(competicionId: string): Promise<ResultadoCompetitionService> {
     const usuarioId = await obtenerUsuarioActual()
-    if (!usuarioId) return { ok: false, error: 'No autenticado' }
+    if (!usuarioId) return { ok: false, error: ERROR_SESION_CADUCADA }
 
     const previo = await conTransaccion(async (client) => {
       if (!(await comprobarPermiso(client, 'gestionarDeportivo'))) return { esAdmin: false as const, competicion: null }
@@ -253,7 +254,7 @@ export class CompetitionService {
       await this.guardarEscudos(competicion.proveedor_id, fixtures, clasificacion, enTransaccion)
       return { ok: true }
     } catch (error) {
-      const mensaje = (error as Error).message
+      const mensaje = mensajeDeSincronizacion(error)
       try {
         await enTransaccion(async (client) => {
           await client.query(
@@ -297,7 +298,7 @@ export class CompetitionService {
       ]
       await guardarEscudosQueFaltan(enTransaccion, rows[0].code, clubIds)
     } catch (error) {
-      console.warn('No se han podido guardar los escudos de la competición:', (error as Error).message)
+      console.warn('No se han podido guardar los escudos de la competición:', datosSeguros(error))
     }
   }
 }

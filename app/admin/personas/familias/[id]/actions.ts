@@ -6,6 +6,7 @@ import { comprobarPermiso } from '@/lib/auth/permisos'
 import { errorTemporadaCerrada } from '@/lib/db/comprobarTemporadaAbierta'
 import { darDeAltaEnEquipo } from '@/lib/db/equipoDeportistas'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
+import { ErrorDeNegocio, ERROR_SESION_CADUCADA, errorDeAccion } from '@/lib/actions/erroresBD'
 
 export type ResultadoFamilia = { ok: true } | { ok: false; error: string }
 
@@ -19,7 +20,7 @@ const ERROR_NO_ADMIN = 'No tienes permiso para hacer esto.'
  */
 export async function marcarContactoPrincipal(familiaId: string, personaId: string): Promise<ResultadoFamilia> {
   const usuarioId = await obtenerUsuarioActual()
-  if (!usuarioId) return { ok: false, error: 'No autenticado' }
+  if (!usuarioId) return { ok: false, error: ERROR_SESION_CADUCADA }
 
   try {
     const esAdmin = await conTransaccion(async (client) => {
@@ -37,7 +38,7 @@ export async function marcarContactoPrincipal(familiaId: string, personaId: stri
     refresh()
     return { ok: true }
   } catch (error) {
-    return { ok: false, error: 'No se ha podido actualizar: ' + (error as Error).message }
+    return errorDeAccion(error, 'No se ha podido actualizar')
   }
 }
 
@@ -51,14 +52,14 @@ export async function marcarContactoPrincipal(familiaId: string, personaId: stri
  */
 export async function ficharComoDeportista(personaId: string, equipoId: string): Promise<ResultadoFamilia> {
   const usuarioId = await obtenerUsuarioActual()
-  if (!usuarioId) return { ok: false, error: 'No autenticado' }
+  if (!usuarioId) return { ok: false, error: ERROR_SESION_CADUCADA }
 
   try {
     const esAdmin = await conTransaccion(async (client) => {
       if (!(await comprobarPermiso(client, 'gestionarPersonas'))) return false
 
       const errorTemporada = await errorTemporadaCerrada(client, equipoId)
-      if (errorTemporada) throw new Error(errorTemporada)
+      if (errorTemporada) throw new ErrorDeNegocio(errorTemporada)
 
       await client.query(
         `insert into persona_roles (persona_id, rol, club_id) values ($1, 'deportista', club_unico_id())
@@ -74,17 +75,13 @@ export async function ficharComoDeportista(personaId: string, equipoId: string):
     refresh()
     return { ok: true }
   } catch (error) {
-    const pgError = error as { code?: string; message?: string }
-    return {
-      ok: false,
-      error: pgError.code === '23505' ? 'Ya está de alta en ese equipo.' : 'No se ha podido fichar: ' + pgError.message,
-    }
+    return errorDeAccion(error, 'No se ha podido fichar', { duplicado: 'Ya está de alta en ese equipo.' })
   }
 }
 
 export async function actualizarObservacionesFamilia(familiaId: string, observaciones: string): Promise<ResultadoFamilia> {
   const usuarioId = await obtenerUsuarioActual()
-  if (!usuarioId) return { ok: false, error: 'No autenticado' }
+  if (!usuarioId) return { ok: false, error: ERROR_SESION_CADUCADA }
 
   try {
     const esAdmin = await conTransaccion(async (client) => {
@@ -98,6 +95,6 @@ export async function actualizarObservacionesFamilia(familiaId: string, observac
     refresh()
     return { ok: true }
   } catch (error) {
-    return { ok: false, error: 'No se ha podido guardar: ' + (error as Error).message }
+    return errorDeAccion(error, 'No se ha podido guardar')
   }
 }

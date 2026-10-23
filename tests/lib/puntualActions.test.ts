@@ -154,7 +154,7 @@ describe('comprobarConflictoHorarioPuntual', () => {
     const resultado = await almacenCookiePeticion.run('', () =>
       comprobarConflictoHorarioPuntual(randomUUID(), '2026-06-20T10:00:00.000Z', 90, randomUUID())
     )
-    expect(resultado).toEqual({ ok: false, error: 'No autenticado' })
+    expect(resultado).toEqual({ ok: false, error: 'Tu sesión ha caducado. Vuelve a iniciar sesión.' })
   })
 })
 
@@ -256,7 +256,7 @@ describe('crearEntrenamientoPuntual', () => {
         tipoBalon: 'v4000',
       })
     )
-    expect(resultado).toEqual({ ok: false, error: 'No autenticado' })
+    expect(resultado).toEqual({ ok: false, error: 'Tu sesión ha caducado. Vuelve a iniciar sesión.' })
   })
 
   // Issue #260: primera comprobación "dura" (bloqueante) de horario de la

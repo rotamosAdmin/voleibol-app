@@ -13,7 +13,8 @@ import {
   obtenerPropuestaOrganizadores,
 } from '@/lib/temporadas/organizadoresDeTemporada'
 import type { OrganizadorCatalogo, OrganizadorSeleccionado } from '@/lib/temporadas/organizadoresTemporada'
-import { ERROR_NO_ADMIN, ErrorValidacion, type ResultadoTemporadas } from './temporadasComun'
+import { ERROR_NO_ADMIN, type ResultadoTemporadas } from './temporadasComun'
+import { ErrorDeNegocio, ERROR_SESION_CADUCADA, errorDeAccion } from '@/lib/actions/erroresBD'
 
 /**
  * `temporadas.activa` tiene `DEFAULT true` (issue #248 — pensado solo para la
@@ -29,7 +30,7 @@ export async function crearTemporada(
   organizadores: OrganizadorSeleccionado[] = []
 ): Promise<ResultadoTemporadas> {
   const usuarioId = await obtenerUsuarioActual()
-  if (!usuarioId) return { ok: false, error: 'No autenticado' }
+  if (!usuarioId) return { ok: false, error: ERROR_SESION_CADUCADA }
 
   // Feature #749: lo mismo que valida el formulario, también en servidor.
   const errorValidacion = primerErrorTemporada({ nombre, fechaInicio, fechaFin })
@@ -46,7 +47,7 @@ export async function crearTemporada(
 
       // Feature #750: los organizadores elegidos en el alta (propuestos desde la temporada más reciente).
       const errorOrganizadores = await guardarOrganizadoresDeTemporada(client, rows[0].id, organizadores)
-      if (errorOrganizadores) throw new ErrorValidacion(errorOrganizadores)
+      if (errorOrganizadores) throw new ErrorDeNegocio(errorOrganizadores)
       return true
     }, usuarioId)
 
@@ -54,16 +55,7 @@ export async function crearTemporada(
     refresh()
     return { ok: true }
   } catch (error) {
-    const pgError = error as { code?: string; message?: string }
-    return {
-      ok: false,
-      error:
-        pgError.code === '23505'
-          ? 'Ya existe una temporada con ese nombre. Elige uno distinto.'
-          : error instanceof ErrorValidacion
-            ? error.message
-            : 'No se ha podido crear la temporada: ' + pgError.message,
-    }
+    return errorDeAccion(error, 'No se ha podido crear la temporada', { duplicado: 'Ya existe una temporada con ese nombre. Elige uno distinto.' })
   }
 }
 
@@ -76,7 +68,7 @@ export async function obtenerOrganizadoresParaNuevaTemporada(): Promise<
   { ok: true; catalogo: OrganizadorCatalogo[]; propuesta: OrganizadorSeleccionado[] } | { ok: false; error: string }
 > {
   const usuarioId = await obtenerUsuarioActual()
-  if (!usuarioId) return { ok: false, error: 'No autenticado' }
+  if (!usuarioId) return { ok: false, error: ERROR_SESION_CADUCADA }
 
   try {
     const datos = await conTransaccion(async (client) => {
@@ -87,7 +79,7 @@ export async function obtenerOrganizadoresParaNuevaTemporada(): Promise<
     if (!datos) return { ok: false, error: ERROR_NO_ADMIN }
     return { ok: true, ...datos }
   } catch (error) {
-    return { ok: false, error: 'No se han podido cargar los organizadores: ' + (error as Error).message }
+    return errorDeAccion(error, 'No se han podido cargar los organizadores')
   }
 }
 
@@ -97,7 +89,7 @@ export async function obtenerOrganizadoresParaNuevaTemporada(): Promise<
  */
 export async function actualizarOfreceActaOrganizador(proveedorId: string, ofreceActa: boolean): Promise<ResultadoTemporadas> {
   const usuarioId = await obtenerUsuarioActual()
-  if (!usuarioId) return { ok: false, error: 'No autenticado' }
+  if (!usuarioId) return { ok: false, error: ERROR_SESION_CADUCADA }
 
   try {
     const resultado = await conTransaccion(async (client) => {
@@ -115,7 +107,7 @@ export async function actualizarOfreceActaOrganizador(proveedorId: string, ofrec
     refresh()
     return { ok: true }
   } catch (error) {
-    return { ok: false, error: 'No se ha podido guardar: ' + (error as Error).message }
+    return errorDeAccion(error, 'No se ha podido guardar')
   }
 }
 
@@ -127,7 +119,7 @@ export async function actualizarTemporada(
   organizadores?: OrganizadorSeleccionado[]
 ): Promise<ResultadoTemporadas> {
   const usuarioId = await obtenerUsuarioActual()
-  if (!usuarioId) return { ok: false, error: 'No autenticado' }
+  if (!usuarioId) return { ok: false, error: ERROR_SESION_CADUCADA }
 
   // Feature #749: lo mismo que valida el formulario, también en servidor.
   const errorValidacion = primerErrorTemporada({ nombre, fechaInicio, fechaFin })
@@ -138,7 +130,7 @@ export async function actualizarTemporada(
       if (!(await comprobarPermiso(client, 'gestionarDeportivo'))) return false
 
       const errorTemporada = await errorTemporadaCerradaPorId(client, id)
-      if (errorTemporada) throw new Error(errorTemporada)
+      if (errorTemporada) throw new ErrorDeNegocio(errorTemporada)
 
       await client.query(
         'update temporadas set nombre = $1, fecha_inicio = $2, fecha_fin = $3 where id = $4',
@@ -148,7 +140,7 @@ export async function actualizarTemporada(
       // Feature #750: sin `organizadores`, se quedan como estaban.
       if (organizadores) {
         const errorOrganizadores = await guardarOrganizadoresDeTemporada(client, id, organizadores)
-        if (errorOrganizadores) throw new ErrorValidacion(errorOrganizadores)
+        if (errorOrganizadores) throw new ErrorDeNegocio(errorOrganizadores)
       }
       return true
     }, usuarioId)
@@ -157,16 +149,7 @@ export async function actualizarTemporada(
     refresh()
     return { ok: true }
   } catch (error) {
-    const pgError = error as { code?: string; message?: string }
-    return {
-      ok: false,
-      error:
-        pgError.code === '23505'
-          ? 'Ya existe otra temporada con ese nombre. Elige uno distinto.'
-          : error instanceof ErrorValidacion
-            ? error.message
-            : 'No se ha podido guardar: ' + pgError.message,
-    }
+    return errorDeAccion(error, 'No se ha podido guardar', { duplicado: 'Ya existe otra temporada con ese nombre. Elige uno distinto.' })
   }
 }
 
@@ -180,7 +163,7 @@ export async function actualizarTemporada(
  */
 export async function activarTemporada(id: string): Promise<ResultadoTemporadas> {
   const usuarioId = await obtenerUsuarioActual()
-  if (!usuarioId) return { ok: false, error: 'No autenticado' }
+  if (!usuarioId) return { ok: false, error: ERROR_SESION_CADUCADA }
 
   try {
     const resultado = await conTransaccion(async (client): Promise<string | true> => {
@@ -209,8 +192,7 @@ export async function activarTemporada(id: string): Promise<ResultadoTemporadas>
     refresh()
     return { ok: true }
   } catch (error) {
-    const pgError = error as { message?: string }
-    return { ok: false, error: 'No se ha podido activar la temporada: ' + pgError.message }
+    return errorDeAccion(error, 'No se ha podido activar la temporada')
   }
 }
 
@@ -225,7 +207,7 @@ export async function activarTemporada(id: string): Promise<ResultadoTemporadas>
  */
 export async function cerrarTemporada(id: string): Promise<ResultadoTemporadas> {
   const usuarioId = await obtenerUsuarioActual()
-  if (!usuarioId) return { ok: false, error: 'No autenticado' }
+  if (!usuarioId) return { ok: false, error: ERROR_SESION_CADUCADA }
 
   try {
     const esAdmin = await conTransaccion(async (client) => {
@@ -242,7 +224,6 @@ export async function cerrarTemporada(id: string): Promise<ResultadoTemporadas> 
     refresh()
     return { ok: true }
   } catch (error) {
-    const pgError = error as { message?: string }
-    return { ok: false, error: 'No se ha podido cerrar la temporada: ' + pgError.message }
+    return errorDeAccion(error, 'No se ha podido cerrar la temporada')
   }
 }

@@ -1,4 +1,5 @@
 import type { PoolClient } from 'pg'
+import { ErrorDeNegocio } from '@/lib/actions/erroresBD'
 
 /**
  * Feature #827: enlaza (o desenlaza) un horario planificado con el de otro
@@ -39,7 +40,7 @@ export async function actualizarComparticionHorario(
       [horarioId, parejaNuevaId]
     )
     if (!validos[0]?.ok) {
-      throw new Error('Solo se puede compartir con el horario de otro equipo en la misma cancha, día, hora y duración.')
+      throw new ErrorDeNegocio('Solo se puede compartir con el horario de otro equipo en la misma cancha, día, hora y duración.')
     }
   }
 

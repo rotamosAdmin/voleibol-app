@@ -16,6 +16,7 @@ import {
 } from '@/lib/deportista/altaDeportista'
 import { obtenerZonaClub, zonaClubDe } from '@/lib/club'
 import { fechaHoyEnZonaClub } from '@/lib/zonaHoraria'
+import { datosSeguros } from '@/lib/actions/erroresBD'
 
 const ERROR_PERSONA_INVALIDA = 'El deportista ya no existe.'
 const ERROR_YA_TIENE_CUENTA = 'Este deportista ya tiene cuenta.'
@@ -197,9 +198,9 @@ export async function POST(peticion: Request) {
       return NextResponse.json({ error: ERROR_DUPLICADO }, { status: 400 })
     }
 
-    console.error('Error al dar de alta deportista:', error)
+    console.error('Error al dar de alta deportista:', datosSeguros(error))
     return NextResponse.json(
-      { error: 'No se ha podido dar de alta: ' + (error as Error).message },
+      { error: 'No se ha podido dar de alta. Inténtalo de nuevo.' },
       { status: 500 }
     )
   }

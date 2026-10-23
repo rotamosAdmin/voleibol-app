@@ -9,6 +9,7 @@ import { usuarioArbitraPartido } from '@/lib/ligas/arbitrosLigaDb'
 import { cambiarEstadoPartido, finalizarPartido, finalizarSet, guardarMarcadorParcial, marcarNoPresentado } from '@/lib/ligas/resultadosLigaDb'
 import { obtenerActaPartido, type ActaPartidoLiga } from '@/lib/ligas/actaPartidoLigaDb'
 import { ESTADOS_PARTIDO_LIGA, type Actor, type DecisionNoPresentado, type EstadoPartidoLiga } from '@/lib/ligas/resultadoPartidoLiga'
+import { datosSeguros } from '@/lib/actions/erroresBD'
 
 /**
  * Resultados de los partidos de liga (feature #831): los llevan el árbitro y
@@ -57,7 +58,7 @@ async function conPermiso<T extends object = object>(
     }
     return salida.resultado
   } catch (error) {
-    console.error('Error al guardar el resultado de un partido de liga:', error)
+    console.error('Error al guardar el resultado de un partido de liga:', datosSeguros(error))
     return { ok: false, error: ERROR_GENERICO }
   }
 }

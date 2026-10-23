@@ -28,6 +28,7 @@ import {
   comprobarBloqueoTrasLogin,
   perfilEstaBloqueado,
 } from '@/lib/auth/accesoBloqueado'
+import { ERROR_SESION_CADUCADA } from '@/lib/actions/erroresBD'
 
 const ERROR_CREDENCIALES = 'Email/usuario o contraseña incorrectos.'
 const ERROR_ENLACE_CADUCADO =
@@ -196,7 +197,7 @@ export async function confirmarEmailDesdeEnlace(token: string): Promise<Resultad
 export async function cambiarContrasenaInicial(nuevaContrasena: string): Promise<ResultadoAuth> {
   const usuarioId = await obtenerUsuarioActual()
   if (!usuarioId) {
-    return { ok: false, error: 'No autenticado.' }
+    return { ok: false, error: ERROR_SESION_CADUCADA }
   }
 
   const errorContrasena = validarContrasenaNueva(nuevaContrasena)
@@ -236,7 +237,7 @@ export async function cambiarContrasenaInicial(nuevaContrasena: string): Promise
 export async function registrarAcusePrivacidad(textoLegalId: string): Promise<ResultadoAuth> {
   const usuarioId = await obtenerUsuarioActual()
   if (!usuarioId) {
-    return { ok: false, error: 'No autenticado.' }
+    return { ok: false, error: ERROR_SESION_CADUCADA }
   }
 
   const { ip, userAgent } = await ipYUserAgentActuales()

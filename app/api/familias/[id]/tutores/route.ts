@@ -5,6 +5,7 @@ import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 import { enviarInvitacion } from '@/lib/auth/invitacion'
 import { crearUsuario, existeCuentaConEmail, insertarPersona, validarEmailCuenta } from '@/lib/auth/altaUsuario'
 import { nombreCompleto, validarNombrePersona, type NombrePersona } from '@/lib/personas/nombrePersona'
+import { datosSeguros } from '@/lib/actions/erroresBD'
 
 const ERROR_DUPLICADO = 'Ya existe una cuenta con ese email. Usa otro distinto.'
 const ERROR_FAMILIA_INEXISTENTE = 'Esa familia ya no existe.'
@@ -147,9 +148,9 @@ export async function POST(peticion: Request, { params }: { params: Promise<{ id
       return NextResponse.json({ error: ERROR_DUPLICADO }, { status: 400 })
     }
 
-    console.error('Error al invitar tutor:', error)
+    console.error('Error al invitar tutor:', datosSeguros(error))
     return NextResponse.json(
-      { error: 'No se ha podido invitar: ' + (error as Error).message },
+      { error: 'No se ha podido invitar. Inténtalo de nuevo.' },
       { status: 500 }
     )
   }

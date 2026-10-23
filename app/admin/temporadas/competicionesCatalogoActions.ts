@@ -10,6 +10,7 @@ import { construirAdaptador } from '@/lib/competiciones/proveedores/construirAda
 import { contextoDeTemporada } from '@/lib/competiciones/contextoOrganizador'
 import type { CompetitionProvider, OpcionCatalogoExterno } from '@/lib/competiciones/proveedores/CompetitionProvider'
 import { conEnlace, ERROR_NO_ADMIN, type ResultadoCompeticiones } from './competicionesResultado'
+import { ErrorDeNegocio, ERROR_SESION_CADUCADA, errorDeAccion } from '@/lib/actions/erroresBD'
 
 /**
  * Refresca `catalogo_competiciones_proveedor` para un proveedor con catálogo
@@ -26,7 +27,7 @@ import { conEnlace, ERROR_NO_ADMIN, type ResultadoCompeticiones } from './compet
  */
 export async function actualizarCatalogoDeProveedor(proveedorId: string, temporadaId: string): Promise<ResultadoCompeticiones> {
   const usuarioId = await obtenerUsuarioActual()
-  if (!usuarioId) return { ok: false, error: 'No autenticado' }
+  if (!usuarioId) return { ok: false, error: ERROR_SESION_CADUCADA }
 
   try {
     const previo = await conTransaccion(async (client) => {
@@ -35,7 +36,7 @@ export async function actualizarCatalogoDeProveedor(proveedorId: string, tempora
       // Feature #754: en una temporada cerrada no se enlaza nada, así que
       // tampoco se descubre su catálogo.
       const errorTemporada = await errorTemporadaCerradaPorId(client, temporadaId)
-      if (errorTemporada) throw new Error(errorTemporada)
+      if (errorTemporada) throw new ErrorDeNegocio(errorTemporada)
 
       const { rows } = await client.query<{ adaptador: string; nombre: string }>(
         'select adaptador, nombre from proveedores_competicion where id = $1 and activo = true',
@@ -58,7 +59,7 @@ export async function actualizarCatalogoDeProveedor(proveedorId: string, tempora
     if (resultado.ok) refresh()
     return resultado
   } catch (error) {
-    return { ok: false, error: 'No se ha podido actualizar el catálogo: ' + (error as Error).message }
+    return errorDeAccion(error, 'No se ha podido actualizar el catálogo')
   }
 }
 
@@ -94,7 +95,7 @@ async function resolverProveedorActivoComoAdmin(
  */
 export async function buscarCompeticionPorIdAction(proveedorId: string, externalId: string): Promise<ResultadoBusquedaCatalogo> {
   const usuarioId = await obtenerUsuarioActual()
-  if (!usuarioId) return { ok: false, error: 'No autenticado' }
+  if (!usuarioId) return { ok: false, error: ERROR_SESION_CADUCADA }
 
   const idBuscado = externalId.trim()
   if (!idBuscado) return { ok: false, error: 'Escribe el id de la competición.' }
@@ -109,7 +110,7 @@ export async function buscarCompeticionPorIdAction(proveedorId: string, external
     if (resultado.ok) refresh()
     return resultado
   } catch (error) {
-    return { ok: false, error: 'No se ha podido buscar la competición: ' + (error as Error).message }
+    return errorDeAccion(error, 'No se ha podido buscar la competición')
   }
 }
 
@@ -121,19 +122,19 @@ const SIN_SOPORTE_EXPLORACION = 'Este proveedor no admite explorar su catálogo 
 function explorarNivel(provider: CompetitionProvider, nivel: NivelCatalogoCompleto, idPadre: string | undefined): Promise<OpcionCatalogoExterno[]> {
   switch (nivel) {
     case 'tipos':
-      if (!provider.listarTiposCatalogo) throw new Error(SIN_SOPORTE_EXPLORACION)
+      if (!provider.listarTiposCatalogo) throw new ErrorDeNegocio(SIN_SOPORTE_EXPLORACION)
       return provider.listarTiposCatalogo()
     case 'competiciones':
-      if (!provider.listarCompeticionesDeTipo) throw new Error(SIN_SOPORTE_EXPLORACION)
+      if (!provider.listarCompeticionesDeTipo) throw new ErrorDeNegocio(SIN_SOPORTE_EXPLORACION)
       return provider.listarCompeticionesDeTipo(idPadre ?? '')
     case 'divisiones':
-      if (!provider.listarDivisionesDeCompeticion) throw new Error(SIN_SOPORTE_EXPLORACION)
+      if (!provider.listarDivisionesDeCompeticion) throw new ErrorDeNegocio(SIN_SOPORTE_EXPLORACION)
       return provider.listarDivisionesDeCompeticion(idPadre ?? '')
     case 'fases':
-      if (!provider.listarFasesDeDivision) throw new Error(SIN_SOPORTE_EXPLORACION)
+      if (!provider.listarFasesDeDivision) throw new ErrorDeNegocio(SIN_SOPORTE_EXPLORACION)
       return provider.listarFasesDeDivision(idPadre ?? '')
     case 'grupos':
-      if (!provider.listarGruposDeFase) throw new Error(SIN_SOPORTE_EXPLORACION)
+      if (!provider.listarGruposDeFase) throw new ErrorDeNegocio(SIN_SOPORTE_EXPLORACION)
       return provider.listarGruposDeFase(idPadre ?? '')
   }
 }
@@ -155,7 +156,7 @@ export async function explorarCatalogoAction(
   idPadre?: string
 ): Promise<ResultadoExploracionCatalogo> {
   const usuarioId = await obtenerUsuarioActual()
-  if (!usuarioId) return { ok: false, error: 'No autenticado' }
+  if (!usuarioId) return { ok: false, error: ERROR_SESION_CADUCADA }
 
   try {
     const previo = await resolverProveedorActivoComoAdmin(usuarioId, proveedorId)
@@ -165,6 +166,6 @@ export async function explorarCatalogoAction(
     const opciones = await explorarNivel(construirAdaptador(previo.adaptador), nivel, idPadre)
     return { ok: true, opciones }
   } catch (error) {
-    return { ok: false, error: 'No se ha podido explorar el catálogo: ' + (error as Error).message }
+    return errorDeAccion(error, 'No se ha podido explorar el catálogo')
   }
 }

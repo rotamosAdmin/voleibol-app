@@ -1,5 +1,6 @@
 import type { PoolClient } from 'pg'
 import { etiquetaCapitania, type Capitania } from '@/lib/capitaniaEquipo'
+import { ErrorDeNegocio } from '@/lib/actions/erroresBD'
 
 export type PosicionAsignada = { posicion: string; esPrincipal: boolean }
 
@@ -131,11 +132,11 @@ export async function darDeAltaEnEquipo(
   capitania: Capitania | null = null
 ): Promise<string> {
   const errorEquipo = await errorYaTieneEquipoEnTemporada(client, personaId, equipoId)
-  if (errorEquipo) throw new Error(errorEquipo)
+  if (errorEquipo) throw new ErrorDeNegocio(errorEquipo)
 
   if (capitania) {
     const errorCapitania = await errorCapitaniaOcupada(client, equipoId, capitania)
-    if (errorCapitania) throw new Error(errorCapitania)
+    if (errorCapitania) throw new ErrorDeNegocio(errorCapitania)
   }
 
   const { rows } = await client.query<{ id: string }>(

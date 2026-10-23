@@ -8,6 +8,7 @@ import { comprobarPermiso } from '@/lib/auth/permisos'
 import { ERROR_CONTADOR_BALONES, esContadorBalonesValido } from '@/lib/pabellones/tiposBalon'
 import { avisarIncidenciasBalones, sincronizarBalonesPartido } from '@/lib/pabellones/incidenciasBalones'
 import { conflictosPartidoDeEstaTransaccion, notificarConflictosPartido } from '@/lib/partidos/conflictosPartido'
+import { ERROR_SESION_CADUCADA, errorDeAccion } from '@/lib/actions/erroresBD'
 
 export type ResultadoPartido = { ok: true } | { ok: false; error: string }
 
@@ -54,7 +55,7 @@ async function puedeEditarBalonesPartido(
 
 export async function actualizarBalonesEntregados(partidoId: string, valor: number): Promise<ResultadoPartido> {
   const usuarioId = await obtenerUsuarioActual()
-  if (!usuarioId) return { ok: false, error: 'No autenticado' }
+  if (!usuarioId) return { ok: false, error: ERROR_SESION_CADUCADA }
   if (!esContadorBalonesValido(valor)) return { ok: false, error: ERROR_CONTADOR_BALONES }
 
   try {
@@ -69,7 +70,7 @@ export async function actualizarBalonesEntregados(partidoId: string, valor: numb
     if (!resultado.autorizado) return { ok: false, error: resultado.errorTemporada ?? 'No tienes permiso sobre este partido' }
     return { ok: true }
   } catch (error) {
-    return { ok: false, error: 'No se ha podido guardar: ' + (error as Error).message }
+    return errorDeAccion(error, 'No se ha podido guardar')
   }
 }
 
@@ -83,7 +84,7 @@ export async function actualizarDevolucionBalones(
   balonesNoDevueltos: number
 ): Promise<ResultadoPartido> {
   const usuarioId = await obtenerUsuarioActual()
-  if (!usuarioId) return { ok: false, error: 'No autenticado' }
+  if (!usuarioId) return { ok: false, error: ERROR_SESION_CADUCADA }
   if (typeof todosDevueltos !== 'boolean' || (!todosDevueltos && !esContadorBalonesValido(balonesNoDevueltos))) {
     return { ok: false, error: ERROR_CONTADOR_BALONES }
   }
@@ -125,7 +126,7 @@ export async function actualizarDevolucionBalones(
     avisarIncidenciasBalones([incidenciaId])
     return { ok: true }
   } catch (error) {
-    return { ok: false, error: 'No se ha podido guardar: ' + (error as Error).message }
+    return errorDeAccion(error, 'No se ha podido guardar')
   }
 }
 
@@ -136,7 +137,7 @@ export async function actualizarDevolucionBalones(
 // solo se recogen para avisar por email.
 export async function reasignarPartido(partidoId: string, nuevoEntrenadorId: string | null): Promise<ResultadoPartido> {
   const usuarioId = await obtenerUsuarioActual()
-  if (!usuarioId) return { ok: false, error: 'No autenticado' }
+  if (!usuarioId) return { ok: false, error: ERROR_SESION_CADUCADA }
 
   try {
     const conflictos = await conTransaccion(async (client) => {
@@ -147,6 +148,6 @@ export async function reasignarPartido(partidoId: string, nuevoEntrenadorId: str
     notificarConflictosPartido(conflictos)
     return { ok: true }
   } catch (error) {
-    return { ok: false, error: 'No se ha podido reasignar: ' + (error as Error).message }
+    return errorDeAccion(error, 'No se ha podido reasignar')
   }
 }

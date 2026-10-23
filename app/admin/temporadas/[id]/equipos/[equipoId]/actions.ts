@@ -7,6 +7,7 @@ import { errorTemporadaCerrada } from '@/lib/db/comprobarTemporadaAbierta'
 import { conflictosPartidoDeEstaTransaccion, notificarConflictosPartido } from '@/lib/partidos/conflictosPartido'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 import { ERROR_NO_ADMIN, type ResultadoEquipoFicha, avisarIncidenciasResueltas } from './fichaEquipoComun'
+import { ErrorDeNegocio, ERROR_SESION_CADUCADA, errorDeAccion } from '@/lib/actions/erroresBD'
 
 export async function actualizarEntrenadoresEquipo(
   equipoId: string,
@@ -14,14 +15,14 @@ export async function actualizarEntrenadoresEquipo(
   segundo: string
 ): Promise<ResultadoEquipoFicha> {
   const usuarioId = await obtenerUsuarioActual()
-  if (!usuarioId) return { ok: false, error: 'No autenticado' }
+  if (!usuarioId) return { ok: false, error: ERROR_SESION_CADUCADA }
 
   try {
     const conflictos = await conTransaccion(async (client) => {
       if (!(await comprobarPermiso(client, 'gestionarDeportivo'))) return null
 
       const errorTemporada = await errorTemporadaCerrada(client, equipoId)
-      if (errorTemporada) throw new Error(errorTemporada)
+      if (errorTemporada) throw new ErrorDeNegocio(errorTemporada)
 
       // Feature #587: cambiar el principal mueve sus partidos futuros sin
       // reasignar al nuevo (trigger en equipos), lo que puede abrir o
@@ -38,13 +39,13 @@ export async function actualizarEntrenadoresEquipo(
     refresh()
     return { ok: true }
   } catch (error) {
-    return { ok: false, error: 'No se ha podido guardar: ' + (error as Error).message }
+    return errorDeAccion(error, 'No se ha podido guardar')
   }
 }
 
 export async function borrarEntrenamientoPuntual(sesionId: string): Promise<ResultadoEquipoFicha> {
   const usuarioId = await obtenerUsuarioActual()
-  if (!usuarioId) return { ok: false, error: 'No autenticado' }
+  if (!usuarioId) return { ok: false, error: ERROR_SESION_CADUCADA }
 
   try {
     // borrar_entrenamiento_puntual() es SECURITY DEFINER y ya comprueba
@@ -61,7 +62,7 @@ export async function borrarEntrenamientoPuntual(sesionId: string): Promise<Resu
       )
       if (sesionRows[0]) {
         const errorTemporada = await errorTemporadaCerrada(client, sesionRows[0].equipo_id)
-        if (errorTemporada) throw new Error(errorTemporada)
+        if (errorTemporada) throw new ErrorDeNegocio(errorTemporada)
       }
 
       const { rows } = await client.query<{ incidencia_id: string }>(
@@ -80,6 +81,6 @@ export async function borrarEntrenamientoPuntual(sesionId: string): Promise<Resu
     refresh()
     return { ok: true }
   } catch (error) {
-    return { ok: false, error: 'No se ha podido borrar: ' + (error as Error).message }
+    return errorDeAccion(error, 'No se ha podido borrar')
   }
 }

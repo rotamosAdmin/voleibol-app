@@ -42,13 +42,15 @@ describe('POST /api/actualizar-partidos-jugados', () => {
     expect(await response.json()).toEqual({ ok: true, sincronizadas: 2, errores: 1, alertas: 1 })
   })
 
-  it('si falla, responde 500 con el motivo', async () => {
+  it('si falla, responde 500 sin enseñar el detalle del error', async () => {
     vi.mocked(actualizarPartidosJugados).mockRejectedValueOnce(new Error('sin conexión'))
     vi.spyOn(console, 'error').mockImplementation(() => {})
 
     const response = await POST(peticion(`Bearer ${SECRETO}`))
 
     expect(response.status).toBe(500)
-    expect((await response.json()).error).toContain('sin conexión')
+    const { error } = await response.json()
+    expect(error).toContain('Inténtalo de nuevo')
+    expect(error).not.toContain('sin conexión')
   })
 })

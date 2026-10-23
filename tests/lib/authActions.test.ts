@@ -505,7 +505,7 @@ describe('cambiarContrasenaInicial', () => {
   it('sin sesión: devuelve no autenticado', async () => {
     const resultado = await almacenCookiePeticion.run('', () => cambiarContrasenaInicial('NuevaClave1234!'))
 
-    expect(resultado).toEqual({ ok: false, error: 'No autenticado.' })
+    expect(resultado).toEqual({ ok: false, error: 'Tu sesión ha caducado. Vuelve a iniciar sesión.' })
   })
 
   it('contraseña demasiado corta: no actualiza nada', async () => {
@@ -922,7 +922,7 @@ describe('registrarAcusePrivacidad', () => {
   it('sin sesión: devuelve no autenticado', async () => {
     const resultado = await almacenCookiePeticion.run('', () => registrarAcusePrivacidad('cualquiera'))
 
-    expect(resultado).toEqual({ ok: false, error: 'No autenticado.' })
+    expect(resultado).toEqual({ ok: false, error: 'Tu sesión ha caducado. Vuelve a iniciar sesión.' })
   })
 
   it('registra el acuse del usuario de la sesión con su IP y user agent', async () => {
