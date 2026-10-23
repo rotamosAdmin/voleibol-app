@@ -1,16 +1,9 @@
-import { redirect } from 'next/navigation'
 import { FileText } from 'lucide-react'
-import { Suspense } from 'react'
-import AppLayout from '@/layout/AppLayout'
-import PatrocinadoresCabecera from '@/components/patrocinadores/PatrocinadoresCabecera'
-import PatrocinadoresPie from '@/components/patrocinadores/PatrocinadoresPie'
 import AdminSidebar from '@/components/ui/AdminSidebar'
 import VolleyballIcon from '@/components/ui/VolleyballIcon'
-import { obtenerUsuarioActual } from '@/lib/auth/sesion'
-import { obtenerIdentidad } from '@/lib/auth/roles'
 import { puede, rutaInicial } from '@/lib/auth/permisos'
-import { obtenerClubActual } from '@/lib/club'
-import { usuarioCabecera } from '@/lib/cuentaPropia'
+import LayoutArea from '@/layout/LayoutArea'
+import { cargarLayoutArea } from '@/lib/auth/cargarLayoutArea'
 
 // Área del árbitro (feature #831): los partidos de liga y nada más. Mismo
 // sidebar y BottomNav que Admin y Entrenador; los iconos son los de cada
@@ -28,33 +21,21 @@ const TABS_MOBILE = [
 ]
 
 export default async function LayoutArbitro({ children }: { children: React.ReactNode }) {
-  const club = await obtenerClubActual()
-  const usuarioId = await obtenerUsuarioActual()
-
-  if (!usuarioId) redirect('/login')
-
-  const identidad = await obtenerIdentidad(usuarioId)
   // Quien no es árbitro vuelve a su área (o a /sin-acceso): `rutaInicial` nunca devuelve /arbitro si no puede entrar.
-  if (!identidad || !puede(identidad, 'accederArbitro')) redirect(rutaInicial(identidad))
+  const { club, identidad } = await cargarLayoutArea((identidad) =>
+    !identidad || !puede(identidad, 'accederArbitro') ? rutaInicial(identidad) : null
+  )
 
   return (
-    <AppLayout
+    <LayoutArea
       club={club}
-      usuario={usuarioCabecera(identidad, '/arbitro/cuenta')}
-      acciones={
-        <Suspense fallback={null}>
-          <PatrocinadoresCabecera />
-        </Suspense>
-      }
-      patrocinadores={
-        <Suspense fallback={null}>
-          <PatrocinadoresPie />
-        </Suspense>
-      }
+      identidad={identidad}
+      hrefCuenta="/arbitro/cuenta"
+      sinAnalisisRival
       sidebar={<AdminSidebar items={ENLACES} />}
       tabsMobile={TABS_MOBILE}
     >
       {children}
-    </AppLayout>
+    </LayoutArea>
   )
 }

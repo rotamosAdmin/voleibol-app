@@ -31,6 +31,8 @@ Convenciones de ubicación:
 | `MenuUsuario` | Perfil de la cabecera: iniciales, nombre, rol y menú «Mi cuenta» / «Cerrar sesión». En móvil, solo iniciales. | #723 |
 | `AdminSidebar` | Navegación lateral de Admin y Entrenador en desktop/tablet. Prop `seccion` (bloque «Administración» al pie, con rótulo); items con `modal: "privacidad"` abren la política. | #321, #565, #670, #863 |
 | `BottomNav` | Navegación móvil de Admin y Entrenador, con pantalla «Más». Items con `modal: "privacidad"`. | #321, #863 |
+| `LayoutArea` (`layout/`) | Esqueleto de los `layout.tsx` de las cinco áreas: `AppLayout` + perfil de la cabecera, patrocinadores y proveedor del análisis del rival. Cada área aporta `identidad`, `hrefCuenta` y su navegación (`sinAnalisisRival` en Árbitro). Se acompaña de `cargarLayoutArea` (`lib/auth/`): club, sesión, identidad y redirección. | #909 |
+| `PantallaMas` | Pantalla «Más» de móvil de Admin y Entrenador: lista de `enlaces` (icono, título, descripción, `ChevronRight`), fila de Privacidad y `filaFinal` opcional. | #321, #335, #909 |
 | `TopTabs` | Pestañas con línea inferior verde, solo en Deportista y Familia. | #72 |
 | `PageHeader` | Cabecera de página (título Oswald, icono, acciones). | #72 |
 | `AdminPageHeader` | Cabecera de listados de Administración. Prop `accionSecundaria` (p. ej. «Importar CSV» junto al alta). | #276, #637 |
@@ -101,6 +103,9 @@ Convenciones de ubicación:
 | `DetalleProximoPartidoModal` | Detalle de un partido pendiente. Props `pie`, `sinAsistencia`, `conCalendario`. | #546, #587, #807 |
 | `DetallePartidoJugadoModal` | Detalle de un partido jugado. Prop `pie` («Gestionar partido»). | #755 |
 | `CabeceraDetallePartido` | Cabecera del detalle (fecha, escudos, Maps, «Información del partido»). Prop `conCalendario`. | #587, #807 |
+| `EncabezadoPartido`, `EscudosPartido`, `InformacionPartido` (`BloquesDetallePartido`) | Bloques comunes del detalle de un partido por jugar y de uno jugado. | #909 |
+| `BloqueAsistencia`, `useRespuestaAsistencia` | «¿Asistirás?» (Sí asistiré / No puedo ir, motivo, Guardar) y su estado, de los detalles de próximo entrenamiento y partido. | #909 |
+| `DetallePartidoAbierto`, `LineaHoraLugarJornada` | El detalle que se abre desde una fila de partido (futuro o jugado) y la línea hora · lugar · jornada de sus filas. | #909 |
 | `MarcadorPartido` | Marcador en sets en una fila de agenda. | #599 |
 | `DetalleMiEquipoModal` | Detalle de un equipo (plantilla, capitanía, contacto del tutor solo para el entrenador). | #529, #605, #640 |
 | `ClasificacionCard` | Exporta `TablaClasificacionCompacta` (prop `expandida`: todas las columnas, Pos y Equipo fijos al hacer scroll y «Leyenda», donde hay sitio; compacta en dashboards y columna derecha de Partidos; prop `significados` por columna) y `EscudoEquipo` (prop `grande`). | #704, #742, #832 |
@@ -146,6 +151,8 @@ Convenciones de ubicación:
 | `components/cuenta/` (`MiCuenta`, `PaginaMiCuenta`, `DatosCuentaPropia`, `CambiarContrasenaCuenta`, `ResumenCuenta`, `GuardarCuentaPropia`, `useCuentaPropia`) | «Mi cuenta» de las cuatro áreas. | #723 |
 | `ListaClasificaciones`, `EnlaceIrATemporada` (`components/competiciones/`) | Clasificaciones con selección múltiple; «Ir a la temporada» junto al error cuando faltan datos de un organizador. | #704, #751 |
 | `SelectorSemanaCuadrante` (`components/cuadrante/`) | Selector de semana del cuadrante; `fluido`. | #810 |
+| `VistaCuadrante`, `diasDelCuadrante` (`components/cuadrante/`) | Pantalla del Cuadrante de Admin y Entrenador (cabecera, semana, filtros, leyenda, rejilla); cada rol pasa sus `dias` con sus tarjetas y, si quiere, `antesDeLaRejilla` / `despuesDeLaRejilla`. Filtros y semana: `lib/calendario/parametrosCuadrante.ts`. | #909 |
+| `VistaCalendarioEquipos` (`components/cuadrante/`) | Pantalla «Calendario» de Deportista y Familia; prop `sinEquipos` para el estado vacío de cada caso. | #328, #909 |
 | `components/webPublica/` (`WebPublicaClub`, `ModalElegirEquipos`, `PoweredByRotamos`, `ProveedorAnalisisRivalWebPublica`) | Web pública estática: elegir equipos (recordado en el navegador), pie «Powered by» (logo importado para que se publique en `_next/static`). | #728, #743 |
 
 ## Componentes de módulo (`app/…`)

@@ -1,22 +1,17 @@
 'use client'
 
 import { ReactNode, useState } from 'react'
-import { ChevronRight, Clock, Hash, MapPin } from 'lucide-react'
+import { ChevronRight } from 'lucide-react'
 import EmptyState from '@/components/ui/EmptyState'
 import { claseTipoLiga, etiquetaTipoPartido } from '@/lib/clasificacionEquipos'
 import { formatearDetalleSets } from '@/lib/formatearDetalleSets'
 import type { PartidoCalendarioDeportista } from '@/lib/deportista/obtenerCalendarioPartidosDeportista'
-import DetalleProximoPartidoModal from './DetalleProximoPartidoModal'
-import DetallePartidoJugadoModal from './DetallePartidoJugadoModal'
+import DetallePartidoAbierto, { ESTADOS_NO_PROXIMOS, LineaHoraLugarJornada } from './DetallePartidoAbierto'
 import DetalleCalendarioPartidosModal from './DetalleCalendarioPartidosModal'
-import { textoLugarPartido } from '@/lib/partidos/lugarPartido'
-import { TEXTO_FECHA_POR_CONFIRMAR } from '@/lib/partidos/fechaPorConfirmar'
 import { textoEnfrentamiento } from '@/lib/partidos/posicionEquipo'
 import EnlaceActa from '@/components/partidos/EnlaceActa'
-import { horaEnZona, partesFechaCaja } from '@/lib/formatoFecha'
+import { partesFechaCaja } from '@/lib/formatoFecha'
 import { useZonaClub } from '@/components/ProveedorZonaClub'
-
-const ESTADOS_NO_PROXIMOS = ['cancelado', 'finalizado']
 
 type CalendarioPartidosCardProps = {
   partidos: PartidoCalendarioDeportista[]
@@ -192,18 +187,15 @@ export default function CalendarioPartidosCard({
         )}
       </div>
 
-      {partidoAbierto &&
-        (esPartidoFuturo(partidoAbierto) ? (
-          <DetalleProximoPartidoModal
-            partido={partidoAbierto}
-            onCerrar={() => setPartidoAbierto(null)}
-            sinAsistencia={sinAsistencia}
-            deportistaId={deportistaId}
-            pie={pieDetalleProximo?.(partidoAbierto)}
-          />
-        ) : (
-          <DetallePartidoJugadoModal partido={partidoAbierto} onCerrar={() => setPartidoAbierto(null)} />
-        ))}
+      {partidoAbierto && (
+        <DetallePartidoAbierto
+          partido={partidoAbierto}
+          onCerrar={() => setPartidoAbierto(null)}
+          sinAsistencia={sinAsistencia}
+          deportistaId={deportistaId}
+          pieDetalleProximo={pieDetalleProximo}
+        />
+      )}
 
       {calendarioAbierto && (
         <DetalleCalendarioPartidosModal
@@ -219,18 +211,10 @@ export default function CalendarioPartidosCard({
   )
 }
 
-function esPartidoFuturo(partido: PartidoCalendarioDeportista): boolean {
-  return !ESTADOS_NO_PROXIMOS.includes(partido.estado) && new Date(partido.fechaHora).getTime() >= Date.now()
-}
-
 function FilaPartido({ partido, onAbrir }: { partido: PartidoCalendarioDeportista; onAbrir: () => void }) {
   const zona = useZonaClub()
   const fecha = new Date(partido.fechaHora)
   const { diaSemana, dia: diaNumero, mes } = partesFechaCaja(fecha, zona)
-  const hora = partido.fechaPorConfirmar
-    ? TEXTO_FECHA_POR_CONFIRMAR
-    : horaEnZona(fecha, zona)
-  const instalacion = textoLugarPartido(partido)
   const haySets = partido.setsFavor !== null && partido.setsContra !== null
   const gano = haySets && partido.setsFavor! > partido.setsContra!
   const detalleSetsTexto = formatearDetalleSets(partido.detalleSets)
@@ -260,24 +244,7 @@ function FilaPartido({ partido, onAbrir }: { partido: PartidoCalendarioDeportist
             {detalleSetsTexto && <p className="mt-0.5 truncate font-body text-xs text-text-secondary">{detalleSetsTexto}</p>}
           </>
         ) : (
-          <p className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 font-body text-xs text-text-secondary">
-            <span className="flex items-center gap-1">
-              <Clock size={14} strokeWidth={2.5} aria-hidden="true" />
-              {hora}
-            </span>
-            {instalacion && (
-              <span className="flex items-center gap-1 truncate">
-                <MapPin size={14} strokeWidth={2.5} className="shrink-0" aria-hidden="true" />
-                {instalacion}
-              </span>
-            )}
-            {partido.jornada && (
-              <span className="flex items-center gap-1">
-                <Hash size={14} strokeWidth={2.5} aria-hidden="true" />
-                Jornada {partido.jornada}
-              </span>
-            )}
-          </p>
+          <LineaHoraLugarJornada partido={partido} />
         )}
       </div>
 

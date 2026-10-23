@@ -1,19 +1,10 @@
-import { redirect } from 'next/navigation'
 import { Home, Users, Layers3, CalendarClock, MapPin, ArrowRight, BarChart3, Inbox, Ellipsis, FileText, Settings, Trophy } from 'lucide-react'
-import { Suspense } from 'react'
-import AppLayout from '@/layout/AppLayout'
-import PatrocinadoresCabecera from '@/components/patrocinadores/PatrocinadoresCabecera'
-import PatrocinadoresPie from '@/components/patrocinadores/PatrocinadoresPie'
-import ProveedorAnalisisRival from '@/components/partidos/ProveedorAnalisisRival'
 import AdminSidebar from '@/components/ui/AdminSidebar'
 import VolleyballIcon from '@/components/ui/VolleyballIcon'
 import EnlacePrivacidad from '@/components/ui/EnlacePrivacidad'
-import { obtenerUsuarioActual } from '@/lib/auth/sesion'
-import { obtenerIdentidad } from '@/lib/auth/roles'
 import { puede, type Permiso } from '@/lib/auth/permisos'
-import { obtenerClubActual } from '@/lib/club'
-import { usuarioCabecera } from '@/lib/cuentaPropia'
-import { obtenerAnalisisRivalAction, obtenerResultadosJornadaAction } from '@/lib/actions/analisisRival'
+import LayoutArea from '@/layout/LayoutArea'
+import { cargarLayoutArea } from '@/lib/auth/cargarLayoutArea'
 
 // Iconos: mismos que ya identifican cada módulo en el resto de la app
 // (docs/DESIGN.md §6 AdminSidebar, issue #321) — Reasignaciones es el
@@ -80,13 +71,7 @@ const TABS_MOBILE: Enlace[] = [
 ]
 
 export default async function LayoutAdmin({ children }: { children: React.ReactNode }) {
-  const club = await obtenerClubActual()
-  const usuarioId = await obtenerUsuarioActual()
-  if (!usuarioId) redirect('/login')
-
-  const identidad = await obtenerIdentidad(usuarioId)
-
-  if (!identidad || !puede(identidad, 'accederAdmin')) redirect('/')
+  const { club, identidad } = await cargarLayoutArea((identidad) => (!identidad || !puede(identidad, 'accederAdmin') ? '/' : null))
 
   const visibles = (enlaces: Enlace[]) =>
     enlaces
@@ -95,29 +80,17 @@ export default async function LayoutAdmin({ children }: { children: React.ReactN
       .map(({ href, label, icon, modal }) => ({ href, label, icon, modal }))
 
   return (
-    <AppLayout
+    <LayoutArea
       club={club}
-      usuario={usuarioCabecera(identidad, '/admin/cuenta')}
-      // Feature #814: «Patrocinadores» a la izquierda del usuario, sin que la cabecera espere a la consulta.
-      acciones={
-        <Suspense fallback={null}>
-          <PatrocinadoresCabecera />
-        </Suspense>
-      }
-      // Feature #815: franja de patrocinadores al final del contenido, sin que este espere a la consulta.
-      patrocinadores={
-        <Suspense fallback={null}>
-          <PatrocinadoresPie />
-        </Suspense>
-      }
+      identidad={identidad}
+      hrefCuenta="/admin/cuenta"
       sidebar={<AdminSidebar items={visibles(ENLACES)} seccion={{ titulo: 'Administración', items: visibles(ENLACES_ADMINISTRACION) }} />}
       tabsMobile={visibles(TABS_MOBILE)}
       // Sin "Más" (secretaria, responsable de material), Privacidad no tiene sitio en el BottomNav:
       // mismo pie que Deportista/Familia (feature #577).
       pie={puede(identidad, 'gestionarDeportivo') ? undefined : <EnlacePrivacidad />}
     >
-      {/* Feature #799: análisis del rival en los detalles de partido. */}
-      <ProveedorAnalisisRival cargar={obtenerAnalisisRivalAction} cargarJornada={obtenerResultadosJornadaAction}>{children}</ProveedorAnalisisRival>
-    </AppLayout>
+      {children}
+    </LayoutArea>
   )
 }

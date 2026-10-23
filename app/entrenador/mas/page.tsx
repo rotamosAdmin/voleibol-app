@@ -1,7 +1,5 @@
-import Link from 'next/link'
-import { TriangleAlert, Send, Swords, MessageSquare, ChevronRight, FileText, User } from 'lucide-react'
-import PageHeader from '@/components/ui/PageHeader'
-import FilaPrivacidadMas from '@/components/ui/FilaPrivacidadMas'
+import { TriangleAlert, Send, Swords, MessageSquare, User } from 'lucide-react'
+import PantallaMas, { type EnlaceMas } from '@/components/ui/PantallaMas'
 import { exigirPermiso } from '@/lib/auth/permisos'
 
 // Incidencia, Solicitud, Partidos y (desde la issue #440) Mensaje al
@@ -14,7 +12,7 @@ import { exigirPermiso } from '@/lib/auth/permisos'
 // propio — icono `Swords`, el que identificaba "partidos" en la ficha de
 // temporada de Admin (issue #346; la feature #755 llevó esa gestión al
 // módulo Partidos).
-const ENLACES = [
+const ENLACES: EnlaceMas[] = [
   {
     href: '/entrenador/partido',
     titulo: 'Partidos',
@@ -59,31 +57,5 @@ const ENLACES = [
  */
 export default async function PaginaMasEntrenador() {
   await exigirPermiso('accederEntrenador')
-  return (
-    <div className="space-y-6">
-      <PageHeader titulo="Más" subtitulo="Accede al resto de herramientas" />
-
-      <div className="flex flex-col gap-2">
-        {ENLACES.map((enlace) => (
-          <Link
-            key={enlace.href}
-            href={enlace.href}
-            className="flex items-center gap-3 rounded-lg border border-line bg-surface p-3 hover:bg-marfil"
-          >
-            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-club/10 text-club">
-              {enlace.icon}
-            </span>
-            <span className="min-w-0 flex-1">
-              <span className="block font-body text-sm font-semibold text-ink">{enlace.titulo}</span>
-              <span className="block truncate font-body text-xs text-text-secondary">{enlace.descripcion}</span>
-            </span>
-            <ChevronRight size={18} className="shrink-0 text-club" aria-hidden="true" />
-          </Link>
-        ))}
-
-        {/* Feature #863: la política se abre en una modal, no en otra página. */}
-        <FilaPrivacidadMas icono={<FileText size={20} strokeWidth={1.75} />} />
-      </div>
-    </div>
-  )
+  return <PantallaMas subtitulo="Accede al resto de herramientas" enlaces={ENLACES} />
 }

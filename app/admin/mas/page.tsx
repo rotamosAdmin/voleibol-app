@@ -1,9 +1,7 @@
-import Link from 'next/link'
-import { CalendarClock, MapPin, ArrowRight, BarChart3, Inbox, ChevronRight, FileText, Settings, Trophy, User } from 'lucide-react'
-import PageHeader from '@/components/ui/PageHeader'
+import { CalendarClock, MapPin, ArrowRight, BarChart3, Inbox, Settings, Trophy, User } from 'lucide-react'
+import PantallaMas, { type EnlaceMas } from '@/components/ui/PantallaMas'
 import VolleyballIcon from '@/components/ui/VolleyballIcon'
 import FilaCerrarSesionMas from './FilaCerrarSesionMas'
-import FilaPrivacidadMas from '@/components/ui/FilaPrivacidadMas'
 import { exigirPermiso, puede, type Permiso } from '@/lib/auth/permisos'
 
 // Solo los módulos reales de la app (mockup F056_Admin_Mobile_More.png
@@ -15,7 +13,7 @@ import { exigirPermiso, puede, type Permiso } from '@/lib/auth/permisos'
 // no se repiten aquí. Cada entrada lleva el permiso que hace falta para
 // verla, igual que en app/admin/layout.tsx (feature #603: el director
 // técnico ve Pabellones y Operaciones con su propio permiso).
-const ENLACES: { href: string; titulo: string; descripcion: string; icon: React.ReactNode; permiso?: Permiso }[] = [
+const ENLACES: (EnlaceMas & { permiso?: Permiso })[] = [
   {
     href: '/admin/operaciones',
     titulo: 'Operaciones',
@@ -91,32 +89,10 @@ export default async function PaginaMas() {
   const identidad = await exigirPermiso('gestionarDeportivo')
   const visibles = ENLACES.filter((enlace) => !enlace.permiso || puede(identidad, enlace.permiso))
   return (
-    <div className="space-y-6">
-      <PageHeader titulo="Más" subtitulo="Accede a las herramientas y opciones de la aplicación" />
-
-      <div className="flex flex-col gap-2">
-        {visibles.map((enlace) => (
-          <Link
-            key={enlace.href}
-            href={enlace.href}
-            className="flex items-center gap-3 rounded-lg border border-line bg-surface p-3 hover:bg-marfil"
-          >
-            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-club/10 text-club">
-              {enlace.icon}
-            </span>
-            <span className="min-w-0 flex-1">
-              <span className="block font-body text-sm font-semibold text-ink">{enlace.titulo}</span>
-              <span className="block truncate font-body text-xs text-text-secondary">{enlace.descripcion}</span>
-            </span>
-            <ChevronRight size={18} className="shrink-0 text-club" aria-hidden="true" />
-          </Link>
-        ))}
-
-        {/* Feature #863: la política se abre en una modal, no en otra página. */}
-        <FilaPrivacidadMas icono={<FileText size={20} strokeWidth={1.75} />} />
-
-        <FilaCerrarSesionMas />
-      </div>
-    </div>
+    <PantallaMas
+      subtitulo="Accede a las herramientas y opciones de la aplicación"
+      enlaces={visibles}
+      filaFinal={<FilaCerrarSesionMas />}
+    />
   )
 }

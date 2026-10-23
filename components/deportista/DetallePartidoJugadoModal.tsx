@@ -1,21 +1,17 @@
 'use client'
 
 import { ReactNode } from 'react'
-import { Hash, Layers, MapPin, Shield, Tag, User } from 'lucide-react'
 import Modal from '@/components/ui/Modal'
-import { CATEGORIAS, claseTipoLiga, etiquetaDe, etiquetaTipoPartido } from '@/lib/clasificacionEquipos'
+import { claseTipoLiga, etiquetaTipoPartido } from '@/lib/clasificacionEquipos'
 import { formatearDetalleSets } from '@/lib/formatearDetalleSets'
 import type { PartidoCalendarioDeportista } from '@/lib/deportista/obtenerCalendarioPartidosDeportista'
-import { textoLugarPartido } from '@/lib/partidos/lugarPartido'
-import { urlEscudo } from '@/lib/competiciones/urlEscudo'
 import StatusBadge from '@/components/ui/StatusBadge'
-import { esEquipoDescanso, textoContraRival } from '@/lib/partidos/descanso'
-import EquipoDetallePartido from '@/components/partidos/EquipoDetallePartido'
 import EnlaceActa from '@/components/partidos/EnlaceActa'
 import EnlaceResultadosJornada from '@/components/partidos/EnlaceResultadosJornada'
 import { ETIQUETA_RESULTADO_MANUAL } from '@/lib/partidos/resultadoManual'
-import { horaEnZona, partesFechaCaja } from '@/lib/formatoFecha'
+import { horaEnZona } from '@/lib/formatoFecha'
 import { useZonaClub } from '@/components/ProveedorZonaClub'
+import { EncabezadoPartido, EscudosPartido, InformacionPartido } from './BloquesDetallePartido'
 
 type DetallePartidoJugadoModalProps = {
   partido: PartidoCalendarioDeportista
@@ -48,90 +44,38 @@ type DetallePartidoJugadoModalProps = {
  */
 export default function DetallePartidoJugadoModal({ partido, onCerrar, pie }: DetallePartidoJugadoModalProps) {
   const zona = useZonaClub()
-  const descansa = esEquipoDescanso(partido.rival)
-  const fecha = new Date(partido.fechaHora)
-  const hora = horaEnZona(fecha, zona)
-  const { diaSemana, dia, mes } = partesFechaCaja(fecha, zona)
-
-  const lugar = textoLugarPartido(partido)
-  const etiquetaTipo = etiquetaTipoPartido(partido)
-  const categoria = [etiquetaDe(CATEGORIAS, partido.categoria), partido.competicionGrupo].filter(Boolean).join(' - ')
   const haySets = partido.setsFavor !== null && partido.setsContra !== null
   const gano = haySets && partido.setsFavor! > partido.setsContra!
   const detalleSetsTexto = formatearDetalleSets(partido.detalleSets)
 
-  const esSincronizado = partido.origen === 'sincronizado' && !!partido.proveedorCode
-  const escudoPropioSrc =
-    esSincronizado && partido.clubIdExterno ? urlEscudo(partido.proveedorCode!, partido.clubIdExterno) : null
-  const escudoRivalSrc =
-    esSincronizado && partido.rivalClubIdExterno ? urlEscudo(partido.proveedorCode!, partido.rivalClubIdExterno) : null
-
   return (
     <Modal onCerrar={onCerrar} conCerrar>
-      <div className="flex items-start gap-3 pr-8">
-        <div className="flex w-14 shrink-0 flex-col items-center justify-center rounded-lg border border-line bg-marfil py-2 font-body">
-          <span className="text-[10px] font-semibold text-text-secondary">{diaSemana}</span>
-          <span className="font-display text-xl font-bold text-ink">{dia}</span>
-          <span className="text-[10px] font-semibold text-text-secondary">{mes}</span>
-        </div>
+      <EncabezadoPartido
+        partido={partido}
+        hora={horaEnZona(new Date(partido.fechaHora), zona)}
+        huecoCerrar
+        insignias={
+          <span
+            className={`max-w-[9rem] shrink-0 truncate rounded-full px-3 py-1 text-center font-body text-xs font-medium ${claseTipoLiga(partido.tipoLiga)}`}
+          >
+            {etiquetaTipoPartido(partido)}
+          </span>
+        }
+      />
 
-        <div className="min-w-0 flex-1">
-          <h2 className="font-body text-base font-bold text-ink">
-            {textoContraRival(partido.equipoNombre, partido.rival)}
-          </h2>
-          <p className="mt-0.5 truncate font-body text-sm text-text-secondary">
-            {hora}
-            {lugar ? ` · ${lugar}` : ''}
-          </p>
-        </div>
-
-        <span
-          className={`max-w-[9rem] shrink-0 truncate rounded-full px-3 py-1 text-center font-body text-xs font-medium ${claseTipoLiga(partido.tipoLiga)}`}
-        >
-          {etiquetaTipo}
-        </span>
-      </div>
-
-      {/*
-       * Issue #520: filas de ancho libre + `items-center` dejaban que el
-       * nombre de equipo más largo empujara su columna a envolver en varias
-       * líneas y, con nombres cortos, a que una columna más alta desalineara
-       * verticalmente los escudos de la otra (cada columna se centraba en su
-       * propia altura, no en la fila). Columnas de ancho fijo + `items-start`
-       * alinean siempre los escudos arriba, y el marcador en su propia caja
-       * de la altura del escudo (`h-12`) con `whitespace-nowrap` evita que
-       * "3 - 0" se parta en dos líneas cuando el nombre largo comprimía el
-       * espacio disponible.
-       */}
-      <div className="mt-4 flex items-start justify-center gap-4 rounded-lg border border-line bg-marfil py-4">
-        <EquipoDetallePartido nombre={partido.equipoNombre} escudoSrc={escudoPropioSrc} propio posicion={partido.posicionPropia} />
-        {!descansa && (
-          <>
-          <div className="flex h-12 shrink-0 items-center">
-            {haySets ? (
-              <span className={`whitespace-nowrap font-display text-2xl font-bold ${gano ? 'text-club' : 'text-danger'}`}>
-                {partido.setsFavor} - {partido.setsContra}
-              </span>
-            ) : (
-              <span className="whitespace-nowrap font-body text-xs font-medium text-text-secondary">vs</span>
-            )}
-          </div>
-          <EquipoDetallePartido
-            nombre={partido.rival}
-            escudoSrc={escudoRivalSrc}
-            propio={false}
-            posicion={partido.posicionRival}
-            analisis={{
-              partidoId: partido.id,
-              competicionId: partido.competicionId,
-              rivalClubIdExterno: partido.rivalClubIdExterno,
-              proveedorCode: partido.proveedorCode,
-              equipoNombre: partido.equipoNombre,
-            }}
-          />
-          </>
-        )}
-      </div>
+      {/* Issue #520: el marcador en su caja de la altura del escudo, sin partirse en dos líneas. */}
+      <EscudosPartido
+        partido={partido}
+        centro={
+          haySets ? (
+            <span className={`whitespace-nowrap font-display text-2xl font-bold ${gano ? 'text-club' : 'text-danger'}`}>
+              {partido.setsFavor} - {partido.setsContra}
+            </span>
+          ) : (
+            <span className="whitespace-nowrap font-body text-xs font-medium text-text-secondary">vs</span>
+          )
+        }
+      />
 
       {detalleSetsTexto && <p className="mt-2 text-center font-body text-xs text-text-secondary">{detalleSetsTexto}</p>}
       {partido.resultadoManual && (
@@ -152,32 +96,9 @@ export default function DetallePartidoJugadoModal({ partido, onCerrar, pie }: De
 
       <hr className="my-4 border-line" />
 
-      <h3 className="font-body text-sm font-bold text-ink">Información del partido</h3>
-
-      <dl className="mt-3 flex flex-col gap-3">
-        <FilaInformacion icono={<Layers size={18} strokeWidth={1.75} />} etiqueta="Categoría" valor={categoria || '—'} />
-        <FilaInformacion icono={<User size={18} strokeWidth={1.75} />} etiqueta="Equipo" valor={partido.equipoNombre} />
-        {!descansa && <FilaInformacion icono={<Shield size={18} strokeWidth={1.75} />} etiqueta="Rival" valor={partido.rival} />}
-        <FilaInformacion icono={<Tag size={18} strokeWidth={1.75} />} etiqueta="Tipo" valor={etiquetaTipo} />
-        {partido.jornada && <FilaInformacion icono={<Hash size={18} strokeWidth={1.75} />} etiqueta="Jornada" valor={partido.jornada} />}
-        {lugar && <FilaInformacion icono={<MapPin size={18} strokeWidth={1.75} />} etiqueta="Instalación" valor={lugar} />}
-      </dl>
+      <InformacionPartido partido={partido} />
 
       {pie}
     </Modal>
-  )
-}
-
-function FilaInformacion({ icono, etiqueta, valor }: { icono: ReactNode; etiqueta: string; valor: string }) {
-  return (
-    <div className="flex items-start gap-3">
-      <span className="mt-0.5 shrink-0 text-text-secondary" aria-hidden="true">
-        {icono}
-      </span>
-      <div>
-        <dt className="font-body text-xs text-text-secondary">{etiqueta}</dt>
-        <dd className="font-body text-sm font-medium text-ink">{valor}</dd>
-      </div>
-    </div>
   )
 }
