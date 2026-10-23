@@ -5,6 +5,7 @@ import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 import { enviarInvitacion } from '@/lib/auth/invitacion'
 import { crearUsuario, existeCuentaConEmail, insertarPersona, validarEmailCuenta } from '@/lib/auth/altaUsuario'
 import { nombreCompleto, validarNombrePersona } from '@/lib/personas/nombrePersona'
+import { datosSeguros } from '@/lib/actions/erroresBD'
 
 const ERROR_DUPLICADO = 'Ya existe una cuenta con ese email. Usa otro distinto.'
 // `secretaria` desde la feature #581; `director_tecnico`, desde la #603;
@@ -109,9 +110,9 @@ export async function POST(peticion: Request) {
       return NextResponse.json({ error: ERROR_DUPLICADO }, { status: 400 })
     }
 
-    console.error('Error al invitar:', error)
+    console.error('Error al invitar:', datosSeguros(error))
     return NextResponse.json(
-      { error: 'No se ha podido invitar: ' + (error as Error).message },
+      { error: 'No se ha podido invitar. Inténtalo de nuevo.' },
       { status: 500 }
     )
   }

@@ -247,7 +247,7 @@ describe('crearIncidencia', () => {
         fotoErrorPrevio: null,
       })
     )
-    expect(resultado).toEqual({ ok: false, error: 'No autenticado' })
+    expect(resultado).toEqual({ ok: false, error: 'Tu sesión ha caducado. Vuelve a iniciar sesión.' })
   })
 })
 
@@ -302,10 +302,10 @@ describe('crearIncidencia — subida de foto (issue #181)', () => {
 
     const resultado = await crearIncidenciaGeneralConFoto({ foto, fotoErrorPrevio: null })
 
-    expect(resultado).toEqual({ ok: true, id: expect.any(String), avisoFoto: 'No se ha podido subir: fallo de red' })
+    expect(resultado).toEqual({ ok: true, id: expect.any(String), avisoFoto: 'No se ha podido subir la foto. Inténtalo de nuevo.' })
     const fila = await fotoRutaYErrorDe(resultado)
     expect(fila.foto_ruta).toBeNull()
-    expect(fila.foto_error).toBe('No se ha podido subir: fallo de red')
+    expect(fila.foto_error).toBe('No se ha podido subir la foto. Inténtalo de nuevo.')
   })
 
   it('foto rechazada en el cliente (formato/tamaño): no intenta subir, pasa el motivo tal cual', async () => {

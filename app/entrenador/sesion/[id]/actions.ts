@@ -11,6 +11,7 @@ import { avisarIncidenciasBalones, sincronizarBalonesAlCerrar } from '@/lib/pabe
 import { ERROR_CONTADOR_BALONES, esContadorBalonesValido } from '@/lib/pabellones/tiposBalon'
 import { puedeEditarSesion } from '@/lib/entrenador/puedeEditarSesion'
 import { idSesionPareja } from '@/lib/db/fusionHorarios'
+import { ERROR_SESION_CADUCADA, errorDeAccion } from '@/lib/actions/erroresBD'
 
 // `requiereChecklist` (feature #450): era la última actividad del día en un
 // pabellón con checklist de cierre, así que no se finaliza hasta completarla.
@@ -38,7 +39,7 @@ export async function actualizarBalonesRecibidos(
   marcarEnCurso: boolean
 ): Promise<ResultadoSesion> {
   const usuarioId = await obtenerUsuarioActual()
-  if (!usuarioId) return { ok: false, error: 'No autenticado' }
+  if (!usuarioId) return { ok: false, error: ERROR_SESION_CADUCADA }
   if (!esContadorBalonesValido(valor)) return { ok: false, error: ERROR_CONTADOR_BALONES }
 
   try {
@@ -62,7 +63,7 @@ export async function actualizarBalonesRecibidos(
     if (!autorizado) return { ok: false, error: 'No tienes permiso sobre esta sesión' }
     return { ok: true }
   } catch (error) {
-    return { ok: false, error: 'No se ha podido guardar: ' + (error as Error).message }
+    return errorDeAccion(error, 'No se ha podido guardar')
   }
 }
 
@@ -72,7 +73,7 @@ export async function actualizarBalonesPerdidos(
   marcarEnCurso: boolean
 ): Promise<ResultadoSesion> {
   const usuarioId = await obtenerUsuarioActual()
-  if (!usuarioId) return { ok: false, error: 'No autenticado' }
+  if (!usuarioId) return { ok: false, error: ERROR_SESION_CADUCADA }
   if (!esContadorBalonesValido(valor)) return { ok: false, error: ERROR_CONTADOR_BALONES }
 
   try {
@@ -93,7 +94,7 @@ export async function actualizarBalonesPerdidos(
     if (!autorizado) return { ok: false, error: 'No tienes permiso sobre esta sesión' }
     return { ok: true }
   } catch (error) {
-    return { ok: false, error: 'No se ha podido guardar: ' + (error as Error).message }
+    return errorDeAccion(error, 'No se ha podido guardar')
   }
 }
 
@@ -104,7 +105,7 @@ export async function actualizarBalonesPerdidos(
 // #893) — igual en cancelar, deshacer y finalizar.
 export async function reasignarSesion(sesionId: string, nuevoEntrenadorId: string | null): Promise<ResultadoSesion> {
   const usuarioId = await obtenerUsuarioActual()
-  if (!usuarioId) return { ok: false, error: 'No autenticado' }
+  if (!usuarioId) return { ok: false, error: ERROR_SESION_CADUCADA }
 
   try {
     await conTransaccion(async (client) => {
@@ -117,13 +118,13 @@ export async function reasignarSesion(sesionId: string, nuevoEntrenadorId: strin
 
     return { ok: true }
   } catch (error) {
-    return { ok: false, error: 'No se ha podido reasignar: ' + (error as Error).message }
+    return errorDeAccion(error, 'No se ha podido reasignar')
   }
 }
 
 export async function guardarNotaHorario(sesionId: string, nota: string): Promise<ResultadoSesion> {
   const usuarioId = await obtenerUsuarioActual()
-  if (!usuarioId) return { ok: false, error: 'No autenticado' }
+  if (!usuarioId) return { ok: false, error: ERROR_SESION_CADUCADA }
 
   try {
     const autorizado = await conTransaccion(async (client) => {
@@ -136,7 +137,7 @@ export async function guardarNotaHorario(sesionId: string, nota: string): Promis
     if (!autorizado) return { ok: false, error: 'No tienes permiso sobre esta sesión' }
     return { ok: true }
   } catch (error) {
-    return { ok: false, error: 'No se ha podido guardar la nota: ' + (error as Error).message }
+    return errorDeAccion(error, 'No se ha podido guardar la nota')
   }
 }
 
@@ -149,7 +150,7 @@ export async function cancelarEntrenamientoSesion(
   contexto: ContextoEmailSesion
 ): Promise<ResultadoSesion> {
   const usuarioId = await obtenerUsuarioActual()
-  if (!usuarioId) return { ok: false, error: 'No autenticado' }
+  if (!usuarioId) return { ok: false, error: ERROR_SESION_CADUCADA }
 
   try {
     // cancelar_entrenamiento() es SECURITY DEFINER y ya comprueba permisos
@@ -184,7 +185,7 @@ export async function cancelarEntrenamientoSesion(
 
     return { ok: true }
   } catch (error) {
-    return { ok: false, error: 'No se ha podido cancelar: ' + (error as Error).message }
+    return errorDeAccion(error, 'No se ha podido cancelar')
   }
 }
 
@@ -196,7 +197,7 @@ export async function deshacerCancelacionSesion(
   contexto: ContextoEmailSesion
 ): Promise<ResultadoSesion> {
   const usuarioId = await obtenerUsuarioActual()
-  if (!usuarioId) return { ok: false, error: 'No autenticado' }
+  if (!usuarioId) return { ok: false, error: ERROR_SESION_CADUCADA }
 
   try {
     await conTransaccion(async (client) => {
@@ -214,7 +215,7 @@ export async function deshacerCancelacionSesion(
     refresh()
     return { ok: true }
   } catch (error) {
-    return { ok: false, error: 'No se ha podido deshacer: ' + (error as Error).message }
+    return errorDeAccion(error, 'No se ha podido deshacer')
   }
 }
 
@@ -222,7 +223,7 @@ export async function deshacerCancelacionSesion(
 // transacción — el entrenador solo tiene que "arrancar" una única sesión.
 export async function finalizarSesion(sesionId: string, comentario: string | null = null): Promise<ResultadoSesion> {
   const usuarioId = await obtenerUsuarioActual()
-  if (!usuarioId) return { ok: false, error: 'No autenticado' }
+  if (!usuarioId) return { ok: false, error: ERROR_SESION_CADUCADA }
 
   try {
     let incidenciaIds: Array<string | null> = []
@@ -258,6 +259,6 @@ export async function finalizarSesion(sesionId: string, comentario: string | nul
     avisarIncidenciasBalones(incidenciaIds)
     return { ok: true }
   } catch (error) {
-    return { ok: false, error: 'No se ha podido finalizar: ' + (error as Error).message }
+    return errorDeAccion(error, 'No se ha podido finalizar')
   }
 }

@@ -3,10 +3,10 @@
 import { refresh } from 'next/cache'
 import { conTransaccion } from '@/lib/db/conTransaccion'
 import { comprobarPermiso } from '@/lib/auth/permisos'
-import { ErrorDeNegocio } from '@/lib/actions/erroresBD'
 import { mensajeErrorBorrado } from '@/lib/erroresSupabase'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 import { errorTemporadaCerrada, errorTemporadaCerradaPorId } from '@/lib/db/comprobarTemporadaAbierta'
+import { ErrorDeNegocio, ERROR_SESION_CADUCADA, errorDeAccion } from '@/lib/actions/erroresBD'
 
 export type ResultadoEquipos = { ok: true } | { ok: false; error: string }
 
@@ -20,7 +20,7 @@ export async function crearEquipo(
   temporadaId: string
 ): Promise<ResultadoEquipos> {
   const usuarioId = await obtenerUsuarioActual()
-  if (!usuarioId) return { ok: false, error: 'No autenticado' }
+  if (!usuarioId) return { ok: false, error: ERROR_SESION_CADUCADA }
 
   try {
     const esAdmin = await conTransaccion(async (client) => {
@@ -31,7 +31,7 @@ export async function crearEquipo(
       // (temporada_activa_id(), issue #249), que insertaría en la temporada
       // equivocada si se administra una temporada que no es la activa.
       const errorTemporada = await errorTemporadaCerradaPorId(client, temporadaId)
-      if (errorTemporada) throw new Error(errorTemporada)
+      if (errorTemporada) throw new ErrorDeNegocio(errorTemporada)
 
       await client.query(
         'insert into equipos (nombre, tipo_liga, categoria, genero, club_id, temporada_id) values ($1, $2, $3, $4, club_unico_id(), $5)',
@@ -44,14 +44,7 @@ export async function crearEquipo(
     refresh()
     return { ok: true }
   } catch (error) {
-    const pgError = error as { code?: string; message?: string }
-    return {
-      ok: false,
-      error:
-        pgError.code === '23505'
-          ? 'Ya existe un equipo con ese nombre. Elige uno distinto.'
-          : 'No se ha podido crear el equipo: ' + pgError.message,
-    }
+    return errorDeAccion(error, 'No se ha podido crear el equipo', { duplicado: 'Ya existe un equipo con ese nombre. Elige uno distinto.' })
   }
 }
 
@@ -63,14 +56,14 @@ export async function actualizarEquipo(
   genero: string
 ): Promise<ResultadoEquipos> {
   const usuarioId = await obtenerUsuarioActual()
-  if (!usuarioId) return { ok: false, error: 'No autenticado' }
+  if (!usuarioId) return { ok: false, error: ERROR_SESION_CADUCADA }
 
   try {
     const esAdmin = await conTransaccion(async (client) => {
       if (!(await comprobarPermiso(client, 'gestionarDeportivo'))) return false
 
       const errorTemporada = await errorTemporadaCerrada(client, id)
-      if (errorTemporada) throw new Error(errorTemporada)
+      if (errorTemporada) throw new ErrorDeNegocio(errorTemporada)
 
       await client.query(
         'update equipos set nombre = $1, tipo_liga = $2, categoria = $3, genero = $4 where id = $5',
@@ -83,20 +76,13 @@ export async function actualizarEquipo(
     refresh()
     return { ok: true }
   } catch (error) {
-    const pgError = error as { code?: string; message?: string }
-    return {
-      ok: false,
-      error:
-        pgError.code === '23505'
-          ? 'Ya existe otro equipo con ese nombre. Elige uno distinto.'
-          : 'No se ha podido guardar: ' + pgError.message,
-    }
+    return errorDeAccion(error, 'No se ha podido guardar', { duplicado: 'Ya existe otro equipo con ese nombre. Elige uno distinto.' })
   }
 }
 
 export async function borrarEquipo(id: string, nombre: string): Promise<ResultadoEquipos> {
   const usuarioId = await obtenerUsuarioActual()
-  if (!usuarioId) return { ok: false, error: 'No autenticado' }
+  if (!usuarioId) return { ok: false, error: ERROR_SESION_CADUCADA }
 
   try {
     const esAdmin = await conTransaccion(async (client) => {

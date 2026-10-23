@@ -11,6 +11,7 @@ import { sincronizarCompeticionesDeTemporada } from '@/lib/competiciones/sincron
 import { contextoDeCompeticion } from '@/lib/competiciones/contextoOrganizador'
 import { obtenerFilasClasificacion, type FilaClasificacion } from '@/lib/competiciones/obtenerClasificaciones'
 import { conEnlace, ERROR_NO_ADMIN, type ResultadoCompeticiones } from './competicionesResultado'
+import { ErrorDeNegocio, ERROR_SESION_CADUCADA, errorDeAccion } from '@/lib/actions/erroresBD'
 
 /**
  * Sincroniza una competición ya enlazada (issue #359) — resuelve el
@@ -22,7 +23,7 @@ import { conEnlace, ERROR_NO_ADMIN, type ResultadoCompeticiones } from './compet
  */
 export async function sincronizarCompeticionAction(competicionId: string): Promise<ResultadoCompeticiones> {
   const usuarioId = await obtenerUsuarioActual()
-  if (!usuarioId) return { ok: false, error: 'No autenticado' }
+  if (!usuarioId) return { ok: false, error: ERROR_SESION_CADUCADA }
 
   try {
     const previo = await conTransaccion(async (client) => {
@@ -38,7 +39,7 @@ export async function sincronizarCompeticionAction(competicionId: string): Promi
       if (!rows[0]) return { esAdmin: true as const, adaptador: null, contexto: null }
 
       const errorTemporada = await errorTemporadaCerrada(client, rows[0].equipo_id)
-      if (errorTemporada) throw new Error(errorTemporada)
+      if (errorTemporada) throw new ErrorDeNegocio(errorTemporada)
 
       return { esAdmin: true as const, adaptador: rows[0].adaptador, contexto: await contextoDeCompeticion(client, competicionId) }
     }, usuarioId)
@@ -51,7 +52,7 @@ export async function sincronizarCompeticionAction(competicionId: string): Promi
     refresh() // el historial de sincronizaciones se escribe también si falla
     return resultado
   } catch (error) {
-    return { ok: false, error: 'No se ha podido sincronizar: ' + (error as Error).message }
+    return errorDeAccion(error, 'No se ha podido sincronizar')
   }
 }
 
@@ -94,7 +95,7 @@ type FilaPartidoActualizable = {
  */
 export async function actualizarResultadoPartidoAction(partidoId: string): Promise<ResultadoCompeticiones> {
   const usuarioId = await obtenerUsuarioActual()
-  if (!usuarioId) return { ok: false, error: 'No autenticado' }
+  if (!usuarioId) return { ok: false, error: ERROR_SESION_CADUCADA }
 
   try {
     const previo = await conTransaccion(async (client) => {
@@ -119,7 +120,7 @@ export async function actualizarResultadoPartidoAction(partidoId: string): Promi
         [partidoId, MINUTOS_ESPERA_ACTUALIZAR_RESULTADO]
       )
       const partido = rows[0]
-      if (!partido) throw new Error('El partido no existe.')
+      if (!partido) throw new ErrorDeNegocio('El partido no existe.')
 
       if (
         partido.origen !== 'sincronizado' ||
@@ -127,23 +128,23 @@ export async function actualizarResultadoPartidoAction(partidoId: string): Promi
         !partido.proveedor_activo ||
         partido.adaptador === 'manual'
       ) {
-        throw new Error('El resultado de este partido no se sincroniza con ninguna federación.')
+        throw new ErrorDeNegocio('El resultado de este partido no se sincroniza con ninguna federación.')
       }
       // Feature #799: con un resultado manual sigue pudiendo pedirse el oficial.
       if ((partido.estado === 'finalizado' && !partido.resultado_manual) || partido.estado === 'cancelado') {
-        throw new Error('Este partido ya está finalizado o cancelado.')
+        throw new ErrorDeNegocio('Este partido ya está finalizado o cancelado.')
       }
       if (!partido.empezado) {
-        throw new Error('Solo se puede actualizar el resultado de un partido que ya ha empezado.')
+        throw new ErrorDeNegocio('Solo se puede actualizar el resultado de un partido que ya ha empezado.')
       }
       if (partido.sincronizada_hace_poco) {
-        throw new Error(
+        throw new ErrorDeNegocio(
           `El resultado se ha actualizado hace menos de ${MINUTOS_ESPERA_ACTUALIZAR_RESULTADO} minutos. Inténtalo de nuevo más tarde.`
         )
       }
 
       const errorTemporada = await errorTemporadaCerrada(client, partido.equipo_id!)
-      if (errorTemporada) throw new Error(errorTemporada)
+      if (errorTemporada) throw new ErrorDeNegocio(errorTemporada)
 
       return {
         esAdmin: true as const,
@@ -160,7 +161,7 @@ export async function actualizarResultadoPartidoAction(partidoId: string): Promi
     refresh() // el historial de sincronizaciones se escribe también si falla
     return resultado
   } catch (error) {
-    return { ok: false, error: (error as Error).message }
+    return errorDeAccion(error, 'No se ha podido sincronizar')
   }
 }
 
@@ -179,14 +180,14 @@ export type ResultadoSincronizacionTemporada = { ok: true; sincronizadas: number
  */
 export async function sincronizarTemporadaAction(temporadaId: string): Promise<ResultadoSincronizacionTemporada> {
   const usuarioId = await obtenerUsuarioActual()
-  if (!usuarioId) return { ok: false, error: 'No autenticado' }
+  if (!usuarioId) return { ok: false, error: ERROR_SESION_CADUCADA }
 
   try {
     const esAdmin = await conTransaccion(async (client) => {
       if (!(await comprobarPermiso(client, 'gestionarDeportivo'))) return false
 
       const errorTemporada = await errorTemporadaCerradaPorId(client, temporadaId)
-      if (errorTemporada) throw new Error(errorTemporada)
+      if (errorTemporada) throw new ErrorDeNegocio(errorTemporada)
 
       return true
     }, usuarioId)
@@ -198,7 +199,7 @@ export async function sincronizarTemporadaAction(temporadaId: string): Promise<R
     refresh()
     return { ok: true, sincronizadas: resultados.length, errores }
   } catch (error) {
-    return { ok: false, error: (error as Error).message }
+    return errorDeAccion(error, 'No se ha podido sincronizar la temporada')
   }
 }
 
@@ -212,7 +213,7 @@ export type ResultadoClasificacionCompeticion = { ok: true; filas: FilaClasifica
  */
 export async function obtenerClasificacionCompeticionAction(competicionId: string): Promise<ResultadoClasificacionCompeticion> {
   const usuarioId = await obtenerUsuarioActual()
-  if (!usuarioId) return { ok: false, error: 'No autenticado' }
+  if (!usuarioId) return { ok: false, error: ERROR_SESION_CADUCADA }
 
   try {
     const filas = await conTransaccion(async (client) => {
@@ -223,7 +224,6 @@ export async function obtenerClasificacionCompeticionAction(competicionId: strin
     if (!filas) return { ok: false, error: ERROR_NO_ADMIN }
     return { ok: true, filas }
   } catch (error) {
-    console.error('No se ha podido cargar la clasificación', error)
-    return { ok: false, error: 'No se ha podido cargar la clasificación. Inténtalo de nuevo.' }
+    return errorDeAccion(error, 'No se ha podido cargar la clasificación')
   }
 }

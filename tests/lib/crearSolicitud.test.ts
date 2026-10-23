@@ -134,7 +134,7 @@ describe('crearSolicitud', () => {
 
   it('sin sesión de usuario devuelve "No autenticado"', async () => {
     const resultado = await almacenCookiePeticion.run('', () => crearSolicitud('Solicitud sin sesión'))
-    expect(resultado).toEqual({ ok: false, error: 'No autenticado' })
+    expect(resultado).toEqual({ ok: false, error: 'Tu sesión ha caducado. Vuelve a iniciar sesión.' })
   })
 })
 
@@ -170,7 +170,7 @@ describe('crearSolicitud — origen "partido" (issue #347)', () => {
     const resultado = await accionComo('entrenadorAjeno', () => crearSolicitud('Solicitud no autorizada', partidoId))
     expect(resultado).toEqual({
       ok: false,
-      error: 'No se ha podido enviar la solicitud: No tienes permiso para solicitar el aplazamiento de este partido.',
+      error: 'No tienes permiso para solicitar el aplazamiento de este partido.',
     })
 
     const { data: partido } = await admin.from('partidos').select('estado').eq('id', partidoId).single()
@@ -184,7 +184,7 @@ describe('crearSolicitud — origen "partido" (issue #347)', () => {
     const resultado = await accionComo('entrenadorPrincipal', () => crearSolicitud('Otra vez, por favor', partidoId))
     expect(resultado).toEqual({
       ok: false,
-      error: 'No se ha podido enviar la solicitud: Este partido ya no admite una solicitud de aplazamiento.',
+      error: 'Este partido ya no admite una solicitud de aplazamiento.',
     })
   })
 

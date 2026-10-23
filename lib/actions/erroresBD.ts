@@ -89,3 +89,31 @@ export function datosSeguros(error: unknown): { tipo: string; codigo?: string; r
     restriccion: typeof constraint === 'string' ? constraint : undefined,
   }
 }
+
+/**
+ * Respuesta de error de una Server Action que captura un fallo propio (fuera de
+ * `accionConPermiso`): registra solo `datosSeguros(error)` y devuelve
+ * `{ ok: false, error }` con el texto traducido. `accion` es el nombre de lo
+ * que falló («No se ha podido guardar»); sin traducción posible, el mensaje
+ * es «<accion>. Inténtalo de nuevo.». `duplicado` sustituye al texto de una
+ * clave única repetida (23505).
+ */
+export function errorDeAccion(error: unknown, accion: string, opciones: { duplicado?: string } = {}): { ok: false; error: string } {
+  console.error(`${accion}:`, datosSeguros(error))
+  if (opciones.duplicado && codigoSqlstate(error) === '23505') return { ok: false, error: opciones.duplicado }
+  return { ok: false, error: traducirErrorBD(error, `${accion}. Inténtalo de nuevo.`) }
+}
+
+/** `true` si el error viene de Postgres (lleva un SQLSTATE): su `message` no se enseña. */
+export function esErrorDePostgres(error: unknown): boolean {
+  return codigoSqlstate(error) !== null
+}
+
+/**
+ * Mensaje de un fallo de la sincronización con una federación. Los errores del
+ * proveedor («FMVB respondió 500 en …») sí se enseñan y se guardan en el
+ * historial; los de la base de datos, traducidos.
+ */
+export function mensajeDeSincronizacion(error: unknown): string {
+  return esErrorDePostgres(error) ? traducirErrorBD(error) : (error as Error).message
+}

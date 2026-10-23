@@ -5,6 +5,7 @@ import { conTransaccion } from '@/lib/db/conTransaccion'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 import { comprobarPermiso } from '@/lib/auth/permisos'
 import { esPaletaPorDefecto, validarPaleta, type PaletaClub, type RolPaleta } from '@/lib/paletaClub'
+import { datosSeguros } from '@/lib/actions/erroresBD'
 
 export type ResultadoGuardarPaleta =
   | { ok: true; paleta: PaletaClub }
@@ -37,7 +38,7 @@ export async function guardarPaletaClub(entrada: unknown): Promise<ResultadoGuar
       if (rowCount !== 1) throw new Error('clubes: fila no actualizada')
     }, usuarioId)
   } catch (error) {
-    console.error('guardarPaletaClub:', error)
+    console.error('guardarPaletaClub:', datosSeguros(error))
     return { ok: false, error: 'No se han podido guardar los cambios. Inténtalo de nuevo.' }
   }
 

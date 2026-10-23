@@ -23,6 +23,7 @@ import {
 } from '@/lib/deportista/importarDeportistas'
 import { obtenerZonaClub } from '@/lib/club'
 import { fechaHoyEnZonaClub } from '@/lib/zonaHoraria'
+import { datosSeguros, traducirErrorBD } from '@/lib/actions/erroresBD'
 
 type EquipoFila = { id: string; nombre: string; temporada_cerrada: boolean; temporada_nombre: string }
 type ResultadoFila = { fila: number; estado: 'ok' | 'aviso' | 'error'; mensaje: string; contrasena?: string }
@@ -152,8 +153,9 @@ export async function POST(peticion: Request) {
         return resultado
       }, usuarioId)
     } catch (errorInsercion) {
-      const pgError = errorInsercion as { code?: string; message?: string }
-      error(pgError.code === '23505' ? ERROR_DUPLICADO : 'No se ha podido guardar: ' + pgError.message)
+      console.error('Error al guardar la fila importada:', datosSeguros(errorInsercion))
+      const pgError = errorInsercion as { code?: string }
+      error(pgError.code === '23505' ? ERROR_DUPLICADO : traducirErrorBD(errorInsercion, 'No se ha podido guardar. Inténtalo de nuevo.'))
       continue
     }
 

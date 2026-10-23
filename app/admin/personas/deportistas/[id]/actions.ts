@@ -7,6 +7,7 @@ import { comprobarPermiso } from '@/lib/auth/permisos'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 import { errorTemporadaCerrada } from '@/lib/db/comprobarTemporadaAbierta'
 import { darDeAltaEnEquipo, type PosicionAsignada } from '@/lib/db/equipoDeportistas'
+import { ErrorDeNegocio, ERROR_SESION_CADUCADA, errorDeAccion } from '@/lib/actions/erroresBD'
 
 // Feature #638: asignar o cambiar el equipo de un deportista desde su ficha
 // (Personas). Quitar el equipo y editar dorsal/posiciones reutilizan tal cual
@@ -34,9 +35,7 @@ async function errorEquipoNoDisponible(client: PoolClient, equipoId: string): Pr
 }
 
 function mensajeError(prefijo: string, error: unknown): string {
-  const pgError = error as { code?: string; message?: string }
-  if (pgError.code === '23505') return 'No puede haber una posición repetida ni más de una posición principal.'
-  return `${prefijo}: ${pgError.message}`
+  return errorDeAccion(error, prefijo, { duplicado: 'No puede haber una posición repetida ni más de una posición principal.' }).error
 }
 
 export async function asignarEquipoDeportista(
@@ -46,7 +45,7 @@ export async function asignarEquipoDeportista(
   posiciones: PosicionAsignada[]
 ): Promise<ResultadoEquipoDeportista> {
   const usuarioId = await obtenerUsuarioActual()
-  if (!usuarioId) return { ok: false, error: 'No autenticado' }
+  if (!usuarioId) return { ok: false, error: ERROR_SESION_CADUCADA }
 
   try {
     const permitido = await conTransaccion(async (client) => {
@@ -58,11 +57,11 @@ export async function asignarEquipoDeportista(
           where p.id = $1`,
         [personaId]
       )
-      if (!rows[0]) throw new Error('El deportista no existe.')
-      if (rows[0].fecha_baja) throw new Error('El deportista está de baja en el club.')
+      if (!rows[0]) throw new ErrorDeNegocio('El deportista no existe.')
+      if (rows[0].fecha_baja) throw new ErrorDeNegocio('El deportista está de baja en el club.')
 
       const errorEquipo = await errorEquipoNoDisponible(client, equipoId)
-      if (errorEquipo) throw new Error(errorEquipo)
+      if (errorEquipo) throw new ErrorDeNegocio(errorEquipo)
 
       await darDeAltaEnEquipo(client, personaId, equipoId, dorsalCamiseta, posiciones)
       return true
@@ -88,7 +87,7 @@ export async function cambiarEquipoDeportista(
   posiciones: PosicionAsignada[]
 ): Promise<ResultadoEquipoDeportista> {
   const usuarioId = await obtenerUsuarioActual()
-  if (!usuarioId) return { ok: false, error: 'No autenticado' }
+  if (!usuarioId) return { ok: false, error: ERROR_SESION_CADUCADA }
 
   try {
     const permitido = await conTransaccion(async (client) => {
@@ -99,13 +98,13 @@ export async function cambiarEquipoDeportista(
         [equipoDeportistaId]
       )
       const altaActual = rows[0]
-      if (!altaActual) throw new Error('El deportista ya no está de alta en ese equipo.')
-      if (altaActual.equipo_id === nuevoEquipoId) throw new Error('Elige un equipo distinto del actual.')
+      if (!altaActual) throw new ErrorDeNegocio('El deportista ya no está de alta en ese equipo.')
+      if (altaActual.equipo_id === nuevoEquipoId) throw new ErrorDeNegocio('Elige un equipo distinto del actual.')
 
       const errorActual = await errorTemporadaCerrada(client, altaActual.equipo_id)
-      if (errorActual) throw new Error(errorActual)
+      if (errorActual) throw new ErrorDeNegocio(errorActual)
       const errorNuevo = await errorEquipoNoDisponible(client, nuevoEquipoId)
-      if (errorNuevo) throw new Error(errorNuevo)
+      if (errorNuevo) throw new ErrorDeNegocio(errorNuevo)
 
       await client.query('update equipo_deportistas set fecha_baja = current_date where id = $1', [equipoDeportistaId])
       await darDeAltaEnEquipo(client, altaActual.persona_id, nuevoEquipoId, dorsalCamiseta, posiciones)

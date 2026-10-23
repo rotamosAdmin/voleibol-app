@@ -8,6 +8,7 @@ import { enviarEnlaceRecuperacion } from '@/lib/auth/recuperacion'
 import { fijarContrasenaTemporal } from '@/lib/auth/restablecerAcceso'
 import { olvidarFallosLogin } from '@/lib/auth/limiteIntentos'
 import { ERROR_NO_ADMIN, type ResultadoPersonas } from './personasComun'
+import { errorDeAccion } from '@/lib/actions/erroresBD'
 
 /**
  * Llave de "Restablecer contraseña" con email de destino (feature #646):
@@ -37,7 +38,7 @@ export async function enviarEnlaceRestablecerContrasenaPersona(personaId: string
     }
     return { ok: true }
   } catch (error) {
-    return { ok: false, error: 'No se ha podido enviar el enlace: ' + (error as Error).message }
+    return errorDeAccion(error, 'No se ha podido enviar el enlace')
   }
 }
 
@@ -67,6 +68,6 @@ export async function generarContrasenaTemporalPersona(personaId: string): Promi
     refresh()
     return { ok: true, contrasena: resultado.contrasena }
   } catch (error) {
-    return { ok: false, error: 'No se ha podido generar la contraseña: ' + (error as Error).message }
+    return errorDeAccion(error, 'No se ha podido generar la contraseña')
   }
 }

@@ -5,6 +5,7 @@ import { conTransaccion } from '@/lib/db/conTransaccion'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 import { obtenerIdentidad } from '@/lib/auth/roles'
 import { puede } from '@/lib/auth/permisos'
+import { ErrorDeNegocio, ERROR_SESION_CADUCADA, errorDeAccion } from '@/lib/actions/erroresBD'
 
 // Área fija a la que cae toda solicitud (issue #335, confirmado con el
 // usuario: una única área para todas — el admin reasigna después vía
@@ -48,7 +49,7 @@ export async function crearSolicitud(
   partidoId?: string | null
 ): Promise<ResultadoCrearSolicitud> {
   const usuarioId = await obtenerUsuarioActual()
-  if (!usuarioId) return { ok: false, error: 'No autenticado' }
+  if (!usuarioId) return { ok: false, error: ERROR_SESION_CADUCADA }
 
   const texto = descripcion.trim()
   if (!texto) return { ok: false, error: 'Describe la solicitud.' }
@@ -74,10 +75,10 @@ export async function crearSolicitud(
         )
         const partido = rows[0]
         if (!partido || !partido.puede) {
-          throw new Error('No tienes permiso para solicitar el aplazamiento de este partido.')
+          throw new ErrorDeNegocio('No tienes permiso para solicitar el aplazamiento de este partido.')
         }
         if (!ESTADOS_PARTIDO_CON_APLAZAMIENTO_DISPONIBLE.includes(partido.estado)) {
-          throw new Error('Este partido ya no admite una solicitud de aplazamiento.')
+          throw new ErrorDeNegocio('Este partido ya no admite una solicitud de aplazamiento.')
         }
 
         await client.query('update partidos set estado = $1 where id = $2', ['solicitud_aplazamiento', partidoId])
@@ -92,6 +93,6 @@ export async function crearSolicitud(
     refresh()
     return { ok: true }
   } catch (error) {
-    return { ok: false, error: 'No se ha podido enviar la solicitud: ' + (error as Error).message }
+    return errorDeAccion(error, 'No se ha podido enviar la solicitud')
   }
 }

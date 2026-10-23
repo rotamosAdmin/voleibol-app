@@ -11,6 +11,7 @@ import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 import { comprobarPermiso } from '@/lib/auth/permisos'
 import { obtenerDuracionEntrenamientoClub } from '@/lib/club'
 import { DURACION_ENTRENAMIENTO_POR_DEFECTO_MINUTOS } from '@/lib/duracionEntrenamiento'
+import { ERROR_SESION_CADUCADA, errorDeAccion } from '@/lib/actions/erroresBD'
 
 type CanchaPuntual = { id: string; nombre: string }
 export type PabellonPuntual = { id: string; nombre: string; canchas: CanchaPuntual[] }
@@ -95,7 +96,7 @@ export async function comprobarConflictoHorarioPuntual(
   equipoId: string
 ): Promise<{ ok: true; conflictos: ConflictoHorarioPuntual[] } | { ok: false; error: string }> {
   const usuarioId = await obtenerUsuarioActual()
-  if (!usuarioId) return { ok: false, error: 'No autenticado' }
+  if (!usuarioId) return { ok: false, error: ERROR_SESION_CADUCADA }
 
   try {
     const conflictos = await conTransaccion(async (client) => {
@@ -110,7 +111,7 @@ export async function comprobarConflictoHorarioPuntual(
     if (!conflictos) return { ok: false, error: ERROR_SIN_PERMISO }
     return { ok: true, conflictos }
   } catch (error) {
-    return { ok: false, error: 'No se ha podido comprobar disponibilidad: ' + (error as Error).message }
+    return errorDeAccion(error, 'No se ha podido comprobar disponibilidad')
   }
 }
 
@@ -122,7 +123,7 @@ export async function crearEntrenamientoPuntual(datos: {
   tipoBalon: string
 }): Promise<{ ok: true } | { ok: false; error: string }> {
   const usuarioId = await obtenerUsuarioActual()
-  if (!usuarioId) return { ok: false, error: 'No autenticado' }
+  if (!usuarioId) return { ok: false, error: ERROR_SESION_CADUCADA }
 
   try {
     const resultado = await conTransaccion(async (client) => {
@@ -175,6 +176,6 @@ export async function crearEntrenamientoPuntual(datos: {
 
     return { ok: true }
   } catch (error) {
-    return { ok: false, error: 'No se ha podido crear el entrenamiento: ' + (error as Error).message }
+    return errorDeAccion(error, 'No se ha podido crear el entrenamiento')
   }
 }

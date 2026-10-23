@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { autorizadoComoCron } from '@/lib/auth/secretoCron'
 import { sincronizarCompeticionesActivas } from '@/lib/competiciones/sincronizarCompeticionesActivas'
+import { datosSeguros } from '@/lib/actions/erroresBD'
 
 // Endpoint de mantenimiento (issue #491): sincroniza todas las competiciones
 // activas. Mismo patrón que app/api/cerrar-sesiones-vencidas/route.ts (issue
@@ -18,9 +19,9 @@ export async function POST(peticion: Request) {
     const errores = resultados.filter((r) => !r.resultado.ok).length
     return NextResponse.json({ ok: true, sincronizadas: resultados.length, errores })
   } catch (error) {
-    console.error('Error al actualizar competiciones:', error)
+    console.error('Error al actualizar competiciones:', datosSeguros(error))
     return NextResponse.json(
-      { error: 'No se han podido actualizar las competiciones: ' + (error as Error).message },
+      { error: 'No se han podido actualizar las competiciones. Inténtalo de nuevo.' },
       { status: 500 }
     )
   }

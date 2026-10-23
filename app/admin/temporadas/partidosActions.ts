@@ -8,7 +8,8 @@ import { errorTemporadaCerrada } from '@/lib/db/comprobarTemporadaAbierta'
 import { conflictosPartidoDeEstaTransaccion, notificarConflictosPartido } from '@/lib/partidos/conflictosPartido'
 import { guardarOcupacionEvento, guardarOcupacionManual, type OcupacionPartido } from '@/lib/partidos/ocupacionPartido'
 import { validarResultadoManual, type DatosResultadoManual } from '@/lib/partidos/resultadoManual'
-import { ERROR_NO_ADMIN, ErrorValidacion, type ResultadoTemporadas } from './temporadasComun'
+import { ERROR_NO_ADMIN, type ResultadoTemporadas } from './temporadasComun'
+import { ErrorDeNegocio, ERROR_SESION_CADUCADA, errorDeAccion } from '@/lib/actions/erroresBD'
 
 export type DatosPartido = {
   equipoId: string
@@ -54,7 +55,7 @@ export async function comprobarConflictoHorarioPartido(
   equipoId: string
 ): Promise<{ ok: true; conflictos: ConflictoHorarioPartido[] } | { ok: false; error: string }> {
   const usuarioId = await obtenerUsuarioActual()
-  if (!usuarioId) return { ok: false, error: 'No autenticado' }
+  if (!usuarioId) return { ok: false, error: ERROR_SESION_CADUCADA }
 
   try {
     const conflictos = await conTransaccion(async (client) => {
@@ -82,7 +83,7 @@ export async function comprobarConflictoHorarioPartido(
     if (!conflictos) return { ok: false, error: ERROR_NO_ADMIN }
     return { ok: true, conflictos }
   } catch (error) {
-    return { ok: false, error: 'No se ha podido comprobar disponibilidad: ' + (error as Error).message }
+    return errorDeAccion(error, 'No se ha podido comprobar disponibilidad')
   }
 }
 
@@ -98,7 +99,7 @@ export async function comprobarConflictoHorarioPartido(
  */
 export async function crearPartido(datos: DatosPartido): Promise<ResultadoTemporadas> {
   const usuarioId = await obtenerUsuarioActual()
-  if (!usuarioId) return { ok: false, error: 'No autenticado' }
+  if (!usuarioId) return { ok: false, error: ERROR_SESION_CADUCADA }
 
   const errorValidacion = validarDatosPartido(datos)
   if (errorValidacion) return { ok: false, error: errorValidacion }
@@ -108,7 +109,7 @@ export async function crearPartido(datos: DatosPartido): Promise<ResultadoTempor
       if (!(await comprobarPermiso(client, 'gestionarDeportivo'))) return null
 
       const errorTemporada = await errorTemporadaCerrada(client, datos.equipoId)
-      if (errorTemporada) throw new Error(errorTemporada)
+      if (errorTemporada) throw new ErrorDeNegocio(errorTemporada)
 
       const { rows: eventoRows } = await client.query<{ id: string }>(
         `insert into eventos (tipo, equipo_id, fecha_hora, estado)
@@ -144,15 +145,14 @@ export async function crearPartido(datos: DatosPartido): Promise<ResultadoTempor
     refresh()
     return { ok: true }
   } catch (error) {
-    const pgError = error as { message?: string }
-    return { ok: false, error: 'No se ha podido crear el partido: ' + pgError.message }
+    return errorDeAccion(error, 'No se ha podido crear el partido')
   }
 }
 
 /** Edición de cualquiera de los campos de alta de un partido (issue #346) — el cambio de estado va aparte, ver `cambiarEstadoPartido`. */
 export async function actualizarPartido(partidoId: string, datos: DatosPartido): Promise<ResultadoTemporadas> {
   const usuarioId = await obtenerUsuarioActual()
-  if (!usuarioId) return { ok: false, error: 'No autenticado' }
+  if (!usuarioId) return { ok: false, error: ERROR_SESION_CADUCADA }
 
   const errorValidacion = validarDatosPartido(datos)
   if (errorValidacion) return { ok: false, error: errorValidacion }
@@ -173,7 +173,7 @@ export async function actualizarPartido(partidoId: string, datos: DatosPartido):
 
       const errorTemporada =
         (await errorTemporadaCerrada(client, equipoActualId)) ?? (await errorTemporadaCerrada(client, datos.equipoId))
-      if (errorTemporada) throw new Error(errorTemporada)
+      if (errorTemporada) throw new ErrorDeNegocio(errorTemporada)
 
       await client.query('update eventos set equipo_id = $1, fecha_hora = $2 where id = $3', [datos.equipoId, datos.fechaHoraISO, eventoId])
 
@@ -203,8 +203,7 @@ export async function actualizarPartido(partidoId: string, datos: DatosPartido):
     refresh()
     return { ok: true }
   } catch (error) {
-    const pgError = error as { message?: string }
-    return { ok: false, error: 'No se ha podido guardar el partido: ' + pgError.message }
+    return errorDeAccion(error, 'No se ha podido guardar el partido')
   }
 }
 
@@ -218,7 +217,7 @@ export async function actualizarPartido(partidoId: string, datos: DatosPartido):
  */
 export async function cambiarEstadoPartido(partidoId: string, nuevoEstado: string): Promise<ResultadoTemporadas> {
   const usuarioId = await obtenerUsuarioActual()
-  if (!usuarioId) return { ok: false, error: 'No autenticado' }
+  if (!usuarioId) return { ok: false, error: ERROR_SESION_CADUCADA }
 
   try {
     const conflictos = await conTransaccion(async (client) => {
@@ -234,7 +233,7 @@ export async function cambiarEstadoPartido(partidoId: string, nuevoEstado: strin
       if (partidoRows.length === 0) return null
 
       const errorTemporada = await errorTemporadaCerrada(client, partidoRows[0].equipo_id)
-      if (errorTemporada) throw new Error(errorTemporada)
+      if (errorTemporada) throw new ErrorDeNegocio(errorTemporada)
 
       await client.query('update partidos set estado = $1 where id = $2', [nuevoEstado, partidoId])
       // Feature #587: los triggers de partidos/eventos recalculan los solapes
@@ -247,8 +246,7 @@ export async function cambiarEstadoPartido(partidoId: string, nuevoEstado: strin
     refresh()
     return { ok: true }
   } catch (error) {
-    const pgError = error as { message?: string }
-    return { ok: false, error: 'No se ha podido cambiar el estado: ' + pgError.message }
+    return errorDeAccion(error, 'No se ha podido cambiar el estado')
   }
 }
 
@@ -262,7 +260,7 @@ export async function cambiarEstadoPartido(partidoId: string, nuevoEstado: strin
  */
 export async function guardarResultadoPartido(partidoId: string, datos: DatosResultadoManual): Promise<ResultadoTemporadas> {
   const usuarioId = await obtenerUsuarioActual()
-  if (!usuarioId) return { ok: false, error: 'No autenticado' }
+  if (!usuarioId) return { ok: false, error: ERROR_SESION_CADUCADA }
 
   try {
     const conflictos = await conTransaccion(async (client) => {
@@ -280,10 +278,10 @@ export async function guardarResultadoPartido(partidoId: string, datos: DatosRes
       if (!partido) return null
 
       const errorTemporada = await errorTemporadaCerrada(client, partido.equipo_id)
-      if (errorTemporada) throw new ErrorValidacion(errorTemporada)
-      if (!partido.empezado) throw new ErrorValidacion('El partido todavía no ha empezado.')
+      if (errorTemporada) throw new ErrorDeNegocio(errorTemporada)
+      if (!partido.empezado) throw new ErrorDeNegocio('El partido todavía no ha empezado.')
       const errorResultado = validarResultadoManual(datos, partido.sets_por_partido)
-      if (errorResultado) throw new ErrorValidacion(errorResultado)
+      if (errorResultado) throw new ErrorDeNegocio(errorResultado)
 
       const set = (i: number) => datos.parciales[i] ?? { favor: null, contra: null }
       await client.query(
@@ -310,9 +308,7 @@ export async function guardarResultadoPartido(partidoId: string, datos: DatosRes
     refresh()
     return { ok: true }
   } catch (error) {
-    if (error instanceof ErrorValidacion) return { ok: false, error: error.message }
-    const pgError = error as { message?: string }
-    return { ok: false, error: 'No se ha podido guardar el resultado: ' + pgError.message }
+    return errorDeAccion(error, 'No se ha podido guardar el resultado')
   }
 }
 
@@ -323,7 +319,7 @@ export async function guardarResultadoPartido(partidoId: string, datos: DatosRes
  */
 export async function quitarResultadoPartido(partidoId: string): Promise<ResultadoTemporadas> {
   const usuarioId = await obtenerUsuarioActual()
-  if (!usuarioId) return { ok: false, error: 'No autenticado' }
+  if (!usuarioId) return { ok: false, error: ERROR_SESION_CADUCADA }
 
   try {
     const conflictos = await conTransaccion(async (client) => {
@@ -336,7 +332,7 @@ export async function quitarResultadoPartido(partidoId: string): Promise<Resulta
       if (rows.length === 0) return null
 
       const errorTemporada = await errorTemporadaCerrada(client, rows[0].equipo_id)
-      if (errorTemporada) throw new ErrorValidacion(errorTemporada)
+      if (errorTemporada) throw new ErrorDeNegocio(errorTemporada)
 
       await client.query(
         `update partidos set
@@ -356,8 +352,6 @@ export async function quitarResultadoPartido(partidoId: string): Promise<Resulta
     refresh()
     return { ok: true }
   } catch (error) {
-    if (error instanceof ErrorValidacion) return { ok: false, error: error.message }
-    const pgError = error as { message?: string }
-    return { ok: false, error: 'No se ha podido quitar el resultado: ' + pgError.message }
+    return errorDeAccion(error, 'No se ha podido quitar el resultado')
   }
 }

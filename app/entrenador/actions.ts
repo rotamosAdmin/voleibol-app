@@ -14,6 +14,7 @@ import {
   type DeportistaOtroEquipo,
   type ResultadoGuardarConvocatoria,
 } from '@/lib/entrenador/convocatoriaPartido'
+import { ERROR_SESION_CADUCADA } from '@/lib/actions/erroresBD'
 
 /** Detalle de un equipo del entrenador — `onCargarDetalle` de `MisEquiposEntrenador` (issue #529). */
 export async function cargarDetalleEquipoEntrenador(equipoId: string): Promise<MiEquipoDeportista | null> {
@@ -65,7 +66,7 @@ export async function guardarConvocatoriaPartidoEntrenador(
   personaIds: string[]
 ): Promise<ResultadoGuardarConvocatoria> {
   const usuarioId = await obtenerUsuarioActual()
-  if (!usuarioId) return { ok: false, error: 'No autenticado' }
+  if (!usuarioId) return { ok: false, error: ERROR_SESION_CADUCADA }
   if (!Array.isArray(personaIds) || !personaIds.every((id) => typeof id === 'string')) {
     return { ok: false, error: 'Datos de convocatoria no válidos' }
   }

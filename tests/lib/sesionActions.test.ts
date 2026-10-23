@@ -169,7 +169,7 @@ describe('actualizarBalonesRecibidos', () => {
 
   it('sin sesión de usuario devuelve "No autenticado" sin llegar a tocar la fila', async () => {
     const resultado = await almacenCookiePeticion.run('', () => actualizarBalonesRecibidos(randomUUID(), 1, false))
-    expect(resultado).toEqual({ ok: false, error: 'No autenticado' })
+    expect(resultado).toEqual({ ok: false, error: 'Tu sesión ha caducado. Vuelve a iniciar sesión.' })
   })
 })
 

@@ -3,6 +3,7 @@ import { CompetitionService, type ResultadoCompetitionService } from './Competit
 import { construirAdaptador } from './proveedores/construirAdaptador'
 import { contextoDeCompeticion } from './contextoOrganizador'
 import { sqlCompeticionVigente } from './reglasCompeticion'
+import { mensajeDeSincronizacion } from '@/lib/actions/erroresBD'
 
 export type ResultadoSincronizacionMasiva = {
   competicionId: string
@@ -90,7 +91,7 @@ export async function sincronizarFilas(rows: FilaCompeticionActiva[]): Promise<R
     } catch (error) {
       resultados.push({
         competicionId: fila.id,
-        resultado: { ok: false, error: 'No se ha podido sincronizar: ' + (error as Error).message },
+        resultado: { ok: false, error: 'No se ha podido sincronizar: ' + mensajeDeSincronizacion(error) },
       })
     }
   }

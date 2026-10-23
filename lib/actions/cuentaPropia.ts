@@ -6,6 +6,7 @@ import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 import { validarNombrePersona } from '@/lib/personas/nombrePersona'
 import { solicitarCambioEmail } from '@/lib/auth/cambioEmail'
 import { enviarEnlaceRecuperacion } from '@/lib/auth/recuperacion'
+import { datosSeguros } from '@/lib/actions/erroresBD'
 
 export type ResultadoGuardarCuentaPropia =
   | { ok: true; emailPendiente: string | null }
@@ -73,7 +74,7 @@ export async function guardarDatosCuentaPropia(entrada: {
     const cambio = await solicitarCambioEmail(cuenta.usuarioId, emailNuevo)
     if (!cambio.ok) return { ok: false, error: 'El nombre se ha guardado, pero el correo no.', errorEmail: cambio.error }
   } catch (error) {
-    console.error('guardarDatosCuentaPropia:', error)
+    console.error('guardarDatosCuentaPropia:', datosSeguros(error))
     return {
       ok: false,
       error: 'El nombre se ha guardado, pero no se ha podido enviar el enlace de confirmación del correo. Inténtalo de nuevo.',
@@ -103,7 +104,7 @@ export async function enviarEnlaceCambioContrasena(): Promise<{ ok: true } | { o
       return { ok: false, error: 'Tu cuenta no tiene ningún correo al que enviar el enlace.' }
     }
   } catch (error) {
-    console.error('enviarEnlaceCambioContrasena:', error)
+    console.error('enviarEnlaceCambioContrasena:', datosSeguros(error))
     return { ok: false, error: 'No se ha podido enviar el enlace. Inténtalo de nuevo.' }
   }
   return { ok: true }

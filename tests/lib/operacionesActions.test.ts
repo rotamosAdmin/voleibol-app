@@ -134,7 +134,7 @@ describe('reasignarOperacion', () => {
   it('sin sesión de usuario devuelve "No autenticado"', async () => {
     vi.mocked(refresh).mockClear()
     const resultado = await almacenCookiePeticion.run('', () => reasignarOperacion(randomUUID(), 'Material', null))
-    expect(resultado).toEqual({ ok: false, error: 'No autenticado' })
+    expect(resultado).toEqual({ ok: false, error: 'Tu sesión ha caducado. Vuelve a iniciar sesión.' })
     expect(refresh).not.toHaveBeenCalled()
   })
 })
@@ -195,7 +195,7 @@ describe('actualizarEstadoIncidencia', () => {
   it('sin sesión de usuario devuelve "No autenticado"', async () => {
     vi.mocked(refresh).mockClear()
     const resultado = await almacenCookiePeticion.run('', () => actualizarEstadoIncidencia(randomUUID(), 'resuelta'))
-    expect(resultado).toEqual({ ok: false, error: 'No autenticado' })
+    expect(resultado).toEqual({ ok: false, error: 'Tu sesión ha caducado. Vuelve a iniciar sesión.' })
     expect(refresh).not.toHaveBeenCalled()
   })
 })
@@ -257,7 +257,7 @@ describe('crearTarea', () => {
     const resultado = await almacenCookiePeticion.run('', () =>
       crearTarea({ descripcion: 'Comprar una red nueva', areaResponsable: 'Material', prioridad: null })
     )
-    expect(resultado).toEqual({ ok: false, error: 'No autenticado' })
+    expect(resultado).toEqual({ ok: false, error: 'Tu sesión ha caducado. Vuelve a iniciar sesión.' })
   })
 })
 
@@ -314,7 +314,7 @@ describe('actualizarEstadoOperacion', () => {
   it('sin sesión de usuario devuelve "No autenticado"', async () => {
     vi.mocked(refresh).mockClear()
     const resultado = await almacenCookiePeticion.run('', () => actualizarEstadoOperacion(randomUUID(), 'resuelta'))
-    expect(resultado).toEqual({ ok: false, error: 'No autenticado' })
+    expect(resultado).toEqual({ ok: false, error: 'Tu sesión ha caducado. Vuelve a iniciar sesión.' })
     expect(refresh).not.toHaveBeenCalled()
   })
 })
@@ -383,7 +383,7 @@ describe('resolverOperacionesEnMasa (issue #567)', () => {
   it('sin sesión de usuario devuelve "No autenticado"', async () => {
     vi.mocked(refresh).mockClear()
     const resultado = await almacenCookiePeticion.run('', () => resolverOperacionesEnMasa([randomUUID()]))
-    expect(resultado).toEqual({ ok: false, error: 'No autenticado' })
+    expect(resultado).toEqual({ ok: false, error: 'Tu sesión ha caducado. Vuelve a iniciar sesión.' })
     expect(refresh).not.toHaveBeenCalled()
   })
 })
@@ -705,6 +705,6 @@ describe('generarContrasenaTemporalDesdeSolicitud', () => {
 
     const resultado = await almacenCookiePeticion.run('', () => generarContrasenaTemporalDesdeSolicitud(operacionId))
 
-    expect(resultado).toEqual({ ok: false, error: 'No autenticado' })
+    expect(resultado).toEqual({ ok: false, error: 'Tu sesión ha caducado. Vuelve a iniciar sesión.' })
   })
 })

@@ -6,6 +6,7 @@ import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 import { comprobarPermiso } from '@/lib/auth/permisos'
 import { validarDuracionEntrenamiento } from '@/lib/duracionEntrenamiento'
 import { esZonaHorariaValida } from '@/lib/zonaHoraria'
+import { datosSeguros } from '@/lib/actions/erroresBD'
 
 export type ResultadoGuardarAjustesGenerales =
   | { ok: true; duracionEntrenamientoMinutos: number; zonaHoraria: string }
@@ -58,7 +59,7 @@ export async function guardarAjustesGenerales(entrada: {
     }, usuarioId)
     if (resultado === 'zona_desconocida') return { ok: false, error: 'Revisa los campos marcados.', errorZona: ERROR_ZONA }
   } catch (error) {
-    console.error('guardarAjustesGenerales:', error)
+    console.error('guardarAjustesGenerales:', datosSeguros(error))
     return { ok: false, error: 'No se han podido guardar los cambios. Inténtalo de nuevo.' }
   }
 
