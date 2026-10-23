@@ -131,16 +131,15 @@ export class CompetitionService {
   private async upsertCatalogo(client: PoolClient, proveedorId: string, c: CompeticionCatalogoDTO): Promise<void> {
     await client.query(
       `insert into catalogo_competiciones_proveedor
-         (proveedor_id, external_id, temporada_externa, categoria, genero, division, grupo, tipo_competicion, actualizado_en)
-       values ($1, $2, $3, $4, $5, $6, $7, $8, now())
+         (proveedor_id, external_id, temporada_externa, categoria, genero, division, grupo, tipo_competicion)
+       values ($1, $2, $3, $4, $5, $6, $7, $8)
        on conflict (proveedor_id, temporada_externa, external_id)
        do update set
          categoria = excluded.categoria,
          genero = excluded.genero,
          division = excluded.division,
          grupo = excluded.grupo,
-         tipo_competicion = excluded.tipo_competicion,
-         actualizado_en = now()`,
+         tipo_competicion = excluded.tipo_competicion`,
       [proveedorId, c.externalId, c.temporadaExterna, c.categoria, c.genero, c.division, c.grupo, c.tipoCompeticion ?? null]
     )
   }
@@ -258,7 +257,7 @@ export class CompetitionService {
       try {
         await enTransaccion(async (client) => {
           await client.query(
-            `update competiciones set estado_sync = 'error', ultimo_error = $1, updated_at = now() where id = $2`,
+            `update competiciones set estado_sync = 'error', ultimo_error = $1 where id = $2`,
             [mensaje, competicionId]
           )
           await client.query(

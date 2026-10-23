@@ -92,7 +92,7 @@ const JOINS_PARTIDO_HOY = `
   join eventos e on e.id = p.evento_id
   join equipos eq on eq.id = e.equipo_id
   left join canchas ca on ca.id = e.cancha_id
-  left join pabellones pa on pa.id = coalesce(ca.pabellon_id, e.pabellon_id)
+  left join pabellones pa on pa.id = pabellon_efectivo(e.cancha_id, e.pabellon_id)
   left join usuarios asu on asu.id = p.entrenador_id
   left join personas asp on asp.id = asu.persona_id
   left join usuarios rlu on rlu.id = p.entrenador_real_id
@@ -164,7 +164,7 @@ export async function obtenerEventosHoyEntrenador(usuarioId: string): Promise<Ev
        join eventos e on e.id = s.evento_id
        join equipos eq on eq.id = e.equipo_id
        left join canchas ca on ca.id = e.cancha_id
-       left join pabellones pa on pa.id = coalesce(ca.pabellon_id, e.pabellon_id)
+       left join pabellones pa on pa.id = pabellon_efectivo(e.cancha_id, e.pabellon_id)
        left join horarios_planificados h on h.id = e.horario_planificado_id
        left join horarios_planificados hc on hc.id = h.compartido_con_id
        left join equipos eqc on eqc.id = hc.equipo_id

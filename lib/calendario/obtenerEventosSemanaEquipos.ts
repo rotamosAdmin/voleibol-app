@@ -108,7 +108,7 @@ export async function obtenerEventosSemanaEquipos(
        join eventos e on e.id = s.evento_id
        join equipos eq on eq.id = e.equipo_id
        left join canchas ca on ca.id = e.cancha_id
-       left join pabellones pa on pa.id = coalesce(ca.pabellon_id, e.pabellon_id)
+       left join pabellones pa on pa.id = pabellon_efectivo(e.cancha_id, e.pabellon_id)
        where e.horario_planificado_id is null
          and e.equipo_id = any($1::uuid[])
          and e.fecha_hora >= $2 and e.fecha_hora < $3`,
@@ -130,7 +130,7 @@ export async function obtenerEventosSemanaEquipos(
        left join competiciones c on c.id = p.competicion_id
        left join proveedores_competicion pc on pc.id = c.proveedor_id
        left join canchas ca on ca.id = e.cancha_id
-       left join pabellones pa on pa.id = coalesce(ca.pabellon_id, e.pabellon_id)
+       left join pabellones pa on pa.id = pabellon_efectivo(e.cancha_id, e.pabellon_id)
        where (e.equipo_id = any($1::uuid[])
               or ($4 and ${sqlConvocadaEnPartido('coalesce($5::uuid, (select persona_id from usuarios where id = $6))')}))
          and e.fecha_hora >= $2 and e.fecha_hora < $3

@@ -188,7 +188,7 @@ export async function actualizarEdicion(
   await client.query(
     `update liga_ediciones
         set sets_partido = $2, puntos_set = $3, puntos_set_decisivo = $4, diferencia_minima = $5,
-            duracion_partido_min = $6, updated_at = now()
+            duracion_partido_min = $6
       where id = $1`,
     [edicionId, reglas.setsPartido, reglas.puntosSet, reglas.puntosSetDecisivo, reglas.diferenciaMinima, reglas.duracionPartidoMin]
   )

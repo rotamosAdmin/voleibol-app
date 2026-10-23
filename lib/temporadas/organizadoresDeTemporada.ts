@@ -133,7 +133,7 @@ export async function guardarOrganizadoresDeTemporada(
       `insert into temporada_organizadores (temporada_id, proveedor_id, configuracion, club_id)
        values ($1, $2, $3, (select club_id from temporadas where id = $1))
        on conflict (temporada_id, proveedor_id)
-       do update set configuracion = excluded.configuracion, updated_at = now()`,
+       do update set configuracion = excluded.configuracion`,
       [temporadaId, organizador.proveedorId, JSON.stringify(organizador.configuracion)]
     )
   }

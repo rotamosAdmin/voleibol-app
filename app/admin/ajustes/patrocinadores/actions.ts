@@ -108,8 +108,7 @@ export async function guardarPatrocinador(id: string | null, formData: FormData)
         await client.query(
           `update patrocinadores set
              nombre = $1, web = $2, descripcion = $3, direccion = $4, persona_contacto = $5, email = $6,
-             telefono = $7, destino_logo = $8, accion_contacto = $9, logo_url = coalesce($10, logo_url),
-             updated_at = now()
+             telefono = $7, destino_logo = $8, accion_contacto = $9, logo_url = coalesce($10, logo_url)
            where id = $11`,
           [...valores, logo.url, id]
         )
@@ -138,7 +137,7 @@ export async function cambiarActivoPatrocinador(id: string, activo: boolean): Pr
     'gestionarClub',
     async (client) => {
       const { rowCount } = await client.query(
-        `update patrocinadores set activo = $1, updated_at = now() where id = $2`,
+        `update patrocinadores set activo = $1 where id = $2`,
         [activo, id]
       )
       if (rowCount !== 1) return { ok: false, error: ERROR_NO_EXISTE }
@@ -169,7 +168,7 @@ export async function moverPatrocinador(id: string, direccion: 'subir' | 'bajar'
       const vecino = rows[direccion === 'subir' ? posicion - 1 : posicion + 1]
       if (vecino) {
         await client.query(
-          `update patrocinadores set orden = case id when $1 then $3::int else $4::int end, updated_at = now()
+          `update patrocinadores set orden = case id when $1 then $3::int else $4::int end
            where id in ($1, $2)`,
           [id, vecino.id, vecino.orden, rows[posicion].orden]
         )

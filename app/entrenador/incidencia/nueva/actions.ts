@@ -45,7 +45,7 @@ export async function cargarContextoIncidencia(
          join eventos e on e.id = s.evento_id
          join equipos eq on eq.id = e.equipo_id
          left join canchas ca on ca.id = e.cancha_id
-         left join pabellones pa on pa.id = coalesce(ca.pabellon_id, e.pabellon_id)
+         left join pabellones pa on pa.id = pabellon_efectivo(e.cancha_id, e.pabellon_id)
          left join usuarios pru on pru.id = s.entrenador_real_id
          left join personas prp on prp.id = pru.persona_id
          left join usuarios pa2u on pa2u.id = s.entrenador_asignado_id
@@ -86,7 +86,7 @@ export async function cargarContextoIncidencia(
          join eventos e on e.id = p.evento_id
          join equipos eq on eq.id = e.equipo_id
          left join canchas ca on ca.id = e.cancha_id
-         left join pabellones pa on pa.id = coalesce(ca.pabellon_id, e.pabellon_id)
+         left join pabellones pa on pa.id = pabellon_efectivo(e.cancha_id, e.pabellon_id)
          left join usuarios pru on pru.id = coalesce(p.entrenador_real_id, p.entrenador_id)
          left join personas prp on prp.id = pru.persona_id
          where p.id = $1`,

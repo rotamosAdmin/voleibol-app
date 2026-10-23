@@ -250,7 +250,7 @@ export async function guardarConfiguracionAlertas(configuracion: ConfiguracionAl
           `insert into configuracion_alertas (codigo, activa, actualizado_por)
            values ($1, $2, $3)
            on conflict (club_id, codigo) do update
-             set activa = excluded.activa, actualizado_por = excluded.actualizado_por, actualizado_en = now()`,
+             set activa = excluded.activa, actualizado_por = excluded.actualizado_por`,
           [codigo, activa, usuarioId]
         )
       }

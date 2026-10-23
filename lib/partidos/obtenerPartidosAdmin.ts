@@ -184,7 +184,7 @@ async function consultarPartidos(
        p.entrenador_id as entrenador_asignado_id,
        p.es_local,
        e.cancha_id,
-       coalesce(e.pabellon_id, (select ca.pabellon_id from canchas ca where ca.id = e.cancha_id)) as pabellon_id,
+       pabellon_efectivo(e.cancha_id, e.pabellon_id) as pabellon_id,
        array(select ec.cancha_id from evento_canchas ec where ec.evento_id = e.id) as canchas_elegidas,
        c.sets_por_partido
      from partidos p

@@ -38,8 +38,8 @@ export async function guardarPartidosCompeticion(
       `insert into partidos_competicion
          (competicion_id, external_id, jornada, fecha_hora, fecha_por_confirmar,
           local_nombre, local_club_id_externo, visitante_nombre, visitante_club_id_externo,
-          estado, sets_local, sets_visitante, detalle_sets, actualizado_en)
-       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, now())
+          estado, sets_local, sets_visitante, detalle_sets)
+       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
        on conflict (competicion_id, external_id) do update set
          jornada = excluded.jornada,
          fecha_hora = excluded.fecha_hora,
@@ -51,8 +51,7 @@ export async function guardarPartidosCompeticion(
          estado = excluded.estado,
          sets_local = excluded.sets_local,
          sets_visitante = excluded.sets_visitante,
-         detalle_sets = excluded.detalle_sets,
-         actualizado_en = now()`,
+         detalle_sets = excluded.detalle_sets`,
       [
         competicionId,
         p.externalId,

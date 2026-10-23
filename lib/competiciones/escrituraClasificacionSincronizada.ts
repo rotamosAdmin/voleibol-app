@@ -112,7 +112,7 @@ export async function marcarSincronizada(
   const competicionId = competicion.id
   await client.query(
     `update competiciones
-       set estado_sync = 'sincronizado', ultima_sincronizacion_en = now(), ultimo_error = null, updated_at = now()
+       set estado_sync = 'sincronizado', ultima_sincronizacion_en = now(), ultimo_error = null
      where id = $1`,
     [competicionId]
   )
