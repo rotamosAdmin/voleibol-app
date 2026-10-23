@@ -15,6 +15,7 @@
     "test:ui": "vitest run --project componentes",
     "test:cambios": "vitest run --changed origin/main",
     "duplicacion": "npx --yes jscpd@4.3.0 app components lib layout --min-tokens 60 --min-lines 8 --ignore \"**/design-system/**\" --threshold 1.5 --reporters console --silent",
+    "limpiar:restos-prueba": "tsx scripts/tests/limpiarRestosDePrueba.ts",
     "db:sync": "supabase db pull && supabase db reset",
     "dev:club": "tsx scripts/club/dev.ts",
     "migrate": "node -e \"console.error('npm run migrate ya no existe: usa npm run migrate:club -- <club> [--dry-run] (docs/CI.md)'); process.exit(1)\"",

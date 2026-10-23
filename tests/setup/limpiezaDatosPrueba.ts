@@ -232,6 +232,69 @@ async function borrarCompeticionesDePrueba(competicionIds: string[]): Promise<vo
 }
 
 /**
+ * Bugfix #948: las ligas que crean los tests de ligas llevan este `logo_url`
+ * ficticio y un `code` que empieza por `liga-`; es lo que reconoce
+ * `restosDeLigasDePrueba` para limpiar las que dejó una ejecución cortada.
+ */
+export const LOGO_URL_LIGA_DE_PRUEBA = 'http://x/l.png'
+
+/**
+ * Feature #829/#830: borra las ediciones de las ligas de prueba y lo que
+ * cuelga de ellas. Los partidos y las jornadas apuntan a participantes y
+ * pabellones sin ON DELETE, así que se borran primero; participantes y
+ * pabellones de la edición caen en cascada con ella.
+ */
+async function borrarEdicionesDeLigasDePrueba(ligaIds: string[]): Promise<void> {
+  if (ligaIds.length === 0) return
+  await conTransaccionPropietario(async (client) => {
+    const ediciones = 'select id from liga_ediciones where proveedor_id = any($1::uuid[])'
+    await client.query(`delete from liga_partidos where edicion_id in (${ediciones})`, [ligaIds])
+    await client.query(`delete from liga_jornadas where edicion_id in (${ediciones})`, [ligaIds])
+    await client.query('delete from liga_ediciones where proveedor_id = any($1::uuid[])', [ligaIds])
+  })
+}
+
+async function borrarProveedoresDeLigasDePrueba(ligaIds: string[]): Promise<void> {
+  if (ligaIds.length === 0) return
+  await conTransaccionPropietario((client) =>
+    client.query('delete from proveedores_competicion where id = any($1::uuid[]) and tipo = $2', [ligaIds, 'liga'])
+  )
+}
+
+export type RestoDeLigaDePrueba = { id: string; code: string; nombre: string; creada_en: string; ediciones: number }
+
+/** Bugfix #948: ligas de prueba que siguen en la base (solo lee). */
+export async function restosDeLigasDePrueba(): Promise<RestoDeLigaDePrueba[]> {
+  const { rows } = await conTransaccionPropietario((client) =>
+    client.query<RestoDeLigaDePrueba>(
+      `select pc.id, pc.code, pc.nombre, pc.created_at::text as creada_en,
+              (select count(*)::int from liga_ediciones e where e.proveedor_id = pc.id) as ediciones
+         from proveedores_competicion pc
+        where pc.tipo = 'liga' and pc.logo_url = $1 and pc.code like 'liga-%'
+        order by pc.created_at`,
+      [LOGO_URL_LIGA_DE_PRUEBA]
+    )
+  )
+  return rows
+}
+
+/**
+ * Bugfix #948: borra ligas de prueba (y sus ediciones) de ejecuciones que no
+ * llegaron a limpiar. Lo usa `npm run limpiar:restos-prueba`. Solo borra las
+ * ligas cuyos ids se pasan; quien llama los obtiene de `restosDeLigasDePrueba`.
+ */
+export async function borrarLigasDePrueba(ligaIds: string[]): Promise<void> {
+  await borrarEdicionesDeLigasDePrueba(ligaIds)
+  // `temporada_organizadores` (RESTRICT sobre el proveedor): en una liga de prueba solo la crean los tests.
+  if (ligaIds.length > 0) {
+    await conTransaccionPropietario((client) =>
+      client.query('delete from temporada_organizadores where proveedor_id = any($1::uuid[])', [ligaIds])
+    )
+  }
+  await borrarProveedoresDeLigasDePrueba(ligaIds)
+}
+
+/**
  * Feature #637: borra una familia de prueba. `familia_tutores` y
  * `familiares_deportista` caen en cascada; las personas (tutores e hijos)
  * no — se registran aparte con `persona()`/`usuario()`. Las filas de
@@ -471,6 +534,7 @@ export function registroDeLimpieza() {
       // inverso (la última restauración deja el estado más antiguo), antes de
       // borrar las temporadas de prueba.
       for (const restaurar of restauraciones.splice(0).reverse()) await restaurar()
+      // (las restauraciones sí abortan: sin ellas las temporadas de prueba no caen)
       // Techdebt #727: cada tipo se borra en lote (una transacción por tipo,
       // no por fila), en el mismo orden de siempre entre tipos.
       // Feature #829: participantes y pabellones de una edición apuntan a equipos y pabellones (RESTRICT):
@@ -478,41 +542,50 @@ export function registroDeLimpieza() {
       // Feature #830: los partidos y las jornadas apuntan a participantes y pabellones sin ON DELETE
       // (la app los protege así); Postgres no los borra en cascada antes de comprobar esas FK, así que
       // se borran primero, en el orden que la app nunca necesita (no borra ediciones).
-      if (ligas.length > 0) {
-        await conTransaccionPropietario(async (client) => {
-          const ediciones = 'select id from liga_ediciones where proveedor_id = any($1::uuid[])'
-          await client.query(`delete from liga_partidos where edicion_id in (${ediciones})`, [ligas])
-          await client.query(`delete from liga_jornadas where edicion_id in (${ediciones})`, [ligas])
-          await client.query('delete from liga_ediciones where proveedor_id = any($1::uuid[])', [ligas])
-        })
+      //
+      // Bugfix #948: cada paso se intenta aunque falle uno anterior (un fallo al
+      // borrar equipos no puede dejar la liga ni lo que viene después sin
+      // borrar) y el primer error se relanza al final, para que el `afterAll`
+      // siga fallando a la vista.
+      const errores: unknown[] = []
+      const intentar = async (paso: () => Promise<void>) => {
+        try {
+          await paso()
+        } catch (error) {
+          errores.push(error)
+        }
       }
-      await borrarIncidenciasDePrueba(incidencias.splice(0))
-      await borrarCompeticionesDePrueba(competiciones.splice(0))
-      await borrarEquiposDePrueba(equipos.splice(0))
-      await borrarPabellonesDePrueba(pabellones.splice(0))
-      await borrarTemporadasDePrueba(temporadas.splice(0))
-      await borrarOperacionesDePrueba(operaciones.splice(0))
       const ligasPendientes = ligas.splice(0)
-      if (ligasPendientes.length > 0) {
-        // Tras las temporadas de prueba: `temporada_organizadores` (RESTRICT sobre el proveedor) cae con ellas.
-        await conTransaccionPropietario((client) =>
-          client.query('delete from proveedores_competicion where id = any($1::uuid[]) and tipo = $2', [ligasPendientes, 'liga'])
-        )
-      }
-      await borrarFamiliasDePrueba(familias.splice(0))
       const patrocinadoresPendientes = patrocinadores.splice(0)
-      if (patrocinadoresPendientes.length > 0) {
-        await conTransaccionPropietario((client) =>
-          client.query('delete from patrocinadores where id = any($1::uuid[])', [patrocinadoresPendientes])
-        )
-      }
       const mensajesPendientes = mensajes.splice(0)
-      if (mensajesPendientes.length > 0) {
-        await conTransaccionPropietario((client) =>
-          client.query('delete from mensajes_equipo where id = any($1::uuid[])', [mensajesPendientes])
+      await intentar(() => borrarEdicionesDeLigasDePrueba(ligasPendientes))
+      await intentar(() => borrarIncidenciasDePrueba(incidencias.splice(0)))
+      await intentar(() => borrarCompeticionesDePrueba(competiciones.splice(0)))
+      await intentar(() => borrarEquiposDePrueba(equipos.splice(0)))
+      await intentar(() => borrarPabellonesDePrueba(pabellones.splice(0)))
+      await intentar(() => borrarTemporadasDePrueba(temporadas.splice(0)))
+      await intentar(() => borrarOperacionesDePrueba(operaciones.splice(0)))
+      // Tras las temporadas de prueba: `temporada_organizadores` (RESTRICT sobre el proveedor) cae con ellas.
+      await intentar(() => borrarProveedoresDeLigasDePrueba(ligasPendientes))
+      await intentar(() => borrarFamiliasDePrueba(familias.splice(0)))
+      if (patrocinadoresPendientes.length > 0) {
+        await intentar(() =>
+          conTransaccionPropietario((client) =>
+            client.query('delete from patrocinadores where id = any($1::uuid[])', [patrocinadoresPendientes])
+          ).then(() => undefined)
         )
       }
-      await borrarUsuariosDePrueba(usuarios.splice(0))
-      await borrarPersonasDePrueba(personas.splice(0))    },
+      if (mensajesPendientes.length > 0) {
+        await intentar(() =>
+          conTransaccionPropietario((client) =>
+            client.query('delete from mensajes_equipo where id = any($1::uuid[])', [mensajesPendientes])
+          ).then(() => undefined)
+        )
+      }
+      await intentar(() => borrarUsuariosDePrueba(usuarios.splice(0)))
+      await intentar(() => borrarPersonasDePrueba(personas.splice(0)))
+      if (errores.length === 1) throw errores[0]
+      if (errores.length > 1) throw new AggregateError(errores, 'limpiar() falló en varios pasos')
+    },
   }
 }
