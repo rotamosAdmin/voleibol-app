@@ -8,7 +8,7 @@ import { notificarIncidencia } from '@/lib/notificarIncidencia'
 import { enSegundoPlano } from '@/lib/segundoPlano'
 import { ordenarPabellonesConCanchas } from '@/lib/ordenarCanchas'
 import { obtenerDuracionEntrenamientoClub } from '@/lib/club'
-import { DURACION_ENTRENAMIENTO_POR_DEFECTO_MINUTOS } from '@/lib/duracionEntrenamiento'
+import { DURACION_ENTRENAMIENTO_POR_DEFECTO_MINUTOS, errorDuracionEntrenamiento } from '@/lib/duracionEntrenamiento'
 
 type CanchaPuntual = { id: string; nombre: string }
 export type PabellonPuntual = { id: string; nombre: string; canchas: CanchaPuntual[] }
@@ -104,6 +104,9 @@ export async function crearEntrenamientoPuntual(datos: {
   duracionMinutos: number
   tipoBalon: string
 }): Promise<{ ok: true } | { ok: false; error: string }> {
+  const errorDuracion = errorDuracionEntrenamiento(datos.duracionMinutos)
+  if (errorDuracion) return { ok: false, error: errorDuracion }
+
   const resultado = await accionConPermiso<{ ok: true; incidenciaConflictoId: string | null } | { ok: false; error: string }>(
     esEntrenadorOAdmin,
     async (client) => {

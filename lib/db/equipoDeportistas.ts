@@ -1,6 +1,7 @@
 import type { PoolClient } from 'pg'
 import { etiquetaCapitania, type Capitania } from '@/lib/capitaniaEquipo'
 import { ErrorDeNegocio } from '@/lib/actions/erroresBD'
+import { errorDorsal } from '@/lib/dorsalCamiseta'
 
 export type PosicionAsignada = { posicion: string; esPrincipal: boolean }
 
@@ -118,7 +119,8 @@ export async function asignarCapitania(client: PoolClient, equipoDeportistaId: s
 /**
  * Alta de un deportista en un equipo con su dorsal, posiciones y, si se
  * indica, capitanía, en la transacción de quien llama (que ya ha comprobado
- * permiso y temporada abierta). Lanza un error si ya tiene equipo en esa
+ * permiso y temporada abierta). Lanza un error si el dorsal está fuera de
+ * rango (`errorDorsal`), si ya tiene equipo en esa
  * temporada (`errorYaTieneEquipoEnTemporada`) o si el cargo de capitanía ya
  * está ocupado (`errorCapitaniaOcupada` — en un alta no se transfiere).
  * Devuelve el id de la fila de `equipo_deportistas`.
@@ -131,6 +133,9 @@ export async function darDeAltaEnEquipo(
   posiciones: PosicionAsignada[],
   capitania: Capitania | null = null
 ): Promise<string> {
+  const errorDeDorsal = errorDorsal(dorsalCamiseta)
+  if (errorDeDorsal) throw new ErrorDeNegocio(errorDeDorsal)
+
   const errorEquipo = await errorYaTieneEquipoEnTemporada(client, personaId, equipoId)
   if (errorEquipo) throw new ErrorDeNegocio(errorEquipo)
 

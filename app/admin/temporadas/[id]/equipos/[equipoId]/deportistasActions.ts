@@ -6,6 +6,7 @@ import { accionConPermiso, opcionesAccion } from '@/lib/actions/accion'
 import { errorTemporadaCerrada } from '@/lib/db/comprobarTemporadaAbierta'
 import { asignarCapitania, darDeAltaEnEquipo, reemplazarPosicionesDeportista } from '@/lib/db/equipoDeportistas'
 import { esCapitania, type Capitania } from '@/lib/capitaniaEquipo'
+import { errorDorsal } from '@/lib/dorsalCamiseta'
 import { ERROR_NO_ADMIN, type ResultadoEquipoFicha } from './fichaEquipoComun'
 import { ErrorDeNegocio } from '@/lib/actions/erroresBD'
 
@@ -45,6 +46,8 @@ export async function guardarDorsalYPosicionesDeportista(
   capitania?: Capitania | null
 ): Promise<ResultadoEquipoFicha> {
   if (capitania !== undefined && capitania !== null && !esCapitania(capitania)) return { ok: false, error: 'Capitanía no válida.' }
+  const errorDeDorsal = errorDorsal(dorsalCamiseta)
+  if (errorDeDorsal) return { ok: false, error: errorDeDorsal }
 
   const resultado = await accionConPermiso<ResultadoEquipoFicha>(
     'gestionarDeportivo',

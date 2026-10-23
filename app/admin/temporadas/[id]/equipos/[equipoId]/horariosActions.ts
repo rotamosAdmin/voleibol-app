@@ -14,6 +14,7 @@ import { actualizarComparticionHorario } from '@/lib/db/comparticionHorarios'
 import { errorCanchaNoDisponible } from '@/lib/db/comprobarDisponibilidadCancha'
 import { errorTemporadaCerrada } from '@/lib/db/comprobarTemporadaAbierta'
 import { errorVigenciaHorario } from '@/lib/vigenciaHorario'
+import { errorDuracionEntrenamiento } from '@/lib/duracionEntrenamiento'
 import { ERROR_NO_ADMIN, type ResultadoEquipoFicha, avisarIncidenciasResueltas } from './fichaEquipoComun'
 import { ErrorDeNegocio } from '@/lib/actions/erroresBD'
 
@@ -135,6 +136,9 @@ export async function crearHorarioEquipo(datos: {
   // el que este comparte entrenamiento.
   compartirConId?: string | null
 }): Promise<ResultadoEquipoFicha> {
+  const errorDuracion = errorDuracionEntrenamiento(datos.duracionMinutos)
+  if (errorDuracion) return { ok: false, error: errorDuracion }
+
   const resultado = await accionConPermiso<ResultadoEquipoFicha>(
     'gestionarDeportivo',
     async (client) => {
@@ -185,6 +189,9 @@ export async function guardarHorarioEquipo(
     compartirConId?: string | null
   }
 ): Promise<ResultadoEquipoFicha> {
+  const errorDuracion = errorDuracionEntrenamiento(datos.duracionMinutos)
+  if (errorDuracion) return { ok: false, error: errorDuracion }
+
   const resultado = await accionConPermiso<ResultadoEquipoFicha>(
     'gestionarDeportivo',
     async (client) => {

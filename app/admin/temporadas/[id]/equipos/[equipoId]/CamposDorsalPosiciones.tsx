@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import FormField from '@/components/ui/FormField'
 import { POSICIONES, type Posicion } from '@/lib/posicionesDeportista'
+import { DORSAL_MAXIMO, DORSAL_MINIMO } from '@/lib/dorsalCamiseta'
 
 export type PosicionDeportista = { posicion: string; esPrincipal: boolean }
 
@@ -58,7 +59,8 @@ export default function CamposDorsalPosiciones({ estado }: { estado: EstadoDorsa
         <input
           id="dorsal-camiseta"
           type="number"
-          min={0}
+          min={DORSAL_MINIMO}
+          max={DORSAL_MAXIMO}
           value={dorsal}
           onChange={(e) => setDorsal(e.target.value)}
           className="h-11 w-full rounded-lg border border-line bg-surface px-3 text-sm font-body text-ink focus:border-club"

@@ -1,6 +1,7 @@
 import { POSICIONES, type Posicion } from '@/lib/posicionesDeportista'
 import type { PosicionAsignada } from '@/lib/db/equipoDeportistas'
 import type { Capitania } from '@/lib/capitaniaEquipo'
+import { DORSAL_MAXIMO, DORSAL_MINIMO, errorDorsal } from '@/lib/dorsalCamiseta'
 
 // Importación de deportistas por CSV (feature #637). Aquí solo vive lo que
 // no toca la base de datos — columnas, plantilla y lectura de cada celda —,
@@ -148,8 +149,10 @@ export function interpretarFilaDeportista(
 
   let dorsal: number | null = null
   if (textoDorsal) {
-    if (!/^\d{1,3}$/.test(textoDorsal)) return fallo(`"${textoDorsal}" no es un dorsal válido (un número entero, p. ej. 7).`)
-    dorsal = Number(textoDorsal)
+    dorsal = /^\d{1,3}$/.test(textoDorsal) ? Number(textoDorsal) : NaN
+    if (errorDorsal(dorsal)) {
+      return fallo(`"${textoDorsal}" no es un dorsal válido (un número entero entre ${DORSAL_MINIMO} y ${DORSAL_MAXIMO}, p. ej. 7).`)
+    }
   }
 
   if (textosOtras.length > 0 && !textoPrincipal) {

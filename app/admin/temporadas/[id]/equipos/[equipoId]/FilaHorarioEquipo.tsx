@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { DURACION_ENTRENAMIENTO_MAXIMA_MINUTOS } from '@/lib/duracionEntrenamiento'
+import { errorDuracionEntrenamiento } from '@/lib/duracionEntrenamiento'
 import { nombreDia } from '@/lib/diasSemana'
 import { fechaHoyEnZonaClub } from '@/lib/zonaHoraria'
 import { errorVigenciaHorario, textoVigenciaHorario } from '@/lib/vigenciaHorario'
@@ -101,13 +101,9 @@ export default function FilaHorarioEquipo({
 
     const duracionNum = duracionEnMinutos(hora, horaFin)
 
-    if (duracionNum <= 0) {
-      setError('La hora de fin debe ser distinta de la hora de inicio.')
-      return
-    }
-
-    if (duracionNum > DURACION_ENTRENAMIENTO_MAXIMA_MINUTOS) {
-      setError('Un entrenamiento no puede durar más de 3 horas.')
+    const errorDuracion = errorDuracionEntrenamiento(duracionNum)
+    if (errorDuracion) {
+      setError(errorDuracion)
       return
     }
 

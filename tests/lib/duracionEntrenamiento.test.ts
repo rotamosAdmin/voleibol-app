@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { validarDuracionEntrenamiento } from '@/lib/duracionEntrenamiento'
+import { errorDuracionEntrenamiento, validarDuracionEntrenamiento } from '@/lib/duracionEntrenamiento'
 
 // Feature #674 (Ajustes › General): duración por defecto de un entrenamiento.
 
@@ -24,5 +24,21 @@ describe('validarDuracionEntrenamiento', () => {
     const resultado = validarDuracionEntrenamiento(entrada)
     expect(resultado.ok).toBe(false)
     if (!resultado.ok) expect(resultado.error).toMatch(mensaje)
+  })
+})
+
+// Techdebt #897: duración de un horario o puntual concretos (también el CHECK de la base).
+describe('errorDuracionEntrenamiento', () => {
+  it.each([1, 14, 90, 180])('acepta %j minutos', (minutos) => {
+    expect(errorDuracionEntrenamiento(minutos)).toBeNull()
+  })
+
+  it.each([
+    [0, /distinta de la hora de inicio/],
+    [-30, /distinta de la hora de inicio/],
+    [90.5, /distinta de la hora de inicio/],
+    [181, /más de 3 horas/],
+  ])('rechaza %j minutos', (minutos, mensaje) => {
+    expect(errorDuracionEntrenamiento(minutos)).toMatch(mensaje)
   })
 })

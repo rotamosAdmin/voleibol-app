@@ -847,7 +847,7 @@ de cada rol.
 
 | Función | Responsabilidad |
 |---|---|
-| crear_entrenamiento_puntual | Crear sesión puntual (solo admin o entrenador — bugfix #652) |
+| crear_entrenamiento_puntual | Crear sesión puntual (solo admin o entrenador — bugfix #652). Toma antes un `pg_advisory_xact_lock` por cancha y otro por equipo, en ese orden: dos altas simultáneas en el mismo hueco se hacen una tras otra y la segunda ve a la primera, así que queda con su `conflicto_aviso` y su incidencia `conflicto_horario`. El solape sigue permitido; el bloqueo solo evita que pase sin aviso (techdebt #897) |
 | cancelar_entrenamiento | Cancelar sesión (no si ya ha terminado — bugfix #146) |
 | deshacer_cancelacion_entrenamiento | Revertir cancelación (no si ya ha terminado — bugfix #146) |
 | reasignar_sesion | Cambiar entrenador (solo a un entrenador activo — ver «Entrenadores y responsables asignados») |
@@ -1395,6 +1395,50 @@ uso real.
 Una FK nueva lleva su índice en la misma migración, o entra en la lista de
 excepciones con su motivo. Lo comprueba `tests/lib/clavesForaneasConIndice.test.ts`
 sobre `docs/schema.sql`, que además falla si una excepción ya no hace falta.
+
+## Restricciones de integridad (techdebt #897)
+
+Toda columna numérica (contadores de balones, duraciones, dorsales,
+marcadores, números de jornada…) tiene un `CHECK` con su rango, para que la
+regla se cumpla también en las escrituras que no pasan por una Server Action
+(funciones SQL, triggers, importaciones, SQL a mano). El código valida lo
+mismo antes de escribir, con un único validador en `lib/` que comparten el
+formulario, la acción y la importación, y que fija el mismo rango que el
+`CHECK`. Así el `23514` casi nunca llega a la persona usuaria
+(`traducirErrorBD` lo convierte en «Alguno de los datos no es válido»).
+
+| Restricción | Regla | Validador en `lib/` |
+|---|---|---|
+| `sesiones_balones_no_negativos_check` | `balones_recibidos`, `balones_perdidos` ≥ 0 | `esContadorBalonesValido` |
+| `partidos_balones_no_negativos_check` | `balones_entregados`, `balones_no_devueltos` ≥ 0 | `esContadorBalonesValido` |
+| `partidos_sets_no_negativos_check` | `sets_*` y `set1..5_*` ≥ 0 | `validarResultadoManual` |
+| `eventos_duracion_minutos_check` | `NULL` (partidos) o de 1 a 180 | `errorDuracionEntrenamiento` |
+| `horarios_planificados_duracion_minutos_check` | de 1 a 180 | `errorDuracionEntrenamiento` |
+| `horarios_planificados_vigencia_check` | `vigente_hasta` ≥ `vigente_desde` | `errorVigenciaHorario` |
+| `equipo_deportistas_dorsal_camiseta_check` | de 0 a 99 | `errorDorsal` |
+| `historial_balones_valores_no_negativos_check` | `valor_anterior`, `valor_nuevo` ≥ 0 | (copia de `sesiones`) |
+| `liga_jornadas_numero_check` | `numero` ≥ 1 | (lo calcula `jornadasLigaDb`) |
+| `liga_partidos_parciales_no_negativos_check` | `set1..5_local/visitante` ≥ 0 | (los calcula la liga) |
+| `liga_partidos_puntos_no_negativos_check` | `puntos_local/visitante` ≥ 0 | (los calcula la liga) |
+
+En `partidos` el marcador solo exige que no haya negativos: también lo
+escribe la sincronización con la federación, que puede traer un solo lado
+del marcador o un acta irregular (se guarda a propósito y la detecta
+`lib/competiciones/actaIrregular.ts`). Un `CHECK` de coherencia haría fallar
+la sincronización entera de la competición. Por lo mismo, `clasificaciones`
+y `partidos_competicion`, copia directa de la federación, no llevan `CHECK`
+de rango.
+
+Una restricción nueva sobre una tabla con datos se añade `NOT VALID` y se
+valida en la misma migración (`VALIDATE CONSTRAINT`), después de comprobar
+con una consulta de diagnóstico que ninguna fila la incumple: si alguna la
+incumple, el `VALIDATE` falla y la migración entera se deshace.
+
+Una columna numérica nueva lleva su `CHECK` en la misma migración, o entra
+en las exenciones con su motivo (identificadores, `orden`, tablas de la
+federación). Lo comprueba `tests/lib/columnasNumericasConCheck.test.ts` sobre
+`docs/schema.sql`; `tests/rpc/restriccionesIntegridad.test.ts` comprueba
+contra la base que cada `CHECK` rechaza lo que debe y acepta los límites.
 
 ---
 
