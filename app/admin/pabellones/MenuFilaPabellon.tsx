@@ -133,7 +133,7 @@ export default function MenuFilaPabellon({
           </button>
         </div>
       )}
-      {acciones.modalCierre}
+      {acciones.modales}
     </div>
   )
 }

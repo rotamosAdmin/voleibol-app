@@ -1,6 +1,8 @@
 'use client'
 
 import DataTable, { type DataTableColumna } from '@/components/ui/DataTable'
+import { Users } from 'lucide-react'
+import EmptyState from '@/components/ui/EmptyState'
 import StatusBadge from '@/components/ui/StatusBadge'
 import { formatoFecha } from '@/lib/formatoFecha'
 import { useZonaClub } from '@/components/ProveedorZonaClub'
@@ -40,7 +42,7 @@ export default function TablaEntrenadores({ filas, procesandoId, setProcesandoId
           acciones={acciones(e)}
         />
       )}
-      estadoVacio={<p className="text-sm font-body text-text-secondary">No hay entrenadores que coincidan con la búsqueda o los filtros.</p>}
+      estadoVacio={<EmptyState sinMarco compacta icono={<Users size={32} className="text-club" aria-hidden="true" />} titulo="Sin resultados" descripcion="Ningún entrenador coincide con la búsqueda o los filtros." />}
     />
   )
 }

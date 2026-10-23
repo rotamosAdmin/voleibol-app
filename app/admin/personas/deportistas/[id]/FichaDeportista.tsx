@@ -2,8 +2,9 @@
 
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { User, Home, BarChart3 } from 'lucide-react'
+import { User, Home, BarChart3, Users } from 'lucide-react'
 import PersonHeader from '@/components/ui/PersonHeader'
+import EmptyState from '@/components/ui/EmptyState'
 import InfoBlock from '@/components/ui/InfoBlock'
 import SegmentTabs from '@/components/ui/SegmentTabs'
 import DataTable, { type DataTableColumna } from '@/components/ui/DataTable'
@@ -158,7 +159,7 @@ export default function FichaDeportista({
           columnas={columnasHistorial}
           filas={historial}
           claveFila={(h) => h.id}
-          estadoVacio={<p className="text-sm font-body text-text-secondary">Este deportista todavía no ha tenido alta en ningún equipo.</p>}
+          estadoVacio={<EmptyState sinMarco compacta icono={<Users size={32} className="text-club" aria-hidden="true" />} titulo="Sin equipos" descripcion="Este deportista todavía no ha tenido alta en ningún equipo." />}
         />
       )}
 

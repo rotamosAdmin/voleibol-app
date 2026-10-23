@@ -1,4 +1,5 @@
-import { CalendarDays } from 'lucide-react'
+import { CalendarDays, Volleyball } from 'lucide-react'
+import EmptyState from '@/components/ui/EmptyState'
 import { esEquipoDescanso, TEXTO_DESCANSA_JORNADA } from '@/lib/partidos/descanso'
 import type { PartidoResultado } from '@/lib/competiciones/obtenerResultados'
 import { diaMesCortoEnZona } from '@/lib/formatoFecha'
@@ -22,7 +23,7 @@ import { useZonaClub } from '@/components/ProveedorZonaClub'
 export function ListaResultadosCompacta({ partidos }: { partidos: PartidoResultado[] }) {
   const zona = useZonaClub()
   if (partidos.length === 0) {
-    return <p className="font-body text-sm text-text-secondary">Sin resultados todavía.</p>
+    return <EmptyState sinMarco compacta icono={<Volleyball size={32} className="text-club" aria-hidden="true" />} titulo="Sin resultados" descripcion="Todavía no hay resultados." />
   }
 
   return (

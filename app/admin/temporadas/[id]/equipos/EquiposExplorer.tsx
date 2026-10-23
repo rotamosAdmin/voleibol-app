@@ -248,7 +248,7 @@ export default function EquiposExplorer({
           filaHref={hrefEquipo}
           renderMobile={tarjetaMovil}
           pageSize={20}
-          estadoVacio={<p className="font-body text-sm text-text-secondary">Ningún equipo coincide con la búsqueda o los filtros.</p>}
+          estadoVacio={<EmptyState sinMarco compacta icono={<Users size={32} className="text-club" aria-hidden="true" />} titulo="Sin resultados" descripcion="Ningún equipo coincide con la búsqueda o los filtros." />}
         />
       )}
 

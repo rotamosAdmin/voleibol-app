@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { mensajeDeConfirmacion, responderConfirmacion } from '../setup/confirmacion'
 import { render, screen, within, waitFor, fireEvent } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import FilaHorarioEquipo from '@/app/admin/temporadas/[id]/equipos/[equipoId]/FilaHorarioEquipo'
@@ -313,9 +314,8 @@ describe('FilaHorarioEquipo — fusión de canchas (issue #259)', () => {
     )
   })
 
-  it('con más de un conflicto de equipo, no ofrece fusión y mantiene el aviso de confirm()', async () => {
+  it('con más de un conflicto de equipo, no ofrece fusión y mantiene el aviso de confirmación', async () => {
     const usuario = userEvent.setup()
-    vi.stubGlobal('confirm', vi.fn(() => true))
     vi.mocked(comprobarSolapamientoHorarios).mockReset().mockResolvedValue({
       ok: true,
       existentes: [CONFLICTO_EQUIPO, { ...CONFLICTO_EQUIPO, id: 'horario-pareja-2' }],
@@ -325,7 +325,8 @@ describe('FilaHorarioEquipo — fusión de canchas (issue #259)', () => {
     await usuario.click(screen.getByRole('button', { name: 'Editar' }))
     await usuario.click(screen.getByRole('button', { name: 'Guardar' }))
 
-    expect(confirm).toHaveBeenCalled()
+    expect(await mensajeDeConfirmacion()).toContain('en otra cancha que se solapa')
+    await responderConfirmacion(true)
     expect(screen.queryByText('Coincide con otro horario del equipo')).not.toBeInTheDocument()
     expect(guardarHorarioEquipo).toHaveBeenCalledWith('horario-1', expect.objectContaining({ fusionarConId: null }))
   })
@@ -335,7 +336,6 @@ describe('FilaHorarioEquipo — par fusionado (issue #261)', () => {
   beforeEach(() => {
     routerRefresh.mockClear()
     vi.mocked(dividirHorarioEquipo).mockReset()
-    vi.stubGlobal('confirm', vi.fn(() => true))
   })
 
   it('con horarioPareja, muestra "Cancha 1 + Cancha 2" y el botón Dividir', () => {
@@ -357,8 +357,8 @@ describe('FilaHorarioEquipo — par fusionado (issue #261)', () => {
     })
 
     await usuario.click(screen.getByRole('button', { name: 'Dividir' }))
+    await responderConfirmacion(true)
 
-    expect(confirm).toHaveBeenCalled()
     expect(dividirHorarioEquipo).toHaveBeenCalledWith('horario-1')
   })
 
@@ -372,7 +372,6 @@ describe('FilaHorarioEquipo — borrar', () => {
   beforeEach(() => {
     routerRefresh.mockClear()
     vi.mocked(borrarHorarioEquipo).mockReset()
-    vi.stubGlobal('confirm', vi.fn(() => true))
   })
 
   it('pide confirmación, borra vía la Server Action y refresca', async () => {
@@ -381,8 +380,8 @@ describe('FilaHorarioEquipo — borrar', () => {
     renderFila()
 
     await usuario.click(screen.getByRole('button', { name: 'Borrar' }))
+    await responderConfirmacion(true)
 
-    expect(confirm).toHaveBeenCalled()
     expect(borrarHorarioEquipo).toHaveBeenCalledWith('horario-1')
   })
 })

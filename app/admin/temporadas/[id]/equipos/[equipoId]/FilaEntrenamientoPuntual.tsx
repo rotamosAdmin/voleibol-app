@@ -16,7 +16,7 @@ export default function FilaEntrenamientoPuntual({
   balonesPerdidos: number
   incidenciasAbiertas: number
 }) {
-  const { borrar, procesando, error } = useBorrarEntrenamientoPuntual(sesionId, balonesPerdidos, incidenciasAbiertas)
+  const { borrar, procesando, error, modalConfirmacion } = useBorrarEntrenamientoPuntual(sesionId, balonesPerdidos, incidenciasAbiertas)
 
   return (
     <div className="p-4 flex justify-between items-center text-sm gap-3">
@@ -37,6 +37,7 @@ export default function FilaEntrenamientoPuntual({
         </button>
         {error && <p className="text-xs text-danger mt-1">{error}</p>}
       </div>
+      {modalConfirmacion}
     </div>
   )
 }

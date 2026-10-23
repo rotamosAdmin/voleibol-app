@@ -187,7 +187,7 @@ export default function FichaFamilia({ datos, puedeSuprimir = false }: { datos: 
               }
             />
           )}
-          estadoVacio={<p className="text-sm font-body text-text-secondary">Esta familia no tiene ningún tutor vinculado.</p>}
+          estadoVacio={<EmptyState sinMarco compacta icono={<Users size={32} className="text-club" aria-hidden="true" />} titulo="Sin tutores" descripcion="Esta familia no tiene ningún tutor vinculado." />}
         />
       </InfoBlock>
 

@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
+import { hayConfirmacion, mensajeDeConfirmacion, responderConfirmacion } from '../setup/confirmacion'
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import DetalleProximoPartidoModal from '@/components/deportista/DetalleProximoPartidoModal'
 import type { ProximoPartidoDeportista } from '@/lib/deportista/obtenerProximoPartidoDeportista'
@@ -76,7 +77,6 @@ describe('DetalleProximoPartidoModal', () => {
   })
 
   it('sin cambios, cierra sin preguntar', () => {
-    vi.stubGlobal('confirm', vi.fn(() => true))
     const onCerrar = vi.fn()
     render(
       <DetalleProximoPartidoModal
@@ -87,12 +87,11 @@ describe('DetalleProximoPartidoModal', () => {
 
     pulsarFuera()
 
-    expect(confirm).not.toHaveBeenCalled()
+    expect(hayConfirmacion()).toBe(false)
     expect(onCerrar).toHaveBeenCalled()
   })
 
-  it('con una respuesta distinta de la guardada, avisa; si se cancela, sigue abierto', () => {
-    vi.stubGlobal('confirm', vi.fn(() => false))
+  it('con una respuesta distinta de la guardada, avisa; si se cancela, sigue abierto', async () => {
     const onCerrar = vi.fn()
     render(
       <DetalleProximoPartidoModal
@@ -104,43 +103,42 @@ describe('DetalleProximoPartidoModal', () => {
     fireEvent.click(screen.getByRole('button', { name: /No puedo ir/ }))
     pulsarFuera()
 
-    expect(confirm).toHaveBeenCalledWith('No has guardado tu respuesta. ¿Quieres salir sin guardar?')
+    expect(await mensajeDeConfirmacion()).toBe('No has guardado tu respuesta. ¿Quieres salir sin guardar?')
+    await responderConfirmacion(false)
     expect(onCerrar).not.toHaveBeenCalled()
   })
 
-  it('si se acepta el aviso, cierra sin guardar', () => {
-    vi.stubGlobal('confirm', vi.fn(() => true))
+  it('si se acepta el aviso, cierra sin guardar', async () => {
     const fetchMock = vi.fn()
     vi.stubGlobal('fetch', fetchMock)
     const onCerrar = vi.fn()
     render(<DetalleProximoPartidoModal partido={PARTIDO} estadoInicial="rechazado" onCerrar={onCerrar} />)
 
     fireEvent.keyDown(document, { key: 'Escape' })
+    await responderConfirmacion(true)
 
-    expect(confirm).toHaveBeenCalled()
     expect(onCerrar).toHaveBeenCalled()
     expect(fetchMock).not.toHaveBeenCalled()
   })
 
-  it('la "X" de la esquina (feature #741) cierra con el mismo aviso de respuesta sin guardar', () => {
-    vi.stubGlobal('confirm', vi.fn(() => false))
+  it('la "X" de la esquina (feature #741) cierra con el mismo aviso de respuesta sin guardar', async () => {
     const onCerrar = vi.fn()
     render(<DetalleProximoPartidoModal partido={PARTIDO} estadoInicial="rechazado" onCerrar={onCerrar} />)
 
     fireEvent.click(screen.getByRole('button', { name: 'Cerrar' }))
 
-    expect(confirm).toHaveBeenCalled()
+    await mensajeDeConfirmacion()
+    await responderConfirmacion(false)
     expect(onCerrar).not.toHaveBeenCalled()
   })
 
   it('con sinAsistencia (vista Entrenador/Admin) nunca pregunta al cerrar', () => {
-    vi.stubGlobal('confirm', vi.fn(() => false))
     const onCerrar = vi.fn()
     render(<DetalleProximoPartidoModal partido={PARTIDO} estadoInicial="rechazado" onCerrar={onCerrar} sinAsistencia />)
 
     pulsarFuera()
 
-    expect(confirm).not.toHaveBeenCalled()
+    expect(hayConfirmacion()).toBe(false)
     expect(onCerrar).toHaveBeenCalled()
   })
 })

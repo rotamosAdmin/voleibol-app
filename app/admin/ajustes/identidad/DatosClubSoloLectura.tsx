@@ -1,5 +1,6 @@
 import { Camera, ChevronRight, ClipboardList, FileText, Globe, Mail, MapPin, Pencil, Phone, Share2, SquarePlay, ThumbsUp, AtSign } from 'lucide-react'
 import PrimaryButton from '@/components/ui/PrimaryButton'
+import EmptyState from '@/components/ui/EmptyState'
 import { PREFIJO_RED, urlPerfilRed, webVisible, type DatosIdentidadClub, type RedSocial } from '@/lib/identidadClub'
 import { fechaCortaDeDia } from '@/lib/formatoFecha'
 
@@ -61,14 +62,14 @@ export default function DatosClubSoloLectura({ datos, onEditar }: { datos: Datos
           ))}
         </ul>
       ) : (
-        <p className="text-sm font-body text-text-secondary">Sin datos de contacto.</p>
+        <EmptyState sinMarco compacta icono={<Phone size={24} className="text-club" aria-hidden="true" />} titulo="Sin datos de contacto" descripcion="El club no ha indicado datos de contacto." />
       )}
 
       <Apartado Icono={FileText} titulo="Descripción">
         {datos.descripcion ? (
           <p className="whitespace-pre-line text-sm font-body text-text-secondary">{datos.descripcion}</p>
         ) : (
-          <p className="text-sm font-body text-text-secondary">Sin descripción.</p>
+          <EmptyState sinMarco compacta icono={<FileText size={24} className="text-club" aria-hidden="true" />} titulo="Sin descripción" descripcion="El club no ha escrito una descripción." />
         )}
       </Apartado>
 
@@ -107,7 +108,7 @@ export default function DatosClubSoloLectura({ datos, onEditar }: { datos: Datos
             ))}
           </ul>
         ) : (
-          <p className="text-sm font-body text-text-secondary">Sin redes sociales.</p>
+          <EmptyState sinMarco compacta icono={<Globe size={24} className="text-club" aria-hidden="true" />} titulo="Sin redes sociales" descripcion="El club no ha indicado redes sociales." />
         )}
       </Apartado>
     </div>

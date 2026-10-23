@@ -120,6 +120,12 @@ de cada uno: **no hace falta `vi.mock('next/cache')` en cada fichero**.
 - `tests/lib/refrescoDesdeAcciones.test.ts` falla si aparece un
   `router.refresh()` sin su nota `// refresh-cliente: <motivo>`.
 
+### Design System y confirmaciones (techdebt #904)
+
+- `tests/lib/designSystemSinDesviaciones.test.ts` falla si en `app/`, `components/`, `layout/` o `lib/` aparece un `confirm()`/`alert()` (salvo `lib/useAvisoCambiosSinGuardar.ts`), un `rounded-xl` o mayor, una sombra fuera de `Modal` y los popovers de su lista, un icono que no sea de `lucide-react`, un `strokeWidth` distinto de 1.5, 1.75, 2.25 o 2.5, o un `estadoVacio` que no sea un `EmptyState` (o `null`). Una excepción nueva se añade a la lista del propio test, con su motivo.
+- Los colores los vigila `tests/lib/clasesColorTokens.test.ts`.
+- Una confirmación es un modal, no un `confirm` que se mockea: en los tests, `tests/setup/confirmacion.ts` (`mensajeDeConfirmacion()` lee la pregunta, `responderConfirmacion(true|false)` pulsa el botón que confirma o «Cancelar», `hayConfirmacion()` comprueba que no se ha preguntado).
+
 ### Autorización de las Server Actions
 
 `tests/lib/accionesConAutorizacionComun.test.ts` recorre los ficheros

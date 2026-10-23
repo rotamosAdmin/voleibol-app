@@ -1,5 +1,6 @@
 'use client'
 
+import { useConfirmacion } from '@/components/ui/ModalConfirmacion'
 import { useState } from 'react'
 import { Users } from 'lucide-react'
 import PrimaryButton from '@/components/ui/PrimaryButton'
@@ -53,6 +54,7 @@ export default function DeportistasEquipo({
   const [personaId, setPersonaId] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [procesando, setProcesando] = useState(false)
+  const { confirmar, modal: modalConfirmacion } = useConfirmacion()
   const [editando, setEditando] = useState<Deportista | null>(null)
   // Feature #640: orden elegido pulsando las cabeceras; las bajas siempre al final.
   const [orden, setOrden] = useState<OrdenPlantilla | null>(null)
@@ -83,7 +85,7 @@ export default function DeportistasEquipo({
   }
 
   async function darDeBaja(equipoDeportistaId: string) {
-    if (!confirm('¿Dar de baja a este deportista del equipo?')) return
+    if (!(await confirmar({ mensaje: '¿Dar de baja a este deportista del equipo?', accion: 'Dar de baja' }))) return
     setProcesando(true)
     setError(null)
 
@@ -239,6 +241,7 @@ export default function DeportistasEquipo({
       )}
 
       {error && <p className="text-sm font-body text-danger mt-2">{error}</p>}
+      {modalConfirmacion}
     </div>
   )
 }

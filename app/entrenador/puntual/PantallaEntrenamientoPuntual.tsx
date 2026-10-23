@@ -1,5 +1,6 @@
 'use client'
 
+import { useConfirmacion } from '@/components/ui/ModalConfirmacion'
 import { useState } from 'react'
 import { errorDuracionEntrenamiento } from '@/lib/duracionEntrenamiento'
 import { useRouter } from 'next/navigation'
@@ -41,6 +42,7 @@ export default function PantallaEntrenamientoPuntual({ misEquipos, todosLosEquip
 
   const [error, setError] = useState<string | null>(null)
   const [creando, setCreando] = useState(false)
+  const { confirmar, modal: modalConfirmacion } = useConfirmacion()
 
   function cambiarHoraInicio(nuevaHora: string) {
     const horaAnterior = hora
@@ -109,9 +111,11 @@ export default function PantallaEntrenamientoPuntual({ misEquipos, todosLosEquip
         // no bloquea — un equipo puede desdoblarse en dos pistas a propósito).
         avisos.push(`Este equipo ya tiene otro entrenamiento a las ${deEquipo.map((c) => c.hora_texto).join(', ')} en otra cancha.`)
       }
-      const seguro = confirm(
-        `${avisos.join('\n')}\n\n¿Seguro que quieres crear igualmente el tuyo? Se avisará al gestor de material del posible conflicto.`
-      )
+      const seguro = await confirmar({
+        mensaje: `${avisos.join('\n')}\n\n¿Seguro que quieres crear igualmente el tuyo? Se avisará al gestor de material del posible conflicto.`,
+        accion: 'Crear igualmente',
+        tono: 'club',
+      })
       if (!seguro) {
         setCreando(false)
         return
@@ -237,6 +241,7 @@ export default function PantallaEntrenamientoPuntual({ misEquipos, todosLosEquip
           </PrimaryButton>
         </div>
       </form>
+      {modalConfirmacion}
     </div>
   )
 }

@@ -1,8 +1,9 @@
 'use client'
 
 import { useState } from 'react'
-import { ChevronDown, ChevronUp, ChevronsUpDown, Phone } from 'lucide-react'
+import { ChevronDown, ChevronUp, ChevronsUpDown, Phone, Users } from 'lucide-react'
 import Modal from '@/components/ui/Modal'
+import EmptyState from '@/components/ui/EmptyState'
 import SegmentTabs from '@/components/ui/SegmentTabs'
 import { InfoBlockCampo } from '@/components/ui/InfoBlock'
 import VolleyballIcon from '@/components/ui/VolleyballIcon'
@@ -127,7 +128,7 @@ function ListaJugadores({ jugadores, generoEquipo }: { jugadores: MiEquipoDeport
   const [orden, setOrden] = useState<OrdenPlantilla | null>(null)
 
   if (jugadores.length === 0) {
-    return <p className="font-body text-sm text-text-secondary">Todavía no hay jugadores dados de alta.</p>
+    return <EmptyState sinMarco compacta icono={<Users size={32} className="text-club" aria-hidden="true" />} titulo="Sin jugadores" descripcion="Todavía no hay jugadores dados de alta." />
   }
 
   const ordenados = ordenarPlantilla(jugadores, orden, (j) => ({ nombre: j.nombre, dorsal: j.dorsal, fechaAlta: j.fechaAlta }), 'dorsal')
@@ -210,7 +211,7 @@ function ContactoJugador({ contacto }: { contacto: ContactoDeportista }) {
 
 function ListaCuerpoTecnico({ cuerpoTecnico }: { cuerpoTecnico: MiEquipoDeportista['cuerpoTecnico'] }) {
   if (cuerpoTecnico.length === 0) {
-    return <p className="font-body text-sm text-text-secondary">Todavía no hay entrenadores asignados.</p>
+    return <EmptyState sinMarco compacta icono={<Users size={32} className="text-club" aria-hidden="true" />} titulo="Sin entrenadores" descripcion="Todavía no hay entrenadores asignados." />
   }
 
   return (

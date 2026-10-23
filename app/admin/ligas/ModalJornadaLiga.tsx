@@ -1,8 +1,9 @@
 'use client'
 
 import { useMemo, useState } from 'react'
-import { Trash2 } from 'lucide-react'
+import { Trash2, Volleyball } from 'lucide-react'
 import FormField from '@/components/ui/FormField'
+import EmptyState from '@/components/ui/EmptyState'
 import Modal from '@/components/ui/Modal'
 import PrimaryButton from '@/components/ui/PrimaryButton'
 import SecondaryButton from '@/components/ui/SecondaryButton'
@@ -262,7 +263,7 @@ export default function ModalJornadaLiga({
             ))}
           </ul>
 
-          {partidos.length === 0 && <p className="font-body text-sm text-text-secondary">No hay enfrentamientos. Pide otra propuesta o añade uno a mano.</p>}
+          {partidos.length === 0 && <EmptyState sinMarco compacta icono={<Volleyball size={32} className="text-club" aria-hidden="true" />} titulo="Sin enfrentamientos" descripcion="Pide otra propuesta o añade uno a mano." />}
 
           {validacionPartidos && !validacionPartidos.ok && (
             <ul role="alert" className="flex list-disc flex-col gap-1 pl-5 font-body text-sm text-danger">

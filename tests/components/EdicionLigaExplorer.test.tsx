@@ -168,7 +168,7 @@ describe('EdicionLigaExplorer · clubs participantes', () => {
 
   it('un club sin equipos lo indica', () => {
     pantalla({ participantes: [PARTICIPANTES[0]] })
-    expect(screen.getByText('Sin equipos en esta edición.')).toBeInTheDocument()
+    expect(screen.getByText('Sin equipos')).toBeInTheDocument()
   })
 
   it('añade un equipo del club propio elegido entre los disponibles', async () => {

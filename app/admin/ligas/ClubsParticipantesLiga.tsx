@@ -1,7 +1,8 @@
 'use client'
 
-import { Pencil, Plus, Shield, Trash2 } from 'lucide-react'
+import { Pencil, Plus, Shield, Trash2, Users } from 'lucide-react'
 import DataTable, { type DataTableColumna } from '@/components/ui/DataTable'
+import EmptyState from '@/components/ui/EmptyState'
 import SecondaryButton from '@/components/ui/SecondaryButton'
 import type { ClubLiga } from '@/lib/ligas/clubesLiga'
 import type { ParticipanteLiga } from '@/lib/ligas/edicionLiga'
@@ -94,7 +95,7 @@ export default function ClubsParticipantesLiga({
             </div>
 
             {equipos.length === 0 ? (
-              <p className="font-body text-sm text-text-secondary">Sin equipos en esta edición.</p>
+              <EmptyState sinMarco compacta icono={<Users size={32} className="text-club" aria-hidden="true" />} titulo="Sin equipos" descripcion="Esta edición todavía no tiene equipos." />
             ) : (
               <DataTable
                 columnas={columnas}

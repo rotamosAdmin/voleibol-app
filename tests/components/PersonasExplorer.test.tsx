@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { hayConfirmacion, mensajeDeConfirmacion, responderConfirmacion } from '../setup/confirmacion'
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import PersonasExplorer, { type Arbitro, type Entrenador, type Deportista, type Familia } from '@/app/admin/personas/PersonasExplorer'
@@ -406,35 +407,32 @@ describe('PersonasExplorer — acciones de fila', () => {
 
   it('en Familias, la papelera pide confirmación y desactiva la unidad familiar completa vía alternarActivoFamilia (issue #303, aviso issue #387)', async () => {
     const usuario = userEvent.setup()
-    const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(true)
     vi.mocked(alternarActivoFamilia).mockResolvedValue({ ok: true })
     renderExplorer()
     await usuario.click(screen.getByRole('button', { name: /Familias/ }))
 
     await usuario.click(tabla().getByRole('button', { name: 'Desactivar' }))
 
-    expect(confirmSpy).toHaveBeenCalledWith(expect.stringMatching(/seguro.*desactivar.*familia/i))
+    expect(await mensajeDeConfirmacion()).toEqual(expect.stringMatching(/seguro.*desactivar.*familia/i))
+    await responderConfirmacion(true)
     expect(alternarActivoFamilia).toHaveBeenCalledWith('fam-1', false)
     expect(alternarActivoPersona).not.toHaveBeenCalled()
-    confirmSpy.mockRestore()
   })
 
   it('en Familias, si se cancela la confirmación no se desactiva nada (issue #387)', async () => {
     const usuario = userEvent.setup()
-    const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(false)
     renderExplorer()
     await usuario.click(screen.getByRole('button', { name: /Familias/ }))
 
     await usuario.click(tabla().getByRole('button', { name: 'Desactivar' }))
+    await responderConfirmacion(false)
 
     expect(alternarActivoFamilia).not.toHaveBeenCalled()
     expect(routerRefresh).not.toHaveBeenCalled()
-    confirmSpy.mockRestore()
   })
 
   it('en Familias, reactivar no pide confirmación', async () => {
     const usuario = userEvent.setup()
-    const confirmSpy = vi.spyOn(window, 'confirm')
     vi.mocked(alternarActivoFamilia).mockResolvedValue({ ok: true })
     renderExplorer({
       familiasIniciales: [{ ...FAMILIAS[0], activo: false }],
@@ -443,9 +441,8 @@ describe('PersonasExplorer — acciones de fila', () => {
 
     await usuario.click(tabla().getByRole('button', { name: 'Reactivar' }))
 
-    expect(confirmSpy).not.toHaveBeenCalled()
+    expect(hayConfirmacion()).toBe(false)
     expect(alternarActivoFamilia).toHaveBeenCalledWith('fam-1', true)
-    confirmSpy.mockRestore()
   })
 
   it('la papelera desactiva a una persona activa', async () => {

@@ -1,7 +1,9 @@
 'use client'
 
 import { useEffect, useState } from 'react'
+import { Volleyball, Trophy } from 'lucide-react'
 import Modal from '@/components/ui/Modal'
+import EmptyState from '@/components/ui/EmptyState'
 import StatusBadge from '@/components/ui/StatusBadge'
 import { EscudoEquipo } from '@/components/deportista/ClasificacionCard'
 import { formatearDetalleSets } from '@/lib/formatearDetalleSets'
@@ -129,9 +131,9 @@ export default function AnalisisRivalModal({
       {analisis && (
         <>
           {!analisis.hayJornadas ? (
-            <p className="font-body text-sm text-text-secondary">Todavía no se ha disputado ninguna jornada.</p>
+            <EmptyState sinMarco compacta icono={<Volleyball size={32} className="text-club" aria-hidden="true" />} titulo="Sin jornadas" descripcion="Todavía no se ha disputado ninguna jornada." />
           ) : !analisis.cifrasRival ? (
-            <p className="font-body text-sm text-text-secondary">No aparece en la clasificación de la competición.</p>
+            <EmptyState sinMarco compacta icono={<Trophy size={32} className="text-club" aria-hidden="true" />} titulo="Sin clasificación" descripcion="No aparece en la clasificación de la competición." />
           ) : (
             <>
               {analisis.valoracion && (
@@ -160,7 +162,7 @@ export default function AnalisisRivalModal({
           <hr className="my-4 border-line" />
           <h3 className="font-body text-sm font-bold text-ink">Enfrentamientos previos</h3>
           {analisis.enfrentamientos.length === 0 ? (
-            <p className="mt-2 font-body text-sm text-text-secondary">Todavía no os habéis enfrentado en esta competición.</p>
+            <EmptyState sinMarco compacta icono={<Volleyball size={32} className="text-club" aria-hidden="true" />} titulo="Sin enfrentamientos" descripcion="Todavía no os habéis enfrentado en esta competición." />
           ) : (
             <ul className="mt-2 flex flex-col">
               {analisis.enfrentamientos.map((e) => {

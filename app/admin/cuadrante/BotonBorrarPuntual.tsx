@@ -9,7 +9,7 @@ export default function BotonBorrarPuntual({
   balonesPerdidos: number
   incidenciasAbiertas: number
 }) {
-  const { borrar, procesando, error } = useBorrarEntrenamientoPuntual(sesionId, balonesPerdidos, incidenciasAbiertas)
+  const { borrar, procesando, error, modalConfirmacion } = useBorrarEntrenamientoPuntual(sesionId, balonesPerdidos, incidenciasAbiertas)
 
   return (
     <div className="flex flex-col items-end shrink-0">
@@ -17,6 +17,7 @@ export default function BotonBorrarPuntual({
         Borrar
       </button>
       {error && <p className="text-[10px] text-danger mt-0.5 max-w-[10rem] text-right">{error}</p>}
+      {modalConfirmacion}
     </div>
   )
 }

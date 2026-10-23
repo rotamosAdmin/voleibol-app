@@ -1,8 +1,9 @@
 'use client'
 
 import { useState } from 'react'
-import { Search } from 'lucide-react'
+import { Search, Users } from 'lucide-react'
 import Modal from '@/components/ui/Modal'
+import EmptyState from '@/components/ui/EmptyState'
 import type { PersonaVinculable } from '@/lib/personas/personasVinculables'
 
 export type { PersonaVinculable }
@@ -49,7 +50,7 @@ export default function SelectorPersonaExistente({
 
         <div className="flex max-h-72 flex-col divide-y divide-line overflow-y-auto">
           {filtradas.length === 0 && (
-            <p className="py-4 text-center text-sm font-body text-text-secondary">Sin resultados.</p>
+            <EmptyState sinMarco compacta icono={<Users size={32} className="text-club" aria-hidden="true" />} titulo="Sin resultados" descripcion="Ninguna persona coincide con la búsqueda." />
           )}
           {filtradas.map((persona) => (
             <button

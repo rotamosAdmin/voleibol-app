@@ -1,5 +1,7 @@
 'use client'
 
+import SecondaryButton from '@/components/ui/SecondaryButton'
+import PrimaryButton from '@/components/ui/PrimaryButton'
 import { useState } from 'react'
 import { actualizarEntrenadoresEquipo } from './actions'
 
@@ -60,10 +62,10 @@ export default function EditarEntrenadoresEquipo({
             {entrenadores.map((en) => <option key={en.id} value={en.id}>{en.nombre}</option>)}
           </select>
         </div>
-        <button onClick={guardar} disabled={guardando} className="text-xs bg-club text-white hover:bg-club/90 transition-colors rounded-md px-3 py-2 disabled:opacity-50">
+        <PrimaryButton type="button" onClick={guardar} disabled={guardando}>
           {guardando ? 'Guardando…' : 'Guardar'}
-        </button>
-        <button onClick={() => setEditando(false)} className="text-xs text-text-secondary">Cancelar</button>
+        </PrimaryButton>
+        <SecondaryButton type="button" onClick={() => setEditando(false)}>Cancelar</SecondaryButton>
       </div>
       {error && <p className="text-xs text-danger mt-2">{error}</p>}
     </div>

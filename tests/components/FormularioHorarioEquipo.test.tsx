@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { mensajeDeConfirmacion, responderConfirmacion } from '../setup/confirmacion'
 import { render, screen, within, fireEvent } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import FormularioHorarioEquipo from '@/app/admin/temporadas/[id]/equipos/[equipoId]/FormularioHorarioEquipo'
@@ -358,9 +359,8 @@ describe('FormularioHorarioEquipo', () => {
     expect(routerRefresh).not.toHaveBeenCalled()
   })
 
-  it('issue #164: con más de un conflicto de equipo simultáneo, la fusión es ambigua y se mantiene el aviso de confirm()', async () => {
+  it('issue #164: con más de un conflicto de equipo simultáneo, la fusión es ambigua y se mantiene el aviso de confirmación', async () => {
     const usuario = userEvent.setup()
-    vi.stubGlobal('confirm', vi.fn(() => true))
     renderFormulario()
     await abrirFormulario(usuario)
     await elegirPabellonYEntrenador(usuario, 'pab-1')
@@ -378,7 +378,8 @@ describe('FormularioHorarioEquipo', () => {
 
     await usuario.click(screen.getByRole('button', { name: 'Crear' }))
 
-    expect(confirm).toHaveBeenCalledWith(expect.stringContaining('en otra cancha que se solapa'))
+    expect(await mensajeDeConfirmacion()).toContain('en otra cancha que se solapa')
+    await responderConfirmacion(true)
     expect(screen.queryByText('Coincide con otro horario del equipo')).not.toBeInTheDocument()
     expect(crearHorarioEquipo).toHaveBeenCalledWith(expect.objectContaining({ fusionarConId: null }))
   })

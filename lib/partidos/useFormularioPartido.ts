@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import { useConfirmacion } from '@/components/ui/ModalConfirmacion'
 import { useOcupacionPartido } from '@/lib/partidos/useOcupacionPartido'
 import { entrenadorTrasCambiarEquipo, principalDelEquipo } from '@/lib/partidos/entrenadorPorDefecto'
 import { construirFechaHora, fechaHoyEnZonaClub, horaAhoraEnZonaClub } from '@/lib/zonaHoraria'
@@ -57,6 +58,7 @@ export function useFormularioPartido({ equipos, pabellones, comprobarConflicto, 
   )
   const [error, setError] = useState<string | null>(null)
   const [guardando, setGuardando] = useState(false)
+  const { confirmar, modal: modalConfirmacion } = useConfirmacion()
 
   function cambiarEquipo(nuevoEquipoId: string) {
     setEntrenadorId(entrenadorTrasCambiarEquipo(equipos, equipoId, nuevoEquipoId, entrenadorId))
@@ -113,7 +115,7 @@ export function useFormularioPartido({ equipos, pabellones, comprobarConflicto, 
         if (deEquipo.length > 0) {
           avisos.push(`Este equipo ya tiene otro compromiso a las ${deEquipo.map((c) => c.hora_texto).join(', ')} en otro sitio.`)
         }
-        const seguro = confirm(`${avisos.join('\n')}\n\n¿Seguro que quieres ${textoConfirmar}?`)
+        const seguro = await confirmar({ mensaje: `${avisos.join('\n')}\n\n¿Seguro que quieres ${textoConfirmar}?`, accion: 'Confirmar', tono: 'club' })
         if (!seguro) {
           setGuardando(false)
           return
@@ -167,6 +169,7 @@ export function useFormularioPartido({ equipos, pabellones, comprobarConflicto, 
     error,
     guardando,
     enviarFormulario,
+    modalConfirmacion,
   }
 }
 

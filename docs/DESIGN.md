@@ -153,7 +153,7 @@ Biblioteca oficial: **Lucide**
 * Outline únicamente.
 * Sin relleno.
 * Stroke 1.5–1.75 (lo habitual, 1.75).
-* Excepciones con su valor fijo: **2.25** en los iconos de `BottomNav` (legibilidad en móvil) y **2.5** en los iconos de metadatos de 14–16 px de las filas y tarjetas (`MapPin`, `User`, `Clock`, `Hash`), que con trazo fino se pierden. Ningún otro valor (los pocos iconos con 2 que quedan en el código se corrigen en #904).
+* Excepciones con su valor fijo: **2.25** en los iconos de `BottomNav` (legibilidad en móvil) y **2.5** en los iconos de metadatos de 14–16 px de las filas y tarjetas (`MapPin`, `User`, `Clock`, `Hash`), que con trazo fino se pierden. Ningún otro valor (lo comprueba `tests/lib/designSystemSinDesviaciones.test.ts`).
 * Tamaño habitual: 16–20 px.
 * Color según contexto.
 
@@ -338,6 +338,19 @@ Prop `ancho="xl"` (`max-w-3xl`, feature #742): la clasificación expandida
 de «Ver completa». Prop `ancho="2xl"` (`max-w-5xl`, feature #814): la
 modal de patrocinadores de la cabecera en tres columnas. Con un modal abierto sobre otro (la leyenda de la
 clasificación), Escape cierra solo el de arriba.
+
+## ModalConfirmacion (techdebt #904)
+
+Confirmación de una acción (borrar, dar de baja, desactivar, guardar a pesar de
+un conflicto) en un `Modal` pequeño (`components/ui/ModalConfirmacion.tsx`):
+título, pregunta, «Cancelar» y el botón que confirma, con el verbo de la acción
+(«Borrar», «Dar de baja»…) y `tono="peligro"` por defecto (`club` si no destruye
+nada). Nunca `confirm()` ni `alert()` del navegador: tienen el aspecto del
+sistema operativo y no el de la app.
+
+* **`useConfirmacion()`** es el sustituto directo: `if (!(await confirmar({ mensaje, accion: 'Borrar' }))) return`. Devuelve también `modal`, que quien lo usa pinta (fuera del `<form>` y del `Modal` que lo abre, como hermano). Cancelar, Escape o la `X` resuelven `false`.
+* **`<ModalConfirmacion onConfirmar={…}>`** es para una acción con su propio flujo: mientras espera, el botón queda deshabilitado («Borrando…») y si devuelve `{ error }` el modal sigue abierto con el motivo (`ModalQuitarLiga` es un uso suyo).
+* La única excepción es el aviso de cambios sin guardar al navegar (`lib/useAvisoCambiosSinGuardar.ts`): es síncrono por naturaleza (`beforeunload`/router) y conserva `window.confirm`.
 
 ## Clasificación compacta y expandida (feature #742)
 
@@ -1237,6 +1250,7 @@ Estado reutilizable cuando una sección no contiene datos.
 * Tablet
 * Mobile
 * Compacta
+* Sin marco (`sinMarco`): sin borde ni fondo propios, para ir dentro de otra caja (la celda vacía de `DataTable`, un modal, una tarjeta). Se combina con `compacta`.
 
 ### Usos
 
@@ -1245,6 +1259,7 @@ Estado reutilizable cuando una sección no contiene datos.
 * Material vacío
 * Incidencias vacías
 * Comunicaciones vacías
+* Una tabla, lista o modal sin filas: `estadoVacio` de `DataTable` es un `EmptyState` con `sinMarco` (o `null` si la pantalla ya pinta el suyo), nunca un `<p>No hay …</p>`.
 
 ## Pantalla de error y esqueleto de carga
 
