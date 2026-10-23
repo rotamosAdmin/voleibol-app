@@ -48,13 +48,17 @@ Formato: **Decisión** — motivo. *(origen, fecha si se conoce)*
 
 ## Conservación de datos
 
-Plazos detallados en `compliance/09-politica-conservacion.md`. Decisiones de la auditoría #885 (2026-10-20), a implementar en #914:
+Plazos detallados en `compliance/09-politica-conservacion.md`. Decisiones de la auditoría #885 (2026-10-20 y 2026-10-23), aplicadas en #914:
 
 - **Las fotos de la checklist de cierre se borran al mes**: sirven para controlar el cierre del pabellón.
 - **Operaciones**: resumen **por temporada** y borrado del detalle de las resueltas a las 2 temporadas.
+- **Alertas automáticas resueltas**: se borran a los 3 meses, sin resumen, salvo las que volverían a saltar al borrarlas.
+- **Historiales técnicos** (balones, cierres automáticos, sincronizaciones): se borran a las 2 temporadas.
 - **Las actas de liga se conservan punto a punto.**
 - **Los calendarios y clasificaciones completos de las competiciones** de temporadas cerradas **se conservan** para consulta.
 - **El histórico deportivo** (entrenamientos, partidos, asistencias) **se conserva** como historia del club.
+- **La asistencia y las convocatorias antiguas siguen ligadas a la persona** mientras esté en el club (sus estadísticas): la purga solo borra el `motivo`, y la persona se anonimiza al suprimirla (2026-10-23).
+- **El uso del almacenamiento se mide en Ajustes › Administración**, frente a los límites del plan gratuito.
 - **«Cerrar temporada» no borra nada**: solo bloquea la edición. El borrado lo hace la purga diaria. Su otro objetivo, generar una memoria de la temporada, está pendiente de definir (#915).
 
 ## Front y diseño

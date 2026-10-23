@@ -2144,9 +2144,10 @@ ALTER FUNCTION "public"."puede_ver_estadisticas"() OWNER TO "postgres";
 CREATE OR REPLACE FUNCTION "public"."purgar_datos_vencidos"() RETURNS "jsonb"
     LANGUAGE "plpgsql" SECURITY DEFINER
     SET "search_path" TO 'public'
-    AS $$
+    AS $_$
 DECLARE
   v_hoy date := fecha_hoy_club();
+  v_limite_fecha date;
   v_limite_temporadas timestamptz;
   v_resultado jsonb := '{}'::jsonb;
   v_n integer;
@@ -2211,10 +2212,26 @@ BEGIN
   GET DIAGNOSTICS v_n = ROW_COUNT;
   v_resultado := v_resultado || jsonb_build_object('auditoria', v_n);
 
-  SELECT max(t.fecha_inicio)::timestamp AT TIME ZONE zona_horaria_club()
-    INTO v_limite_temporadas
+  SELECT max(t.fecha_inicio)
+    INTO v_limite_fecha
     FROM temporadas t
    WHERE t.cerrada AND t.club_id = club_unico_id();
+  v_limite_temporadas := v_limite_fecha::timestamp AT TIME ZONE zona_horaria_club();
+
+  -- Alertas automáticas resueltas hace más de 3 meses, sin resumen. Se
+  -- quedan las que volverían a saltar al borrarlas, porque cada detector
+  -- mira si ya hubo una (abierta o resuelta): la de una invitación que sigue
+  -- sin aceptarse y, hasta el plazo de las temporadas, las de un partido.
+  DELETE FROM operaciones o
+   WHERE o.tipo = 'alerta' AND o.estado = 'resuelta'
+     AND coalesce(o.resuelta_en, o.fecha_hora) < now() - interval '3 months'
+     AND (o.partido_id IS NULL OR coalesce(o.resuelta_en, o.fecha_hora) < v_limite_temporadas)
+     AND NOT EXISTS (
+       SELECT 1 FROM usuarios u JOIN personas p ON p.id = u.persona_id
+        WHERE u.persona_id = o.persona_id AND u.activo AND u.ultimo_login_en IS NULL AND p.fecha_baja IS NULL
+     );
+  GET DIAGNOSTICS v_n = ROW_COUNT;
+  v_resultado := v_resultado || jsonb_build_object('alertas', v_n);
 
   IF v_limite_temporadas IS NOT NULL THEN
     UPDATE asistencias_evento ae SET motivo = NULL
@@ -2227,6 +2244,57 @@ BEGIN
     DELETE FROM mensajes_equipo WHERE publicado_en < v_limite_temporadas;
     GET DIAGNOSTICS v_n = ROW_COUNT;
     v_resultado := v_resultado || jsonb_build_object('mensajes', v_n);
+
+    -- Operaciones resueltas (salvo alertas): se resumen por temporada y se
+    -- borra el detalle; sus incidencias y su historial de responsables caen
+    -- en cascada. Una incidencia con la foto aún en Storage espera a la
+    -- purga siguiente (las fotos se borran después de esta función).
+    WITH borrables AS (
+      SELECT o.id, o.tipo, o.area_responsable,
+             coalesce(pabellon_efectivo(o.cancha_id, o.pabellon_id), sd.pabellon_id, pd.pabellon_id) AS pabellon_id,
+             coalesce(o.cancha_id, sd.cancha_id, pd.cancha_id) AS cancha_id,
+             (SELECT t.id FROM temporadas t
+               WHERE t.club_id = club_unico_id()
+                 AND t.fecha_inicio <= (o.fecha_hora AT TIME ZONE zona_horaria_club())::date
+               ORDER BY t.fecha_inicio DESC LIMIT 1) AS temporada_id,
+             greatest(extract(epoch FROM coalesce(o.resuelta_en, o.fecha_hora) - o.fecha_hora), 0) AS segundos,
+             (SELECT coalesce(sum(i.balones_faltantes), 0) FROM incidencias i WHERE i.operacion_id = o.id) AS balones
+        FROM operaciones o
+        LEFT JOIN sesiones_detalle sd ON sd.id = o.sesion_id
+        LEFT JOIN partidos_detalle pd ON pd.id = o.partido_id
+       WHERE o.tipo <> 'alerta' AND o.estado = 'resuelta'
+         AND coalesce(o.resuelta_en, o.fecha_hora) < v_limite_temporadas
+         AND NOT EXISTS (
+           SELECT 1 FROM incidencias i
+            WHERE i.operacion_id = o.id AND (i.foto_ruta IS NOT NULL OR i.estado <> 'resuelta')
+         )
+    ), resumen AS (
+      INSERT INTO operaciones_resumen_temporada AS r
+             (temporada_id, tipo, area_responsable, pabellon_id, cancha_id, resueltas, segundos_resolucion, balones_faltantes)
+      SELECT temporada_id, tipo, area_responsable, pabellon_id, cancha_id, count(*), sum(segundos)::bigint, sum(balones)::integer
+        FROM borrables
+       GROUP BY temporada_id, tipo, area_responsable, pabellon_id, cancha_id
+      ON CONFLICT ON CONSTRAINT operaciones_resumen_temporada_clave DO UPDATE
+         SET resueltas = r.resueltas + excluded.resueltas,
+             segundos_resolucion = r.segundos_resolucion + excluded.segundos_resolucion,
+             balones_faltantes = r.balones_faltantes + excluded.balones_faltantes
+    )
+    DELETE FROM operaciones o USING borrables b WHERE o.id = b.id;
+    GET DIAGNOSTICS v_n = ROW_COUNT;
+    v_resultado := v_resultado || jsonb_build_object('operaciones_resumidas', v_n);
+
+    -- Historiales técnicos: nadie los consulta pasado este plazo.
+    DELETE FROM historial_balones WHERE fecha_hora < v_limite_temporadas;
+    GET DIAGNOSTICS v_n = ROW_COUNT;
+    v_resultado := v_resultado || jsonb_build_object('historial_balones', v_n);
+
+    DELETE FROM historial_cierres_automaticos WHERE fecha_hora < v_limite_temporadas;
+    GET DIAGNOSTICS v_n = ROW_COUNT;
+    v_resultado := v_resultado || jsonb_build_object('historial_cierres_automaticos', v_n);
+
+    DELETE FROM historial_sincronizaciones_competicion WHERE creado_en < v_limite_temporadas;
+    GET DIAGNOSTICS v_n = ROW_COUNT;
+    v_resultado := v_resultado || jsonb_build_object('historial_sincronizaciones', v_n);
 
     -- Historiales: se conserva qué pasó, no quién.
     UPDATE historial_cancelaciones SET actor_id = NULL
@@ -2248,23 +2316,71 @@ BEGIN
     GET DIAGNOSTICS v_n = ROW_COUNT;
     v_resultado := v_resultado || jsonb_build_object('historial_operaciones_responsable', v_n);
 
-    UPDATE historial_balones SET cambiado_por = NULL
-     WHERE fecha_hora < v_limite_temporadas AND cambiado_por IS NOT NULL;
-    GET DIAGNOSTICS v_n = ROW_COUNT;
-    v_resultado := v_resultado || jsonb_build_object('historial_balones', v_n);
-
-    -- Operaciones ya resueltas: fuera las personas, se queda el qué.
+    -- Lo resuelto que aún queda (alertas que se conservan, incidencias que
+    -- esperan a su foto): fuera las personas, se queda el qué.
     UPDATE operaciones
        SET creador_id = NULL, responsable_id = NULL, resuelta_por = NULL, persona_id = NULL
      WHERE estado = 'resuelta' AND fecha_hora < v_limite_temporadas
        AND (creador_id IS NOT NULL OR responsable_id IS NOT NULL OR resuelta_por IS NOT NULL OR persona_id IS NOT NULL);
     GET DIAGNOSTICS v_n = ROW_COUNT;
     v_resultado := v_resultado || jsonb_build_object('operaciones', v_n);
+
+    UPDATE incidencias
+       SET reportado_por = NULL, resuelta_por = NULL
+     WHERE estado = 'resuelta' AND coalesce(resuelta_en, fecha_hora) < v_limite_temporadas
+       AND (reportado_por IS NOT NULL OR resuelta_por IS NOT NULL);
+    GET DIAGNOSTICS v_n = ROW_COUNT;
+    v_resultado := v_resultado || jsonb_build_object('incidencias', v_n);
+
+    UPDATE cierres_pabellon
+       SET asignado_a = NULL, completado_por = NULL
+     WHERE fecha < v_limite_fecha AND (asignado_a IS NOT NULL OR completado_por IS NOT NULL);
+    GET DIAGNOSTICS v_n = ROW_COUNT;
+    v_resultado := v_resultado || jsonb_build_object('cierres_pabellon', v_n);
+
+    -- Liga: el acta y los resultados se conservan; los árbitros y quien
+    -- corrigió el acta, no, en las ediciones de las temporadas pasadas.
+    UPDATE liga_partidos lp
+       SET arbitro_inicia_id = NULL, arbitro_finaliza_id = NULL
+      FROM liga_ediciones le JOIN temporadas t ON t.id = le.temporada_id
+     WHERE le.id = lp.edicion_id AND t.fecha_inicio < v_limite_fecha
+       AND (lp.arbitro_inicia_id IS NOT NULL OR lp.arbitro_finaliza_id IS NOT NULL);
+    GET DIAGNOSTICS v_n = ROW_COUNT;
+    v_resultado := v_resultado || jsonb_build_object('liga_partidos', v_n);
+
+    UPDATE liga_partidos_correcciones c
+       SET persona_id = NULL
+      FROM liga_partidos lp JOIN liga_ediciones le ON le.id = lp.edicion_id JOIN temporadas t ON t.id = le.temporada_id
+     WHERE lp.id = c.partido_id AND t.fecha_inicio < v_limite_fecha AND c.persona_id IS NOT NULL;
+    GET DIAGNOSTICS v_n = ROW_COUNT;
+    v_resultado := v_resultado || jsonb_build_object('liga_correcciones', v_n);
+
+    DELETE FROM liga_arbitros_asignaciones a
+     USING liga_ediciones le JOIN temporadas t ON t.id = le.temporada_id
+     WHERE le.id = a.edicion_id AND t.fecha_inicio < v_limite_fecha;
+    GET DIAGNOSTICS v_n = ROW_COUNT;
+    v_resultado := v_resultado || jsonb_build_object('liga_arbitros', v_n);
+
+    -- La copia del acta en el partido del club (`acta_liga`), con la misma
+    -- forma y sin los nombres.
+    UPDATE partidos p
+       SET acta_liga = p.acta_liga || jsonb_build_object(
+             'arbitroInicia', NULL,
+             'arbitroFinaliza', NULL,
+             'correcciones', coalesce(
+               (SELECT jsonb_agg(c || '{"nombre": null}'::jsonb) FROM jsonb_array_elements(p.acta_liga -> 'correcciones') c),
+               '[]'::jsonb))
+      FROM partidos_detalle pd
+     WHERE pd.id = p.id AND pd.fecha_hora < v_limite_temporadas AND p.acta_liga IS NOT NULL
+       AND (p.acta_liga ->> 'arbitroInicia' IS NOT NULL OR p.acta_liga ->> 'arbitroFinaliza' IS NOT NULL
+            OR jsonb_path_exists(p.acta_liga, '$.correcciones[*] ? (@.nombre != null)'));
+    GET DIAGNOSTICS v_n = ROW_COUNT;
+    v_resultado := v_resultado || jsonb_build_object('actas_liga', v_n);
   END IF;
 
   RETURN v_resultado;
 END
-$$;
+$_$;
 
 
 ALTER FUNCTION "public"."purgar_datos_vencidos"() OWNER TO "postgres";
@@ -3036,6 +3152,47 @@ $$;
 
 
 ALTER FUNCTION "public"."username_nominal_normalizar"("p_texto" "text") OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."uso_almacenamiento"() RETURNS "jsonb"
+    LANGUAGE "plpgsql" STABLE SECURITY DEFINER
+    SET "search_path" TO 'public'
+    AS $_$
+DECLARE
+  v_buckets jsonb;
+BEGIN
+  IF NOT es_admin() THEN
+    RAISE EXCEPTION 'Solo el administrador consulta el uso del almacenamiento';
+  END IF;
+
+  IF to_regclass('storage.objects') IS NOT NULL THEN
+    BEGIN
+      EXECUTE $consulta$
+        select coalesce(jsonb_agg(jsonb_build_object('bucket', bucket_id, 'bytes', bytes, 'archivos', archivos) order by bytes desc), '[]'::jsonb)
+          from (select bucket_id, sum(coalesce((metadata->>'size')::bigint, 0))::bigint as bytes, count(*)::integer as archivos
+                  from storage.objects group by bucket_id) b
+      $consulta$ INTO v_buckets;
+    EXCEPTION WHEN insufficient_privilege THEN
+      v_buckets := NULL;
+    END;
+  END IF;
+
+  RETURN jsonb_build_object(
+    'base_bytes', pg_database_size(current_database()),
+    'tablas', (
+      SELECT coalesce(jsonb_agg(jsonb_build_object('tabla', relname, 'bytes', bytes, 'filas', filas) ORDER BY bytes DESC), '[]'::jsonb)
+        FROM (SELECT c.relname, pg_total_relation_size(c.oid) AS bytes, greatest(c.reltuples, 0)::bigint AS filas
+                FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+               WHERE n.nspname = 'public' AND c.relkind = 'r'
+               ORDER BY 2 DESC LIMIT 8) t
+    ),
+    'buckets', v_buckets
+  );
+END
+$_$;
+
+
+ALTER FUNCTION "public"."uso_almacenamiento"() OWNER TO "postgres";
 
 
 CREATE OR REPLACE FUNCTION "public"."usuario_activo_con_rol"("p_usuario_id" "uuid", "p_roles" "text"[]) RETURNS boolean
@@ -4088,6 +4245,28 @@ CREATE TABLE IF NOT EXISTS "public"."operaciones" (
 ALTER TABLE "public"."operaciones" OWNER TO "postgres";
 
 
+CREATE TABLE IF NOT EXISTS "public"."operaciones_resumen_temporada" (
+    "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
+    "temporada_id" "uuid",
+    "tipo" "text" NOT NULL,
+    "area_responsable" "text" NOT NULL,
+    "pabellon_id" "uuid",
+    "cancha_id" "uuid",
+    "resueltas" integer NOT NULL,
+    "segundos_resolucion" bigint NOT NULL,
+    "balones_faltantes" integer DEFAULT 0 NOT NULL,
+    "created_at" timestamp with time zone DEFAULT "now"() NOT NULL,
+    "updated_at" timestamp with time zone DEFAULT "now"() NOT NULL,
+    CONSTRAINT "operaciones_resumen_temporada_balones_faltantes_check" CHECK (("balones_faltantes" >= 0)),
+    CONSTRAINT "operaciones_resumen_temporada_resueltas_check" CHECK (("resueltas" > 0)),
+    CONSTRAINT "operaciones_resumen_temporada_segundos_resolucion_check" CHECK (("segundos_resolucion" >= 0)),
+    CONSTRAINT "operaciones_resumen_temporada_tipo_check" CHECK (("tipo" = ANY (ARRAY['incidencia'::"text", 'tarea'::"text", 'solicitud'::"text"])))
+);
+
+
+ALTER TABLE "public"."operaciones_resumen_temporada" OWNER TO "postgres";
+
+
 CREATE TABLE IF NOT EXISTS "public"."pabellon_checklist_items" (
     "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
     "pabellon_id" "uuid" NOT NULL,
@@ -5024,6 +5203,16 @@ ALTER TABLE ONLY "public"."operaciones"
 
 
 
+ALTER TABLE ONLY "public"."operaciones_resumen_temporada"
+    ADD CONSTRAINT "operaciones_resumen_temporada_clave" UNIQUE NULLS NOT DISTINCT ("temporada_id", "tipo", "area_responsable", "pabellon_id", "cancha_id");
+
+
+
+ALTER TABLE ONLY "public"."operaciones_resumen_temporada"
+    ADD CONSTRAINT "operaciones_resumen_temporada_pkey" PRIMARY KEY ("id");
+
+
+
 ALTER TABLE ONLY "public"."pabellon_checklist_items"
     ADD CONSTRAINT "pabellon_checklist_items_pkey" PRIMARY KEY ("id");
 
@@ -5556,6 +5745,14 @@ CREATE INDEX "idx_operaciones_resuelta_por" ON "public"."operaciones" USING "btr
 
 
 
+CREATE INDEX "idx_operaciones_resumen_temporada_cancha_id" ON "public"."operaciones_resumen_temporada" USING "btree" ("cancha_id") WHERE ("cancha_id" IS NOT NULL);
+
+
+
+CREATE INDEX "idx_operaciones_resumen_temporada_pabellon_id" ON "public"."operaciones_resumen_temporada" USING "btree" ("pabellon_id") WHERE ("pabellon_id" IS NOT NULL);
+
+
+
 CREATE INDEX "idx_operaciones_sesion_id" ON "public"."operaciones" USING "btree" ("sesion_id");
 
 
@@ -5809,6 +6006,10 @@ CREATE OR REPLACE TRIGGER "fijar_updated_at" BEFORE UPDATE ON "public"."eventos"
 
 
 CREATE OR REPLACE TRIGGER "fijar_updated_at" BEFORE UPDATE ON "public"."liga_ediciones" FOR EACH ROW EXECUTE FUNCTION "public"."fijar_updated_at"('updated_at');
+
+
+
+CREATE OR REPLACE TRIGGER "fijar_updated_at" BEFORE UPDATE ON "public"."operaciones_resumen_temporada" FOR EACH ROW EXECUTE FUNCTION "public"."fijar_updated_at"('updated_at');
 
 
 
@@ -6515,6 +6716,21 @@ ALTER TABLE ONLY "public"."operaciones"
 
 
 
+ALTER TABLE ONLY "public"."operaciones_resumen_temporada"
+    ADD CONSTRAINT "operaciones_resumen_temporada_cancha_id_fkey" FOREIGN KEY ("cancha_id") REFERENCES "public"."canchas"("id") ON DELETE SET NULL;
+
+
+
+ALTER TABLE ONLY "public"."operaciones_resumen_temporada"
+    ADD CONSTRAINT "operaciones_resumen_temporada_pabellon_id_fkey" FOREIGN KEY ("pabellon_id") REFERENCES "public"."pabellones"("id") ON DELETE SET NULL;
+
+
+
+ALTER TABLE ONLY "public"."operaciones_resumen_temporada"
+    ADD CONSTRAINT "operaciones_resumen_temporada_temporada_id_fkey" FOREIGN KEY ("temporada_id") REFERENCES "public"."temporadas"("id") ON DELETE CASCADE;
+
+
+
 ALTER TABLE ONLY "public"."operaciones"
     ADD CONSTRAINT "operaciones_sesion_id_fkey" FOREIGN KEY ("sesion_id") REFERENCES "public"."sesiones"("id") ON DELETE CASCADE;
 
@@ -7103,6 +7319,10 @@ CREATE POLICY "Operaciones ve el historial de responsables" ON "public"."histori
 
 
 
+CREATE POLICY "Quien entra en Operaciones ve el resumen" ON "public"."operaciones_resumen_temporada" FOR SELECT TO "app_voleibol" USING ((( SELECT "public"."app_es_sistema"() AS "app_es_sistema") OR ( SELECT "public"."puede_acceder_operaciones"() AS "puede_acceder_operaciones")));
+
+
+
 CREATE POLICY "Quien puede reportar abre la incidencia" ON "public"."operaciones" FOR INSERT TO "app_voleibol" WITH CHECK ((( SELECT "public"."app_es_sistema"() AS "app_es_sistema") OR (("tipo" = 'incidencia'::"text") AND ("creador_id" = ( SELECT "public"."app_current_user_id"() AS "app_current_user_id")) AND ( SELECT "public"."puede_reportar_incidencia"("operaciones"."sesion_id", "operaciones"."partido_id") AS "puede_reportar_incidencia"))));
 
 
@@ -7252,6 +7472,10 @@ CREATE POLICY "Sin acceso vía PostgREST" ON "public"."mensajes_equipo_destinata
 
 
 CREATE POLICY "Sin acceso vía PostgREST" ON "public"."mensajes_equipo_lecturas" TO "authenticated", "anon" USING (false);
+
+
+
+CREATE POLICY "Sin acceso vía PostgREST" ON "public"."operaciones_resumen_temporada" TO "authenticated", "anon" USING (false);
 
 
 
@@ -7555,6 +7779,9 @@ ALTER TABLE "public"."mensajes_equipo_lecturas" ENABLE ROW LEVEL SECURITY;
 
 
 ALTER TABLE "public"."operaciones" ENABLE ROW LEVEL SECURITY;
+
+
+ALTER TABLE "public"."operaciones_resumen_temporada" ENABLE ROW LEVEL SECURITY;
 
 
 ALTER TABLE "public"."pabellon_checklist_items" ENABLE ROW LEVEL SECURITY;
@@ -8130,6 +8357,12 @@ GRANT ALL ON FUNCTION "public"."username_nominal_normalizar"("p_texto" "text") T
 
 
 
+REVOKE ALL ON FUNCTION "public"."uso_almacenamiento"() FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."uso_almacenamiento"() TO "service_role";
+GRANT ALL ON FUNCTION "public"."uso_almacenamiento"() TO "app_voleibol";
+
+
+
 REVOKE ALL ON FUNCTION "public"."usuario_activo_con_rol"("p_usuario_id" "uuid", "p_roles" "text"[]) FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."usuario_activo_con_rol"("p_usuario_id" "uuid", "p_roles" "text"[]) TO "service_role";
 GRANT ALL ON FUNCTION "public"."usuario_activo_con_rol"("p_usuario_id" "uuid", "p_roles" "text"[]) TO "app_voleibol";
@@ -8480,6 +8713,12 @@ GRANT SELECT ON TABLE "public"."mensajes_equipo_lecturas" TO "copia_seguridad";
 GRANT ALL ON TABLE "public"."operaciones" TO "service_role";
 GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."operaciones" TO "app_voleibol";
 GRANT SELECT ON TABLE "public"."operaciones" TO "copia_seguridad";
+
+
+
+GRANT ALL ON TABLE "public"."operaciones_resumen_temporada" TO "service_role";
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."operaciones_resumen_temporada" TO "app_voleibol";
+GRANT SELECT ON TABLE "public"."operaciones_resumen_temporada" TO "copia_seguridad";
 
 
 

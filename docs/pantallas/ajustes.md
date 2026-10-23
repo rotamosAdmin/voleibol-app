@@ -144,7 +144,11 @@ pie tras los datos y el Resumen al final.
 * **Ajustes › Administración** (antes «Administrador», #879): tarjeta
   "Administrador del club" con los datos, debajo "En futuras versiones" |
   "Cambiar contraseña", el bloque "Protección de datos" (email + lápiz que
-  abre un `Modal`, como `ModalDatosClub`) y el
+  abre un `Modal`, como `ModalDatosClub`), el bloque "Uso del
+  almacenamiento" (solo lectura, mismo borde superior y título `h3`: una
+  lista con "Base de datos" y "Archivos" — tamaño, límite del plan y
+  porcentaje, en `text-danger` desde el 80 % — y debajo "Lo que más ocupa",
+  otra lista con las tablas y los buckets) y el
   "Equipo de administración"; Resumen "del administrador" o "del usuario"
   seleccionado ("Ver el mío").
 * **Mi cuenta** (`/admin/cuenta`, `/entrenador/cuenta`,

@@ -45,7 +45,7 @@ function indicesPorTabla(): Map<string, Indice[]> {
     const noNulo = m[3]?.match(/^\("(\w+)" IS NOT NULL\)$/)?.[1] ?? null
     anadir(m[1], { columnas: columnas(m[2]), noNulo, parcial: m[3] !== undefined })
   }
-  for (const m of esquema.matchAll(/ALTER TABLE ONLY "public"\."(\w+)"\s+ADD CONSTRAINT "[^"]+" (?:PRIMARY KEY|UNIQUE) \(([^)]*)\)/g)) {
+  for (const m of esquema.matchAll(/ALTER TABLE ONLY "public"\."(\w+)"\s+ADD CONSTRAINT "[^"]+" (?:PRIMARY KEY|UNIQUE(?: NULLS NOT DISTINCT)?) \(([^)]*)\)/g)) {
     anadir(m[1], { columnas: columnas(m[2]), noNulo: null, parcial: false })
   }
   return indices
