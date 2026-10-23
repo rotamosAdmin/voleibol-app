@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest'
 import {
   construirFechaHora,
   construirFechaHoraDeHoy,
+  diaSemanaDe,
   esZonaHorariaValida,
   etiquetaZonaClub,
   fechaHoyEnZonaClub,
@@ -102,5 +103,14 @@ describe('zona horaria del club', () => {
     expect(opciones).toContainEqual({ valor: 'Atlantic/Canary', etiqueta: 'Atlantic/Canary (GMT+01:00)' })
     expect(opciones.filter((o) => o.valor === 'Europe/Madrid')).toHaveLength(1)
     expect(opcionesZonaHoraria('Etc/GMT-3', referencia)[0]).toEqual({ valor: 'Etc/GMT-3', etiqueta: 'Etc/GMT-3 (GMT+03:00)' })
+  })
+})
+
+describe('diaSemanaDe', () => {
+  it('da el día de la semana de una fecha de calendario (0 = domingo)', () => {
+    expect(diaSemanaDe('2026-10-18')).toBe(0)
+    expect(diaSemanaDe('2026-10-19')).toBe(1)
+    expect(diaSemanaDe('2026-10-24')).toBe(6)
+    expect(diaSemanaDe('2026-03-29')).toBe(0) // cambio de hora
   })
 })

@@ -5,22 +5,16 @@ import { CalendarDays, Settings } from 'lucide-react'
 import FormField from '@/components/ui/FormField'
 import PrimaryButton from '@/components/ui/PrimaryButton'
 import SecondaryButton from '@/components/ui/SecondaryButton'
-import {
-  formatoFechaSolo,
-  validarDatosTemporada,
-  type CamposTemporada,
-  type ErroresTemporada,
-  type TemporadaResumen,
-} from '@/lib/temporadas/datosTemporada'
+import { validarDatosTemporada, type CamposTemporada, type ErroresTemporada, type TemporadaResumen } from '@/lib/temporadas/datosTemporada'
 import type { OrganizadorCatalogo, OrganizadorSeleccionado } from '@/lib/temporadas/organizadoresTemporada'
 import type { OrganizadorDeTemporada } from '@/lib/temporadas/organizadoresDeTemporada'
 import { actualizarOfreceActaOrganizador, actualizarTemporada } from '../actions'
 import SelectorOrganizadores from '../SelectorOrganizadores'
-
-const CLASE_CAMPO = 'h-11 w-full min-w-0 rounded-lg border bg-surface px-3 text-sm font-body text-ink focus:border-club focus:outline-none'
+import { fechaCortaDeDia } from '@/lib/formatoFecha'
+import { claseCampo as claseCampoBase } from '@/components/ui/Campo'
 
 function claseCampo(error: string | undefined, conIcono = false) {
-  return `${CLASE_CAMPO} ${error ? 'border-danger' : 'border-line'} ${conIcono ? 'pl-10' : ''}`
+  return claseCampoBase({ invalido: !!error, extra: conIcono ? 'h-11 min-w-0 pl-10' : 'h-11 min-w-0' })
 }
 
 function camposDe(temporada: TemporadaResumen): CamposTemporada {
@@ -57,7 +51,7 @@ function CampoFecha({
         {editando ? (
           <input id={id} type="date" value={valor} onChange={(e) => onCambiar(e.target.value)} className={claseCampo(error, true)} />
         ) : (
-          <input id={id} readOnly value={formatoFechaSolo(valor)} className={claseCampo(undefined, true)} />
+          <input id={id} readOnly value={fechaCortaDeDia(valor)} className={claseCampo(undefined, true)} />
         )}
       </div>
     </FormField>

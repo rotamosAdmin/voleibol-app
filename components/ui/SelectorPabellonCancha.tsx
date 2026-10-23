@@ -1,7 +1,8 @@
 import FormField from './FormField'
 import type { Pabellon } from '@/lib/pabellonCancha'
+import { claseCampo } from '@/components/ui/Campo'
 
-const CLASES_CAMPO_FORMULARIO = 'h-11 w-full rounded-lg border border-line bg-surface px-3 text-sm font-body focus:border-club focus:outline-none'
+const CLASES_CAMPO_FORMULARIO = claseCampo({ extra: 'h-11' })
 const CLASES_CAMPO_COMPACTO = 'border border-line rounded-md px-2 py-1.5 text-sm'
 
 type Variante = 'formulario' | 'con-etiqueta' | 'sin-etiqueta'

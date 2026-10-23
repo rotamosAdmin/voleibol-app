@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { errorDuracionEntrenamiento } from '@/lib/duracionEntrenamiento'
+import { DURACION_ENTRENAMIENTO_POR_DEFECTO_MINUTOS, errorDuracionEntrenamiento } from '@/lib/duracionEntrenamiento'
 import { DIAS_SEMANA, nombreDia } from '@/lib/diasSemana'
 import { fechaHoyEnZonaClub } from '@/lib/zonaHoraria'
 import { errorVigenciaHorario } from '@/lib/vigenciaHorario'
@@ -107,7 +107,7 @@ export default function FormularioHorarioEquipo({
       const activo = h.vigente_desde <= hoy && (!h.vigente_hasta || h.vigente_hasta >= hoy)
       if (!activo) return false
       const inicioExistente = aMinutos(h.hora_inicio.slice(0, 5))
-      const finExistente = inicioExistente + (h.duracion_minutos ?? 90)
+      const finExistente = inicioExistente + (h.duracion_minutos ?? DURACION_ENTRENAMIENTO_POR_DEFECTO_MINUTOS)
       return seSolapanHorarios(diaSemanaNum, inicioNuevo, finNuevo, h.dia_semana, inicioExistente, finExistente)
     })
 
@@ -134,7 +134,7 @@ export default function FormularioHorarioEquipo({
       setGuardando(false)
       const lista = conflictosCancha
         .map((c) => `${c.equipos?.nombre ?? '—'} (${nombreDia(c.dia_semana)}) de ${c.hora_inicio.slice(0, 5)} a ${
-          minutosAHora(aMinutos(c.hora_inicio.slice(0, 5)) + (c.duracion_minutos ?? 90))
+          minutosAHora(aMinutos(c.hora_inicio.slice(0, 5)) + (c.duracion_minutos ?? DURACION_ENTRENAMIENTO_POR_DEFECTO_MINUTOS))
         }`)
         .join(', ')
       setError(
@@ -164,7 +164,7 @@ export default function FormularioHorarioEquipo({
     } else if (conflictosEquipo.length > 1) {
       const lista = conflictosEquipo
         .map((c) => `${nombreDia(c.dia_semana)} de ${c.hora_inicio.slice(0, 5)} a ${
-          minutosAHora(aMinutos(c.hora_inicio.slice(0, 5)) + (c.duracion_minutos ?? 90))
+          minutosAHora(aMinutos(c.hora_inicio.slice(0, 5)) + (c.duracion_minutos ?? DURACION_ENTRENAMIENTO_POR_DEFECTO_MINUTOS))
         }`)
         .join(', ')
       const seguro = confirm(

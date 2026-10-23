@@ -1,3 +1,4 @@
+import { fechaCortaDeDia } from '@/lib/formatoFecha'
 const FECHA_ISO = /^\d{4}-\d{2}-\d{2}$/
 
 /**
@@ -20,15 +21,9 @@ export function errorVigenciaHorario(desde: string, hasta: string, finTemporada?
   return null
 }
 
-/** «15/10/2026» a partir de «2026-10-15». */
-export function formatearFechaVigencia(fechaISO: string): string {
-  const [anio, mes, dia] = fechaISO.split('-')
-  return `${dia}/${mes}/${anio}`
-}
-
 /** Texto de la vigencia de una fila: «Del 01/10/2026 al 30/06/2027» o «Desde … · Sin fecha de fin». */
 export function textoVigenciaHorario(desde: string, hasta: string | null): string {
   return hasta
-    ? `Del ${formatearFechaVigencia(desde)} al ${formatearFechaVigencia(hasta)}`
-    : `Desde ${formatearFechaVigencia(desde)} · Sin fecha de fin`
+    ? `Del ${fechaCortaDeDia(desde)} al ${fechaCortaDeDia(hasta)}`
+    : `Desde ${fechaCortaDeDia(desde)} · Sin fecha de fin`
 }

@@ -4,7 +4,7 @@ import { useState } from 'react'
 import Link from 'next/link'
 import { ArrowRight, CalendarDays, ChevronLeft, ChevronRight } from 'lucide-react'
 import DetalleDiaSemanaModal, { textoEventos } from '@/components/ui/DetalleDiaSemanaModal'
-import { sumarDias } from '@/lib/zonaHoraria'
+import { sumarDias, diaSemanaDe } from '@/lib/zonaHoraria'
 import type {
   DiaMiSemanaEntrenador,
   EventoMiSemanaEntrenador,
@@ -21,10 +21,6 @@ type MiSemanaEntrenadorProps = {
 const NOMBRES_DIA_CORTO = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb']
 const NOMBRES_DIA_LARGO = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado']
 const MESES_CORTOS = ['ENE', 'FEB', 'MAR', 'ABR', 'MAY', 'JUN', 'JUL', 'AGO', 'SEP', 'OCT', 'NOV', 'DIC']
-
-function diaSemanaDe(fecha: string): number {
-  return new Date(`${fecha}T12:00:00`).getDay()
-}
 
 /** "22 SEP" */
 function fechaCortaDe(fecha: string): string {

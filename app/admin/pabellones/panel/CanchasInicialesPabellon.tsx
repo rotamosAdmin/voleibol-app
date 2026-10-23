@@ -1,6 +1,6 @@
 import FormField from '@/components/ui/FormField'
 import CamposBalones, { type TextosBalones } from '../CamposBalones'
-import { CLASE_CAMPO } from './estilos'
+import { CampoSelect } from '@/components/ui/Campo'
 
 type Props = {
   idPrefix: string
@@ -18,15 +18,14 @@ export default function CanchasInicialesPabellon({ idPrefix, numeroCanchas, onCa
     <fieldset className="flex flex-col gap-3 rounded-lg border border-line p-3">
       <legend className="px-1 text-sm font-semibold font-body text-club">Canchas iniciales</legend>
       <FormField label="Número de canchas" htmlFor={`${idPrefix}-num-canchas`}>
-        <select
+        <CampoSelect
           id={`${idPrefix}-num-canchas`}
           value={numeroCanchas}
           onChange={(e) => onCambiarNumero(Number(e.target.value) as 1 | 2)}
-          className={CLASE_CAMPO}
         >
           <option value={1}>1 cancha</option>
           <option value={2}>2 canchas</option>
-        </select>
+        </CampoSelect>
       </FormField>
       <fieldset className="flex flex-col gap-2">
         <legend className="mb-1 text-sm font-body font-semibold text-ink">

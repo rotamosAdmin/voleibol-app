@@ -9,6 +9,7 @@ import type { ProximoEntrenamientoDeportista } from '@/lib/deportista/obtenerPro
 import type { ProximoPartidoDeportista } from '@/lib/deportista/obtenerProximoPartidoDeportista'
 import DetalleProximoEntrenamientoModal from './DetalleProximoEntrenamientoModal'
 import DetalleProximoPartidoModal from './DetalleProximoPartidoModal'
+import { diaSemanaDe } from '@/lib/zonaHoraria'
 
 const NOMBRES_DIA_CORTO = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb']
 
@@ -125,7 +126,7 @@ function DiaMiSemanaCelda({
   onAbrirEntrenamiento: () => void
   onAbrirPartido: () => void
 }) {
-  const diaSemanaNum = new Date(`${dia.fecha}T12:00:00`).getDay()
+  const diaSemanaNum = diaSemanaDe(dia.fecha)
   const diaNumero = Number(dia.fecha.slice(8, 10))
   const hayAmbos = dia.entrenamientoEstado !== 'ninguno' && dia.partidoEstado !== 'ninguno'
 

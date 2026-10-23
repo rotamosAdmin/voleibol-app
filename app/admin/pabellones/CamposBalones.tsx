@@ -2,10 +2,7 @@
 
 import FormField from '@/components/ui/FormField'
 import { cantidadDeTexto, ERROR_CANTIDAD_BALONES, TIPOS_BALON, type BalonesAGuardar, type BalonesAsignados } from '@/lib/pabellones/tiposBalon'
-
-const CLASE_CAMPO =
-  'h-11 w-full rounded-lg border border-line bg-surface px-3 text-sm font-body text-ink focus:border-club focus:outline-none disabled:bg-marfil disabled:text-text-secondary'
-const CLASE_CAMPO_ERROR = 'border-danger focus:border-danger'
+import { CampoTexto } from '@/components/ui/Campo'
 
 /** Texto de cada campo por tipo de balón; vacío = sin configurar. */
 export type TextosBalones = Partial<Record<string, string>>
@@ -52,7 +49,7 @@ export default function CamposBalones({
           htmlFor={`${idPrefix}-${tipo.id}`}
           error={indice === 0 ? error : undefined}
         >
-          <input
+          <CampoTexto
             id={`${idPrefix}-${tipo.id}`}
             type="number"
             inputMode="numeric"
@@ -62,8 +59,7 @@ export default function CamposBalones({
             value={textos[tipo.id] ?? ''}
             onChange={(e) => onCambio(tipo.id, e.target.value)}
             disabled={deshabilitado}
-            aria-invalid={indice === 0 && error ? true : undefined}
-            className={`${CLASE_CAMPO} ${indice === 0 && error ? CLASE_CAMPO_ERROR : ''}`}
+            aria-invalid={indice === 0 && error ? true : undefined} invalido={indice === 0 && error}
           />
         </FormField>
       ))}

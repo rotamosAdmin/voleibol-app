@@ -10,8 +10,7 @@ import type { EdicionAsignable } from '@/lib/ligas/arbitrosLigaDb'
 import { asignarArbitroLiga } from '@/app/admin/ligas/arbitrosActions'
 import { diaMesHora } from '@/lib/formatoFecha'
 import { useZonaClub } from '@/components/ProveedorZonaClub'
-
-const CLASE_CAMPO = 'h-11 w-full rounded-lg border border-line bg-surface px-3 text-sm font-body text-ink focus:border-club focus:outline-none'
+import { CampoSelect } from '@/components/ui/Campo'
 
 /**
  * Asignar competiciones a un árbitro desde su ficha (feature #875, épica
@@ -86,33 +85,33 @@ export default function ModalAsignarArbitro({
         ) : (
           <>
             <FormField label="Edición *" htmlFor="asignar-edicion">
-              <select id="asignar-edicion" value={edicionId} onChange={(e) => cambiarEdicion(e.target.value)} className={CLASE_CAMPO}>
+              <CampoSelect id="asignar-edicion" value={edicionId} onChange={(e) => cambiarEdicion(e.target.value)}>
                 {ediciones.map((e) => (
                   <option key={e.id} value={e.id}>
                     {e.ligaNombre} · {e.temporadaNombre}
                   </option>
                 ))}
-              </select>
+              </CampoSelect>
             </FormField>
 
             <FormField label="Qué arbitra *" htmlFor="asignar-nivel">
-              <select id="asignar-nivel" value={nivel} onChange={(e) => setNivel(e.target.value as NivelAsignacion)} className={CLASE_CAMPO}>
+              <CampoSelect id="asignar-nivel" value={nivel} onChange={(e) => setNivel(e.target.value as NivelAsignacion)}>
                 <option value="edicion">{ETIQUETA_NIVEL.edicion} (también las jornadas que se creen)</option>
                 <option value="jornada">Una jornada</option>
                 <option value="partido">Partidos concretos</option>
-              </select>
+              </CampoSelect>
             </FormField>
 
             {nivel !== 'edicion' && (
               <FormField label="Jornada *" htmlFor="asignar-jornada">
-                <select id="asignar-jornada" value={jornadaId} onChange={(e) => cambiarJornada(e.target.value)} className={CLASE_CAMPO}>
+                <CampoSelect id="asignar-jornada" value={jornadaId} onChange={(e) => cambiarJornada(e.target.value)}>
                   <option value="">Elige una jornada</option>
                   {edicion?.jornadas.map((j) => (
                     <option key={j.id} value={j.id}>
                       Jornada {j.numero}
                     </option>
                   ))}
-                </select>
+                </CampoSelect>
               </FormField>
             )}
 

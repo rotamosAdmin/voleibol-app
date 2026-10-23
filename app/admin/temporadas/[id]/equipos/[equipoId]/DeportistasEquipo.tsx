@@ -15,6 +15,7 @@ import { POSICIONES } from '@/lib/posicionesDeportista'
 import { añadirDeportistaAEquipo, darDeBajaDeportista } from './deportistasActions'
 import ModalDorsalPosiciones, { type PosicionDeportista } from './ModalDorsalPosiciones'
 import type { DeportistaSeleccionable as PersonaDeportista } from '@/lib/personas/listadoPersonas'
+import { fechaCortaDeDia } from '@/lib/formatoFecha'
 
 export type Deportista = {
   id: string
@@ -35,15 +36,6 @@ export type { PersonaDeportista }
 
 function datosOrden(j: Deportista): DatosOrdenPlantilla {
   return { nombre: j.nombre, dorsal: j.dorsalCamiseta, fechaAlta: j.fechaAlta }
-}
-
-// fechaAlta/fechaBaja son "YYYY-MM-DD" (columnas date, sin componente de
-// hora ni zona horaria — lib/db/pool.ts las deja como texto) — se formatean
-// por texto, sin pasar por Date, para no arrastrar ningún desplazamiento de
-// zona horaria sobre una fecha de calendario pura.
-function formatearFecha(iso: string): string {
-  const [anio, mes, dia] = iso.split('-')
-  return `${dia}/${mes}/${anio}`
 }
 
 export default function DeportistasEquipo({
@@ -148,9 +140,9 @@ export default function DeportistasEquipo({
       ordenable: true,
       render: (j) =>
         j.fechaBaja ? (
-          <StatusBadge tono="neutral" label={`Baja el ${formatearFecha(j.fechaBaja)}`} />
+          <StatusBadge tono="neutral" label={`Baja el ${fechaCortaDeDia(j.fechaBaja)}`} />
         ) : (
-          <StatusBadge tono="exito" label={`Alta el ${formatearFecha(j.fechaAlta)}`} />
+          <StatusBadge tono="exito" label={`Alta el ${fechaCortaDeDia(j.fechaAlta)}`} />
         ),
     },
   ]

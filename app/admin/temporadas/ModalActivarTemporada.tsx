@@ -5,8 +5,9 @@ import Modal from '@/components/ui/Modal'
 import FormField from '@/components/ui/FormField'
 import SecondaryButton from '@/components/ui/SecondaryButton'
 import PrimaryButton from '@/components/ui/PrimaryButton'
-import { formatoFechaSolo, type TemporadaResumen } from '@/lib/temporadas/datosTemporada'
+import { type TemporadaResumen } from '@/lib/temporadas/datosTemporada'
 import { activarTemporada } from './actions'
+import { fechaCortaDeDia } from '@/lib/formatoFecha'
 
 /**
  * Activar temporada (feature #749): desde el menú `⋮` (una sola candidata,
@@ -60,7 +61,7 @@ export default function ModalActivarTemporada({
             >
               {candidatas.map((t) => (
                 <option key={t.id} value={t.id}>
-                  {t.nombre} · {formatoFechaSolo(t.fecha_inicio)} – {formatoFechaSolo(t.fecha_fin)}
+                  {t.nombre} · {fechaCortaDeDia(t.fecha_inicio)} – {fechaCortaDeDia(t.fecha_fin)}
                 </option>
               ))}
             </select>

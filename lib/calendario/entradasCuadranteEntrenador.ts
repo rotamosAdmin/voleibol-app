@@ -4,6 +4,7 @@ import { fechaHoyEnZonaClub } from '@/lib/zonaHoraria'
 import { horaEnZona } from '@/lib/formatoFecha'
 import { aMinutos, minutosAHora } from '@/lib/minutosHorario'
 import type { CanchaCuadrante, FilaPuntualCuadrante } from './tiposSemanaCuadrante'
+import { DURACION_ENTRENAMIENTO_POR_DEFECTO_MINUTOS } from '@/lib/duracionEntrenamiento'
 
 /*
  * Techdebt #697: tipos de los partidos y de las entradas que monta la
@@ -93,7 +94,7 @@ export function agruparPuntualesPorFecha(
     }
     const entrenadorId = s.entrenador_real_id ?? null
     const inicio = horaEnZona(s.fecha_hora, zona)
-    const duracionMin = s.duracion_minutos ?? 90
+    const duracionMin = s.duracion_minutos ?? DURACION_ENTRENAMIENTO_POR_DEFECTO_MINUTOS
     const fin = minutosAHora(aMinutos(inicio) + duracionMin)
     puntualesPorFecha.get(fecha)!.push({
       id: s.id,

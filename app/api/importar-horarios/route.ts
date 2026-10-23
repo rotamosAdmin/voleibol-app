@@ -1,10 +1,11 @@
 import { NextResponse } from 'next/server'
-import { errorDuracionEntrenamiento } from '@/lib/duracionEntrenamiento'
+import { DURACION_ENTRENAMIENTO_POR_DEFECTO_MINUTOS, errorDuracionEntrenamiento } from '@/lib/duracionEntrenamiento'
 import { conTransaccion } from '@/lib/db/conTransaccion'
 import { comprobarPermiso } from '@/lib/auth/permisos'
 import { fechaHoyEnZonaClub } from '@/lib/zonaHoraria'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 import { leerCSV } from '@/lib/csv'
+import { aMinutos, duracionEnMinutos, seSolapanHorarios } from '@/lib/minutosHorario'
 import { parejaCompartible, type HorarioCandidatoComparticion } from '@/lib/comparticionHorarios'
 import { actualizarComparticionHorario } from '@/lib/db/comparticionHorarios'
 import { obtenerZonaClub } from '@/lib/club'
@@ -13,38 +14,6 @@ import { datosSeguros, traducirErrorBD } from '@/lib/actions/erroresBD'
 const DIAS_TEXTO: Record<string, number> = {
   domingo: 0, lunes: 1, martes: 2, miercoles: 3, miércoles: 3,
   jueves: 4, viernes: 5, sabado: 6, sábado: 6,
-}
-
-function aMinutos(horaHHMM: string): number {
-  const [h, m] = horaHHMM.split(':').map(Number)
-  return h * 60 + m
-}
-
-// Duración real entre dos horas del día, contemplando que el entrenamiento
-// cruce la medianoche (p. ej. 23:30 a 00:30 son 60 minutos, no un valor
-// negativo). Aritmética pura sobre las horas del CSV — no depende de la
-// hora ni la zona horaria del servidor.
-function duracionEnMinutos(horaInicio: string, horaFin: string): number {
-  if (horaInicio === horaFin) return 0
-  const diferencia = aMinutos(horaFin) - aMinutos(horaInicio)
-  return diferencia > 0 ? diferencia : diferencia + 1440
-}
-
-// Dos horarios semanales se solapan aunque tengan días de la semana
-// distintos, si uno de ellos cruza la medianoche: un horario del lunes que
-// termina el martes de madrugada puede coincidir con uno del propio martes.
-// inicio/fin son minutos "en bruto" (fin puede superar 1440 si cruza la
-// medianoche). Solo hace falta comparar días iguales o consecutivos — con
-// más de 24h de diferencia no pueden solaparse.
-function seSolapanHorarios(
-  diaA: number, inicioA: number, finA: number,
-  diaB: number, inicioB: number, finB: number
-): boolean {
-  const diasPorDelante = ((diaB - diaA) % 7 + 7) % 7 // cuántos días después de A cae B
-  if (diasPorDelante === 0) return inicioA < finB && inicioB < finA
-  if (diasPorDelante === 1) return inicioA < finB + 1440 && inicioB + 1440 < finA
-  if (diasPorDelante === 6) return inicioA < finB - 1440 && inicioB - 1440 < finA
-  return false
 }
 
 function horaValida(hora: string): boolean {
@@ -243,7 +212,7 @@ export async function POST(peticion: Request) {
       const activo = h.vigente_desde <= hoyISO && (!h.vigente_hasta || h.vigente_hasta >= hoyISO)
       if (!activo) return false
       const hInicio = aMinutos(h.hora_inicio.slice(0, 5))
-      const hFin = hInicio + (h.duracion_minutos ?? 90)
+      const hFin = hInicio + (h.duracion_minutos ?? DURACION_ENTRENAMIENTO_POR_DEFECTO_MINUTOS)
       return seSolapanHorarios(diaSemana, inicioMin, finMin, h.dia_semana, hInicio, hFin)
     })
 
@@ -281,7 +250,7 @@ export async function POST(peticion: Request) {
       const activo = h.vigente_desde <= hoyISO && (!h.vigente_hasta || h.vigente_hasta >= hoyISO)
       if (!activo) return false
       const hInicio = aMinutos(h.hora_inicio.slice(0, 5))
-      const hFin = hInicio + (h.duracion_minutos ?? 90)
+      const hFin = hInicio + (h.duracion_minutos ?? DURACION_ENTRENAMIENTO_POR_DEFECTO_MINUTOS)
       return seSolapanHorarios(diaSemana, inicioMin, finMin, h.dia_semana, hInicio, hFin)
     })
     const avisoEquipoEnLote = nuevosParaConflicto.find((n) =>

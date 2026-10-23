@@ -10,9 +10,7 @@ import type { EquipoOpcion, ParticipanteLiga } from '@/lib/ligas/edicionLiga'
 import { validarParticipanteExterno } from '@/lib/ligas/participantesLiga'
 import { anadirEquipoDeClubLiga, anadirParticipantePropioLiga, renombrarEquipoDeClubLiga } from './edicionLigaActions'
 import { type ResultadoEdicionLiga } from './ligasComun'
-
-const CLASE_CAMPO =
-  'h-11 w-full rounded-lg border bg-surface px-3 text-sm font-body text-ink focus:border-club focus:outline-none'
+import { CampoSelect, CampoTexto } from '@/components/ui/Campo'
 
 /**
  * Alta de un equipo dentro de un club de la edición y cambio de nombre de uno
@@ -87,19 +85,18 @@ export default function ModalParticipanteLiga({
             htmlFor="participante-equipo"
             helper={equiposDisponibles.length === 0 ? 'Todos los equipos de la temporada ya participan.' : 'Equipos de la temporada de la edición.'}
           >
-            <select
+            <CampoSelect
               id="participante-equipo"
               value={equipoId}
               disabled={equiposDisponibles.length === 0}
               onChange={(e) => setEquipoId(e.target.value)}
-              className={`${CLASE_CAMPO} border-line`}
             >
               {equiposDisponibles.map((equipo) => (
                 <option key={equipo.id} value={equipo.id}>
                   {equipo.nombre}
                 </option>
               ))}
-            </select>
+            </CampoSelect>
           </FormField>
         ) : (
           <FormField
@@ -108,15 +105,14 @@ export default function ModalParticipanteLiga({
             error={errorNombre}
             helper="Un club puede tener varios equipos («Club X 1», «Club X 2»); se prefieren los cruces entre clubes distintos."
           >
-            <input
+            <CampoTexto
               id="participante-nombre"
               value={nombre}
               aria-invalid={!!errorNombre}
               onChange={(e) => {
                 setNombre(e.target.value)
                 setErrorNombre(undefined)
-              }}
-              className={`${CLASE_CAMPO} ${errorNombre ? 'border-danger' : 'border-line'}`}
+              }} invalido={errorNombre}
             />
           </FormField>
         )}

@@ -15,9 +15,7 @@ import {
   type ErroresReglasLiga,
 } from '@/lib/ligas/reglasLiga'
 import { actualizarEdicionLiga, guardarEdicionLiga } from './actions'
-
-const CLASE_CAMPO =
-  'h-11 w-full rounded-lg border bg-surface px-3 text-sm font-body text-ink focus:border-club focus:outline-none'
+import { CampoSelect, CampoTexto } from '@/components/ui/Campo'
 
 const CAMPOS_NUMERICOS: { campo: Exclude<CampoReglaLiga, 'setsPartido'>; ayuda?: string }[] = [
   { campo: 'puntosSet' },
@@ -112,49 +110,46 @@ export default function ModalEdicionLiga({
             htmlFor="edicion-temporada"
             helper={sinTemporadas ? 'No hay temporadas abiertas sin una edición de esta liga.' : undefined}
           >
-            <select
+            <CampoSelect
               id="edicion-temporada"
               value={temporadaId}
               disabled={sinTemporadas}
               onChange={(e) => setTemporadaId(e.target.value)}
-              className={`${CLASE_CAMPO} border-line`}
             >
               {disponibles.map((t) => (
                 <option key={t.id} value={t.id}>
                   {t.nombre}
                 </option>
               ))}
-            </select>
+            </CampoSelect>
           </FormField>
         )}
 
         <fieldset className="flex flex-col gap-4">
           <legend className="mb-3 font-display text-sm font-bold uppercase tracking-wide text-club">Reglas del partido</legend>
           <FormField label={`${ETIQUETA_REGLA_LIGA.setsPartido} *`} htmlFor="regla-setsPartido" error={errores.setsPartido} helper="Formato solo ida: cada cruce se juega como mucho una vez.">
-            <select
+            <CampoSelect
               id="regla-setsPartido"
               value={borrador.setsPartido}
               aria-invalid={!!errores.setsPartido}
-              onChange={(e) => cambiar('setsPartido', e.target.value)}
-              className={`${CLASE_CAMPO} ${errores.setsPartido ? 'border-danger' : 'border-line'}`}
+              onChange={(e) => cambiar('setsPartido', e.target.value)} invalido={errores.setsPartido}
             >
               {SETS_PARTIDO_PERMITIDOS.map((sets) => (
                 <option key={sets} value={sets}>
                   {sets}
                 </option>
               ))}
-            </select>
+            </CampoSelect>
           </FormField>
           {CAMPOS_NUMERICOS.map(({ campo, ayuda }) => (
             <FormField key={campo} label={`${ETIQUETA_REGLA_LIGA[campo]} *`} htmlFor={`regla-${campo}`} error={errores[campo]} helper={ayuda}>
-              <input
+              <CampoTexto
                 id={`regla-${campo}`}
                 type="number"
                 inputMode="numeric"
                 value={borrador[campo]}
                 aria-invalid={!!errores[campo]}
-                onChange={(e) => cambiar(campo, e.target.value)}
-                className={`${CLASE_CAMPO} ${errores[campo] ? 'border-danger' : 'border-line'}`}
+                onChange={(e) => cambiar(campo, e.target.value)} invalido={errores[campo]}
               />
             </FormField>
           ))}

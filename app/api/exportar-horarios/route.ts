@@ -5,17 +5,8 @@ import { fechaHoyEnZonaClub } from '@/lib/zonaHoraria'
 import { nombreDia } from '@/lib/diasSemana'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 import { obtenerZonaClub } from '@/lib/club'
-
-function minutosAHora(totalMinutos: number): string {
-  const minutosEnDia = ((totalMinutos % 1440) + 1440) % 1440
-  const horas = Math.floor(minutosEnDia / 60)
-  const minutos = minutosEnDia % 60
-  return `${String(horas).padStart(2, '0')}:${String(minutos).padStart(2, '0')}`
-}
-function aMinutos(horaHHMM: string): number {
-  const [h, m] = horaHHMM.split(':').map(Number)
-  return h * 60 + m
-}
+import { DURACION_ENTRENAMIENTO_POR_DEFECTO_MINUTOS } from '@/lib/duracionEntrenamiento'
+import { aMinutos, minutosAHora } from '@/lib/minutosHorario'
 
 // Envuelve en comillas y escapa comillas internas, por si algún nombre
 // tiene comas o comillas dentro
@@ -76,7 +67,7 @@ export async function GET() {
   const cabecera = ['equipo', 'dia_semana', 'hora_inicio', 'hora_fin', 'pabellon', 'cancha', 'entrenador']
   const filas = activos.map((h) => {
     const inicio = h.hora_inicio.slice(0, 5)
-    const fin = minutosAHora(aMinutos(inicio) + (h.duracion_minutos ?? 90))
+    const fin = minutosAHora(aMinutos(inicio) + (h.duracion_minutos ?? DURACION_ENTRENAMIENTO_POR_DEFECTO_MINUTOS))
     return [
       celda(h.equipo_nombre ?? ''),
       celda(nombreDia(h.dia_semana)),

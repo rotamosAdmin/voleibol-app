@@ -6,6 +6,7 @@ import PrimaryButton from '@/components/ui/PrimaryButton'
 import SecondaryButton from '@/components/ui/SecondaryButton'
 import { crearEquipo, actualizarEquipo } from './actions'
 import { TIPOS_LIGA, CATEGORIAS, GENEROS } from '@/lib/clasificacionEquipos'
+import { CampoSelect, CampoTexto } from '@/components/ui/Campo'
 
 export type EquipoEditable = {
   id: string
@@ -14,8 +15,6 @@ export type EquipoEditable = {
   categoria: string | null
   genero: string | null
 }
-
-const CLASE_CAMPO = 'h-11 w-full rounded-lg border border-line bg-surface px-3 text-sm font-body text-ink focus:border-club focus:outline-none'
 
 /**
  * Alta y edición de un equipo (feature #753: antes alta en una caja sobre
@@ -72,35 +71,34 @@ export default function FormularioEquipo({
   return (
     <form onSubmit={guardar} noValidate className="flex flex-col gap-4">
       <FormField label="Nombre del equipo" htmlFor="equipo-nombre">
-        <input
+        <CampoTexto
           id="equipo-nombre"
           value={nombre}
           onChange={(e) => setNombre(e.target.value)}
           placeholder="Infantil femenino A"
-          className={CLASE_CAMPO}
         />
       </FormField>
 
       <FormField label="Tipo de liga" htmlFor="equipo-tipo-liga">
-        <select id="equipo-tipo-liga" value={tipoLiga} onChange={(e) => setTipoLiga(e.target.value)} className={CLASE_CAMPO}>
+        <CampoSelect id="equipo-tipo-liga" value={tipoLiga} onChange={(e) => setTipoLiga(e.target.value)}>
           <option value="">Selecciona…</option>
           {TIPOS_LIGA.map((t) => <option key={t.valor} value={t.valor}>{t.etiqueta}</option>)}
-        </select>
+        </CampoSelect>
       </FormField>
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <FormField label="Categoría" htmlFor="equipo-categoria">
-          <select id="equipo-categoria" value={categoria} onChange={(e) => setCategoria(e.target.value)} className={CLASE_CAMPO}>
+          <CampoSelect id="equipo-categoria" value={categoria} onChange={(e) => setCategoria(e.target.value)}>
             <option value="">Selecciona…</option>
             {CATEGORIAS.map((c) => <option key={c.valor} value={c.valor}>{c.etiqueta}</option>)}
-          </select>
+          </CampoSelect>
         </FormField>
 
         <FormField label="Género" htmlFor="equipo-genero">
-          <select id="equipo-genero" value={genero} onChange={(e) => setGenero(e.target.value)} className={CLASE_CAMPO}>
+          <CampoSelect id="equipo-genero" value={genero} onChange={(e) => setGenero(e.target.value)}>
             <option value="">Selecciona…</option>
             {GENEROS.map((g) => <option key={g.valor} value={g.valor}>{g.etiqueta}</option>)}
-          </select>
+          </CampoSelect>
         </FormField>
       </div>
 

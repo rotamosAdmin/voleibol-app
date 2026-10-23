@@ -1,6 +1,7 @@
 import StatusBadge from '@/components/ui/StatusBadge'
 import { NOMBRES_DIA_CORTO } from '@/lib/calendario/construirSemanaCuadrante'
 import { diaMesCorto } from '@/lib/formatoFecha'
+import { diaSemanaDe } from '@/lib/zonaHoraria'
 
 /**
  * Etiqueta de cabecera de un día del cuadrante ("Lun 24 nov" + badge "Hoy")
@@ -9,7 +10,7 @@ import { diaMesCorto } from '@/lib/formatoFecha'
  * la techdebt #412.
  */
 export default function EtiquetaDiaCuadrante({ fecha, esHoy }: { fecha: string; esHoy: boolean }) {
-  const diaSemanaNum = new Date(`${fecha}T12:00:00`).getDay()
+  const diaSemanaNum = diaSemanaDe(fecha)
 
   return (
     <div className="flex items-center gap-2">

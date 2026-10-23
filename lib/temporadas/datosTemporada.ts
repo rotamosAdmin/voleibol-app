@@ -17,14 +17,6 @@ export type CamposTemporada = { nombre: string; fechaInicio: string; fechaFin: s
 
 export type ErroresTemporada = Partial<Record<keyof CamposTemporada, string>>
 
-// Fechas de tipo `date` (sin hora): se formatean directamente desde el ISO
-// ("AAAA-MM-DD"), sin pasar por `Date`/zona horaria, para no arriesgar un
-// desplazamiento de día.
-export function formatoFechaSolo(fechaISO: string): string {
-  const [anio, mes, dia] = fechaISO.split('-')
-  return `${dia}/${mes}/${anio}`
-}
-
 export function estadoTemporada(temporada: Pick<TemporadaResumen, 'activa' | 'cerrada'>): 'Activa' | 'Inactiva' | 'Cerrada' {
   if (temporada.cerrada) return 'Cerrada'
   return temporada.activa ? 'Activa' : 'Inactiva'

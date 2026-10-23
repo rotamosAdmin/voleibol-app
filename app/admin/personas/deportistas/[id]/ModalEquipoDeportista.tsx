@@ -11,6 +11,7 @@ import CamposDorsalPosiciones, {
 } from '@/app/admin/temporadas/[id]/equipos/[equipoId]/CamposDorsalPosiciones'
 import { CATEGORIAS, etiquetaDe } from '@/lib/clasificacionEquipos'
 import { asignarEquipoDeportista, cambiarEquipoDeportista } from './actions'
+import { CampoSelect } from '@/components/ui/Campo'
 
 export type EquipoSeleccionable = { id: string; nombre: string; categoria: string | null }
 
@@ -80,11 +81,10 @@ export default function ModalEquipoDeportista({
         )}
 
         <FormField label={altaActual ? 'Nuevo equipo' : 'Equipo'} htmlFor="equipo-deportista">
-          <select
+          <CampoSelect
             id="equipo-deportista"
             value={equipoId}
             onChange={(e) => setEquipoId(e.target.value)}
-            className="h-11 w-full rounded-lg border border-line bg-surface px-3 text-sm font-body text-ink focus:border-club"
           >
             <option value="">Selecciona…</option>
             {opciones.map((e) => (
@@ -92,7 +92,7 @@ export default function ModalEquipoDeportista({
                 {e.categoria ? `${e.nombre} · ${etiquetaDe(CATEGORIAS, e.categoria)}` : e.nombre}
               </option>
             ))}
-          </select>
+          </CampoSelect>
         </FormField>
 
         <CamposDorsalPosiciones estado={estado} />

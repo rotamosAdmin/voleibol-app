@@ -17,9 +17,7 @@ import {
 } from '@/lib/ligas/clubesLigaValidacion'
 import BloqueImagenClub from '../ajustes/identidad/BloqueImagenClub'
 import { guardarClubLiga } from './clubesLigaActions'
-
-const CLASE_CAMPO =
-  'h-11 w-full rounded-lg border bg-surface px-3 text-sm font-body text-ink focus:border-club focus:outline-none'
+import { CampoTexto } from '@/components/ui/Campo'
 
 type Errores = ErroresClubLiga & { escudo?: string }
 
@@ -127,7 +125,7 @@ export default function ModalClubLiga({
           onElegir={elegirEscudo}
         />
         <FormField label="Nombre del club *" htmlFor="club-nombre" error={errores.nombre}>
-          <input
+          <CampoTexto
             id="club-nombre"
             type="text"
             value={nombre}
@@ -136,12 +134,11 @@ export default function ModalClubLiga({
             onChange={(e) => {
               setNombre(e.target.value)
               limpiar('nombre')
-            }}
-            className={`${CLASE_CAMPO} ${errores.nombre ? 'border-danger' : 'border-line'}`}
+            }} invalido={errores.nombre}
           />
         </FormField>
         <FormField label="Persona de contacto" htmlFor="club-persona" error={errores.contactoPersona}>
-          <input
+          <CampoTexto
             id="club-persona"
             type="text"
             value={persona}
@@ -150,12 +147,11 @@ export default function ModalClubLiga({
             onChange={(e) => {
               setPersona(e.target.value)
               limpiar('contactoPersona')
-            }}
-            className={`${CLASE_CAMPO} ${errores.contactoPersona ? 'border-danger' : 'border-line'}`}
+            }} invalido={errores.contactoPersona}
           />
         </FormField>
         <FormField label="Email de contacto" htmlFor="club-email" error={errores.contactoEmail}>
-          <input
+          <CampoTexto
             id="club-email"
             type="email"
             value={email}
@@ -164,8 +160,7 @@ export default function ModalClubLiga({
             onChange={(e) => {
               setEmail(e.target.value)
               limpiar('contactoEmail')
-            }}
-            className={`${CLASE_CAMPO} ${errores.contactoEmail ? 'border-danger' : 'border-line'}`}
+            }} invalido={errores.contactoEmail}
           />
         </FormField>
         <FormField label="Notas o web" htmlFor="club-notas" error={errores.contactoNotas}>

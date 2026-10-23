@@ -7,6 +7,7 @@ import { fechaHoyEnZonaClub, horaAhoraEnZonaClub } from '@/lib/zonaHoraria'
 import { obtenerZonaClub } from '@/lib/club'
 import { esConvocableEnPartido } from './convocablesOtrosEquipos'
 import { esUuid } from '@/lib/validacion'
+import { aMinutos } from '@/lib/minutosHorario'
 
 export type DeportistaConvocatoria = {
   personaId: string
@@ -333,10 +334,6 @@ async function convocablesDelPartido(client: PoolClient, partido: PartidoConvoca
     convocables.push({ personaId: r.persona_id, nombre: r.nombre, equipoId: r.equipo_id, equipoNombre: r.equipo_nombre, categoria: r.categoria })
   }
   return convocables
-}
-
-function aMinutos(hora: string): number {
-  return Number(hora.slice(0, 2)) * 60 + Number(hora.slice(3, 5))
 }
 
 /**

@@ -5,6 +5,7 @@ import { obtenerZonaClub, zonaClubDe } from './club'
 
 import { tipoBalonDeEquipo } from './clasificacionEquipos'
 import { notificarIncidencia } from './notificarIncidencia'
+import { diaSemanaDe } from '@/lib/zonaHoraria'
 
 type FilaSesionHoy = {
   id: string
@@ -96,7 +97,7 @@ export async function materializarOcurrencia(
   horarioPlanificadoId: string,
   fecha: string
 ): Promise<ResultadoMaterializacion | null> {
-  const diaSemana = new Date(`${fecha}T12:00:00`).getDay()
+  const diaSemana = diaSemanaDe(fecha)
 
   const { rows: horarioRows } = await client.query<{
     id: string

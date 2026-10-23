@@ -11,9 +11,7 @@ import { LONGITUD_MAXIMA_NOMBRE_LIGA, validarNombreLiga } from '@/lib/ligas/regl
 import type { Liga } from '@/lib/ligas/ligasDeClub'
 import BloqueImagenClub from '../ajustes/identidad/BloqueImagenClub'
 import { guardarLiga } from './actions'
-
-const CLASE_CAMPO =
-  'h-11 w-full rounded-lg border bg-surface px-3 text-sm font-body text-ink focus:border-club focus:outline-none'
+import { CampoTexto } from '@/components/ui/Campo'
 
 type Errores = { nombre?: string; logo?: string }
 
@@ -113,7 +111,7 @@ export default function ModalLiga({
           obligatorio
         />
         <FormField label="Nombre *" htmlFor="liga-nombre" error={errores.nombre}>
-          <input
+          <CampoTexto
             id="liga-nombre"
             type="text"
             value={nombre}
@@ -123,8 +121,7 @@ export default function ModalLiga({
             onChange={(e) => {
               setNombre(e.target.value)
               if (errores.nombre) setErrores(({ nombre: _nombre, ...resto }) => resto)
-            }}
-            className={`${CLASE_CAMPO} ${errores.nombre ? 'border-danger' : 'border-line'}`}
+            }} invalido={errores.nombre}
           />
         </FormField>
         {error && (

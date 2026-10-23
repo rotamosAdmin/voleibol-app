@@ -1,7 +1,7 @@
 import Link from 'next/link'
 import { exigirPermiso } from '@/lib/auth/permisos'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
-import { fechaHoyEnZonaClub, sumarDias } from '@/lib/zonaHoraria'
+import { fechaHoyEnZonaClub, sumarDias, diaSemanaDe } from '@/lib/zonaHoraria'
 import { ordenarPabellonesConCanchas } from '@/lib/ordenarCanchas'
 import { cargarCuadranteAdmin } from '@/lib/calendario/cargarCuadranteAdmin'
 import { agruparPartidosAdminPorFecha, agruparPuntualesAdminPorFecha } from '@/lib/calendario/entradasCuadranteAdmin'
@@ -97,7 +97,7 @@ export default async function PaginaCuadrante({
   const dias = diasDeLaSemana.map((fecha) => {
     const entradas = entradasDelDia(fecha)
     const esHoy = fecha === hoy
-    const diaSemanaNum = new Date(`${fecha}T12:00:00`).getDay()
+    const diaSemanaNum = diaSemanaDe(fecha)
 
     return {
       fecha,

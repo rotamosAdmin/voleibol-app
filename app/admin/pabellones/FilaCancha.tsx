@@ -8,6 +8,7 @@ import { actualizarBalonesCancha, actualizarCancha, borrarCancha, cerrarCancha, 
 import CamposBalones, { balonesDeTextos, textosDeBalones, type TextosBalones } from './CamposBalones'
 import FormularioCierre from './FormularioCierre'
 import type { CanchaPabellon } from './modelo'
+import { CampoTexto } from '@/components/ui/Campo'
 
 // `soloLectura` (feature #603): sin ninguna acción. `soloBalones` (feature
 // #604, junto a `soloLectura`): solo "Editar", con el nombre bloqueado —
@@ -96,13 +97,12 @@ export default function FilaCancha({
           <label htmlFor={`${idPrefix}-nombre`} className="text-sm font-body font-medium text-ink">
             Nombre de la cancha
           </label>
-          <input
+          <CampoTexto
             id={`${idPrefix}-nombre`}
             value={nombre}
             onChange={(e) => setNombre(e.target.value)}
             autoFocus={!soloBalones}
             disabled={soloBalones}
-            className="h-11 w-full rounded-lg border border-line bg-surface px-3 text-sm font-body text-ink focus:border-club focus:outline-none disabled:opacity-50"
           />
         </div>
 

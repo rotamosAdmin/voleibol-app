@@ -9,6 +9,8 @@ import { textoLugarPartido } from '@/lib/partidos/lugarPartido'
 import { sqlCompeticionVigente } from '@/lib/competiciones/reglasCompeticion'
 import { nombreConPosicion } from '@/lib/partidos/posicionEquipo'
 import { horaEnZona } from '@/lib/formatoFecha'
+import { DURACION_ENTRENAMIENTO_POR_DEFECTO_MINUTOS } from '@/lib/duracionEntrenamiento'
+import { aMinutos, minutosAHora } from '@/lib/minutosHorario'
 
 export type AgendaHoyTipo = 'entrenamiento' | 'partido' | 'cancelado'
 
@@ -92,18 +94,6 @@ type FilaPartido = {
   pabellon_nombre: string | null
   resultado_sincronizable: boolean
   derbi_clave: string | null
-}
-
-function aMinutos(horaHHMM: string): number {
-  const [h, m] = horaHHMM.split(':').map(Number)
-  return h * 60 + m
-}
-
-function minutosAHora(totalMinutos: number): string {
-  const minutosEnDia = ((totalMinutos % 1440) + 1440) % 1440
-  const horas = Math.floor(minutosEnDia / 60)
-  const minutos = minutosEnDia % 60
-  return `${String(horas).padStart(2, '0')}:${String(minutos).padStart(2, '0')}`
 }
 
 /**
@@ -249,7 +239,7 @@ export async function obtenerAgendaHoy(usuarioId?: string): Promise<{ entradas: 
     .filter((h) => !parejaCompartida(h) || h.id < h.compartido_con_id!)
     .map((h) => {
       const inicio = h.hora_inicio.slice(0, 5)
-      const duracionMin = h.duracion_minutos ?? 90
+      const duracionMin = h.duracion_minutos ?? DURACION_ENTRENAMIENTO_POR_DEFECTO_MINUTOS
       const fin = minutosAHora(aMinutos(inicio) + duracionMin)
       const cancelada = estaCancelado(h.id)
       const pareja = parejaCompartida(h)
@@ -269,7 +259,7 @@ export async function obtenerAgendaHoy(usuarioId?: string): Promise<{ entradas: 
 
   const entradasPuntuales: AgendaHoyEntrada[] = (datos.puntuales ?? []).map((s) => {
     const inicio = horaEnZona(s.fecha_hora, zona)
-    const duracionMin = s.duracion_minutos ?? 90
+    const duracionMin = s.duracion_minutos ?? DURACION_ENTRENAMIENTO_POR_DEFECTO_MINUTOS
     const fin = minutosAHora(aMinutos(inicio) + duracionMin)
     const cancelada = s.estado === 'cancelada'
 
@@ -291,7 +281,7 @@ export async function obtenerAgendaHoy(usuarioId?: string): Promise<{ entradas: 
   const entradasPartidos: AgendaHoyEntrada[] = (datos.partidos ?? []).map((p) => {
     const detallePartido = detallePorPartido.get(p.id)
     const inicio = horaEnZona(p.fecha_hora, zona)
-    const duracionMin = p.duracion_minutos ?? 90
+    const duracionMin = p.duracion_minutos ?? DURACION_ENTRENAMIENTO_POR_DEFECTO_MINUTOS
     const fin = minutosAHora(aMinutos(inicio) + duracionMin)
     const cancelado = p.estado === 'cancelado'
 

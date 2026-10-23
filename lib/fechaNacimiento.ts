@@ -1,3 +1,4 @@
+import { fechaCortaDeDia } from '@/lib/formatoFecha'
 /** Edad desde la que un menor puede tener cuenta propia (art. 7 LOPDGDD). */
 export const EDAD_MINIMA_CUENTA_PROPIA = 14
 
@@ -73,6 +74,5 @@ export function puedeTenerCuentaPropia(
 
 /** "2012" si solo se conoce el año; si no, "01/07/2012". */
 export function formatearFechaNacimiento(fechaISO: string, soloAnio: boolean): string {
-  const [anio, mes, dia] = fechaISO.slice(0, 10).split('-')
-  return soloAnio ? anio : `${dia}/${mes}/${anio}`
+  return soloAnio ? fechaISO.slice(0, 4) : fechaCortaDeDia(fechaISO)
 }

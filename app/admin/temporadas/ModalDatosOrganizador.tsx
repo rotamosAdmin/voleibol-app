@@ -12,8 +12,7 @@ import {
   type ErroresConfiguracion,
   type OrganizadorCatalogo,
 } from '@/lib/temporadas/organizadoresTemporada'
-
-const CLASE_CAMPO = 'h-11 w-full min-w-0 rounded-lg border bg-surface px-3 text-sm font-body text-ink focus:border-club focus:outline-none'
+import { CampoTexto } from '@/components/ui/Campo'
 
 /**
  * Datos del club para un organizador de la temporada (feature #750): un
@@ -59,14 +58,13 @@ export default function ModalDatosOrganizador({
           const error = errores[campo.clave]
           return (
             <FormField key={campo.clave} label={campo.obligatorio ? campo.etiqueta : `${campo.etiqueta} (opcional)`} htmlFor={id} error={error}>
-              <input
+              <CampoTexto
                 id={id}
                 inputMode={campo.tipo === 'entero' ? 'numeric' : 'text'}
                 readOnly={soloLectura}
                 value={textos[campo.clave] ?? ''}
                 onChange={(e) => setTextos({ ...textos, [campo.clave]: e.target.value })}
-                placeholder={campo.tipo === 'listaEnteros' ? '226, 87' : undefined}
-                className={`${CLASE_CAMPO} ${error ? 'border-danger' : 'border-line'}`}
+                placeholder={campo.tipo === 'listaEnteros' ? '226, 87' : undefined} invalido={error} className="min-w-0"
               />
               {campo.ayuda && <span className="mt-1 block font-body text-xs text-text-secondary">{campo.ayuda}</span>}
             </FormField>

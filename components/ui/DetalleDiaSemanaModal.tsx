@@ -4,13 +4,14 @@ import EmptyState from '@/components/ui/EmptyState'
 import Modal from '@/components/ui/Modal'
 import StatusBadge from '@/components/ui/StatusBadge'
 import type { DiaMiSemanaEntrenador, EventoMiSemanaEntrenador } from '@/lib/entrenador/obtenerMiSemanaEntrenador'
+import { diaSemanaDe } from '@/lib/zonaHoraria'
 
 const NOMBRES_DIA_LARGO = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado']
 const MESES_CORTOS = ['ENE', 'FEB', 'MAR', 'ABR', 'MAY', 'JUN', 'JUL', 'AGO', 'SEP', 'OCT', 'NOV', 'DIC']
 
 /** "Lunes 22 SEP" */
 export function tituloDiaSemana(fecha: string): string {
-  const diaSemana = new Date(`${fecha}T12:00:00`).getDay()
+  const diaSemana = diaSemanaDe(fecha)
   return `${NOMBRES_DIA_LARGO[diaSemana]} ${Number(fecha.slice(8, 10))} ${MESES_CORTOS[Number(fecha.slice(5, 7)) - 1]}`
 }
 
