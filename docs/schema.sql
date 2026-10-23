@@ -1808,6 +1808,28 @@ $$;
 ALTER FUNCTION "public"."fecha_ultima_invitacion"("p_usuario_id" "uuid") OWNER TO "postgres";
 
 
+CREATE OR REPLACE FUNCTION "public"."fijar_updated_at"() RETURNS "trigger"
+    LANGUAGE "plpgsql"
+    SET "search_path" TO 'public'
+    AS $$
+begin
+  if tg_argv[0] = 'actualizado_en' then
+    if new.actualizado_en is not distinct from old.actualizado_en then
+      new.actualizado_en := now();
+    end if;
+  else
+    if new.updated_at is not distinct from old.updated_at then
+      new.updated_at := now();
+    end if;
+  end if;
+  return new;
+end;
+$$;
+
+
+ALTER FUNCTION "public"."fijar_updated_at"() OWNER TO "postgres";
+
+
 CREATE OR REPLACE FUNCTION "public"."generar_username_nominal"("p_nombre_pila" "text", "p_primer_apellido" "text", "p_segundo_apellido" "text", "p_usuario_id" "uuid" DEFAULT NULL::"uuid") RETURNS "text"
     LANGUAGE "plpgsql" SECURITY DEFINER
     SET "search_path" TO 'public'
@@ -1870,8 +1892,7 @@ CREATE OR REPLACE FUNCTION "public"."lugar_partido_normalizado"("p_partido_id" "
   ), '')
   from partidos p
   join eventos e on e.id = p.evento_id
-  left join canchas c on c.id = e.cancha_id
-  left join pabellones pa on pa.id = coalesce(c.pabellon_id, e.pabellon_id)
+  left join pabellones pa on pa.id = pabellon_efectivo(e.cancha_id, e.pabellon_id)
   where p.id = p_partido_id;
 $$;
 
@@ -1891,6 +1912,16 @@ $$;
 
 
 ALTER FUNCTION "public"."nombres_usuarios"("p_ids" "uuid"[]) OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."pabellon_efectivo"("p_cancha_id" "uuid", "p_pabellon_id" "uuid") RETURNS "uuid"
+    LANGUAGE "sql" STABLE
+    AS $$
+  select coalesce((select c.pabellon_id from public.canchas c where c.id = p_cancha_id), p_pabellon_id)
+$$;
+
+
+ALTER FUNCTION "public"."pabellon_efectivo"("p_cancha_id" "uuid", "p_pabellon_id" "uuid") OWNER TO "postgres";
 
 
 CREATE OR REPLACE FUNCTION "public"."partido_en_conflicto_entrenador"("p_partido_id" "uuid") RETURNS "uuid"
@@ -3527,7 +3558,7 @@ CREATE TABLE IF NOT EXISTS "public"."eventos" (
     CONSTRAINT "eventos_duracion_minutos_check" CHECK ((("duracion_minutos" IS NULL) OR (("duracion_minutos" > 0) AND ("duracion_minutos" <= 180)))),
     CONSTRAINT "eventos_estado_check" CHECK (("estado" = ANY (ARRAY['pendiente'::"text", 'cancelado'::"text"]))),
     CONSTRAINT "eventos_motivo_cancelacion_check" CHECK ((("motivo_cancelacion" IS NULL) OR ("motivo_cancelacion" = ANY (ARRAY['ausencia_entrenador'::"text", 'faltan_jugadores'::"text", 'problema_pabellon'::"text", 'climatologia_adversa'::"text", 'material_insuficiente'::"text", 'otros'::"text"])))),
-    CONSTRAINT "eventos_tipo_check" CHECK (("tipo" = ANY (ARRAY['entrenamiento'::"text", 'partido'::"text", 'torneo'::"text", 'reunion'::"text", 'otro'::"text"])))
+    CONSTRAINT "eventos_tipo_check" CHECK (("tipo" = ANY (ARRAY['entrenamiento'::"text", 'partido'::"text", 'torneo'::"text"])))
 );
 
 
@@ -4177,6 +4208,87 @@ CREATE TABLE IF NOT EXISTS "public"."partidos_competicion" (
 ALTER TABLE "public"."partidos_competicion" OWNER TO "postgres";
 
 
+CREATE TABLE IF NOT EXISTS "public"."personas" (
+    "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
+    "fecha_nacimiento" "date",
+    "club_id" "uuid" DEFAULT "public"."club_unico_id"() NOT NULL,
+    "created_at" timestamp with time zone DEFAULT "now"() NOT NULL,
+    "telefono" "text",
+    "email" "text",
+    "direccion" "text",
+    "fecha_nacimiento_solo_anio" boolean DEFAULT false NOT NULL,
+    "fecha_baja" "date",
+    "suprimida_en" timestamp with time zone,
+    "mayor_de_14_sin_fecha" boolean DEFAULT false NOT NULL,
+    "nombre_pila" "text" NOT NULL,
+    "primer_apellido" "text" NOT NULL,
+    "segundo_apellido" "text",
+    "nombre" "text" GENERATED ALWAYS AS ((("nombre_pila" || COALESCE((' '::"text" || NULLIF("primer_apellido", ''::"text")), ''::"text")) || COALESCE((' '::"text" || NULLIF("segundo_apellido", ''::"text")), ''::"text"))) STORED,
+    CONSTRAINT "personas_mayor_de_14_sin_fecha_chk" CHECK (((NOT "mayor_de_14_sin_fecha") OR ("fecha_nacimiento" IS NULL))),
+    CONSTRAINT "personas_suprimida_con_baja_chk" CHECK ((("suprimida_en" IS NULL) OR ("fecha_baja" IS NOT NULL)))
+);
+
+
+ALTER TABLE "public"."personas" OWNER TO "postgres";
+
+
+CREATE TABLE IF NOT EXISTS "public"."usuarios" (
+    "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
+    "email" "text",
+    "activo" boolean DEFAULT true NOT NULL,
+    "created_at" timestamp with time zone DEFAULT "now"() NOT NULL,
+    "password_hash" "text",
+    "persona_id" "uuid" NOT NULL,
+    "ultimo_login_en" timestamp with time zone,
+    "username" "text" NOT NULL,
+    "google_id" "text",
+    "debe_cambiar_contrasena" boolean DEFAULT false NOT NULL,
+    CONSTRAINT "usuarios_email_o_username_chk" CHECK ((("email" IS NOT NULL) OR ("username" IS NOT NULL))),
+    CONSTRAINT "usuarios_username_minusculas_chk" CHECK (("username" = "lower"("username")))
+);
+
+
+ALTER TABLE "public"."usuarios" OWNER TO "postgres";
+
+
+CREATE OR REPLACE VIEW "public"."partidos_detalle" WITH ("security_invoker"='true') AS
+ SELECT "p"."id",
+    "p"."evento_id",
+    "p"."estado",
+    "p"."rival",
+    "p"."es_local",
+    "p"."lugar",
+    "p"."direccion",
+    "p"."jornada",
+    "p"."competicion_id",
+    "p"."origen",
+    "p"."fecha_por_confirmar",
+    "p"."entrenador_id",
+    "p"."entrenador_real_id",
+    "e"."equipo_id",
+    "e"."fecha_hora",
+    "e"."duracion_minutos",
+    "e"."cancha_id",
+    "public"."pabellon_efectivo"("e"."cancha_id", "e"."pabellon_id") AS "pabellon_id",
+    "eq"."nombre" AS "equipo_nombre",
+    "eq"."categoria" AS "equipo_categoria",
+    "eq"."temporada_id",
+    "ca"."nombre" AS "cancha_nombre",
+    "pa"."nombre" AS "pabellon_nombre",
+    "pa"."direccion" AS "pabellon_direccion",
+    "per"."nombre" AS "entrenador_nombre"
+   FROM (((((("public"."partidos" "p"
+     JOIN "public"."eventos" "e" ON (("e"."id" = "p"."evento_id")))
+     JOIN "public"."equipos" "eq" ON (("eq"."id" = "e"."equipo_id")))
+     LEFT JOIN "public"."canchas" "ca" ON (("ca"."id" = "e"."cancha_id")))
+     LEFT JOIN "public"."pabellones" "pa" ON (("pa"."id" = "public"."pabellon_efectivo"("e"."cancha_id", "e"."pabellon_id"))))
+     LEFT JOIN "public"."usuarios" "u" ON (("u"."id" = COALESCE("p"."entrenador_real_id", "p"."entrenador_id"))))
+     LEFT JOIN "public"."personas" "per" ON (("per"."id" = "u"."persona_id")));
+
+
+ALTER VIEW "public"."partidos_detalle" OWNER TO "postgres";
+
+
 CREATE TABLE IF NOT EXISTS "public"."patrocinadores" (
     "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
     "club_id" "uuid" DEFAULT "public"."club_unico_id"() NOT NULL,
@@ -4215,30 +4327,6 @@ CREATE TABLE IF NOT EXISTS "public"."persona_roles" (
 
 
 ALTER TABLE "public"."persona_roles" OWNER TO "postgres";
-
-
-CREATE TABLE IF NOT EXISTS "public"."personas" (
-    "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
-    "fecha_nacimiento" "date",
-    "club_id" "uuid" DEFAULT "public"."club_unico_id"() NOT NULL,
-    "created_at" timestamp with time zone DEFAULT "now"() NOT NULL,
-    "telefono" "text",
-    "email" "text",
-    "direccion" "text",
-    "fecha_nacimiento_solo_anio" boolean DEFAULT false NOT NULL,
-    "fecha_baja" "date",
-    "suprimida_en" timestamp with time zone,
-    "mayor_de_14_sin_fecha" boolean DEFAULT false NOT NULL,
-    "nombre_pila" "text" NOT NULL,
-    "primer_apellido" "text" NOT NULL,
-    "segundo_apellido" "text",
-    "nombre" "text" GENERATED ALWAYS AS ((("nombre_pila" || COALESCE((' '::"text" || NULLIF("primer_apellido", ''::"text")), ''::"text")) || COALESCE((' '::"text" || NULLIF("segundo_apellido", ''::"text")), ''::"text"))) STORED,
-    CONSTRAINT "personas_mayor_de_14_sin_fecha_chk" CHECK (((NOT "mayor_de_14_sin_fecha") OR ("fecha_nacimiento" IS NULL))),
-    CONSTRAINT "personas_suprimida_con_baja_chk" CHECK ((("suprimida_en" IS NULL) OR ("fecha_baja" IS NOT NULL)))
-);
-
-
-ALTER TABLE "public"."personas" OWNER TO "postgres";
 
 
 CREATE TABLE IF NOT EXISTS "public"."pgmigrations" (
@@ -4322,6 +4410,41 @@ CREATE TABLE IF NOT EXISTS "public"."sesiones_autenticacion" (
 ALTER TABLE "public"."sesiones_autenticacion" OWNER TO "postgres";
 
 
+CREATE OR REPLACE VIEW "public"."sesiones_detalle" WITH ("security_invoker"='true') AS
+ SELECT "s"."id",
+    "s"."evento_id",
+    "s"."estado",
+    "s"."entrenador_asignado_id",
+    "s"."entrenador_real_id",
+    "s"."balones_recibidos",
+    "s"."balones_perdidos",
+    "s"."tipo_balon",
+    "e"."equipo_id",
+    "e"."fecha_hora",
+    "e"."duracion_minutos",
+    "e"."estado" AS "evento_estado",
+    "e"."motivo_cancelacion",
+    "e"."horario_planificado_id",
+    "e"."cancha_id",
+    "public"."pabellon_efectivo"("e"."cancha_id", "e"."pabellon_id") AS "pabellon_id",
+    "eq"."nombre" AS "equipo_nombre",
+    "eq"."categoria" AS "equipo_categoria",
+    "eq"."temporada_id",
+    "ca"."nombre" AS "cancha_nombre",
+    "pa"."nombre" AS "pabellon_nombre",
+    "per"."nombre" AS "entrenador_nombre"
+   FROM (((((("public"."sesiones" "s"
+     JOIN "public"."eventos" "e" ON (("e"."id" = "s"."evento_id")))
+     JOIN "public"."equipos" "eq" ON (("eq"."id" = "e"."equipo_id")))
+     LEFT JOIN "public"."canchas" "ca" ON (("ca"."id" = "e"."cancha_id")))
+     LEFT JOIN "public"."pabellones" "pa" ON (("pa"."id" = "public"."pabellon_efectivo"("e"."cancha_id", "e"."pabellon_id"))))
+     LEFT JOIN "public"."usuarios" "u" ON (("u"."id" = COALESCE("s"."entrenador_real_id", "s"."entrenador_asignado_id"))))
+     LEFT JOIN "public"."personas" "per" ON (("per"."id" = "u"."persona_id")));
+
+
+ALTER VIEW "public"."sesiones_detalle" OWNER TO "postgres";
+
+
 CREATE TABLE IF NOT EXISTS "public"."temporada_organizadores" (
     "temporada_id" "uuid" NOT NULL,
     "proveedor_id" "uuid" NOT NULL,
@@ -4386,25 +4509,6 @@ CREATE TABLE IF NOT EXISTS "public"."tokens_credencial" (
 
 
 ALTER TABLE "public"."tokens_credencial" OWNER TO "postgres";
-
-
-CREATE TABLE IF NOT EXISTS "public"."usuarios" (
-    "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
-    "email" "text",
-    "activo" boolean DEFAULT true NOT NULL,
-    "created_at" timestamp with time zone DEFAULT "now"() NOT NULL,
-    "password_hash" "text",
-    "persona_id" "uuid" NOT NULL,
-    "ultimo_login_en" timestamp with time zone,
-    "username" "text" NOT NULL,
-    "google_id" "text",
-    "debe_cambiar_contrasena" boolean DEFAULT false NOT NULL,
-    CONSTRAINT "usuarios_email_o_username_chk" CHECK ((("email" IS NOT NULL) OR ("username" IS NOT NULL))),
-    CONSTRAINT "usuarios_username_minusculas_chk" CHECK (("username" = "lower"("username")))
-);
-
-
-ALTER TABLE "public"."usuarios" OWNER TO "postgres";
 
 
 CREATE OR REPLACE VIEW "public"."web_publica_clasificaciones" AS
@@ -5680,6 +5784,50 @@ CREATE OR REPLACE TRIGGER "auditar_usuarios" AFTER INSERT OR DELETE OR UPDATE ON
 
 
 
+CREATE OR REPLACE TRIGGER "fijar_actualizado_en" BEFORE UPDATE ON "public"."catalogo_competiciones_proveedor" FOR EACH ROW EXECUTE FUNCTION "public"."fijar_updated_at"('actualizado_en');
+
+
+
+CREATE OR REPLACE TRIGGER "fijar_actualizado_en" BEFORE UPDATE ON "public"."clasificaciones" FOR EACH ROW EXECUTE FUNCTION "public"."fijar_updated_at"('actualizado_en');
+
+
+
+CREATE OR REPLACE TRIGGER "fijar_actualizado_en" BEFORE UPDATE ON "public"."configuracion_alertas" FOR EACH ROW EXECUTE FUNCTION "public"."fijar_updated_at"('actualizado_en');
+
+
+
+CREATE OR REPLACE TRIGGER "fijar_actualizado_en" BEFORE UPDATE ON "public"."partidos_competicion" FOR EACH ROW EXECUTE FUNCTION "public"."fijar_updated_at"('actualizado_en');
+
+
+
+CREATE OR REPLACE TRIGGER "fijar_updated_at" BEFORE UPDATE ON "public"."competiciones" FOR EACH ROW EXECUTE FUNCTION "public"."fijar_updated_at"('updated_at');
+
+
+
+CREATE OR REPLACE TRIGGER "fijar_updated_at" BEFORE UPDATE ON "public"."eventos" FOR EACH ROW EXECUTE FUNCTION "public"."fijar_updated_at"('updated_at');
+
+
+
+CREATE OR REPLACE TRIGGER "fijar_updated_at" BEFORE UPDATE ON "public"."liga_ediciones" FOR EACH ROW EXECUTE FUNCTION "public"."fijar_updated_at"('updated_at');
+
+
+
+CREATE OR REPLACE TRIGGER "fijar_updated_at" BEFORE UPDATE ON "public"."partidos" FOR EACH ROW EXECUTE FUNCTION "public"."fijar_updated_at"('updated_at');
+
+
+
+CREATE OR REPLACE TRIGGER "fijar_updated_at" BEFORE UPDATE ON "public"."patrocinadores" FOR EACH ROW EXECUTE FUNCTION "public"."fijar_updated_at"('updated_at');
+
+
+
+CREATE OR REPLACE TRIGGER "fijar_updated_at" BEFORE UPDATE ON "public"."sesiones" FOR EACH ROW EXECUTE FUNCTION "public"."fijar_updated_at"('updated_at');
+
+
+
+CREATE OR REPLACE TRIGGER "fijar_updated_at" BEFORE UPDATE ON "public"."temporada_organizadores" FOR EACH ROW EXECUTE FUNCTION "public"."fijar_updated_at"('updated_at');
+
+
+
 CREATE OR REPLACE TRIGGER "recalcular_username_nominal" AFTER UPDATE OF "nombre_pila", "primer_apellido", "segundo_apellido" ON "public"."personas" FOR EACH ROW WHEN (((("old"."nombre_pila" IS DISTINCT FROM "new"."nombre_pila") OR ("old"."primer_apellido" IS DISTINCT FROM "new"."primer_apellido")) OR ("old"."segundo_apellido" IS DISTINCT FROM "new"."segundo_apellido"))) EXECUTE FUNCTION "public"."recalcular_username_nominal"();
 
 
@@ -6083,7 +6231,7 @@ ALTER TABLE ONLY "public"."incidencias"
 
 
 ALTER TABLE ONLY "public"."incidencias"
-    ADD CONSTRAINT "incidencias_operacion_id_fkey" FOREIGN KEY ("operacion_id") REFERENCES "public"."operaciones"("id") ON DELETE SET NULL;
+    ADD CONSTRAINT "incidencias_operacion_id_fkey" FOREIGN KEY ("operacion_id") REFERENCES "public"."operaciones"("id") ON DELETE CASCADE;
 
 
 
@@ -7766,6 +7914,12 @@ GRANT ALL ON FUNCTION "public"."fecha_ultima_invitacion"("p_usuario_id" "uuid") 
 
 
 
+REVOKE ALL ON FUNCTION "public"."fijar_updated_at"() FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."fijar_updated_at"() TO "service_role";
+GRANT ALL ON FUNCTION "public"."fijar_updated_at"() TO "app_voleibol";
+
+
+
 REVOKE ALL ON FUNCTION "public"."generar_username_nominal"("p_nombre_pila" "text", "p_primer_apellido" "text", "p_segundo_apellido" "text", "p_usuario_id" "uuid") FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."generar_username_nominal"("p_nombre_pila" "text", "p_primer_apellido" "text", "p_segundo_apellido" "text", "p_usuario_id" "uuid") TO "service_role";
 GRANT ALL ON FUNCTION "public"."generar_username_nominal"("p_nombre_pila" "text", "p_primer_apellido" "text", "p_segundo_apellido" "text", "p_usuario_id" "uuid") TO "app_voleibol";
@@ -7787,6 +7941,12 @@ GRANT ALL ON FUNCTION "public"."lugar_partido_normalizado"("p_partido_id" "uuid"
 REVOKE ALL ON FUNCTION "public"."nombres_usuarios"("p_ids" "uuid"[]) FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."nombres_usuarios"("p_ids" "uuid"[]) TO "service_role";
 GRANT ALL ON FUNCTION "public"."nombres_usuarios"("p_ids" "uuid"[]) TO "app_voleibol";
+
+
+
+REVOKE ALL ON FUNCTION "public"."pabellon_efectivo"("p_cancha_id" "uuid", "p_pabellon_id" "uuid") FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."pabellon_efectivo"("p_cancha_id" "uuid", "p_pabellon_id" "uuid") TO "service_role";
+GRANT ALL ON FUNCTION "public"."pabellon_efectivo"("p_cancha_id" "uuid", "p_pabellon_id" "uuid") TO "app_voleibol";
 
 
 
@@ -8347,6 +8507,24 @@ GRANT SELECT ON TABLE "public"."partidos_competicion" TO "copia_seguridad";
 
 
 
+GRANT ALL ON TABLE "public"."personas" TO "service_role";
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."personas" TO "app_voleibol";
+GRANT SELECT ON TABLE "public"."personas" TO "copia_seguridad";
+
+
+
+GRANT ALL ON TABLE "public"."usuarios" TO "service_role";
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."usuarios" TO "app_voleibol";
+GRANT SELECT ON TABLE "public"."usuarios" TO "copia_seguridad";
+
+
+
+GRANT ALL ON TABLE "public"."partidos_detalle" TO "service_role";
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."partidos_detalle" TO "app_voleibol";
+GRANT SELECT ON TABLE "public"."partidos_detalle" TO "copia_seguridad";
+
+
+
 GRANT ALL ON TABLE "public"."patrocinadores" TO "service_role";
 GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."patrocinadores" TO "app_voleibol";
 GRANT SELECT ON TABLE "public"."patrocinadores" TO "copia_seguridad";
@@ -8356,12 +8534,6 @@ GRANT SELECT ON TABLE "public"."patrocinadores" TO "copia_seguridad";
 GRANT ALL ON TABLE "public"."persona_roles" TO "service_role";
 GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."persona_roles" TO "app_voleibol";
 GRANT SELECT ON TABLE "public"."persona_roles" TO "copia_seguridad";
-
-
-
-GRANT ALL ON TABLE "public"."personas" TO "service_role";
-GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."personas" TO "app_voleibol";
-GRANT SELECT ON TABLE "public"."personas" TO "copia_seguridad";
 
 
 
@@ -8393,6 +8565,12 @@ GRANT SELECT ON TABLE "public"."sesiones_autenticacion" TO "copia_seguridad";
 
 
 
+GRANT ALL ON TABLE "public"."sesiones_detalle" TO "service_role";
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."sesiones_detalle" TO "app_voleibol";
+GRANT SELECT ON TABLE "public"."sesiones_detalle" TO "copia_seguridad";
+
+
+
 GRANT ALL ON TABLE "public"."temporada_organizadores" TO "service_role";
 GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."temporada_organizadores" TO "app_voleibol";
 GRANT SELECT ON TABLE "public"."temporada_organizadores" TO "copia_seguridad";
@@ -8414,12 +8592,6 @@ GRANT SELECT ON TABLE "public"."textos_legales" TO "copia_seguridad";
 GRANT ALL ON TABLE "public"."tokens_credencial" TO "service_role";
 GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."tokens_credencial" TO "app_voleibol";
 GRANT SELECT ON TABLE "public"."tokens_credencial" TO "copia_seguridad";
-
-
-
-GRANT ALL ON TABLE "public"."usuarios" TO "service_role";
-GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."usuarios" TO "app_voleibol";
-GRANT SELECT ON TABLE "public"."usuarios" TO "copia_seguridad";
 
 
 

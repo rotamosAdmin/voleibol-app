@@ -101,14 +101,14 @@ export async function sincronizarBalonesSesion(
   const ids = [datos.sesionId, ...(datos.parejaId ? [datos.parejaId] : [])]
   const { rows } = await client.query<FilaSesionBalones>(
     `select s.id, s.tipo_balon, s.balones_recibidos, s.balones_recibidos_confirmado, s.balones_perdidos, e.cancha_id,
-            coalesce(ca.pabellon_id, e.pabellon_id) as pabellon_id,
+            pabellon_efectivo(e.cancha_id, e.pabellon_id) as pabellon_id,
             eq.nombre as equipo, ca.nombre as cancha, pa.nombre as pabellon,
             balones_debidos_sesion(s.id) as debidos
        from sesiones s
        join eventos e on e.id = s.evento_id
        join equipos eq on eq.id = e.equipo_id
        left join canchas ca on ca.id = e.cancha_id
-       left join pabellones pa on pa.id = coalesce(ca.pabellon_id, e.pabellon_id)
+       left join pabellones pa on pa.id = pabellon_efectivo(e.cancha_id, e.pabellon_id)
       where s.id = any($1::uuid[])`,
     [ids]
   )
@@ -168,13 +168,13 @@ export async function sincronizarBalonesPartido(client: PoolClient, partidoId: s
     cancha: string | null
     pabellon: string | null
   }>(
-    `select p.tipo_balon, p.balones_no_devueltos, e.cancha_id, coalesce(ca.pabellon_id, e.pabellon_id) as pabellon_id,
+    `select p.tipo_balon, p.balones_no_devueltos, e.cancha_id, pabellon_efectivo(e.cancha_id, e.pabellon_id) as pabellon_id,
             eq.nombre as equipo, p.rival, ca.nombre as cancha, pa.nombre as pabellon
        from partidos p
        join eventos e on e.id = p.evento_id
        join equipos eq on eq.id = e.equipo_id
        left join canchas ca on ca.id = e.cancha_id
-       left join pabellones pa on pa.id = coalesce(ca.pabellon_id, e.pabellon_id)
+       left join pabellones pa on pa.id = pabellon_efectivo(e.cancha_id, e.pabellon_id)
       where p.id = $1 and p.es_local`,
     [partidoId]
   )

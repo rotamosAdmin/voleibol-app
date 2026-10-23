@@ -164,7 +164,7 @@ export async function actualizarCompeticion(competicionId: string, datos: DatosC
         `update competiciones
             set proveedor_id = $1, external_id = $2, temporada_externa = $3, categoria = $4, genero = $5,
                 division = $6, grupo = $7, nombre = $8, tipo_competicion = $9,
-                modalidad = $10, sets_por_partido = $11, fecha_fin = $12, updated_at = now()
+                modalidad = $10, sets_por_partido = $11, fecha_fin = $12
           where id = $13`,
         [
           datos.proveedorId,
@@ -236,7 +236,7 @@ export async function actualizarReglasCompeticion(competicionId: string, reglas:
 
       await client.query(
         `update competiciones
-            set modalidad = $1, sets_por_partido = $2, fecha_fin = $3, updated_at = now()
+            set modalidad = $1, sets_por_partido = $2, fecha_fin = $3
           where id = $4`,
         [reglas.modalidad, reglas.setsPorPartido, reglas.fechaFin, competicionId]
       )

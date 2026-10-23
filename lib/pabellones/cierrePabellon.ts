@@ -15,14 +15,13 @@ export type ReferenciaCierre = { pabellonId: string; fecha: string }
 const FECHA_LOCAL_EVENTO = '(e.fecha_hora at time zone zona_horaria_club())::date'
 const EVENTO_DEL_DIA = `e.fecha_hora >= ($2::date::timestamp at time zone zona_horaria_club())
             and e.fecha_hora < (($2::date + 1)::timestamp at time zone zona_horaria_club())`
-const PABELLON_DEL_EVENTO = 'coalesce(ca.pabellon_id, e.pabellon_id)'
+const PABELLON_DEL_EVENTO = 'pabellon_efectivo(e.cancha_id, e.pabellon_id)'
 
 export async function referenciaDeSesion(client: PoolClient, sesionId: string): Promise<ReferenciaCierre | null> {
   const { rows } = await client.query<{ pabellon_id: string | null; fecha: string }>(
     `select ${PABELLON_DEL_EVENTO} as pabellon_id, ${FECHA_LOCAL_EVENTO}::text as fecha
        from sesiones s
        join eventos e on e.id = s.evento_id
-       left join canchas ca on ca.id = e.cancha_id
       where s.id = $1`,
     [sesionId]
   )
@@ -35,7 +34,6 @@ export async function referenciaDePartido(client: PoolClient, partidoId: string)
     `select ${PABELLON_DEL_EVENTO} as pabellon_id, ${FECHA_LOCAL_EVENTO}::text as fecha
        from partidos p
        join eventos e on e.id = p.evento_id
-       left join canchas ca on ca.id = e.cancha_id
       where p.id = $1`,
     [partidoId]
   )
@@ -74,7 +72,6 @@ export async function actividadesAbiertas(
         (select count(*)
            from sesiones s
            join eventos e on e.id = s.evento_id
-           left join canchas ca on ca.id = e.cancha_id
           where ${PABELLON_DEL_EVENTO} = $1
             and ${EVENTO_DEL_DIA}
             and e.estado <> 'cancelado'
@@ -83,7 +80,6 @@ export async function actividadesAbiertas(
       + (select count(*)
            from partidos p
            join eventos e on e.id = p.evento_id
-           left join canchas ca on ca.id = e.cancha_id
           where ${PABELLON_DEL_EVENTO} = $1
             and ${EVENTO_DEL_DIA}
             and e.estado <> 'cancelado'
@@ -160,14 +156,12 @@ export async function entrenadoresDelUltimoTurno(
                e.fecha_hora + coalesce(e.duracion_minutos, 0) * interval '1 minute' as fin
           from sesiones s
           join eventos e on e.id = s.evento_id
-          left join canchas ca on ca.id = e.cancha_id
          where ${PABELLON_DEL_EVENTO} = $1 and ${EVENTO_DEL_DIA} and e.estado <> 'cancelado' and s.estado <> 'cancelada'
         union all
         select coalesce(p.entrenador_real_id, p.entrenador_id),
                e.fecha_hora + coalesce(e.duracion_minutos, 0) * interval '1 minute'
           from partidos p
           join eventos e on e.id = p.evento_id
-          left join canchas ca on ca.id = e.cancha_id
          where ${PABELLON_DEL_EVENTO} = $1 and ${EVENTO_DEL_DIA} and e.estado <> 'cancelado'
            and p.es_local and p.estado in ('confirmado', 'finalizado', 'solicitud_aplazamiento')
       )
@@ -282,7 +276,6 @@ export async function cierresDePabellon(client: PoolClient, pabellonId: string):
           from historial_cierres_automaticos h
           join sesiones s on s.id = h.sesion_id
           join eventos e on e.id = s.evento_id
-          left join canchas ca on ca.id = e.cancha_id
          where ${PABELLON_DEL_EVENTO} = $1
      ) d order by fecha desc limit $2`,
     [pabellonId, DIAS_CIERRES_PABELLON]
@@ -326,7 +319,6 @@ export async function cierresDePabellon(client: PoolClient, pabellonId: string):
        join sesiones s on s.id = h.sesion_id
        join eventos e on e.id = s.evento_id
        join equipos eq on eq.id = e.equipo_id
-       left join canchas ca on ca.id = e.cancha_id
        left join usuarios u on u.id = coalesce(s.entrenador_real_id, s.entrenador_asignado_id)
        left join personas pe on pe.id = u.persona_id
       where ${PABELLON_DEL_EVENTO} = $1 and ${FECHA_LOCAL_EVENTO} = any($2::date[])

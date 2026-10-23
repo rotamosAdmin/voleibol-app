@@ -116,6 +116,9 @@ describe('RLS real: lectura de lo deportivo', () => {
       ['select 1 from eventos where id = $1', eventoId],
       ['select 1 from sesiones where id = $1', sesionId],
       ['select 1 from partidos where id = $1', partidoId],
+      // Las vistas de detalle (security_invoker) aplican el RLS de quien consulta.
+      ['select 1 from sesiones_detalle where id = $1', sesionId],
+      ['select 1 from partidos_detalle where id = $1', partidoId],
       ['select 1 from horarios_planificados where id = $1', horarioId],
       ['select 1 from horarios_ocurrencias_canceladas where horario_planificado_id = $1', horarioId],
       ['select 1 from liga_partidos where id = $1', ligaPartidoId],
