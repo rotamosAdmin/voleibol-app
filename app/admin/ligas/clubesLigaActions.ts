@@ -4,7 +4,8 @@ import { conTransaccion } from '@/lib/db/conTransaccion'
 import { borrarImagenesClub, procesarImagenClub, subirImagenClub } from '@/lib/imagenesClub'
 import { actualizarClubLiga, crearClubLiga, eliminarClubLiga } from '@/lib/ligas/clubesLiga'
 import { validarClubLiga } from '@/lib/ligas/clubesLigaValidacion'
-import { ERROR_GENERICO, RE_UUID, type ResultadoEdicionLiga, autorizar, revalidar } from './ligasComun'
+import { ERROR_GENERICO, type ResultadoEdicionLiga, autorizar, revalidar } from './ligasComun'
+import { esUuid } from '@/lib/validacion'
 
 export type ResultadoClubLiga = { ok: true } | { ok: false; error: string; errores?: Record<string, string> }
 
@@ -27,7 +28,7 @@ async function subirEscudoClub(formData: FormData): Promise<{ ok: true; url: str
 export async function guardarClubLiga(edicionId: string, clubId: number | null, formData: FormData): Promise<ResultadoClubLiga> {
   const autorizacion = await autorizar()
   if (!autorizacion.ok) return autorizacion
-  if (!RE_UUID.test(edicionId) || (clubId !== null && !Number.isInteger(clubId))) return { ok: false, error: 'La edición ya no existe. Recarga la página.' }
+  if (!esUuid(edicionId) || (clubId !== null && !Number.isInteger(clubId))) return { ok: false, error: 'La edición ya no existe. Recarga la página.' }
   const validacion = validarClubLiga({
     nombre: formData.get('nombre'),
     contactoPersona: formData.get('contactoPersona'),
@@ -63,7 +64,7 @@ export async function guardarClubLiga(edicionId: string, clubId: number | null, 
 export async function eliminarClubDeLiga(edicionId: string, clubId: number): Promise<ResultadoEdicionLiga> {
   const autorizacion = await autorizar()
   if (!autorizacion.ok) return autorizacion
-  if (!RE_UUID.test(edicionId) || !Number.isInteger(clubId)) return { ok: false, error: 'El club ya no existe. Recarga la página.' }
+  if (!esUuid(edicionId) || !Number.isInteger(clubId)) return { ok: false, error: 'El club ya no existe. Recarga la página.' }
   try {
     const resultado = await conTransaccion((client) => eliminarClubLiga(client, edicionId, clubId), autorizacion.usuarioId)
     if (!resultado.ok) return resultado

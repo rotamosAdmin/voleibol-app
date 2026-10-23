@@ -5,8 +5,8 @@ import { lunesDeLaSemana } from '@/lib/calendario/construirSemanaCuadrante'
 import { DURACION_PARTIDO_MINUTOS_POR_DEFECTO } from '@/lib/duracionPartido'
 import { fechaHoyEnZonaClub, horaAhoraEnZonaClub } from '@/lib/zonaHoraria'
 import { obtenerZonaClub } from '@/lib/club'
-import { UUID } from './obtenerMisEquiposEntrenador'
 import { esConvocableEnPartido } from './convocablesOtrosEquipos'
+import { esUuid } from '@/lib/validacion'
 
 export type DeportistaConvocatoria = {
   personaId: string
@@ -51,7 +51,7 @@ const ESTADOS_NO_CONVOCABLES = ['cancelado', 'finalizado']
  * mal formado se trata igual, para no hacer fallar el cast a uuid.
  */
 export async function obtenerConvocatoriaPartidoEntrenador(usuarioId: string, partidoId: string): Promise<ConvocatoriaPartido | null> {
-  if (!UUID.test(partidoId)) return null
+  if (!esUuid(partidoId)) return null
 
   return conTransaccion(async (client) => {
     const partido = await partidoDelEntrenador(client, usuarioId, partidoId)
@@ -132,7 +132,7 @@ export async function obtenerConvocatoriaPartidoEntrenador(usuarioId: string, pa
  * `null` con el mismo criterio que `obtenerConvocatoriaPartidoEntrenador`.
  */
 export async function obtenerConvocablesOtrosEquipos(usuarioId: string, partidoId: string): Promise<DeportistaOtroEquipo[] | null> {
-  if (!UUID.test(partidoId)) return null
+  if (!esUuid(partidoId)) return null
 
   const datos = await conTransaccion(async (client) => {
     const partido = await partidoDelEntrenador(client, usuarioId, partidoId)
@@ -195,7 +195,7 @@ export async function guardarConvocatoriaPartido(
   partidoId: string,
   personaIds: string[]
 ): Promise<ResultadoGuardarConvocatoria> {
-  if (!UUID.test(partidoId) || !personaIds.every((id) => UUID.test(id))) {
+  if (!esUuid(partidoId) || !personaIds.every((id) => esUuid(id))) {
     return { ok: false, error: 'Datos de convocatoria no válidos' }
   }
   const convocadas = [...new Set(personaIds)]
