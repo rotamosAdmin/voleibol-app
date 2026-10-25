@@ -44,6 +44,7 @@ Formato: **Decisión** — motivo. *(origen, fecha si se conoce)*
   - Secretaría: solo Personas; no puede editar ni desactivar a nadie con un rol de Administración (admin, secretaría, director técnico, responsable de material). *(feature #581)*
   - Entrenador: ve la edad y el teléfono del tutor de los deportistas de sus equipos, nunca el DNI, la fecha completa, la dirección ni el email. *(feature #605)*
   - Árbitro: área propia (`/arbitro`), sin datos personales de deportistas. *(feature #831)*
+- **Un partido de liga finalizado no cambia**: ni el árbitro ni el director técnico lo reabren; solo el administrador (permiso propio `corregirPartidoFinalizadoLiga`) y tras confirmarlo, y la corrección queda en el acta. Abrir un partido nunca lo modifica. *(feature #1019, 2026-10-25)*
 - **Decisiones de seguridad de la auditoría #650**: incidencias generales solo para el personal del club; el entrenamiento puntual lo puede crear cualquier entrenador en cualquier equipo; límite de intentos con una tabla en Postgres. *(análisis #650, 2026-10-07)*
 
 ## Conservación de datos
@@ -54,7 +55,7 @@ Plazos detallados en `compliance/09-politica-conservacion.md`. Decisiones de la 
 - **Operaciones**: resumen **por temporada** y borrado del detalle de las resueltas a las 2 temporadas.
 - **Alertas automáticas resueltas**: se borran a los 3 meses, sin resumen, salvo las que volverían a saltar al borrarlas.
 - **Historiales técnicos** (balones, cierres automáticos, sincronizaciones): se borran a las 2 temporadas.
-- **Las actas de liga se conservan punto a punto.**
+- **Las actas de liga se conservan punto a punto.** Los tiempos muertos solo guardan el equipo que los pide y la hora, sin personas, así que el acta pública los muestra igual que la del club *(feature #1019)*.
 - **Los calendarios y clasificaciones completos de las competiciones** de temporadas cerradas **se conservan** para consulta.
 - **El histórico deportivo** (entrenamientos, partidos, asistencias) **se conserva** como historia del club.
 - **La asistencia y las convocatorias antiguas siguen ligadas a la persona** mientras esté en el club (sus estadísticas): la purga solo borra el `motivo`, y la persona se anonimiza al suprimirla (2026-10-23).

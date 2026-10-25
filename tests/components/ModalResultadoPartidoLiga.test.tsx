@@ -14,8 +14,12 @@ const acciones = {
   finalizarPartidoLiga: vi.fn(),
   noPresentadoLiga: vi.fn(),
   obtenerActaLiga: vi.fn(),
+  marcarTiempoMuertoLiga: vi.fn(),
+  quitarTiempoMuertoLiga: vi.fn(),
 }
 vi.mock('@/app/arbitro/actions', () => ({
+  marcarTiempoMuertoLiga: (...a: unknown[]) => acciones.marcarTiempoMuertoLiga(...a),
+  quitarTiempoMuertoLiga: (...a: unknown[]) => acciones.quitarTiempoMuertoLiga(...a),
   cambiarEstadoPartidoLiga: (...a: unknown[]) => acciones.cambiarEstadoPartidoLiga(...a),
   guardarMarcadorLiga: (...a: unknown[]) => acciones.guardarMarcadorLiga(...a),
   finalizarSetLiga: (...a: unknown[]) => acciones.finalizarSetLiga(...a),
@@ -26,7 +30,7 @@ vi.mock('@/app/arbitro/actions', () => ({
 const refresh = vi.fn()
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh, push: vi.fn() }) }))
 
-const REGLAS = { setsPartido: 3, puntosSet: 25, puntosSetDecisivo: 15, diferenciaMinima: 2 }
+const REGLAS = { setsPartido: 3, puntosSet: 25, puntosSetDecisivo: 15, diferenciaMinima: 2, tiemposMuertosSet: 2 }
 
 function partido(extra: Partial<PartidoLigaVista> = {}): PartidoLigaVista {
   return {
@@ -52,6 +56,7 @@ function partido(extra: Partial<PartidoLigaVista> = {}): PartidoLigaVista {
     inicioEn: null,
     finEn: null,
     reglas: REGLAS,
+    tiemposMuertos: [],
     ...extra,
   }
 }
@@ -410,15 +415,148 @@ describe('set en curso', () => {
   })
 })
 
+describe('cambio de lado (feature #1019)', () => {
+  beforeEach(() => window.localStorage.clear())
+
+  /** Nombres de los campos de puntos en el orden en que se ven (izquierda, derecha). */
+  const ordenDePuntos = () => dialogo().getAllByLabelText(/^Puntos de /).map((campo) => campo.getAttribute('aria-label'))
+
+  it('⇄ pasa al visitante a la izquierda y lo deshace', () => {
+    montar(EN_CURSO)
+    const boton = dialogo().getByRole('button', { name: 'Cambiar los equipos de lado' })
+    expect(boton).toHaveAttribute('aria-pressed', 'false')
+    expect(ordenDePuntos()).toEqual(['Puntos de Club Y 1', 'Puntos de Club Z 1'])
+
+    fireEvent.click(boton)
+    expect(boton).toHaveAttribute('aria-pressed', 'true')
+    expect(ordenDePuntos()).toEqual(['Puntos de Club Z 1', 'Puntos de Club Y 1'])
+
+    fireEvent.click(boton)
+    expect(ordenDePuntos()).toEqual(['Puntos de Club Y 1', 'Puntos de Club Z 1'])
+  })
+
+  it('solo es interfaz: el + del equipo de la izquierda suma a ese equipo y se guarda desde el local', async () => {
+    montar(EN_CURSO)
+    fireEvent.click(dialogo().getByRole('button', { name: 'Cambiar los equipos de lado' }))
+    const sumar = dialogo().getAllByRole('button', { name: /^Sumar un punto a / })
+    expect(sumar[0]).toHaveAccessibleName('Sumar un punto a Club Z 1')
+
+    fireEvent.click(sumar[0])
+    await waitFor(() =>
+      expect(acciones.guardarMarcadorLiga).toHaveBeenCalledWith('lp-2', [{ local: 25, visitante: 20 }, { local: 0, visitante: 1 }], 'paso', false)
+    )
+    expect(acciones.cambiarEstadoPartidoLiga).not.toHaveBeenCalled()
+  })
+
+  it('se recuerda por partido en este navegador al cerrar y volver a abrir', () => {
+    const { unmount } = montar(EN_CURSO)
+    fireEvent.click(dialogo().getByRole('button', { name: 'Cambiar los equipos de lado' }))
+    unmount()
+
+    montar(EN_CURSO)
+    expect(ordenDePuntos()).toEqual(['Puntos de Club Z 1', 'Puntos de Club Y 1'])
+    unmount()
+
+    montar({ ...EN_CURSO, id: 'lp-otro' })
+    expect(ordenDePuntos()).toEqual(['Puntos de Club Y 1', 'Puntos de Club Z 1'])
+  })
+
+  it('sin almacenamiento disponible, el cambio se aplica igual mientras está abierto', () => {
+    const getItem = vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+      throw new Error('bloqueado')
+    })
+    const setItem = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new Error('bloqueado')
+    })
+    montar(EN_CURSO)
+    fireEvent.click(dialogo().getByRole('button', { name: 'Cambiar los equipos de lado' }))
+    expect(ordenDePuntos()).toEqual(['Puntos de Club Z 1', 'Puntos de Club Y 1'])
+    getItem.mockRestore()
+    setItem.mockRestore()
+  })
+})
+
+describe('tiempos muertos (feature #1019)', () => {
+  const marcar = (equipo: string) => dialogo().getByRole('button', { name: new RegExp(`^T\\. muerto \\d/2 · ${equipo}$`) })
+
+  it('cada equipo ve sus tiempos muertos del set elegido y los pide hasta el máximo', async () => {
+    acciones.marcarTiempoMuertoLiga.mockResolvedValue({ ok: true, tiemposMuertos: [{ set: 2, equipo: 'local' }, { set: 2, equipo: 'local' }] })
+    montar({ ...EN_CURSO, tiemposMuertos: [{ set: 2, equipo: 'local' }] })
+    expect(marcar('Club Y 1')).toHaveTextContent('T. muerto 1/2')
+    expect(marcar('Club Z 1')).toHaveTextContent('T. muerto 0/2')
+    expect(dialogo().getByRole('button', { name: 'Quitar un tiempo muerto a Club Z 1' })).toBeDisabled()
+
+    fireEvent.click(marcar('Club Y 1'))
+    await waitFor(() => expect(marcar('Club Y 1')).toHaveTextContent('T. muerto 2/2'))
+    expect(acciones.marcarTiempoMuertoLiga).toHaveBeenCalledWith('lp-2', 2, 'local')
+    expect(marcar('Club Y 1')).toBeDisabled()
+
+    // En el set 1 no se pidió ninguno.
+    fireEvent.click(dialogo().getByRole('button', { name: 'Set 1' }))
+    expect(marcar('Club Y 1')).toHaveTextContent('T. muerto 0/2')
+  })
+
+  it('− quita el último del equipo en ese set', async () => {
+    acciones.quitarTiempoMuertoLiga.mockResolvedValue({ ok: true, tiemposMuertos: [] })
+    montar({ ...EN_CURSO, tiemposMuertos: [{ set: 2, equipo: 'visitante' }] })
+    fireEvent.click(dialogo().getByRole('button', { name: 'Quitar un tiempo muerto a Club Z 1' }))
+    await waitFor(() => expect(marcar('Club Z 1')).toHaveTextContent('T. muerto 0/2'))
+    expect(acciones.quitarTiempoMuertoLiga).toHaveBeenCalledWith('lp-2', 2, 'visitante')
+  })
+
+  it('muestra el error del servidor y no cambia el contador', async () => {
+    acciones.marcarTiempoMuertoLiga.mockResolvedValue({ ok: false, error: 'Cada equipo puede pedir como mucho 2 tiempos muertos por set.' })
+    montar(EN_CURSO)
+    fireEvent.click(marcar('Club Y 1'))
+    expect(await dialogo().findByRole('alert')).toHaveTextContent('como mucho 2 tiempos muertos')
+    expect(marcar('Club Y 1')).toHaveTextContent('T. muerto 0/2')
+  })
+
+  it('con el cambio de lado, cada contador va con su equipo', async () => {
+    window.localStorage.clear()
+    acciones.marcarTiempoMuertoLiga.mockResolvedValue({ ok: true, tiemposMuertos: [{ set: 2, equipo: 'visitante' }] })
+    montar(EN_CURSO)
+    fireEvent.click(dialogo().getByRole('button', { name: 'Cambiar los equipos de lado' }))
+    fireEvent.click(dialogo().getAllByRole('button', { name: /^T\. muerto / })[0])
+    await waitFor(() => expect(acciones.marcarTiempoMuertoLiga).toHaveBeenCalledWith('lp-2', 2, 'visitante'))
+  })
+
+  it('sin tiempos muertos en la edición, no se ofrecen', () => {
+    montar({ ...EN_CURSO, reglas: { ...EN_CURSO.reglas, tiemposMuertosSet: 0 } })
+    expect(dialogo().queryByRole('button', { name: /^T\. muerto / })).not.toBeInTheDocument()
+  })
+})
+
 describe('partido finalizado', () => {
-  it('se ve de solo lectura y se corrige volviendo a en curso', async () => {
+  it('se ve de solo lectura y abrirlo no cambia nada (feature #1019)', () => {
     montar(FINALIZADO)
     expect(dialogo().getByRole('table', { name: 'Puntos de cada set' })).toBeInTheDocument()
     expect(dialogo().queryByRole('button', { name: 'Finalizar set' })).not.toBeInTheDocument()
     expect(dialogo().queryByRole('button', { name: 'Sumar un punto a Club P 1' })).not.toBeInTheDocument()
+    expect(Object.values(acciones).every((accion) => accion.mock.calls.length === 0)).toBe(true)
+  })
 
+  it('sin permiso de corrección (árbitro, director técnico) no se puede corregir', () => {
+    montar(FINALIZADO, true)
+    expect(dialogo().queryByRole('button', { name: 'Corregir resultado' })).not.toBeInTheDocument()
+  })
+
+  it('el administrador lo corrige solo tras confirmarlo', async () => {
+    render(<ModalResultadoPartidoLiga partido={FINALIZADO} puedeAnular puedeCorregir onCerrar={vi.fn()} />)
     fireEvent.click(dialogo().getByRole('button', { name: 'Corregir resultado' }))
+    expect(dialogo().getByText('¿Seguro que quieres corregirlo?', { exact: false })).toBeInTheDocument()
+    expect(acciones.cambiarEstadoPartidoLiga).not.toHaveBeenCalled()
+
+    fireEvent.click(dialogo().getByRole('button', { name: 'Corregir' }))
     await waitFor(() => expect(acciones.cambiarEstadoPartidoLiga).toHaveBeenCalledWith('lp-3', 'en_curso'))
+  })
+
+  it('si el administrador cancela la confirmación, el partido no cambia', async () => {
+    render(<ModalResultadoPartidoLiga partido={FINALIZADO} puedeAnular puedeCorregir onCerrar={vi.fn()} />)
+    fireEvent.click(dialogo().getByRole('button', { name: 'Corregir resultado' }))
+    fireEvent.click(dialogo().getByRole('button', { name: 'Cancelar' }))
+    await waitFor(() => expect(screen.getAllByRole('dialog')).toHaveLength(1))
+    expect(acciones.cambiarEstadoPartidoLiga).not.toHaveBeenCalled()
   })
 
   it('«Ver acta» carga el acta: árbitro, horas, sets y correcciones', async () => {
@@ -457,6 +595,39 @@ describe('partido finalizado', () => {
     expect(acta.getByText(/Resultado corregido por Ana Árbitra/)).toBeInTheDocument()
     // Horas en la zona del club (CET, una más que UTC en noviembre).
     expect(acta.getByText('10:35 – 11:20')).toBeInTheDocument()
+  })
+
+  it('el acta muestra los tiempos muertos de cada set con el equipo y la hora; un acta antigua sin ellos se ve igual (feature #1019)', async () => {
+    acciones.obtenerActaLiga.mockResolvedValue({
+      ok: true,
+      acta: {
+        inicioEn: '2033-11-05T09:00:00.000Z',
+        finEn: '2033-11-05T10:20:00.000Z',
+        arbitroInicia: 'Ana Árbitra',
+        arbitroFinaliza: null,
+        sets: [
+          {
+            local: 25,
+            visitante: 20,
+            inicioEn: '2033-11-05T09:00:00.000Z',
+            finEn: '2033-11-05T09:30:00.000Z',
+            puntos: [],
+            irregular: false,
+            tiemposMuertos: [
+              { equipo: 'visitante', en: '2033-11-05T09:10:00.000Z' },
+              { equipo: 'local', en: '2033-11-05T09:20:00.000Z' },
+            ],
+          },
+          { local: 25, visitante: 22, inicioEn: '2033-11-05T09:35:00.000Z', finEn: '2033-11-05T10:20:00.000Z', puntos: [], irregular: false },
+        ],
+        correcciones: [],
+      },
+    })
+    montar(FINALIZADO)
+    fireEvent.click(dialogo().getByRole('button', { name: 'Ver acta' }))
+
+    expect(await screen.findByText(/Tiempos muertos:/)).toHaveTextContent('Tiempos muertos: Club Q 1 (10:10), Club P 1 (10:20)')
+    expect(screen.getAllByText(/Tiempos muertos:/)).toHaveLength(1)
   })
 
   it('el acta muestra cómo se sumaron los puntos de un set anotado uno a uno; sin anotaciones, solo el contaje final', async () => {

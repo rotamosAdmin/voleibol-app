@@ -13,6 +13,8 @@ export type ReglasLiga = {
   puntosSetDecisivo: number
   diferenciaMinima: number
   duracionPartidoMin: number
+  /** Tiempos muertos que puede pedir cada equipo en un set (feature #1019). */
+  tiemposMuertosSet: number
 }
 
 export type CampoReglaLiga = keyof ReglasLiga
@@ -24,6 +26,7 @@ export const REGLAS_LIGA_POR_DEFECTO: ReglasLiga = {
   puntosSetDecisivo: 15,
   diferenciaMinima: 2,
   duracionPartidoMin: 60,
+  tiemposMuertosSet: 2,
 }
 
 export const SETS_PARTIDO_PERMITIDOS = [1, 3, 5] as const
@@ -34,6 +37,7 @@ export const ETIQUETA_REGLA_LIGA: Record<CampoReglaLiga, string> = {
   puntosSetDecisivo: 'Puntos del set de desempate',
   diferenciaMinima: 'Diferencia mínima',
   duracionPartidoMin: 'Duración del partido (minutos)',
+  tiemposMuertosSet: 'Tiempos muertos por set',
 }
 
 // Mismos límites que los CHECK de `liga_ediciones` (migración 828).
@@ -42,6 +46,7 @@ const LIMITES: Record<Exclude<CampoReglaLiga, 'setsPartido'>, { minimo: number; 
   puntosSetDecisivo: { minimo: 1, maximo: 99 },
   diferenciaMinima: { minimo: 1, maximo: 10 },
   duracionPartidoMin: { minimo: 10, maximo: 300 },
+  tiemposMuertosSet: { minimo: 0, maximo: 5 },
 }
 
 export const LONGITUD_MAXIMA_NOMBRE_LIGA = 80
@@ -103,7 +108,7 @@ export function validarNombreLiga(entrada: unknown): { ok: true; nombre: string 
   return { ok: true, nombre }
 }
 
-/** Resumen de una línea para el listado: «3 sets · 25 pts (15 el desempate) · dif. 2 · 60 min». */
+/** Resumen de una línea para el listado: «3 sets · 25 pts (15 el desempate) · dif. 2 · 60 min · 2 t. muertos». */
 export function resumenReglasLiga(reglas: ReglasLiga): string {
-  return `${reglas.setsPartido} sets · ${reglas.puntosSet} pts (${reglas.puntosSetDecisivo} el desempate) · dif. ${reglas.diferenciaMinima} · ${reglas.duracionPartidoMin} min`
+  return `${reglas.setsPartido} sets · ${reglas.puntosSet} pts (${reglas.puntosSetDecisivo} el desempate) · dif. ${reglas.diferenciaMinima} · ${reglas.duracionPartidoMin} min · ${reglas.tiemposMuertosSet} t. muertos`
 }

@@ -6,6 +6,7 @@ import { Clock } from 'lucide-react'
 import Modal from '@/components/ui/Modal'
 import PrimaryButton from '@/components/ui/PrimaryButton'
 import SecondaryButton from '@/components/ui/SecondaryButton'
+import { useConfirmacion } from '@/components/ui/ModalConfirmacion'
 import {
   cambiarEstadoPartidoLiga,
   finalizarPartidoLiga,
@@ -22,6 +23,7 @@ import {
   partidoDecidido,
   setsTerminados,
   validarMarcadorFinal,
+  type EquipoLiga,
   type OrigenCambioPuntos,
   type SetLiga,
 } from '@/lib/ligas/resultadoPartidoLiga'
@@ -31,6 +33,7 @@ import MarcadorSetEnCurso from './MarcadorSetEnCurso'
 import ModalActaPartidoLiga from './ModalActaPartidoLiga'
 import ResumenFinalizarPartidoLiga from './ResumenFinalizarPartidoLiga'
 import PanelNoPresentadoLiga from './PanelNoPresentadoLiga'
+import { useMarcadorArbitro } from './useMarcadorArbitro'
 import { horaEnZona } from '@/lib/formatoFecha'
 import { useZonaClub } from '@/components/ProveedorZonaClub'
 
@@ -43,8 +46,9 @@ type Vista = 'detalle' | 'set' | 'resumen'
  * set en curso (puntos del set, «Finalizar set» con las reglas de la edición y
  * «Terminar partido» cuando ya hay ganador) y resumen («¿Finalizar
  * partido?», con «Confirmar»). Lo usan el área del árbitro (`/arbitro`) y el
- * organizador. Un finalizado se corrige volviendo antes a «en curso» (queda
- * anotado en el acta). Un no presentado solo lo resuelve el organizador
+ * organizador. Un finalizado no cambia al abrirlo: solo el administrador
+ * (`puedeCorregir`, feature #1019) lo corrige, tras confirmarlo, volviendo
+ * antes a «en curso» (queda anotado en el acta). Un no presentado solo lo resuelve el organizador
  * (`puedeAnular`): anular el partido (no puntúa y el cruce queda libre) o
  * darle 0-2 al ausente. Los datos llegan del servidor; cada cambio de estado
  * refresca la página y el padre vuelve a montar este modal con el partido al
@@ -53,10 +57,13 @@ type Vista = 'detalle' | 'set' | 'resumen'
 export default function ModalResultadoPartidoLiga({
   partido,
   puedeAnular,
+  puedeCorregir = false,
   onCerrar,
 }: {
   partido: PartidoLigaVista
   puedeAnular: boolean
+  /** Corregir un partido finalizado: solo el administrador (`corregirPartidoFinalizadoLiga`). */
+  puedeCorregir?: boolean
   onCerrar: () => void
 }) {
   const zona = useZonaClub()
@@ -79,6 +86,9 @@ export default function ModalResultadoPartidoLiga({
   const aceptados = useRef<Set<number>>(new Set())
   const [ausente, setAusente] = useState<'local' | 'visitante'>('local')
   const [decision, setDecision] = useState<'anular' | 'derrota'>('anular')
+  const { confirmar, modal: modalConfirmacion } = useConfirmacion()
+  // Cambio de lado y tiempos muertos (feature #1019).
+  const marcador = useMarcadorArbitro(partido.id, partido.tiemposMuertos)
 
   // Guardado del marcador en cada toque, en orden y de uno en uno: cada paso del + o el − cuenta en el acta.
   const pendiente = useRef<{ sets: SetLiga[]; origen: OrigenCambioPuntos; acepta: boolean }[]>([])
@@ -208,6 +218,26 @@ export default function ModalResultadoPartidoLiga({
     })
   }
 
+  async function tiempoMuerto(equipo: EquipoLiga, accion: 'marcar' | 'quitar') {
+    if (ocupado) return
+    setOcupado(true)
+    setError(null)
+    const fallo = await marcador.cambiarTiempoMuerto(indice + 1, equipo, accion)
+    setOcupado(false)
+    setError(fallo)
+    if (!fallo) hayCambiosSinRefrescar.current = true
+  }
+
+  async function corregirFinalizado() {
+    const acepta = await confirmar({
+      titulo: 'Corregir resultado',
+      mensaje:
+        'El partido está finalizado. Si lo corriges, vuelve a «en curso», su resultado puede cambiar la clasificación y la corrección queda anotada en el acta.\n\n¿Seguro que quieres corregirlo?',
+      accion: 'Corregir',
+    })
+    if (acepta) await ejecutar(() => cambiarEstadoPartidoLiga(partido.id, 'en_curso'))
+  }
+
   function cerrar() {
     // refresh-cliente: recarga diferida: `guardarMarcadorLiga` no recarga con cada punto, el modal lo hace al cerrarse
     if (hayCambiosSinRefrescar.current) router.refresh()
@@ -274,7 +304,8 @@ export default function ModalResultadoPartidoLiga({
   if (vista === 'set' && enCurso) {
     return (
       <Modal titulo={titulo} onCerrar={cerrar} ancho="md" conCerrar>
-        <div className="flex flex-col gap-4 pr-8">
+        {/* Sin pr-8: la X va en la fila del título y el marcador necesita todo el ancho en móvil. */}
+        <div className="flex flex-col gap-4">
           <div className="flex items-center justify-between gap-3 rounded-lg bg-club/10 px-3 py-2 font-body text-sm text-club">
             <span className="flex items-center gap-2 font-semibold">
               <span className="h-2.5 w-2.5 rounded-full bg-club" aria-hidden="true" />
@@ -292,8 +323,13 @@ export default function ModalResultadoPartidoLiga({
             totalSets={reglas.setsPartido}
             ganados={ganados}
             deshabilitado={ocupado}
+            invertido={marcador.invertido}
+            tiemposMuertos={marcador.tiemposMuertosDelSet(indice + 1)}
+            maximoTiemposMuertos={reglas.tiemposMuertosSet}
             onIndice={setIndice}
             onCambiar={cambiarMarcador}
+            onInvertir={marcador.invertirLados}
+            onTiempoMuerto={(equipo, accion) => void tiempoMuerto(equipo, accion)}
           />
 
           {mensajeError}
@@ -331,6 +367,7 @@ export default function ModalResultadoPartidoLiga({
           partido={partido}
           zona={zona}
           puedeAnular={puedeAnular}
+          puedeCorregir={puedeCorregir}
           ocupado={ocupado}
           verDetalles={verDetalles}
           cabecera={cabeceraPartido}
@@ -340,8 +377,10 @@ export default function ModalResultadoPartidoLiga({
           onAlternarDetalles={() => setVerDetalles((v) => !v)}
           onVerActa={() => setVerActa(true)}
           onCambiarEstado={(nuevo) => ejecutar(() => cambiarEstadoPartidoLiga(partido.id, nuevo))}
+          onCorregir={() => void corregirFinalizado()}
         />
       </Modal>
+      {modalConfirmacion}
       {verActa && <ModalActaPartidoLiga partido={partido} onCerrar={() => setVerActa(false)} />}
     </>
   )

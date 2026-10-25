@@ -2850,9 +2850,23 @@ con permiso `gestionarDeportivo` (admin y director técnico; el entrenador no).
     * **Estados** de `liga_partidos`: `pendiente` → `en_curso` → `finalizado`,
       y `no_jugado` (antes `cancelado`). El árbitro empieza el partido, anota
       los sets (marcador provisional, «Guardar marcador») y lo finaliza; un
-      finalizado **no se edita**: «Corregir resultado» lo devuelve a `en_curso`
+      finalizado **no se edita** ni cambia al abrirlo: «Corregir resultado» lo devuelve a `en_curso`
       (conserva los sets). Transiciones en `puedeCambiarEstado`
       (`lib/ligas/resultadoPartidoLiga.ts`).
+    * **Cambio de lado** (feature #1019): en el set en curso, ⇄ (`ArrowLeftRight`)
+      pasa al visitante a la izquierda y al local a la derecha (escudo, nombre,
+      sets y −/puntos/+), para que el marcador quede como el árbitro ve la
+      pista. Solo es interfaz: los sets se siguen guardando desde el local y no
+      cambia quién es local. Se recuerda por partido en ese navegador
+      (`localStorage`, `lib/ligas/ladoMarcador.ts`); sin almacenamiento se
+      aplica igual mientras el partido está abierto.
+    * **Un finalizado no cambia** (feature #1019): corregirlo es solo del
+      admin (permiso `corregirPartidoFinalizadoLiga`, actor `administrador`);
+      ni el árbitro ni el director técnico ven «Corregir resultado», y el
+      servidor rechaza el cambio («solo el administrador puede corregirlo»).
+      El admin lo confirma antes en un `ModalConfirmacion`; si cancela, nada
+      cambia. Antes un árbitro podía reabrirlo con un solo toque al abrir el
+      partido solo para verlo.
     * **Marcador por sets**, validado con las reglas de la edición (#828)
       aquí y en el servidor (`validarMarcadorFinal`): cada set llega a 25 (15 el
       de desempate) con 2 de diferencia — pasado el objetivo se gana por
@@ -2891,6 +2905,16 @@ con permiso `gestionarDeportivo` (admin y director técnico; el entrenador no).
     despliega y muestra cómo se fueron sumando (`SetDelActa`); un set sin anotaciones, o solo escrito a mano,
     refleja únicamente su contaje final. Volver a pendiente, anular o reabrir sin marcador borran la evolución;
     corregir un finalizado la conserva.
+    * **Tiempos muertos** (feature #1019, `liga_partidos_tiempos_muertos`, migración
+    `1795000000000_1019-tiempos-muertos-liga`): cada edición fija cuántos puede pedir cada equipo en un set
+    («Tiempos muertos por set», 0-5, 2 por defecto, en las reglas de la edición). En el set en curso, debajo de
+    los puntos de cada equipo, «T. muerto n/máx.» lo anota en el set elegido y − quita el último (marcado por
+    error: no queda en el acta); al llegar al máximo el botón se deshabilita y el servidor lo exige igual
+    (`marcarTiempoMuertoLiga`/`quitarTiempoMuertoLiga`, sin recargar la pantalla, como los puntos). Con
+    máximo 0 no se ofrecen. Se guarda solo el equipo que lo pide y la hora, ninguna persona, así que el acta
+    del club y la de la web pública muestran lo mismo: «Tiempos muertos: equipo (hora), …» bajo cada set
+    (`SetDelActa`). Volver a pendiente o anular los borra, y cerrar un set no los toca. La API pública de
+    liga (#834) no cambia: sus reglas no incluyen los tiempos muertos.
     * **Puntos irregulares**: el marcador se controla con las reglas de la edición (sets del partido, puntos del
     set, puntos del set decisivo y diferencia mínima, no números fijos: p. ej. a 5 sets los 4 primeros a 25 y el
     quinto a 15, con diferencia de 2). Es irregular un marcador que no se puede dar jugando (27-20) y sumar con el +

@@ -77,6 +77,7 @@ export default function EdicionLigaExplorer({
   clasificacion,
   arbitros,
   asignaciones,
+  puedeCorregir,
 }: {
   edicion: CabeceraEdicion
   pestana: PestanaEdicion
@@ -96,6 +97,8 @@ export default function EdicionLigaExplorer({
   /** Árbitros dados de alta y los de esta edición (feature #875). */
   arbitros: ArbitroOpcion[]
   asignaciones: AsignacionEdicion[]
+  /** Corregir un partido finalizado: solo el admin (feature #1019). */
+  puedeCorregir: boolean
 }) {
   const [abierto, setAbierto] = useState<Abierto | null>(null)
   const [mensaje, setMensaje] = useState<Mensaje | null>(null)
@@ -386,6 +389,7 @@ export default function EdicionLigaExplorer({
           key={`${partidoResultado.id}-${partidoResultado.estado}-${partidoResultado.sets.length}`}
           partido={partidoResultado}
           puedeAnular
+          puedeCorregir={puedeCorregir}
           onCerrar={() => setResultadoId(null)}
         />
       )}

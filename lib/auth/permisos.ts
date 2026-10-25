@@ -40,8 +40,11 @@ import { obtenerIdentidad, type IdentidadUsuario, type Rol } from '@/lib/auth/ro
  * - `accederArbitro` (feature #831): el área /arbitro — jornadas y partidos
  *   de todas las ligas, sin ningún dato personal de deportistas.
  * - `introducirResultadosLiga` (feature #831): llevar un partido de liga
- *   (empezar, anotar sets, finalizar, corregir). Anular un no presentado es
- *   del organizador (`gestionarDeportivo`).
+ *   (empezar, anotar sets, finalizar). Anular un no presentado es del
+ *   organizador (`gestionarDeportivo`).
+ * - `corregirPartidoFinalizadoLiga` (feature #1019): devolver a «en curso» un
+ *   partido de liga finalizado para corregirlo, tras confirmarlo. Solo el
+ *   admin: ni el árbitro ni el director técnico.
  *
  * El DNI se muestra enmascarado a todos (`enmascararDni`, lib/dni.ts); solo
  * quien tiene `gestionarPersonas` lo recibe completo, y solo al editar.
@@ -70,6 +73,7 @@ export type Permiso =
   | 'verContactoDeportistas'
   | 'accederArbitro'
   | 'introducirResultadosLiga'
+  | 'corregirPartidoFinalizadoLiga'
 
 export const PERMISOS_POR_ROL: Record<Rol, readonly Permiso[]> = {
   admin: [
@@ -84,6 +88,7 @@ export const PERMISOS_POR_ROL: Record<Rol, readonly Permiso[]> = {
     'gestionarAdministradores',
     'suprimirPersonas',
     'introducirResultadosLiga',
+    'corregirPartidoFinalizadoLiga',
   ],
   secretaria: ['accederAdmin', 'gestionarPersonas'],
   director_tecnico: ['accederAdmin', 'gestionarDeportivo', 'verPabellones', 'accederOperaciones', 'verEstadisticas', 'introducirResultadosLiga'],

@@ -5,15 +5,25 @@ import type { PoolClient } from 'pg'
 import { accionConSesion } from '@/lib/actions/accion'
 import { comprobarPermiso } from '@/lib/auth/permisos'
 import { usuarioArbitraPartido } from '@/lib/ligas/arbitrosLigaDb'
-import { cambiarEstadoPartido, finalizarPartido, finalizarSet, guardarMarcadorParcial, marcarNoPresentado } from '@/lib/ligas/resultadosLigaDb'
+import {
+  cambiarEstadoPartido,
+  finalizarPartido,
+  finalizarSet,
+  guardarMarcadorParcial,
+  marcarNoPresentado,
+  marcarTiempoMuerto,
+  quitarTiempoMuerto,
+} from '@/lib/ligas/resultadosLigaDb'
 import { obtenerActaPartido, type ActaPartidoLiga } from '@/lib/ligas/actaPartidoLigaDb'
-import { ESTADOS_PARTIDO_LIGA, type Actor, type DecisionNoPresentado, type EstadoPartidoLiga } from '@/lib/ligas/resultadoPartidoLiga'
+import { ESTADOS_PARTIDO_LIGA, type Actor, type DecisionNoPresentado, type EstadoPartidoLiga, type TiempoMuertoLiga } from '@/lib/ligas/resultadoPartidoLiga'
 import { esUuid } from '@/lib/validacion'
 
 /**
  * Resultados de los partidos de liga (feature #831): los llevan el árbitro y
  * el organizador (admin y director técnico), con `introducirResultadosLiga`.
- * Anular un no presentado es solo del organizador (`gestionarDeportivo`).
+ * Anular un no presentado es solo del organizador (`gestionarDeportivo`) y
+ * corregir un finalizado, solo del admin (`corregirPartidoFinalizadoLiga`,
+ * feature #1019).
  * Un árbitro solo actúa sobre los partidos que cubre una asignación suya
  * (feature #875); el organizador, sobre cualquiera.
  * La validación que cuenta es la de lib/ligas/resultadosLigaDb.ts.
@@ -46,7 +56,8 @@ async function conPermiso<T extends object = object>(
       if (!organizador && !(await usuarioArbitraPartido(client, partidoId))) {
         return { ok: false, error: 'Ese partido no está entre los que tienes asignados.' }
       }
-      return accion(client, organizador ? 'organizador' : 'arbitro')
+      const administrador = organizador && (await comprobarPermiso(client, 'corregirPartidoFinalizadoLiga'))
+      return accion(client, administrador ? 'administrador' : organizador ? 'organizador' : 'arbitro')
     },
     { contexto: 'Error al guardar el resultado de un partido de liga:', errorGenerico: ERROR_GENERICO }
   )
@@ -59,7 +70,8 @@ async function conPermiso<T extends object = object>(
 
 /**
  * La pantalla se recarga tras las acciones que cambian el partido de golpe. El
- * marcador parcial (`guardarMarcadorLiga`, un toque por punto) no la recarga:
+ * marcador parcial (`guardarMarcadorLiga`, un toque por punto) y los tiempos
+ * muertos no la recargan:
  * el modal lo hace al cerrarse (`ModalResultadoPartidoLiga`).
  */
 function refrescarSiOk<T extends { ok: boolean }>(resultado: T): T {
@@ -67,7 +79,7 @@ function refrescarSiOk<T extends { ok: boolean }>(resultado: T): T {
   return resultado
 }
 
-/** Empezar (→ en curso), volver a pendiente, corregir un finalizado (→ en curso) o reabrir un anulado. */
+/** Empezar (→ en curso), volver a pendiente, corregir un finalizado (→ en curso, solo el admin) o reabrir un anulado. */
 export async function cambiarEstadoPartidoLiga(partidoId: string, hacia: string): Promise<ResultadoPartidoLiga> {
   const estado = ESTADOS_PARTIDO_LIGA.find((e) => e === hacia) as EstadoPartidoLiga | undefined
   if (!estado) return { ok: false, error: 'Estado no válido.' }
@@ -92,6 +104,22 @@ export async function finalizarSetLiga(
   aceptaIrregular?: boolean
 ): Promise<{ ok: true; decidido: boolean } | { ok: false; error: string }> {
   return refrescarSiOk(await conPermiso(partidoId, (client) => finalizarSet(client, partidoId, sets, aceptaIrregular === true)))
+}
+
+type ResultadoTiemposMuertos = { ok: true; tiemposMuertos: TiempoMuertoLiga[] } | { ok: false; error: string }
+
+/**
+ * Tiempo muerto que pide un equipo en un set (feature #1019), sin pasar del
+ * máximo de la edición. Como el marcador punto a punto, no recarga la
+ * pantalla: el modal lo hace al cerrarse.
+ */
+export async function marcarTiempoMuertoLiga(partidoId: string, set: unknown, equipo: unknown): Promise<ResultadoTiemposMuertos> {
+  return conPermiso(partidoId, (client) => marcarTiempoMuerto(client, partidoId, set, equipo))
+}
+
+/** Quita el último tiempo muerto de un equipo en un set, marcado por error (feature #1019). */
+export async function quitarTiempoMuertoLiga(partidoId: string, set: unknown, equipo: unknown): Promise<ResultadoTiemposMuertos> {
+  return conPermiso(partidoId, (client) => quitarTiempoMuerto(client, partidoId, set, equipo))
 }
 
 /** Acta del partido (feature #876): quién lo arbitró, horas, sets y correcciones. Mismos permisos que llevar el partido. */

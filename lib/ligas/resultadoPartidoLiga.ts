@@ -38,14 +38,18 @@ export type OrigenCambioPuntos = 'paso' | 'manual'
 /** Anotación de la evolución de un set en el acta: un punto, la corrección de uno o puntos escritos a mano. */
 export type TipoAnotacionPuntos = 'punto' | 'correccion' | 'manual'
 
-/** Quién puede hacer cada cambio de estado: el árbitro solo lleva el partido, el organizador (admin/DT) además lo anula. */
-export type Actor = 'arbitro' | 'organizador'
+/**
+ * Quién puede hacer cada cambio de estado: el árbitro solo lleva el partido,
+ * el organizador (admin/DT) además lo anula y el administrador, además,
+ * corrige un finalizado (feature #1019).
+ */
+export type Actor = 'arbitro' | 'organizador' | 'administrador'
 
 /** Cambios de estado posibles desde cada estado (los dos actores, ver `puedeCambiarEstado`). */
 const TRANSICIONES: Record<EstadoPartidoLiga, readonly EstadoPartidoLiga[]> = {
   pendiente: ['en_curso', 'no_jugado'],
   en_curso: ['pendiente', 'finalizado', 'no_jugado'],
-  // Para corregir un finalizado hay que volver a ponerlo en curso primero.
+  // Para corregir un finalizado hay que volver a ponerlo en curso primero (solo el administrador).
   finalizado: ['en_curso'],
   // Reabrir un anulado (si su cruce y su franja siguen libres).
   no_jugado: ['pendiente'],
@@ -57,6 +61,8 @@ const SOLO_ORGANIZADOR: ReadonlySet<EstadoPartidoLiga> = new Set(['no_jugado'])
 export function puedeCambiarEstado(desde: EstadoPartidoLiga, hasta: EstadoPartidoLiga, actor: Actor): boolean {
   if (!TRANSICIONES[desde].includes(hasta)) return false
   if (actor === 'arbitro' && (SOLO_ORGANIZADOR.has(hasta) || desde === 'no_jugado')) return false
+  // Un finalizado no cambia (feature #1019): solo lo reabre el administrador, tras confirmarlo.
+  if (desde === 'finalizado' && actor !== 'administrador') return false
   return true
 }
 
@@ -229,6 +235,27 @@ export function validarMarcadorParcial(reglas: ReglasMarcador, sets: unknown): {
     if (!set || !esPuntuacion(set.local) || !esPuntuacion(set.visitante)) return { ok: false, error: `Set ${i + 1}: indica los puntos de los dos equipos.` }
   }
   return { ok: true, sets: (sets as SetLiga[]).map((s) => ({ local: s.local, visitante: s.visitante })) }
+}
+
+/** Lado del partido: el local o el visitante. */
+export type EquipoLiga = 'local' | 'visitante'
+
+/**
+ * Tiempo muerto pedido (feature #1019): el set (1 = primero) y el equipo que
+ * lo pide. Ninguna persona: lo pide el equipo, y quién lo marca no se guarda.
+ */
+export type TiempoMuertoLiga = { set: number; equipo: EquipoLiga }
+
+/** Tiempos muertos que ha pedido `equipo` en el set `set` (1 = primero). */
+export function tiemposMuertosDe(tiemposMuertos: readonly TiempoMuertoLiga[], set: number, equipo: EquipoLiga): number {
+  return tiemposMuertos.filter((t) => t.set === set && t.equipo === equipo).length
+}
+
+/** Error al pedir otro tiempo muerto si el equipo ya ha gastado los `maximo` del set (regla de la edición), o `null`. */
+export function errorTiempoMuerto(maximo: number, usados: number): string | null {
+  if (usados < maximo) return null
+  if (maximo === 0) return 'Esta liga no admite tiempos muertos.'
+  return `Cada equipo puede pedir como mucho ${maximo} ${maximo === 1 ? 'tiempo muerto' : 'tiempos muertos'} por set.`
 }
 
 /** Qué pasa con un no presentado, decide el organizador: anular el partido o darle 0-2 al ausente. */

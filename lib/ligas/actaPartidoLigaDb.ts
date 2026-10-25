@@ -1,5 +1,5 @@
 import type { PoolClient } from 'pg'
-import { errorDeSet, avisoCambioPuntos, type TipoAnotacionPuntos } from './resultadoPartidoLiga'
+import { errorDeSet, avisoCambioPuntos, type EquipoLiga, type TipoAnotacionPuntos } from './resultadoPartidoLiga'
 import { NUMEROS_SET, obtenerPartido } from './partidosLigaVista'
 
 /** Acta de un partido (feature #876): quién lo arbitró, las horas, los sets y las correcciones. */
@@ -26,6 +26,12 @@ export type ActaPartidoLiga = {
      * alguna anotación no se puede dar jugando (27-20, un punto tras terminar).
      */
     irregular: boolean
+    /**
+     * Tiempos muertos del set (feature #1019): el equipo que lo pidió y la
+     * hora, en orden. Opcional porque las actas que el club guardó antes no
+     * lo traen (`partidos.acta_liga`).
+     */
+    tiemposMuertos?: { equipo: EquipoLiga; en: string }[]
   }[]
   /** Nombre (`null` si la persona ya no existe) y hora de cada corrección posterior a la finalización, de la más antigua a la más reciente. */
   correcciones: { nombre: string | null; en: string }[]
@@ -64,7 +70,15 @@ export async function obtenerActaPartido(client: PoolClient, partidoId: string):
     if (typeof local !== 'number' || typeof visitante !== 'number') break
     const finEn = iso(fila[`set${n}_fin_en`])
     // Un set sin hora de fin sigue en juego: un 10-8 no es irregular, está sin terminar.
-    sets.push({ local, visitante, inicioEn: iso(fila[`set${n}_inicio_en`]), finEn, puntos: [], irregular: finEn !== null && errorDeSet(reglas, n - 1, { local, visitante }) !== null })
+    sets.push({
+      local,
+      visitante,
+      inicioEn: iso(fila[`set${n}_inicio_en`]),
+      finEn,
+      puntos: [],
+      irregular: finEn !== null && errorDeSet(reglas, n - 1, { local, visitante }) !== null,
+      tiemposMuertos: [],
+    })
   }
   const { rows: anotaciones } = await client.query<{ set_numero: number; tipo: TipoAnotacionPuntos; puntos_local: number; puntos_visitante: number; creado_en: Date | string }>(
     'select set_numero, tipo, puntos_local, puntos_visitante, creado_en from liga_partidos_puntos where partido_id = $1 order by set_numero, id',
@@ -87,6 +101,11 @@ export async function obtenerActaPartido(client: PoolClient, partidoId: string):
   for (const set of sets) {
     if (!set.puntos.some((p) => p.tipo !== 'manual')) set.puntos = []
   }
+  const { rows: tiemposMuertos } = await client.query<{ set_numero: number; equipo: EquipoLiga; creado_en: Date | string }>(
+    'select set_numero, equipo, creado_en from liga_partidos_tiempos_muertos where partido_id = $1 order by set_numero, id',
+    [partidoId]
+  )
+  for (const t of tiemposMuertos) sets[t.set_numero - 1]?.tiemposMuertos?.push({ equipo: t.equipo, en: new Date(t.creado_en).toISOString() })
   const { rows: correcciones } = await client.query<{ nombre: string | null; creada_en: Date | string }>(
     `select p.nombre, c.creada_en
        from liga_partidos_correcciones c

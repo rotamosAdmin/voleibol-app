@@ -12,6 +12,7 @@ type Props = {
   partido: PartidoLigaVista
   zona: string
   puedeAnular: boolean
+  puedeCorregir: boolean
   ocupado: boolean
   verDetalles: boolean
   cabecera: ReactNode
@@ -21,6 +22,8 @@ type Props = {
   onAlternarDetalles: () => void
   onVerActa: () => void
   onCambiarEstado: (estado: 'en_curso' | 'pendiente') => void
+  /** Corregir un finalizado: el modal pide confirmación antes de reabrirlo. */
+  onCorregir: () => void
 }
 
 function EquipoDetalle({ nombre, escudoUrl, ultimoPunto, sets }: { nombre: string; escudoUrl: string | null; ultimoPunto: string | number; sets: number }) {
@@ -39,6 +42,7 @@ export default function DetallePartidoLiga({
   partido,
   zona,
   puedeAnular,
+  puedeCorregir,
   ocupado,
   verDetalles,
   cabecera,
@@ -48,6 +52,7 @@ export default function DetallePartidoLiga({
   onAlternarDetalles,
   onVerActa,
   onCambiarEstado,
+  onCorregir,
 }: Props) {
   const { estado, reglas } = partido
   const local = partido.localNombre
@@ -112,8 +117,8 @@ export default function DetallePartidoLiga({
             Iniciar partido
           </PrimaryButton>
         )}
-        {estado === 'finalizado' && (
-          <SecondaryButton type="button" disabled={ocupado} onClick={() => onCambiarEstado('en_curso')}>
+        {estado === 'finalizado' && puedeCorregir && (
+          <SecondaryButton type="button" disabled={ocupado} onClick={onCorregir}>
             Corregir resultado
           </SecondaryButton>
         )}

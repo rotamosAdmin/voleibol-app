@@ -44,6 +44,7 @@ const PRIVILEGIOS: { permiso: Permiso; texto: string }[] = [
   { permiso: 'verEstadisticas', texto: 'Estadísticas' },
   { permiso: 'gestionarClub', texto: 'Ajustes del club, pabellones y alertas' },
   { permiso: 'introducirResultadosLiga', texto: 'Resultados de los partidos de liga' },
+  { permiso: 'corregirPartidoFinalizadoLiga', texto: 'Corregir un partido de liga finalizado' },
   { permiso: 'accederEntrenador', texto: 'Vista de entrenador' },
   { permiso: 'verContactoDeportistas', texto: 'Contacto de los tutores de sus equipos' },
 ]

@@ -55,6 +55,7 @@ export default async function PaginaEdicionLiga({
       clasificacion: await obtenerClasificacionEdicion(client, edicion.id),
       arbitros: await obtenerArbitros(client),
       asignaciones: await obtenerAsignacionesEdicion(client, edicion.id),
+      puedeCorregir: await comprobarPermiso(client, 'corregirPartidoFinalizadoLiga'),
     }
   }, usuarioId)
   if (!datos) notFound()

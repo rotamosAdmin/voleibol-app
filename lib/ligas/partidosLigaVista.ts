@@ -1,7 +1,7 @@
 import type { PoolClient } from 'pg'
 import { errorTemporadaCerradaPorId } from '@/lib/db/comprobarTemporadaAbierta'
 import { SQL_PARTIDO_ASIGNADO_AL_USUARIO } from './arbitrosLigaDb'
-import { type EstadoPartidoLiga, type SetLiga } from './resultadoPartidoLiga'
+import { type EstadoPartidoLiga, type SetLiga, type TiempoMuertoLiga } from './resultadoPartidoLiga'
 
 export type Resultado<T = object> = ({ ok: true } & T) | { ok: false; error: string }
 
@@ -34,7 +34,9 @@ export type PartidoLigaVista = {
   inicioEn: string | null
   /** ISO. Hora a la que se finalizó, `null` mientras no lo esté. */
   finEn: string | null
-  reglas: { setsPartido: number; puntosSet: number; puntosSetDecisivo: number; diferenciaMinima: number }
+  reglas: { setsPartido: number; puntosSet: number; puntosSetDecisivo: number; diferenciaMinima: number; tiemposMuertosSet: number }
+  /** Tiempos muertos pedidos (feature #1019), en orden: el set (1 = primero) y el equipo que lo pidió. */
+  tiemposMuertos: TiempoMuertoLiga[]
 }
 
 export type FilaPartido = {
@@ -62,6 +64,8 @@ export type FilaPartido = {
   puntos_set: number
   puntos_set_decisivo: number
   diferencia_minima: number
+  tiempos_muertos_set: number
+  tiempos_muertos: TiempoMuertoLiga[]
 } & Record<`set${1 | 2 | 3 | 4 | 5}_${'local' | 'visitante'}`, number | null>
 
 export const COLUMNAS_SETS = [1, 2, 3, 4, 5].flatMap((n) => [`lpa.set${n}_local`, `lpa.set${n}_visitante`]).join(', ')
@@ -78,7 +82,9 @@ export const CONSULTA_PARTIDOS = `
          case when pl.equipo_id is not null then cl.escudo_url else lcl.escudo_url end as local_escudo_url,
          case when pv.equipo_id is not null then cv.escudo_url else lcv.escudo_url end as visitante_escudo_url,
          lpa.estado, lpa.sets_local, lpa.sets_visitante, lpa.ausente_id, lpa.inicio_en, lpa.fin_en, ${COLUMNAS_SETS},
-         e.sets_partido, e.puntos_set, e.puntos_set_decisivo, e.diferencia_minima
+         e.sets_partido, e.puntos_set, e.puntos_set_decisivo, e.diferencia_minima, e.tiempos_muertos_set,
+         coalesce((select json_agg(json_build_object('set', tm.set_numero, 'equipo', tm.equipo) order by tm.id)
+                     from liga_partidos_tiempos_muertos tm where tm.partido_id = lpa.id), '[]') as tiempos_muertos
     from liga_partidos lpa
     join liga_ediciones e on e.id = lpa.edicion_id
     join proveedores_competicion pr on pr.id = e.proveedor_id
@@ -132,7 +138,9 @@ export function aVista(f: FilaPartido): PartidoLigaVista {
       puntosSet: f.puntos_set,
       puntosSetDecisivo: f.puntos_set_decisivo,
       diferenciaMinima: f.diferencia_minima,
+      tiemposMuertosSet: f.tiempos_muertos_set,
     },
+    tiemposMuertos: f.tiempos_muertos,
   }
 }
 

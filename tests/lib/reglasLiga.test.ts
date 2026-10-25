@@ -9,10 +9,10 @@ describe('validarReglasLiga', () => {
   })
 
   it('acepta números como texto del formulario', () => {
-    const resultado = validarReglasLiga({ setsPartido: '5', puntosSet: '21', puntosSetDecisivo: '15', diferenciaMinima: '2', duracionPartidoMin: '90' })
+    const resultado = validarReglasLiga({ setsPartido: '5', puntosSet: '21', puntosSetDecisivo: '15', diferenciaMinima: '2', duracionPartidoMin: '90', tiemposMuertosSet: '1' })
     expect(resultado).toEqual({
       ok: true,
-      reglas: { setsPartido: 5, puntosSet: 21, puntosSetDecisivo: 15, diferenciaMinima: 2, duracionPartidoMin: 90 },
+      reglas: { setsPartido: 5, puntosSet: 21, puntosSetDecisivo: 15, diferenciaMinima: 2, duracionPartidoMin: 90, tiemposMuertosSet: 1 },
     })
   })
 
@@ -32,12 +32,21 @@ describe('validarReglasLiga', () => {
     ['duracionPartidoMin', 301],
     ['duracionPartidoMin', 'abc'],
     ['duracionPartidoMin', '45.5'],
+    ['tiemposMuertosSet', -1],
+    ['tiemposMuertosSet', 6],
+    ['tiemposMuertosSet', ''],
     ['puntosSet', ''],
     ['puntosSet', null],
   ])('rechaza %s = %s', (campo, valor) => {
     const resultado = validarReglasLiga({ ...REGLAS_LIGA_POR_DEFECTO, [campo]: valor })
     expect(resultado.ok).toBe(false)
     if (!resultado.ok) expect(resultado.errores).toHaveProperty(campo)
+  })
+
+  it('los tiempos muertos por set van de 0 a 5, 2 por defecto (feature #1019)', () => {
+    expect(REGLAS_LIGA_POR_DEFECTO.tiemposMuertosSet).toBe(2)
+    expect(validarReglasLiga({ ...REGLAS_LIGA_POR_DEFECTO, tiemposMuertosSet: 0 }).ok).toBe(true)
+    expect(validarReglasLiga({ ...REGLAS_LIGA_POR_DEFECTO, tiemposMuertosSet: '5' }).ok).toBe(true)
   })
 
   it('el set de desempate no puede pedir más puntos que un set normal', () => {
@@ -67,6 +76,6 @@ describe('validarNombreLiga', () => {
 
 describe('resumenReglasLiga', () => {
   it('resume las reglas en una línea', () => {
-    expect(resumenReglasLiga(REGLAS_LIGA_POR_DEFECTO)).toBe('3 sets · 25 pts (15 el desempate) · dif. 2 · 60 min')
+    expect(resumenReglasLiga(REGLAS_LIGA_POR_DEFECTO)).toBe('3 sets · 25 pts (15 el desempate) · dif. 2 · 60 min · 2 t. muertos')
   })
 })
