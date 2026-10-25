@@ -81,6 +81,18 @@ export async function obtenerPaletaClub(): Promise<{ paleta: PaletaClub; persona
 }
 
 /**
+ * El club y su paleta de una sola lectura, para el manifiesto de la
+ * aplicación instalable (feature #1015, `app/manifest.ts`). Fuera de un
+ * renderizado `cache()` no deduplica, así que `obtenerClubActual()` más
+ * `obtenerPaletaClub()` abrirían dos transacciones.
+ */
+export async function obtenerClubYPaleta(): Promise<{ club: Club; paleta: PaletaClub }> {
+  const fila = await leerClub()
+  const { nombre, nombreCorto, escudoUrl, loginImagenUrl, zonaHoraria } = fila
+  return { club: { nombre, nombreCorto, escudoUrl, loginImagenUrl, zonaHoraria }, paleta: paletaDesdeBD(fila?.paleta ?? null) }
+}
+
+/**
  * Duración por defecto de un entrenamiento (feature #674, Ajustes › General):
  * la hora de fin que precargan el alta de horario planificado y la de
  * entrenamiento puntual. Nunca se aplica a eventos ya creados (ver

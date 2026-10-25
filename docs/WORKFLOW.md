@@ -257,6 +257,34 @@ Generación de issues:
 
 ---
 
+## Publicar una versión
+
+Cada club tiene su proyecto de Vercel (`rotamos-cv-villalba`,
+`rotamos-dragons`) conectado al mismo repositorio. Los dos despliegan **solo
+`main`** (sin previews) y a la vez: fusionar una PR es publicarla en los dos
+clubes. No hay despliegue manual.
+
+1. **La versión se sube en la propia PR**, en `package.json` y en las dos
+   entradas de `package-lock.json` (las compara
+   `tests/lib/versionCoherente.test.ts`): minor para una `feature`, patch
+   para un `bugfix`. Una `techdebt` sin cambio visible no la sube. La
+   muestra Ajustes › Identidad › «Versión de la aplicación», con la fecha
+   del build y el entorno (`VERCEL_ENV`).
+2. **Con migraciones**, antes de fusionar la usuaria las aplica club a club
+   (`docs/INSTALACION_CLUB.md` §12: `--dry-run` y Dragons primero): el código
+   nuevo no debe arrancar contra una base sin ellas.
+3. **Fusionar** la PR (*squash merge*). Vercel construye `main` en los dos
+   proyectos; tarda un par de minutos.
+4. **Verificar**, con Dragons por delante: *Deployments* de los dos proyectos
+   en verde, la pantalla o ruta de la feature, y la versión y el entorno
+   `Producción` en Ajustes › Identidad.
+5. **Si algo falla**: *Deployments* → el despliegue anterior → *Instant
+   Rollback*. Se corrige en una rama nueva; no se arregla sobre `main`.
+
+Variables de entorno y dominios de cada proyecto: `docs/INSTALACION_CLUB.md`.
+
+---
+
 ## Estilo de la documentación
 
 - La documentación describe **el estado actual**. La historia de cómo se

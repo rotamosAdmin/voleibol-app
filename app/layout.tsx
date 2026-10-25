@@ -43,6 +43,9 @@ export async function generateMetadata(): Promise<Metadata> {
           apple: `/api/club/icono?tam=180&v=${versionIconoClub(club.escudoUrl)}`,
         }
       : undefined,
+    // Feature #1015: ya añadida a la pantalla de inicio de iOS, abre a pantalla
+    // completa. Android lo toma de app/manifest.ts.
+    appleWebApp: { capable: true, title: club.nombreCorto, statusBarStyle: 'default' },
   }
 }
 

@@ -36,6 +36,9 @@ const RUTAS_PUBLICAS = [
   // Favicon del club (feature #672): el navegador lo pide en cualquier
   // pantalla, también en el login.
   '/api/club/icono',
+  // Manifiesto de la aplicación instalable (feature #1015): el navegador lo
+  // pide sin sesión, también en el login; redirigido a /login, no se instala.
+  '/manifest.webmanifest',
   // API pública de liga (feature #834): jornadas, resultados y clasificación
   // de una edición, solo lectura y sin datos personales, para webs de otros
   // clubes sin cuenta en la app.

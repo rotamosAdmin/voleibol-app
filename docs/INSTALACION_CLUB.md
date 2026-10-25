@@ -4,13 +4,13 @@ Procedimiento completo y repetible para dar de alta un club nuevo **en
 local** (feature #787, análisis #777), y rutina para mantener todos los
 clubes al día. Cada club es un proyecto Supabase propio: la app es monoclub.
 
-Fuera de alcance: el despliegue (Vercel, crons y credenciales de Google por
-club) queda para la tarea "Desplegar la aplicación en producción" (issue
-#571). Al desplegar, `APP_URL` es obligatoria (el origen público del club,
-p. ej. `https://app.mi-club.es`): sin ella la app no arranca, porque con
-ella se construyen los enlaces de los emails y el acceso con Google (ver
+Publicar el club en Vercel es el §13. `APP_URL` es obligatoria en un
+despliegue (el origen público del club, p. ej.
+`https://dragons.rotamos.es`): sin ella la app no arranca, porque con ella se
+construyen los enlaces de los emails y el acceso con Google (ver
 `.env.club.example` y `docs/ARCHITECTURE.md` §«Cabeceras de seguridad»).
-Es la misma URL que los workflows de cron leen como `vars.APP_URL`.
+Las tareas programadas (crons) y las credenciales de Google por club quedan
+fuera de esta guía.
 
 Los detalles técnicos de cada comando están en `docs/CI.md`
 §"Sincronización con cada club"; esta guía dice qué hacer y en qué orden.
@@ -361,6 +361,51 @@ Cada migración se aplica club a club. Orden:
 
 Para deshacer la última en un club: `npm run migrate:club -- <club> down`.
 
+## 13. Publicar el club en Vercel
+
+Cada club es **un proyecto de Vercel propio** (`rotamos-<club>`) sobre el
+mismo repositorio, con su Supabase y su subdominio de `rotamos.es`: la app es
+monoclub, así que un despliegue lleva las variables de un solo club. Plan
+**Pro**: el DPA de Vercel solo cubre Pro y Enterprise
+(`compliance/05-proveedores-subencargados.md`).
+
+1. **Proyecto**: vercel.com/new → importar el repositorio. Framework Next.js,
+   comandos por defecto. Las funciones corren en `dub1` (`vercel.json`, común
+   a todos los proyectos).
+2. **Variables de entorno**, solo en **Production**, antes del primer
+   despliegue (Settings › Environment Variables). Las del `.env.local.<club>`
+   que usa la app:
+
+   | Variable | Valor |
+   |----------|-------|
+   | `NEXT_PUBLIC_SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` | las del club |
+   | `DATABASE_URL_APP` | el rol `app_voleibol` por el pooler de transacciones (paso 5) |
+   | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM` | las del proveedor de email |
+   | `FMVB_API_BASE_URL`, `RFEVB_API_BASE_URL` | las de la plantilla |
+   | `APP_URL` | `https://<club>.rotamos.es` |
+   | `CRON_SECRET` | un valor propio de cada club (64 caracteres hexadecimales) |
+   | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | opcionales |
+
+   **Nunca** `DATABASE_URL` (el dueño de la base, solo para migrar), ni
+   `COPIA_*` ni `WEB_PUBLICA_*` (son de los workflows de GitHub). Las tres
+   URLs de Supabase deben ser del mismo `<ref>`.
+3. **Solo `main`**: Settings › Build and Deployment › Ignored Build Step →
+   *Only build production*. Sin previews.
+4. **Dominio**: Settings › Domains → `<club>.rotamos.es`; Vercel muestra un
+   `CNAME` propio del proyecto, que se crea en la zona DNS del dominio sin
+   tocar los demás registros (los del correo).
+5. **Comprobar**: `https://<club>.rotamos.es/login` carga y entra el
+   administrador; `curl.exe -I` del login devuelve las cabeceras de
+   seguridad; Ajustes › Identidad muestra la versión y el entorno
+   `Producción`.
+
+Si el email falla con «IP no reconocida», es el bloqueo de IPs de Brevo:
+las funciones de Vercel salen de IPs que cambian, así que se desactiva
+(Security › Authorized IPs).
+
+Cada versión nueva se publica fusionando en `main`
+(`docs/WORKFLOW.md` §«Publicar una versión»).
+
 ---
 
 ## Restaurar una copia de seguridad
@@ -635,6 +680,11 @@ no queda nada; si sigue bloqueada, reiniciar y borrarla después.
       todos los clubes y `https://rotamos.github.io/<slug>/` con sus datos.
 - [ ] `npm run copias:clubes` en verde para todos los clubes y la primera
       copia del club (base y Storage) en el bucket de B2.
+- [ ] Si está publicado en Vercel: `https://<club>.rotamos.es/manifest.webmanifest`
+      responde 200 sin sesión con el nombre y los iconos del club, y el móvil
+      ofrece instalar la aplicación (Android: «Instalar aplicación»; iPhone:
+      «Añadir a pantalla de inicio»). Sin escudo en Ajustes › Identidad no
+      hay iconos y no se ofrece.
 
 ## Problemas frecuentes
 

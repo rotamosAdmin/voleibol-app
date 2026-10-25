@@ -5,8 +5,8 @@ import { CABECERAS_FIJAS, RUTAS_CON_TOKEN } from "./lib/cabecerasSeguridad";
 const nextConfig: NextConfig = {
   // Bloque "Versión de la aplicación" de Ajustes › Identidad (feature #672):
   // se fijan al compilar, no al servir. Con `npm run dev`, la fecha es la del
-  // arranque del servidor. Al desplegar en Vercel (issue #571) hay que subir
-  // `version` en package.json en cada versión publicada.
+  // arranque del servidor. `version` de package.json se sube en cada versión
+  // publicada (docs/WORKFLOW.md §«Publicar una versión»).
   env: {
     APP_VERSION: version,
     APP_FECHA_COMPILACION: new Date().toISOString(),

@@ -1,8 +1,13 @@
 import sharp from 'sharp'
 
-/** Lados del icono del club: favicon (32) e icono de Apple (180). */
+/**
+ * Lados del icono del club: favicon (32), icono de Apple (180) y los dos del
+ * manifiesto de la aplicación instalable (192 y 512, feature #1015).
+ */
 export const LADO_FAVICON = 32
 export const LADO_ICONO_APPLE = 180
+export const LADO_ICONO_MANIFIESTO_PEQUENO = 192
+export const LADO_ICONO_MANIFIESTO = 512
 
 /**
  * Escudo del club como icono cuadrado PNG de `lado` px con fondo
