@@ -5,7 +5,8 @@
 > correspondiente. Es la referencia para la auditoría (#584) y para la
 > baja, supresión y purga (#585), que la app aplica con
 > `purgar_datos_vencidos()` (ver docs/DATABASE.md). La purga se dispara
-> desde un cron externo; hasta el despliegue, solo a mano (despliegue: #571).
+> cada día (03:45) desde un workflow de GitHub Actions, lanzado por cron-job.org, que llama a los dos
+> clubes (docs/CI.md §«Tareas programadas»).
 > Los registros técnicos de Vercel y el futuro módulo de cuotas (A7) quedan
 > fuera: los fija el proveedor y el módulo, respectivamente.
 

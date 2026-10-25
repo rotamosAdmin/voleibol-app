@@ -1,28 +1,38 @@
 name: Actualizar competiciones
 
-# Disparador programado del job de actualización masiva de competiciones
-# (issue #491) — un workflow más entre varios cron HTTP posibles, ver
-# app/api/actualizar-competiciones/route.ts: no contiene lógica de negocio,
-# solo invoca el endpoint. Sustituirlo por otra herramienta de cron no
-# requiere tocar ningún fichero de la app.
+# Disparador diario de la actualización masiva de competiciones — solo
+# invoca el endpoint de cada club, ver app/api/actualizar-competiciones/route.ts:
+# no contiene lógica de negocio. Cada club es un despliegue propio con su URL
+# y su CRON_SECRET: la matriz los llama uno tras otro y, si uno falla, sigue
+# con el otro (fail-fast: false). Al dar de alta un club se añade a la matriz
+# y se crean sus variable y secreto (docs/INSTALACION_CLUB.md §13).
 #
-# El trigger "schedule" (cada 48h) está retirado a propósito hasta el
-# despliegue a Producción (ver "Desplegar la aplicación en producción" en
-# issue #571), mismo motivo y mismo criterio que
-# .github/workflows/cerrar-sesiones-vencidas.yml (issue #32): sin
-# vars.APP_URL configurado, el cron dispararía contra una URL inexistente.
-# Mientras tanto, "workflow_dispatch" permite lanzarlo a mano para probar el
-# endpoint una vez esté configurado.
+# Variables de Actions: APP_URL_COLLADO, APP_URL_DRAGONS.
+# Secretos de Actions: CRON_SECRET_COLLADO, CRON_SECRET_DRAGONS.
+#
+# Sin `schedule`: GitHub no garantiza esas ejecuciones y descarta parte de
+# ellas. Lo lanza cron-job.org cada día a las 03:15 (Europe/Madrid) con
+# `workflow_dispatch` por la API de GitHub, igual que «Publicar web pública»
+# (feature #1012); el workflow existe porque la sincronización (~80 s en
+# Collado) no cabe en los 30 s que cron-job.org espera una respuesta.
+# docs/CI.md §«Tareas programadas».
 on:
   workflow_dispatch:
 
 jobs:
   actualizar-competiciones:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        club: [COLLADO, DRAGONS]
     steps:
-      - name: Invocar el endpoint de actualización
+      - name: Invocar el endpoint de actualización de ${{ matrix.club }}
+        env:
+          APP_URL: ${{ vars[format('APP_URL_{0}', matrix.club)] }}
+          CRON_SECRET: ${{ secrets[format('CRON_SECRET_{0}', matrix.club)] }}
         run: |
-          curl --fail --silent --show-error --max-time 840 \
-            -X POST "${{ vars.APP_URL }}/api/actualizar-competiciones" \
-            -H "Authorization: Bearer ${{ secrets.CRON_SECRET }}"
+          curl --fail --silent --show-error --max-time 320 \
+            -X POST "${APP_URL}/api/actualizar-competiciones" \
+            -H "Authorization: Bearer ${CRON_SECRET}"

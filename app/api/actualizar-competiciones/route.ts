@@ -6,9 +6,14 @@ import { datosSeguros } from '@/lib/actions/erroresBD'
 // Endpoint de mantenimiento (issue #491): sincroniza todas las competiciones
 // activas. Mismo patrón que app/api/cerrar-sesiones-vencidas/route.ts (issue
 // #32) — no depende de sesión de usuario ni de quién lo invoca, solo del
-// secreto compartido, para que el disparador (hoy un workflow programado de
-// GitHub Actions) sea sustituible por cualquier otro cron HTTP sin tocar
-// este fichero.
+// secreto compartido, para que el disparador (hoy un workflow de GitHub
+// Actions que lanza cron-job.org cada día) sea sustituible por cualquier otro
+// cron HTTP sin tocar este fichero.
+
+// En Collado, el club con más equipos, la sincronización tarda ~80 s: se fija
+// el límite en vez de depender del que Vercel aplique por defecto.
+export const maxDuration = 300
+
 export async function POST(peticion: Request) {
   if (!autorizadoComoCron(peticion)) {
     return NextResponse.json({ error: 'No autorizado' }, { status: 401 })

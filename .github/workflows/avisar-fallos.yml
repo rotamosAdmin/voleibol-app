@@ -4,13 +4,14 @@ name: Avisar de fallos programados
 # avisa, y no siempre, a quien tocó el cron por última vez). Este abre una
 # issue por workflow fallido, o comenta en la que ya esté abierta, y GitHub
 # la notifica por email a la dueña del repositorio. Solo las ejecuciones
-# programadas, y las de «Publicar web pública» lanzadas por el cron externo
-# (llegan como `workflow_dispatch`, feature #1012): una lanzada a mano ya la
-# está mirando alguien.
+# programadas, y las de «Publicar web pública», «Actualizar competiciones» y
+# «Purgar datos vencidos» lanzadas por el cron externo (llegan como
+# `workflow_dispatch`, features #1012 y techdebt #1017): una lanzada a mano
+# de otro workflow ya la está mirando alguien.
 #
-# Al añadir un workflow con `schedule`, añadir su `name:` a la lista.
-# Los de cron HTTP (cerrar sesiones, purga, competiciones, partidos) ya
-# están para cuando se les active el `schedule` en el despliegue (#571).
+# Al añadir un workflow con `schedule` o lanzado por cron-job.org, añadir su
+# `name:` a la lista (y, si es lo segundo, a la condición de `avisar`). Los
+# crons frecuentes de `/api/*` los lanza cron-job.org sin pasar por Actions.
 #
 # La issue no se añade al proyecto «Voleibol App»: el GITHUB_TOKEN no tiene
 # acceso a los proyectos de usuario. Se cierra a mano al arreglar la causa.
@@ -21,10 +22,8 @@ on:
       - Copia de seguridad
       - Publicar web pública
       - Limpieza de Actions Antiguos
-      - Cerrar sesiones vencidas
       - Purgar datos vencidos
       - Actualizar competiciones
-      - Actualizar partidos jugados
     types: [completed]
 
 permissions:
@@ -35,7 +34,7 @@ jobs:
     if: >-
       (github.event.workflow_run.event == 'schedule' ||
         (github.event.workflow_run.event == 'workflow_dispatch' &&
-          github.event.workflow_run.name == 'Publicar web pública')) &&
+          contains(fromJSON('["Publicar web pública", "Actualizar competiciones", "Purgar datos vencidos"]'), github.event.workflow_run.name))) &&
       contains(fromJSON('["failure", "timed_out", "startup_failure"]'), github.event.workflow_run.conclusion)
     runs-on: ubuntu-latest
     timeout-minutes: 5

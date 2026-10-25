@@ -9,8 +9,8 @@ despliegue (el origen público del club, p. ej.
 `https://dragons.rotamos.es`): sin ella la app no arranca, porque con ella se
 construyen los enlaces de los emails y el acceso con Google (ver
 `.env.club.example` y `docs/ARCHITECTURE.md` §«Cabeceras de seguridad»).
-Las tareas programadas (crons) y las credenciales de Google por club quedan
-fuera de esta guía.
+Las tareas programadas (crons) de un club nuevo están en el §13; las
+credenciales de Google por club quedan fuera de esta guía.
 
 Los detalles técnicos de cada comando están en `docs/CI.md`
 §"Sincronización con cada club"; esta guía dice qué hacer y en qué orden.
@@ -402,6 +402,20 @@ monoclub, así que un despliegue lleva las variables de un solo club. Plan
 Si el email falla con «IP no reconocida», es el bloqueo de IPs de Brevo:
 las funciones de Vercel salen de IPs que cambian, así que se desactiva
 (Security › Authorized IPs).
+
+6. **Tareas programadas** (`docs/CI.md` §«Tareas programadas»), con el
+   `CRON_SECRET` del paso 2:
+   - **cron-job.org**: dos trabajos nuevos, `POST` a
+     `https://<club>.rotamos.es/api/cerrar-sesiones-vencidas` (cada 15 min) y
+     `/api/actualizar-partidos-jugados` (cada 10 min, sábados y domingos de
+     10:00 a 23:00, zona Europe/Madrid), con la cabecera
+     `Authorization: Bearer <CRON_SECRET>`. *Test run* debe dar `200`.
+   - **GitHub Actions** (Settings › Secrets and variables › Actions): la
+     variable `APP_URL_<CLUB>` y el secreto `CRON_SECRET_<CLUB>` (el club en
+     mayúsculas), y el club añadido a la `matrix` de
+     `actualizar-competiciones.yml` y `purgar-datos-vencidos.yml`. Probar
+     cada uno con *Run workflow*. Los trabajos de cron-job.org que los
+     lanzan son uno por workflow, no por club: no se tocan.
 
 Cada versión nueva se publica fusionando en `main`
 (`docs/WORKFLOW.md` §«Publicar una versión»).

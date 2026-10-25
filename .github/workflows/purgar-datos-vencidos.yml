@@ -1,15 +1,20 @@
 name: Purgar datos vencidos
 
-# Disparador programado de la purga de datos personales (feature #585,
-# compliance/09-politica-conservacion.md) — solo invoca el endpoint, ver
-# app/api/purgar-datos-vencidos/route.ts. Sustituirlo por otra herramienta
-# de cron no requiere tocar ningún fichero de la app.
+# Disparador diario de la purga de datos personales
+# (compliance/09-politica-conservacion.md) — solo invoca el endpoint de cada
+# club, ver app/api/purgar-datos-vencidos/route.ts. Cada club es un despliegue
+# propio con su URL y su CRON_SECRET: la matriz los llama uno tras otro y, si
+# uno falla, sigue con el otro (fail-fast: false). Al dar de alta un club se
+# añade a la matriz y se crean sus variable y secreto
+# (docs/INSTALACION_CLUB.md §13).
 #
-# Sin trigger "schedule" hasta el despliegue a Producción, por el mismo
-# motivo que cerrar-sesiones-vencidas.yml (ver "Desplegar la aplicación en
-# producción", issue #571): sin app desplegada, vars.APP_URL no existe.
-# Cuando se active, basta una vez al día. Mientras tanto, "workflow_dispatch"
-# permite lanzarlo a mano.
+# Variables de Actions: APP_URL_COLLADO, APP_URL_DRAGONS.
+# Secretos de Actions: CRON_SECRET_COLLADO, CRON_SECRET_DRAGONS.
+#
+# Sin `schedule`: GitHub no garantiza esas ejecuciones y descarta parte de
+# ellas. Lo lanza cron-job.org cada día a las 03:45 (Europe/Madrid) con
+# `workflow_dispatch` por la API de GitHub, igual que «Publicar web pública»
+# (feature #1012). docs/CI.md §«Tareas programadas».
 on:
   workflow_dispatch:
 
@@ -17,9 +22,16 @@ jobs:
   purgar-datos-vencidos:
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        club: [COLLADO, DRAGONS]
     steps:
-      - name: Invocar el endpoint de purga
+      - name: Invocar el endpoint de purga de ${{ matrix.club }}
+        env:
+          APP_URL: ${{ vars[format('APP_URL_{0}', matrix.club)] }}
+          CRON_SECRET: ${{ secrets[format('CRON_SECRET_{0}', matrix.club)] }}
         run: |
           curl --fail --silent --show-error --max-time 540 \
-            -X POST "${{ vars.APP_URL }}/api/purgar-datos-vencidos" \
-            -H "Authorization: Bearer ${{ secrets.CRON_SECRET }}"
+            -X POST "${APP_URL}/api/purgar-datos-vencidos" \
+            -H "Authorization: Bearer ${CRON_SECRET}"

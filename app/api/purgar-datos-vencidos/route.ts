@@ -6,7 +6,7 @@ import { datosSeguros } from '@/lib/actions/erroresBD'
 // Endpoint de mantenimiento (feature #585): aplica los plazos de
 // conservación de compliance/09. Mismo patrón que
 // /api/cerrar-sesiones-vencidas: sin sesión de usuario, solo el secreto
-// compartido, para que el disparador (hoy un workflow de GitHub Actions)
+// compartido, para que el disparador (hoy un workflow de GitHub Actions que lanza cron-job.org)
 // sea sustituible por cualquier otro cron HTTP sin tocar este fichero.
 export async function POST(peticion: Request) {
   if (!autorizadoComoCron(peticion)) {
