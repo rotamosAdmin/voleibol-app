@@ -423,7 +423,8 @@ usan `crearClienteSupabaseAdmin()` (service role) para Storage.
 | `/api/purgar-datos-vencidos` | POST | secreto compartido (`CRON_SECRET`) | Purga de los plazos de conservación de `compliance/09` (feature #585, `lib/compliance/purgarDatosVencidos.ts`: `purgar_datos_vencidos()` + fotos de incidencias y de cierre en Storage). Devuelve cuántas filas ha tocado cada regla. |
 | `/api/actualizar-competiciones` | POST | secreto compartido (`CRON_SECRET`) | Sincroniza todas las competiciones activas (`sincronizarCompeticionesActivas`) |
 | `/api/club/importar-configuracion` | POST | `gestionarClub` | Importar configuración portable (issue #725, Ajustes › Identidad). Cuerpo JSON `{ modo: 'previsualizar' \| 'aplicar', configuracion }` (≤ 4 MB). Ruta y no Server Action porque el fichero lleva las dos imágenes en base64 y puede pasar del límite de 1 MB de las Server Actions. Ver §"Exportación de configuración portable". |
-| `/api/club/icono?tam=32` (o `180`) | GET | pública (`RUTAS_PUBLICAS` de proxy.ts) | Favicon e icono de Apple del club (feature #672): el escudo de `clubes.escudo_url` (de `public/` o del bucket `club`, nunca una URL arbitraria) en cuadrado con `sharp`; 404 sin escudo. `app/layout.tsx` lo enlaza con `?v=` según el escudo, para no quedarse con uno viejo en caché. Sustituye a `app/favicon.ico`/`app/icon.png`. |
+| `/api/club/icono?tam=32` (o `180`, `192`, `512`) | GET | pública (`RUTAS_PUBLICAS` de proxy.ts) | Favicon (32), icono de Apple (180) e iconos del manifiesto (192 y 512) del club (features #672 y #1015): el escudo de `clubes.escudo_url` (de `public/` o del bucket `club`, nunca una URL arbitraria) en cuadrado con `sharp`; 404 sin escudo, 400 con otro tamaño. `app/layout.tsx` y `app/manifest.ts` lo enlazan con `?v=` según el escudo, para no quedarse con uno viejo en caché. Sustituye a `app/favicon.ico`/`app/icon.png`. |
+| `/manifest.webmanifest` | GET | pública (`RUTAS_PUBLICAS`) | Manifiesto de la aplicación instalable (feature #1015, `app/manifest.ts`): nombre y nombre corto del club, `display: standalone`, `theme_color`/`background_color` de su paleta e iconos de 192 y 512 px. `dynamic = 'force-dynamic'` (lee el club de la base; `next build` no tiene base y, cacheado, serviría el del primer pedido). Lee la fila de `clubes` una vez (`obtenerClubYPaleta()`). Sin escudo, sin iconos y el navegador no ofrece instalar. Sin service worker: no hay modo sin conexión. |
 | `/api/privacidad` | GET | pública | Política de privacidad vigente para `ModalPrivacidad` (ruta y no Server Action: la modal también la usa la web pública estática) |
 | `/api/auth/google` y `/callback` | GET | pública | Inicio de sesión con Google (ver «Autenticación») |
 | `/api/ligas/[liga]/[edicion]/jornadas` | GET | pública (`RUTAS_PUBLICAS`) | API pública de liga (feature #834, cierra la analysis #826): jornadas de una edición con fecha, pabellón (nombre y dirección) y partidos (hora, cancha, local, visitante, estado, también los `no_jugado`), más las reglas de la edición. `[liga]` es `proveedores_competicion.id` y `[edicion]` el `temporadas.id`, igual que `/admin/ligas/[ligaId]/[temporadaId]`. Ver §«API pública de liga». |
@@ -513,7 +514,8 @@ privacidad pendiente (`consultarAcusePendiente()`, ya en nombre del usuario).
 `/recuperar-contrasena`, `/restablecer-contrasena`, `/aceptar-invitacion`,
 `/confirmar-email`, `/api/auth/google`, `/privacidad`, `/api/privacidad`,
 los cuatro endpoints de cron (se protegen ellos mismos con `CRON_SECRET`),
-`/api/club/icono`, `/api/ligas/` (API pública de liga) y `/robots.txt`.
+`/api/club/icono`, `/manifest.webmanifest` (aplicación instalable),
+`/api/ligas/` (API pública de liga) y `/robots.txt`.
 
 Reglas, en este orden:
 

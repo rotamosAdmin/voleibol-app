@@ -194,4 +194,9 @@ describe('proxy — CSP (techdebt #891)', () => {
     const response = await proxy(new NextRequest('http://localhost/robots.txt'))
     expect(response.headers.get('location')).toBeNull()
   })
+
+  it('deja pasar el manifiesto de la aplicación instalable sin sesión (feature #1015)', async () => {
+    const response = await proxy(new NextRequest('http://localhost/manifest.webmanifest'))
+    expect(response.headers.get('location')).toBeNull()
+  })
 })

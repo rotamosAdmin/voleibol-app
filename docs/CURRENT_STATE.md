@@ -3099,10 +3099,17 @@ con permiso `gestionarDeportivo` (admin y director técnico; el entrenador no).
   oficial encima; escudo o `Shield` sin él; foto del login o verde sólido
   sin ella), en el título del navegador y en el favicon
   (`/api/club/icono`, generado del escudo). Bloque "Versión de la
-  aplicación": versión de `package.json` (1.0.0), fecha de compilación,
-  entorno ("Local" hasta desplegar en Vercel, issue #571) y última
-  migración aplicada. "Información del sistema" del mockup no se
+  aplicación": versión de `package.json`, fecha de compilación, entorno
+  ("Local" en desarrollo; "Producción" en Vercel) y última migración
+  aplicada. "Información del sistema" del mockup no se
   implementa (#676 cerrada como no planificada).
+- **Aplicación instalable (feature #1015):** cada club se puede instalar en
+  el móvil como aplicación (Android: «Instalar aplicación»; iPhone: «Añadir a
+  pantalla de inicio»), con su nombre, su escudo y los colores de su paleta.
+  `app/manifest.ts` genera `/manifest.webmanifest` (pública) con iconos de
+  192 y 512 px de `/api/club/icono`, y `appleWebApp` en la metadata abre en
+  iOS a pantalla completa. Sin escudo no hay iconos y no se ofrece instalarla.
+  Sin service worker: no hay modo sin conexión ni notificaciones push.
 - **Exportar configuración (feature #677):** botón "Exportar
   configuración" en el pie de Identidad (franja sobre "Guardar cambios",
   como en el mockup). Descarga

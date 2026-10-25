@@ -228,6 +228,19 @@ describe('GET /api/club/icono', () => {
     expect([meta.width, meta.height]).toEqual([180, 180])
   })
 
+  it('genera también los iconos de 192 y 512 px del manifiesto (feature #1015)', async () => {
+    storageDownload.mockResolvedValue({ data: await png(), error: null })
+    await conTransaccionPropietario((client) => client.query('update clubes set escudo_url = $1', [`${URL_BUCKET}escudo-manifiesto.png`]))
+
+    for (const lado of [192, 512]) {
+      const respuesta = await iconoClub(new Request(`http://localhost/api/club/icono?tam=${lado}`))
+
+      expect(respuesta.status).toBe(200)
+      const meta = await sharp(Buffer.from(await respuesta.arrayBuffer())).metadata()
+      expect([meta.width, meta.height]).toEqual([lado, lado])
+    }
+  })
+
   it('sin escudo responde 404 y no admite otros tamaños', async () => {
     await conTransaccionPropietario((client) => client.query(`update clubes set escudo_url = null`))
 

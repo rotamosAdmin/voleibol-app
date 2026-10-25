@@ -1,3 +1,4 @@
+import { version as versionPaquete } from '../package.json'
 import { conTransaccionSistema } from './db/conTransaccion'
 
 export type VersionAplicacion = {
@@ -17,9 +18,10 @@ const ENTORNOS_VERCEL: Record<string, string> = {
 
 /**
  * Bloque "Versión de la aplicación" de Ajustes › Identidad (feature #672).
- * Versión y fecha de compilación vienen de next.config.ts (`env`). Hasta
- * desplegar en Vercel (issue #571) no hay `VERCEL_ENV`: la app corre en el
- * equipo de quien la desarrolla, "Local".
+ * Versión y fecha de compilación vienen de next.config.ts (`env`); sin ellas
+ * (tests, scripts) la versión es la de `package.json`. El entorno sale de
+ * `VERCEL_ENV`; sin él, la app corre en el equipo de quien la desarrolla,
+ * "Local".
  */
 export async function obtenerVersionAplicacion(): Promise<VersionAplicacion> {
   const baseDatos = await conTransaccionSistema(async (client) => {
@@ -29,7 +31,7 @@ export async function obtenerVersionAplicacion(): Promise<VersionAplicacion> {
 
   const vercel = process.env.VERCEL_ENV
   return {
-    version: process.env.APP_VERSION ?? '1.0.0',
+    version: process.env.APP_VERSION ?? versionPaquete,
     fechaCompilacion: process.env.APP_FECHA_COMPILACION ?? null,
     entorno: vercel ? (ENTORNOS_VERCEL[vercel] ?? vercel) : 'Local',
     baseDatos: baseDatos ? baseDatos.replace(/^\d+_/, '') : null,
