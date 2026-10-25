@@ -26,6 +26,10 @@ const RUTAS_PUBLICAS = [
   // y desde la pantalla de acuse (#578) que bloquea el resto.
   '/privacidad',
   '/api/privacidad',
+  // Contador de visitas de la web pública (feature #774): lo llama el
+  // navegador de quien abre rotamos.github.io, sin sesión. Solo suma un
+  // recuento y descarta lo que no viene de esa web.
+  '/api/visitas-web-publica',
   // Endpoints de cron (feature #585): sin sesión de usuario, se protegen
   // ellos mismos con `Authorization: Bearer CRON_SECRET`. Sin esto, el
   // disparador externo recibía una redirección a /login.

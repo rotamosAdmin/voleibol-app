@@ -140,6 +140,29 @@ describe('leerClubesWebPublica', () => {
   })
 })
 
+describe('appUrl (feature #774)', () => {
+  it('toma APP_URL del club, sin barra final, para que la web avise de cada visita', () => {
+    const web = webPublicaDeClub('dragons', { ...conWeb('dragons'), APP_URL: 'https://dragons.rotamos.es/' })
+    expect(web?.appUrl).toBe('https://dragons.rotamos.es')
+  })
+
+  it('sin APP_URL, o si no es https, no hay appUrl', () => {
+    expect(webPublicaDeClub('dragons', conWeb('dragons'))).not.toHaveProperty('appUrl')
+    expect(webPublicaDeClub('dragons', { ...conWeb('dragons'), APP_URL: 'http://localhost:3000' })).not.toHaveProperty('appUrl')
+  })
+
+  it('el secreto la lleva solo en los clubes que la tienen', () => {
+    const secreto = secretoWebPublica([
+      { club: 'dragons', slug: 'dragons', databaseUrl: 'postgresql://d', appUrl: 'https://dragons.rotamos.es' },
+      { club: 'collado', slug: 'collado', databaseUrl: 'postgresql://c' },
+    ])
+    expect(JSON.parse(secreto)).toEqual([
+      { slug: 'collado', databaseUrl: 'postgresql://c' },
+      { slug: 'dragons', databaseUrl: 'postgresql://d', appUrl: 'https://dragons.rotamos.es' },
+    ])
+  })
+})
+
 describe('secretoWebPublica', () => {
   it('genera el JSON que espera el workflow, ordenado por slug y sin el nombre del fichero', () => {
     const secreto = secretoWebPublica([

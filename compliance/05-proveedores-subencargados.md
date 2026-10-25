@@ -31,7 +31,11 @@ Cuando se incorpora o se sustituye un subencargado, hay que:
   `publicar-web-publica.yml` lee solo las vistas `web_publica_*` (equipos,
   rivales, fechas, pabellones, resultados y clasificaciones, ya públicos en
   la federación), sin nombres de personas, y la web no tiene cuentas,
-  formularios ni cookies. La elección de equipos se guarda solo en el
+  formularios ni cookies. Cuenta visitas (feature #774) sin datos personales: al
+  abrirse, cada página avisa a la app del club (Vercel) solo con su nombre, y la
+  app suma un recuento agregado por día, sin guardar IP, user agent ni
+  identificadores; Vercel registra técnicamente esa petición, como cualquier
+  otra. La elección de equipos se guarda solo en el
   navegador de quien la visita (`localStorage`) y no se envía a ningún
   sitio. GitHub, como cualquier alojamiento web, registra técnicamente las
   visitas (IP) por su cuenta; el club no recibe esos registros.

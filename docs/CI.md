@@ -554,7 +554,7 @@ Actions):
 
 | Nombre | Tipo | Valor |
 |--------|------|-------|
-| `WEB_PUBLICA_CLUBES` | Secreto | JSON `[{"slug": "cv-collado-villalba", "databaseUrl": "postgresql://web_publica.<ref>:<contraseña>@<pooler>:5432/postgres"}]`, con **todos** los clubes publicados. No se edita a mano: lo reescribe entero `npm run web-publica:clubes -- --subir` (abajo) |
+| `WEB_PUBLICA_CLUBES` | Secreto | JSON `[{"slug": "cv-collado-villalba", "databaseUrl": "postgresql://web_publica.<ref>:<contraseña>@<pooler>:5432/postgres"}]`, con **todos** los clubes publicados (más `"appUrl": "https://<club>.rotamos.es"` si el club tiene `APP_URL` https en su `.env.local.<club>`: es la app a la que la web avisa de cada visita, feature #774). No se edita a mano: lo reescribe entero `npm run web-publica:clubes -- --subir` (abajo) |
 | `WEB_PUBLICA_DEPLOY_KEY` | Secreto | Clave SSH privada. La pública va como *deploy key* con escritura ("Allow write access") en `Rotamos/rotamos.github.io` |
 
 ### Secreto de los clubes (feature #793)

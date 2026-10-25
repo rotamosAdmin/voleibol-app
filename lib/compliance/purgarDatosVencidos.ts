@@ -22,7 +22,23 @@ export async function purgarDatosVencidos(): Promise<ResultadoPurga> {
     const { rows } = await client.query<{ resultado: ResultadoPurga }>('select purgar_datos_vencidos() as resultado')
     return rows[0].resultado
   })
-  return { ...resultado, fotos_incidencias: await purgarFotosIncidencias(), fotos_cierre: await purgarFotosCierre() }
+  return {
+    ...resultado,
+    visitas_web_publica: await purgarVisitasWebPublica(),
+    fotos_incidencias: await purgarFotosIncidencias(),
+    fotos_cierre: await purgarFotosCierre(),
+  }
+}
+
+/** Recuentos de visitas de la web pública de más de 12 meses (feature #774). */
+async function purgarVisitasWebPublica(): Promise<number> {
+  const { rowCount } = await conTransaccionSistema((client) =>
+    client.query(
+      `delete from visitas_web_publica
+        where dia < (now() at time zone zona_horaria_club())::date - interval '12 months'`
+    )
+  )
+  return rowCount ?? 0
 }
 
 /**

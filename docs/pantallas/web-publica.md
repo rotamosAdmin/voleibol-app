@@ -33,6 +33,9 @@ app, sin variantes visuales nuevas:
     tarjeta "Equipos" de `ListaClasificaciones`;
   * nota "Se recordará en este dispositivo";
   * `PrimaryButton` "Ver partidos", desactivado sin ningún equipo marcado.
+* Visitas (feature #774): sin ningún elemento visible. Al cargar `datos.json`
+  la página avisa una vez (`enviarVisitaWebPublica`) a `appUrl`, sin cookies
+  ni almacenamiento; ver `docs/ARCHITECTURE.md` §"Web pública de partidos".
 * Sin datos (`EmptyState`): "Datos en actualización" (`RefreshCw`, otra
   versión del formato) y "No se han podido cargar los datos" (`CloudOff`).
   404: `EmptyState` con `Compass`, como la de la app.

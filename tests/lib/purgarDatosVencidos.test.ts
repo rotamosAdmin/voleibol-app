@@ -46,6 +46,9 @@ afterAll(async () => {
   // Techdebt #914: el resumen que la purga crea fuera de la temporada de
   // prueba (operaciones viejas de otros tests) no cae con ella.
   await consultar('delete from operaciones_resumen_temporada where not (id = any($1::uuid[]))', [resumenPrevio])
+  // Feature #774: el recuento viejo lo borra la propia purga; el reciente, aquí.
+  await consultar("delete from visitas_web_publica where pagina = 'partidos' and dia = '2001-01-01'")
+  if (visitaRecienteSembrada) await consultar("delete from visitas_web_publica where pagina = 'clasificacion' and dia = current_date - 30")
 })
 
 async function consultar<T extends Record<string, unknown>>(sql: string, parametros: unknown[] = []): Promise<T[]> {
@@ -67,6 +70,7 @@ async function crearCuenta() {
 const s: Record<string, string> = {}
 let resultado: Record<string, number>
 let resumenPrevio: string[] = []
+let visitaRecienteSembrada = false
 
 beforeAll(async () => {
   // Bloqueo: una copia vencida, otra con los acuses vencidos, otra vigente.
@@ -330,6 +334,17 @@ beforeAll(async () => {
     ]
   )
 
+  // Feature #774: recuentos de visitas de la web pública, uno de hace más de
+  // 12 meses y otro de hace uno. El reciente se borra al terminar solo si lo
+  // ha sembrado este test (la clave puede existir ya en la base local).
+  await consultar("insert into visitas_web_publica (pagina, dia, total) values ('partidos', '2001-01-01', 3) on conflict do nothing")
+  visitaRecienteSembrada =
+    (
+      await consultar(
+        "insert into visitas_web_publica (pagina, dia, total) values ('clasificacion', current_date - 30, 2) on conflict do nothing returning pagina"
+      )
+    ).length > 0
+
   resumenPrevio = (await consultar<{ id: string }>('select id from operaciones_resumen_temporada')).map((f) => f.id)
   resultado = await purgarDatosVencidos()
 })
@@ -372,6 +387,12 @@ describe('purgarDatosVencidos', () => {
     expect(await consultar('select 1 from historial_intentos_acceso_bloqueado where id = $1', [s.intentoViejo])).toHaveLength(0)
     expect(await consultar('select 1 from historial_intentos_acceso_bloqueado where id = $1', [s.intentoNuevo])).toHaveLength(1)
     expect(await consultar('select 1 from auditoria_datos_personales where id = $1', [s.auditoriaVieja])).toHaveLength(0)
+  })
+
+  it('borra los recuentos de visitas de la web pública de hace más de 12 meses', async () => {
+    expect(await consultar("select 1 from visitas_web_publica where pagina = 'partidos' and dia = '2001-01-01'")).toHaveLength(0)
+    expect(await consultar("select 1 from visitas_web_publica where pagina = 'clasificacion' and dia = current_date - 30")).toHaveLength(1)
+    expect(resultado.visitas_web_publica).toBeGreaterThanOrEqual(1)
   })
 
   it('pasada la temporada siguiente, quita motivos, mensajes y personas de los historiales', async () => {

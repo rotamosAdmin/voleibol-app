@@ -50,6 +50,7 @@ export const PUBLICAS: Record<string, string> = {
   'app/api/ligas/[liga]/[edicion]/jornadas/route.ts#GET': 'API pública de liga',
   'app/api/ligas/[liga]/[edicion]/resultados/route.ts#GET': 'API pública de liga',
   'app/api/privacidad/route.ts#GET': 'política de privacidad vigente, pública',
+  'app/api/visitas-web-publica/route.ts#POST': 'aviso de visita de la web pública: solo suma un recuento agregado, sin sesión ni datos de quien visita',
 }
 
 const METODOS_HTTP = new Set(['GET', 'POST', 'PUT', 'PATCH', 'DELETE'])

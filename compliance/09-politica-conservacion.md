@@ -50,6 +50,7 @@ Las actividades A1-A7 son las del
 | **A5 · Mensajes del entrenador** y sus lecturas (`mensajes_equipo`, `mensajes_equipo_destinatarios`, `mensajes_equipo_lecturas`) | Hasta que expiran y termina la temporada | Borrar al cerrar la temporada siguiente | Sin obligación legal |
 | **A6 · Sesiones** (`sesiones_autenticacion`) | Hasta su caducidad (30 días) o el cierre de sesión | Borrar al caducar | — |
 | **A6 · Tokens** (`tokens_credencial`) | Hasta su uso o caducidad (7 días la invitación, 1 hora la recuperación) | Borrar a los 30 días de usarse o caducar | — |
+| **Visitas de la web pública** (`visitas_web_publica`, #774): recuento agregado por página y día, sin datos de quien visita | — | **12 meses**; los borra la purga diaria | Estadística de uso, sin datos personales |
 | **A6 · Intentos de acceso bloqueado** (`historial_intentos_acceso_bloqueado`) | — | **1 año** | Interés legítimo en la seguridad |
 | **A6 · Límite de intentos** (`intentos_acceso`, #654): fallos de login, bloqueos y solicitudes de recuperación, solo con hashes de la cuenta y de la IP | Lo que dura el bloqueo más largo (24 horas) | Borrar a las **24 horas**; lo hace la propia app al registrar cada intento | Interés legítimo en la seguridad (evitar el robo de cuentas y el abuso del envío de emails) |
 | **A6 · Registros técnicos del hosting** (Vercel) | Los que fije el proveedor | — | Configuración del proveedor: Vercel fija la retención de sus registros según el plan |

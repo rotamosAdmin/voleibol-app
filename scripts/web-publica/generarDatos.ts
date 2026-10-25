@@ -50,7 +50,7 @@ import {
 } from '@/lib/webPublica/obtenerDatosWebPublica'
 import type { PatrocinadorVisible } from '@/lib/patrocinadores'
 
-type ClubWebPublica = { slug: string; databaseUrl: string; clubId?: string }
+type ClubWebPublica = { slug: string; databaseUrl: string; clubId?: string; appUrl?: string }
 
 function leerClubes(): ClubWebPublica[] {
   const texto = process.env.WEB_PUBLICA_CLUBES
@@ -60,7 +60,12 @@ function leerClubes(): ClubWebPublica[] {
   return clubes.map((c, i) => {
     if (!c || typeof c.slug !== 'string' || !/^[a-z0-9-]+$/.test(c.slug)) throw new Error(`Club ${i + 1}: slug no válido.`)
     if (typeof c.databaseUrl !== 'string' || !c.databaseUrl) throw new Error(`Club ${c.slug}: falta databaseUrl.`)
-    return { slug: c.slug, databaseUrl: c.databaseUrl, clubId: typeof c.clubId === 'string' ? c.clubId : undefined }
+    return {
+      slug: c.slug,
+      databaseUrl: c.databaseUrl,
+      clubId: typeof c.clubId === 'string' ? c.clubId : undefined,
+      appUrl: typeof c.appUrl === 'string' && c.appUrl.startsWith('https://') ? c.appUrl.replace(/\/+$/, '') : undefined,
+    }
   })
 }
 
@@ -159,6 +164,8 @@ async function generarClub(club: ClubWebPublica, salida: string): Promise<void> 
     }
   }
   datos.patrocinadores = patrocinadores
+  // Contador de visitas (feature #774): sin `appUrl` la web no avisa de nada.
+  if (club.appUrl) datos.appUrl = club.appUrl
 
   await writeFile(path.join(carpeta, FICHERO_DATOS_WEB_PUBLICA), JSON.stringify(datos))
   console.log(

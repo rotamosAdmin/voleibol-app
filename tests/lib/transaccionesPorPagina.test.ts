@@ -6,6 +6,7 @@ import PaginaOperaciones from '@/app/admin/operaciones/page'
 import PaginaPabellones from '@/app/admin/pabellones/page'
 import PaginaCuadranteAdmin from '@/app/admin/cuadrante/page'
 import PaginaEstadisticas from '@/app/admin/estadisticas/page'
+import PaginaAjustesKpi from '@/app/admin/ajustes/kpi/page'
 import PaginaEquipos from '@/app/admin/temporadas/[id]/equipos/page'
 import PaginaDetalleTemporada from '@/app/admin/temporadas/[id]/page'
 import PaginaEntrenador from '@/app/entrenador/page'
@@ -64,6 +65,7 @@ function casos(): CasoPagina[] {
     { nombre: 'Admin › Operaciones', usuario: 'admin', cargar: () => PaginaOperaciones(vacio), maximo: { usuario: 2, sistema: 2 } },
     { nombre: 'Admin › Pabellones', usuario: 'admin', cargar: () => PaginaPabellones(), maximo: { usuario: 2, sistema: 2 } },
     { nombre: 'Admin › Cuadrante', usuario: 'admin', cargar: () => PaginaCuadranteAdmin(vacio), maximo: { usuario: 2, sistema: 4 } },
+    { nombre: 'Ajustes › KPI', usuario: 'admin', cargar: () => PaginaAjustesKpi(), maximo: { usuario: 1, sistema: 2 } },
     { nombre: 'Admin › Estadísticas', usuario: 'admin', cargar: () => PaginaEstadisticas(vacio), maximo: { usuario: 2, sistema: 3 } },
     {
       nombre: 'Admin › Temporada › Equipos',

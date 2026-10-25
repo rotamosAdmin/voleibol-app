@@ -32,7 +32,13 @@ const SLUG = /^[a-z0-9-]+$/
 
 export const urlWebPublica = (slug: string) => `https://rotamos.github.io/${slug}/`
 
-export type ClubWebPublica = { club: string; slug: string; databaseUrl: string }
+export type ClubWebPublica = {
+  club: string
+  slug: string
+  databaseUrl: string
+  /** `APP_URL` del club, sin barra final: a ella avisa la web de cada visita (feature #774). Solo si es https. */
+  appUrl?: string
+}
 
 export type ClubesWebPublica = {
   publicados: ClubWebPublica[]
@@ -67,7 +73,13 @@ export function webPublicaDeClub(club: string, variables: Record<string, string 
       `WEB_PUBLICA_DATABASE_URL conecta como ${rol}: debe ser el rol de solo lectura ${ROL_WEB_PUBLICA}.<ref>.`,
     )
   }
-  return { club, slug, databaseUrl: codificarCredenciales(databaseUrl) }
+  const appUrl = variables.APP_URL?.trim().replace(/\/+$/, '')
+  return {
+    club,
+    slug,
+    databaseUrl: codificarCredenciales(databaseUrl),
+    ...(appUrl?.startsWith('https://') ? { appUrl } : {}),
+  }
 }
 
 /** Todos los clubes de `dir`; los errores se acumulan por club, no paran la lectura. */
@@ -91,11 +103,11 @@ export function leerClubesWebPublica(dir = process.cwd()): ClubesWebPublica {
   return resultado
 }
 
-/** Valor de `WEB_PUBLICA_CLUBES` (`[{"slug", "databaseUrl"}]`), por slug. */
+/** Valor de `WEB_PUBLICA_CLUBES` (`[{"slug", "databaseUrl", "appUrl"?}]`), por slug. */
 export function secretoWebPublica(publicados: ClubWebPublica[]): string {
   return JSON.stringify(
     [...publicados]
       .sort((a, b) => a.slug.localeCompare(b.slug))
-      .map(({ slug, databaseUrl }) => ({ slug, databaseUrl })),
+      .map(({ slug, databaseUrl, appUrl }) => ({ slug, databaseUrl, ...(appUrl ? { appUrl } : {}) })),
   )
 }

@@ -4682,6 +4682,18 @@ CREATE TABLE IF NOT EXISTS "public"."tokens_credencial" (
 ALTER TABLE "public"."tokens_credencial" OWNER TO "postgres";
 
 
+CREATE TABLE IF NOT EXISTS "public"."visitas_web_publica" (
+    "pagina" "text" NOT NULL,
+    "dia" "date" NOT NULL,
+    "total" integer DEFAULT 1 NOT NULL,
+    CONSTRAINT "visitas_web_publica_pagina_check" CHECK (("pagina" = ANY (ARRAY['partidos'::"text", 'clasificacion'::"text"]))),
+    CONSTRAINT "visitas_web_publica_total_check" CHECK (("total" >= 1))
+);
+
+
+ALTER TABLE "public"."visitas_web_publica" OWNER TO "postgres";
+
+
 CREATE OR REPLACE VIEW "public"."web_publica_clasificaciones" AS
  SELECT "eq"."club_id",
     "c"."equipo_id",
@@ -5325,6 +5337,11 @@ ALTER TABLE ONLY "public"."usuarios"
 
 
 
+ALTER TABLE ONLY "public"."visitas_web_publica"
+    ADD CONSTRAINT "visitas_web_publica_pkey" PRIMARY KEY ("pagina", "dia");
+
+
+
 CREATE UNIQUE INDEX "aceptaciones_textos_legales_unico" ON "public"."aceptaciones_textos_legales" USING "btree" ("usuario_id", "texto_legal_id", "tipo", COALESCE("en_nombre_de_persona_id", '00000000-0000-0000-0000-000000000000'::"uuid"));
 
 
@@ -5866,6 +5883,10 @@ CREATE UNIQUE INDEX "usuarios_google_id_unico" ON "public"."usuarios" USING "btr
 
 
 CREATE UNIQUE INDEX "usuarios_username_unico" ON "public"."usuarios" USING "btree" ("lower"("username")) WHERE ("username" IS NOT NULL);
+
+
+
+CREATE INDEX "visitas_web_publica_dia_idx" ON "public"."visitas_web_publica" USING "btree" ("dia");
 
 
 
@@ -7441,6 +7462,10 @@ CREATE POLICY "Sin acceso vía PostgREST" ON "public"."tokens_credencial" TO "au
 
 
 
+CREATE POLICY "Sin acceso vía PostgREST" ON "public"."visitas_web_publica" TO "authenticated", "anon" USING (false);
+
+
+
 CREATE POLICY "Solo admin borra incidencias" ON "public"."incidencias" FOR DELETE TO "app_voleibol" USING ((( SELECT "public"."app_es_sistema"() AS "app_es_sistema") OR ( SELECT "public"."es_admin"() AS "es_admin")));
 
 
@@ -7470,6 +7495,10 @@ CREATE POLICY "Solo el camino de sistema" ON "public"."sesiones_autenticacion" T
 
 
 CREATE POLICY "Solo el camino de sistema" ON "public"."tokens_credencial" TO "app_voleibol" USING (( SELECT "public"."app_es_sistema"() AS "app_es_sistema")) WITH CHECK (( SELECT "public"."app_es_sistema"() AS "app_es_sistema"));
+
+
+
+CREATE POLICY "Solo el camino de sistema" ON "public"."visitas_web_publica" TO "app_voleibol" USING (( SELECT "public"."app_es_sistema"() AS "app_es_sistema")) WITH CHECK (( SELECT "public"."app_es_sistema"() AS "app_es_sistema"));
 
 
 
@@ -7756,6 +7785,9 @@ ALTER TABLE "public"."tokens_credencial" ENABLE ROW LEVEL SECURITY;
 
 
 ALTER TABLE "public"."usuarios" ENABLE ROW LEVEL SECURITY;
+
+
+ALTER TABLE "public"."visitas_web_publica" ENABLE ROW LEVEL SECURITY;
 
 
 GRANT USAGE ON SCHEMA "public" TO "postgres";
@@ -8751,6 +8783,12 @@ GRANT SELECT ON TABLE "public"."textos_legales" TO "copia_seguridad";
 GRANT ALL ON TABLE "public"."tokens_credencial" TO "service_role";
 GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."tokens_credencial" TO "app_voleibol";
 GRANT SELECT ON TABLE "public"."tokens_credencial" TO "copia_seguridad";
+
+
+
+GRANT ALL ON TABLE "public"."visitas_web_publica" TO "service_role";
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."visitas_web_publica" TO "app_voleibol";
+GRANT SELECT ON TABLE "public"."visitas_web_publica" TO "copia_seguridad";
 
 
 

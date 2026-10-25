@@ -1,6 +1,6 @@
 'use client'
 
-import { Suspense, useEffect, useState } from 'react'
+import { Suspense, useEffect, useRef, useState } from 'react'
 import { CloudOff, RefreshCw, Users } from 'lucide-react'
 import AppLayout from '@/layout/AppLayout'
 import CabeceraPartidos from '@/components/partidos/CabeceraPartidos'
@@ -12,6 +12,7 @@ import { cssPaleta } from '@/lib/paletaClub'
 import { prefijoWebPublica } from '@/lib/competiciones/urlEscudo'
 import type { PatrocinadorVisible } from '@/lib/patrocinadores'
 import { FICHERO_DATOS_WEB_PUBLICA, esDatosWebPublicaValidos, type DatosWebPublica } from '@/lib/webPublica/formato'
+import { enviarVisitaWebPublica } from '@/lib/webPublica/enviarVisita'
 import { patrocinadoresWebPublica } from '@/lib/webPublica/patrocinadoresWebPublica'
 import { guardarSeleccionEquipos, idsVisibles, leerSeleccionEquipos, type SeleccionEquipos } from '@/lib/webPublica/seleccionEquipos'
 import ModalElegirEquipos from './ModalElegirEquipos'
@@ -55,6 +56,16 @@ export default function WebPublicaClub({ slug, pagina }: WebPublicaClubProps) {
   const [estado, setEstado] = useState<Estado>({ tipo: 'cargando' })
   const [seleccion, setSeleccion] = useState<SeleccionEquipos | null>(null)
   const [eligiendo, setEligiendo] = useState(false)
+  const visitaEnviada = useRef(false)
+
+  // Contador de visitas (feature #774): una por carga de la página, cuando
+  // `datos.json` ha dicho a qué app avisar. Cambiar de equipos o de filtros no
+  // vuelve a pasar por aquí.
+  useEffect(() => {
+    if (estado.tipo !== 'listo' || visitaEnviada.current) return
+    visitaEnviada.current = true
+    enviarVisitaWebPublica(estado.datos.appUrl, slug, pagina)
+  }, [estado, slug, pagina])
 
   useEffect(() => {
     let cancelado = false
