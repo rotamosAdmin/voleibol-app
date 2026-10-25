@@ -290,6 +290,7 @@ fecha nueva, comprobar que no lo reintroduce.)
   en la PR: si falla allí, se corrige en la misma rama.
 - Evita ejecutar repetidamente la suite completa cuando una suite específica sea suficiente.
 - Consulta `docs/TESTING.md` para conocer la estrategia, comandos y convenciones de testing del proyecto.
+- Un test de componentes no quita los stubs globales en su propio `afterEach` (`vi.unstubAllGlobals()`): lo hace `tests/components/setup/setupTests.ts` después de `cleanup()`, y hacerlo antes deja sin `fetch`/`matchMedia` los efectos que React ejecuta al desmontar (bugfix #1023, `docs/TESTING.md` §«Tests intermitentes»; lo comprueba `tests/lib/testsComponentesSinUnstubPropio.test.ts`).
 - Regla dura: **todo test que genere datos en base de datos debe borrarlos
   al finalizar** — los que crea directamente y los que crea la acción/ruta
   probada o sus triggers (familias que da de alta una API, filas de

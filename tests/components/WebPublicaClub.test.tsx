@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
 import WebPublicaClub from '@/components/webPublica/WebPublicaClub'
 import { VERSION_FORMATO_WEB_PUBLICA, type DatosWebPublica } from '@/lib/webPublica/formato'
@@ -81,10 +81,6 @@ beforeEach(() => {
   window.localStorage.clear()
   window.history.replaceState(null, '', `/${SLUG}/`)
   servir({})
-})
-
-afterEach(() => {
-  vi.unstubAllGlobals()
 })
 
 function filas(): string[] {
