@@ -16,6 +16,12 @@ export const VERSION_FORMATO_WEB_PUBLICA = 1
 /** Fichero de datos de cada club, junto a sus páginas (`/<slug>/datos.json`). */
 export const FICHERO_DATOS_WEB_PUBLICA = 'datos.json'
 
+/**
+ * Origen de la web pública: el único desde el que la app acepta el aviso de
+ * visita (`/api/visitas-web-publica`, feature #774).
+ */
+export const ORIGEN_WEB_PUBLICA = 'https://rotamos.github.io'
+
 /** Escudo del club en su carpeta de la web pública (PNG, lo convierte el script de datos). */
 export const FICHERO_ESCUDO_CLUB_WEB_PUBLICA = 'escudo-club.png'
 
@@ -78,6 +84,13 @@ export type DatosWebPublica = {
    * no lo trae y la página no pinta la franja, sin subir la versión.
    */
   patrocinadores?: PatrocinadorVisible[]
+  /**
+   * URL de la app del club (`APP_URL`, sin barra final), a la que la página
+   * avisa de cada visita para el contador de Ajustes › KPI (feature #774).
+   * Opcional: un `datos.json` de antes no la trae y no se cuenta nada, sin
+   * subir la versión.
+   */
+  appUrl?: string
 }
 
 /** `datos` es un `DatosWebPublica` de esta versión (lo justo para no romper la página con un fichero de otra versión o a medias). */

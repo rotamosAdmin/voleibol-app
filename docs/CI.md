@@ -554,7 +554,7 @@ Actions):
 
 | Nombre | Tipo | Valor |
 |--------|------|-------|
-| `WEB_PUBLICA_CLUBES` | Secreto | JSON `[{"slug": "cv-collado-villalba", "databaseUrl": "postgresql://web_publica.<ref>:<contraseña>@<pooler>:5432/postgres"}]`, con **todos** los clubes publicados. No se edita a mano: lo reescribe entero `npm run web-publica:clubes -- --subir` (abajo) |
+| `WEB_PUBLICA_CLUBES` | Secreto | JSON `[{"slug": "cv-collado-villalba", "databaseUrl": "postgresql://web_publica.<ref>:<contraseña>@<pooler>:5432/postgres"}]`, con **todos** los clubes publicados (más `"appUrl": "https://<club>.rotamos.es"` si el club tiene `APP_URL` https en su `.env.local.<club>`: es la app a la que la web avisa de cada visita, feature #774). No se edita a mano: lo reescribe entero `npm run web-publica:clubes -- --subir` (abajo) |
 | `WEB_PUBLICA_DEPLOY_KEY` | Secreto | Clave SSH privada. La pública va como *deploy key* con escritura ("Allow write access") en `Rotamos/rotamos.github.io` |
 
 ### Secreto de los clubes (feature #793)
@@ -864,7 +864,7 @@ Cuando Node publique un parche de seguridad de la línea 24:
    `publicar-web-publica.yml`.
 3. La clave de la caché de `node_modules` no se toca: solo lleva la versión
    mayor (`node24`), y un parche no cambia el ABI de los binarios nativos.
-4. Vercel, una vez desplegado (#571), usa la versión mayor configurada en
+4. Vercel usa la versión mayor configurada en
    el proyecto y el último parche que tenga en cada despliegue: comprobar en
    el log del build que ya lo ha incorporado y volver a desplegar.
 

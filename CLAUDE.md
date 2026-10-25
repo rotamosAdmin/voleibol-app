@@ -9,7 +9,7 @@ Villalba; cada club tiene su propio proyecto de Supabase.
 - Next.js (App Router) — ver `AGENTS.md`: la versión trae cambios respecto a lo conocido.
 - React + TypeScript
 - PostgreSQL / Supabase (Postgres directo con `pg`; Storage)
-- Recursos gratuitos únicamente
+- Recursos gratuitos, con una sola excepción: Vercel en plan Pro (su DPA solo cubre Pro y Enterprise; ver `docs/DECISIONES.md`)
 
 ## Fuentes de verdad
 

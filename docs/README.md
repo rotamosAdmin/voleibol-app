@@ -17,6 +17,7 @@ enlazan a él. Las reglas de trabajo para Claude Code están en
 | [`pantallas/`](pantallas/) | Especificación de cada pantalla o módulo (Resumen, Entrenador, Deportista y Familia, Partidos, Temporadas, Pabellones, Ajustes, Patrocinadores, Ligas, Web pública, Privacidad) |
 | [`TESTING.md`](TESTING.md) | Estrategia y reglas de los tests (comandos, limpieza de datos, tests intermitentes) |
 | [`CI.md`](CI.md) | Migraciones, entornos por club, GitHub Actions y regeneración de `schema.sql` |
+| [`API_LIGA_EJEMPLOS.md`](API_LIGA_EJEMPLOS.md) | Ejemplos de respuesta de la API pública de liga, para quien la consume |
 | [`INSTALACION_CLUB.md`](INSTALACION_CLUB.md) | Dar de alta un club nuevo y mantener todos los clubes al día |
 | [`TODO.md`](TODO.md) | Índice para orientarse en el backlog, que vive en GitHub |
 | [`PROJECT_HISTORY.md`](PROJECT_HISTORY.md) | Historia del proyecto y de la suite de tests: solo cuando el contexto histórico importa |

@@ -259,4 +259,68 @@ describe('WebPublicaClub · patrocinadores (bugfix #823)', () => {
     await screen.findByText(/Actualizado el/)
     expect(screen.queryByRole('region', { name: 'Patrocinadores' })).not.toBeInTheDocument()
   })
+
+  describe('contador de visitas (feature #774)', () => {
+    const APP_URL = 'https://club.rotamos.es'
+
+    function visitas() {
+      return vi.mocked(fetch).mock.calls.filter(([url]) => String(url).endsWith('/api/visitas-web-publica'))
+    }
+
+    it('al cargar, avisa una sola vez a la app con el slug y la página, sin cookies ni credenciales', async () => {
+      window.localStorage.setItem(claveSeleccionEquipos(SLUG), JSON.stringify({ modo: 'club' }))
+      servir({ json: async () => ({ ...DATOS, appUrl: `${APP_URL}/` }) })
+      render(<WebPublicaClub slug={SLUG} pagina="clasificacion" />)
+      await screen.findByText(/Actualizado el/)
+
+      expect(visitas()).toEqual([
+        [
+          `${APP_URL}/api/visitas-web-publica`,
+          expect.objectContaining({
+            method: 'POST',
+            mode: 'no-cors',
+            credentials: 'omit',
+            body: JSON.stringify({ slug: SLUG, pagina: 'clasificacion' }),
+          }),
+        ],
+      ])
+    })
+
+    it('cambiar de equipos o abrir el selector no suma otra visita', async () => {
+      window.localStorage.setItem(claveSeleccionEquipos(SLUG), JSON.stringify({ modo: 'club' }))
+      servir({ json: async () => ({ ...DATOS, appUrl: APP_URL }) })
+      render(<WebPublicaClub slug={SLUG} pagina="partidos" />)
+      await screen.findByText(/Actualizado el/)
+
+      fireEvent.click(screen.getByRole('button', { name: 'Cambiar equipos' }))
+      fireEvent.click(await screen.findByRole('radio', { name: 'Uno o varios equipos' }))
+      fireEvent.click(screen.getByRole('checkbox', { name: 'Infantil Verde' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Ver partidos' }))
+
+      expect(visitas()).toHaveLength(1)
+    })
+
+    it('sin appUrl en datos.json no avisa a nadie', async () => {
+      window.localStorage.setItem(claveSeleccionEquipos(SLUG), JSON.stringify({ modo: 'club' }))
+      render(<WebPublicaClub slug={SLUG} pagina="partidos" />)
+      await screen.findByText(/Actualizado el/)
+
+      expect(visitas()).toHaveLength(0)
+    })
+
+    it('si el aviso falla, la web se ve igual y no guarda nada para el contador', async () => {
+      window.localStorage.setItem(claveSeleccionEquipos(SLUG), JSON.stringify({ modo: 'club' }))
+      const fetchSimulado = vi.fn((url: string) =>
+        String(url).endsWith('/api/visitas-web-publica')
+          ? Promise.reject(new Error('sin red'))
+          : Promise.resolve({ ok: true, json: async () => ({ ...DATOS, appUrl: APP_URL }) })
+      )
+      vi.stubGlobal('fetch', fetchSimulado)
+      render(<WebPublicaClub slug={SLUG} pagina="partidos" />)
+
+      expect(await screen.findByText(/Actualizado el/)).toBeInTheDocument()
+      expect(document.cookie).toBe('')
+      expect(Object.keys(window.localStorage)).toEqual([claveSeleccionEquipos(SLUG)])
+    })
+  })
 })

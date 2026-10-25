@@ -13,7 +13,7 @@ subtítulo "Personaliza la configuración de tu club", sin separador; bajo él,
 las pestañas del mockup con `SegmentTabs variante="bloque"` + `href`
 (una ruta por pestaña): Identidad `Shield`, Apariencia `Palette`, General
 `Settings`, Administrador `User` y, desde la feature #812, Patrocinadores
-`Handshake` (la última, mockup `docs/mockups/ads/Ajustes_Patrocinadores_Desktop.png`). Sin "Información": el mockup no la tiene
+`Handshake` (mockup `docs/mockups/ads/Ajustes_Patrocinadores_Desktop.png`) y, desde la feature #774, KPI `ChartColumn` (la última, sin mockup). Sin "Información": el mockup no la tiene
 (retirada en la feature #672). Como en el mockup: todas seguidas, sin
 huecos, sobre un mismo fondo verde claro (`bg-club/5`, radio de 8 px, sin
 borde) de su misma altura; la activa, bloque `bg-club` hasta el borde (no
@@ -162,6 +162,18 @@ pie tras los datos y el Resumen al final.
   al resto de roles solo les interesa lo que sí pueden hacer. Sin
   privilegios de gestión, "Tu cuenta no gestiona nada del club: consultas
   tu propia información."
+
+### KPI (feature #774)
+
+Sin mockup: solo componentes existentes. Panel `rounded-lg border` como las
+demás pestañas, con título «Visitas de la web pública» (Oswald mayúsculas) y
+una línea que avisa de que el recuento es orientativo y sin cookies. Debajo,
+una franja `bg-club/5` con dos `KpiCard compacta` («Últimos 7 días» y
+«Últimos 30 días», total de las dos páginas) y una `DataTable`
+(`cabecera="texto"`) con las filas Partidos, Clasificación y Total, y las
+columnas «Últimos 7 días» y «Últimos 30 días»; en móvil, una tarjeta por fila.
+Sin ninguna visita registrada, `EmptyState compacta` con `ChartColumn`
+(«Todavía no hay visitas») en lugar de la franja y la tabla.
 
 ### Patrocinadores (feature #812)
 

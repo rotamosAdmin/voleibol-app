@@ -6,7 +6,7 @@ import PestanasAjustes from './PestanasAjustes'
 /**
  * Ajustes (feature #670, épica #669 · mockup
  * `docs/mockups/adjustments/Identidad_Desktop.png`): cabecera y pestañas
- * compartidas por las cinco pestañas, cada una en su propia ruta. Solo el
+ * compartidas por las seis pestañas, cada una en su propia ruta. Solo el
  * admin (`gestionarClub`); cada página lo vuelve a exigir, porque un layout
  * no se vuelve a ejecutar al navegar entre sus hijas.
  */

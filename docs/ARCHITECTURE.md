@@ -94,7 +94,7 @@ de cabecera; los componentes, en `docs/COMPONENTES.md`.
 - **Adaptadores de federación:** `FMVBAdapter` y `RFEVBAdapter` (`lib/competiciones/proveedores/`) son clases independientes que implementan `CompetitionProvider`. Que las dos federaciones usen el mismo backend (Fontventa) no las une: lo común vive en `ClienteFontventa.ts` (la clase) y `fontventaApoyo.ts` (sus tipos y funciones sueltas) y cada adaptador lo usa **por composición**, nunca por herencia. El cliente concentra las peticiones HTTP y sus errores, la normalización de partidos, resultados, clasificación y catálogo, el escudo y los pabellones del club; cada adaptador declara lo suyo (nombre y variable de entorno en su `ConfigFederacion`, campos de configuración, de dónde salen los grupos del club, zona horaria de la hora publicada y, en FMVB, las actas) y sus métodos delegan en una línea, de modo que cualquiera puede reemplazarse sin tocar al otro. Si una federación deja de usar Fontventa, su adaptador deja de crear el cliente y la otra no cambia; un adaptador nuevo del mismo backend (#564) se apoya en él sin copiar nada. Un adaptador no hace `fetch` ni copia bloques del cliente; lo comprueba `tests/lib/adaptadoresFederacionSinCopias.test.ts`.
 - **Tamaño de los ficheros (techdebt #970):** ningún fichero de `app/`, `lib/`, `components/` o `layout/` pasa de ~400 líneas. Se divide por responsabilidad, no por tamaño: un fichero de Server Actions, por subdominio (`competicionesCrudActions`, `competicionesCatalogoActions`…, con lo que comparten en un módulo sin `'use server'`: `competicionesResultado.ts`); un explorador cliente, con una pestaña por fichero y el estado compartido en el padre (`PersonasExplorer` y `pestanas/`); un componente grande, en subcomponentes de presentación que reciben valores y callbacks (`PanelPabellon` y `panel/`) o en hooks por flujo (`PantallaSesion` y sus `use*Sesion`); una página, con la carga de datos en una función de `lib/` (`cargarCuadranteAdmin`, `cargarCuadranteEntrenador`) y las entradas montadas fuera. Un fichero que tiene motivo para seguir grande (un catálogo como `app/design-system/page.tsx`) lleva en el propio fichero una nota «supera las ~400 líneas a propósito» con el motivo. Lo comprueba `tests/lib/ficherosSinExcesoDeLineas.test.ts` (tope de 420 líneas).
 - **Tareas programadas:** rutas `/api/*` protegidas con `CRON_SECRET`, llamadas a los dos clubes desde cron-job.org: las frecuentes, directamente; las diarias, a través de un workflow de GitHub Actions que cron-job.org lanza. Ver `docs/CI.md` §«Tareas programadas».
-- **Web pública:** exportación estática de las páginas `*.publica.tsx`, sin Server Actions ni API (ver «Web pública de partidos»).
+- **Web pública:** exportación estática de las páginas `*.publica.tsx`, sin Server Actions ni API propias; solo avisa de cada visita a `POST /api/visitas-web-publica` (ver «Web pública de partidos»).
 
 ## Zona horaria del club (feature #720)
 
@@ -166,6 +166,25 @@ público `Rotamos/rotamos.github.io`). Convive con la app; no la sustituye.
   `NEXT_PUBLIC_WEB_PUBLICA`, y al proxy `/api/escudos` en la app.
 - **Equipos.** `ModalElegirEquipos` la primera vez; la elección se guarda en
   `localStorage` (`lib/webPublica/seleccionEquipos.ts`, clave por club).
+- **Contador de visitas** (feature #774). Sin cookies, sin almacenamiento y
+  sin datos de quien visita. `WebPublicaClub` hace un `POST` al cargar
+  `datos.json` (`enviarVisitaWebPublica`, `lib/webPublica/enviarVisita.ts`:
+  `mode: 'no-cors'`, cuerpo `text/plain` con `{slug, pagina}` y sin
+  credenciales, así que no hay preflight ni cabeceras CORS; si falla, no se
+  nota), una vez por carga de página, a la `appUrl` que trae `datos.json`
+  (`APP_URL` del club, que añade `npm run web-publica:clubes` al secreto
+  `WEB_PUBLICA_CLUBES`). `POST /api/visitas-web-publica` es pública
+  (`RUTAS_PUBLICAS` del `proxy.ts`, `PUBLICAS` de los tests de
+  autorización) y responde 204 sin tocar la base si el `Origin` no es
+  `https://rotamos.github.io`, el user agent es de un rastreador
+  (`esBot`), el `slug` no es `WEB_PUBLICA_SLUG` del servidor (variable de
+  su proyecto de Vercel; sin ella no cuenta nada) o la página no es
+  Partidos/Clasificación. Si todo cuadra, `registrarVisita()`
+  (`lib/webPublica/visitas.ts`) suma 1 a `visitas_web_publica` (por página y
+  día de la zona del club, `INSERT … ON CONFLICT`, camino de sistema).
+  Ajustes › KPI lo muestra con `obtenerResumenVisitas()`; la purga diaria
+  borra los recuentos de más de 12 meses. El recuento es orientativo (la
+  ruta es pública y no limita por IP).
 - **Publicación.** `.github/workflows/publicar-web-publica.yml` (ver
   `docs/CI.md` §"Web pública de partidos").
 
@@ -265,7 +284,7 @@ temporada (`liga_ediciones`, reglas de juego) y su logotipo (`logo_url`).
 
 ### API pública de liga (feature #834)
 
-Solo lectura, JSON, sin autenticación (`/api/ligas/` en `RUTAS_PUBLICAS` de `proxy.ts`), para que webs de otros clubes muestren una edición sin acceso a la app. Solo datos deportivos: nombres de equipos y clubes, pabellón y resultados; nunca personas (ni árbitros ni quién faltó) ni ids internos de pabellón. Cada equipo es `{ id, nombre, club }` con el id del participante en la edición. `404` si la liga o la edición no existen o los ids no son uuid; `200` con listas vacías si la edición aún no tiene datos. `Cache-Control: public, s-maxage=60, stale-while-revalidate=300`. Todas las respuestas llevan `liga`, `temporada` y `reglas` (`setsPartido`, `puntosSet`, `puntosSetDecisivo`, `diferenciaMinima`, `duracionPartidoMin`).
+Solo lectura, JSON, sin autenticación (`/api/ligas/` en `RUTAS_PUBLICAS` de `proxy.ts`), para que webs de otros clubes muestren una edición sin acceso a la app. Solo datos deportivos: nombres de equipos y clubes, pabellón y resultados; nunca personas (ni árbitros ni quién faltó) ni ids internos de pabellón. Cada equipo es `{ id, nombre, club }` con el id del participante en la edición. `404` si la liga o la edición no existen o los ids no son uuid; `200` con listas vacías si la edición aún no tiene datos. `Cache-Control: public, s-maxage=60, stale-while-revalidate=300`. Todas las respuestas llevan `liga`, `temporada` y `reglas` (`setsPartido`, `puntosSet`, `puntosSetDecisivo`, `diferenciaMinima`, `duracionPartidoMin`). Ejemplos de respuesta completos, para quien la consume: [`API_LIGA_EJEMPLOS.md`](API_LIGA_EJEMPLOS.md).
 
 ```jsonc
 // GET /api/ligas/<liga>/<temporada>/jornadas
@@ -363,8 +382,8 @@ ver `docs/CI.md` §"Versión de Node"; con Node 20 o inferior,
   `node-pg-migrate`.
 
 `node_modules` sale de una caché que crea `cache-dependencias.yml` en
-`main`. Detalle de cada paso: `docs/CI.md`. El despliegue en Vercel no está
-automatizado desde aquí (despliegue: #571).
+`main`. Detalle de cada paso: `docs/CI.md`. El despliegue en Vercel no se lanza
+desde aquí: lo hace Vercel al fusionar en `main` (`docs/WORKFLOW.md` §«Publicar una versión»).
 
 El check en rojo/verde se ve en la pestaña Actions y en la propia PR, pero
 todavía no bloquea la fusión: eso requiere activar "Require status checks
@@ -569,8 +588,8 @@ seguridad»). El proxy no comprueba roles: lo hace el layout de cada área
 **Modo informe:** con `CSP_SOLO_INFORME = true` la CSP va como
 `Content-Security-Policy-Report-Only` (el navegador avisa en la consola,
 sin bloquear) y sin `upgrade-insecure-requests`, que en ese modo se ignora.
-Se pasa a `false` cuando una *preview* del despliegue (#571) se recorre sin
-avisos en la consola. Mientras tanto, `X-Frame-Options: DENY` es lo que
+Se pasa a `false` cuando el despliegue de Producción se recorre sin
+avisos en la consola (no hay previews). Mientras tanto, `X-Frame-Options: DENY` es lo que
 impide incrustar la app.
 
 **`APP_URL`:** `origenActual()` (`lib/origenPeticion.ts`) construye los
@@ -736,12 +755,12 @@ Desde la feature #785 cada club tiene las suyas en `.env.local.<club>`
 - `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` (issue #502 — acceso con Google; opcionales: sin ellas el botón no funciona. Las de desarrollo solo cubren `localhost`)
 - `CRON_SECRET` (secreto compartido de las rutas `/api/*` que lanzan los crons; uno por club: en Producción, variable de su proyecto de Vercel, con copia en cron-job.org —las frecuentes— y en el secreto `CRON_SECRET_<CLUB>` de Actions —las diarias—)
 - `APP_URL` (techdebt #891 — origen público de la app, p. ej. `https://app.club.es`: lo usa `origenActual()` para los enlaces de los emails y el `redirect_uri` de Google. Obligatoria en Producción; en una *preview*, la URL de esa preview. Es la misma que llaman los crons (`APP_URL_<CLUB>` en las variables de Actions). En local no hace falta)
-- `WEB_PUBLICA_SLUG` / `WEB_PUBLICA_DATABASE_URL` (feature #793 — por club en `.env.local.<club>`, solo si publica su web; las lee `npm run web-publica:clubes`)
+- `WEB_PUBLICA_SLUG` / `WEB_PUBLICA_DATABASE_URL` (feature #793 — por club en `.env.local.<club>`, solo si publica su web; las lee `npm run web-publica:clubes`, que de `APP_URL` saca la `appUrl` del secreto). `WEB_PUBLICA_SLUG` además va como variable del proyecto de Vercel del club (feature #774): es el slug que `POST /api/visitas-web-publica` acepta; sin ella la ruta no cuenta nada
 - `COPIA_DATABASE_URL` / `COPIA_S3_ACCESS_KEY_ID` / `COPIA_S3_SECRET_ACCESS_KEY` (techdebt #903 — por club en `.env.local.<club>`: conexión con el rol `copia_seguridad` y clave S3 de Storage; las lee `npm run copias:clubes`, que con ellas monta el secreto `COPIAS_CLUBES` del workflow «Copia de seguridad». La app no las usa)
 - `VERCEL_ENV` (la fija Vercel; el bloque «Versión de la aplicación» de Ajustes muestra el entorno). `APP_VERSION` y `APP_FECHA_COMPILACION` no se configuran: las fija `next.config.ts` al compilar
 - `WEB_PUBLICA` / `NEXT_PUBLIC_WEB_PUBLICA` (internas de la compilación de la web pública, `npm run build:web-publica`; no van en `.env`)
 - `WEB_PUBLICA_SLUGS` (feature #728 — solo al compilar la web pública, `npm run build:web-publica`: slugs de los clubes separados por comas; no va en `.env.local`)
-- `WEB_PUBLICA_CLUBES` (feature #728 — solo para `npm run datos:web-publica`: JSON con `slug` y `databaseUrl` de cada club; en GitHub Actions, secreto del mismo nombre. No va en `.env.local`)
+- `WEB_PUBLICA_CLUBES` (feature #728 — solo para `npm run datos:web-publica`: JSON con `slug`, `databaseUrl` y, opcional, `appUrl` de cada club; en GitHub Actions, secreto del mismo nombre. No va en `.env.local`)
 
 Feature #751: ya no existen `FMVB_CLUB_ID`, `RFEVB_CLUB_ID` ni
 `RFEVB_GRUPOS_IDS`. El id del club en cada federación (y los ids de grupo

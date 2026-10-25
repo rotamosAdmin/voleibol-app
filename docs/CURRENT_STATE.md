@@ -461,7 +461,7 @@ para `collado` y `dragons`. Restauración ensayada el 2026-10-21 (copia de
 
 ## Baja, supresión, purga y exportación (feature #585, épica #572)
 
-**Estado:** Implementado (purga sin `schedule` hasta el despliegue)
+**Estado:** Implementado
 
 ### Incluye
 
@@ -2238,6 +2238,14 @@ por `app/[club]/layout.publica.tsx`; sin escudo, el icono genérico.
   cabecera ni ningún dato de contacto (la web es abierta). Los logotipos se
   copian a la carpeta del club al regenerar; uno que no se pueda copiar
   deja fuera a ese patrocinador. Sin activos, no aparece ni la línea.
+- Cuenta las visitas (feature #774) sin cookies ni datos personales: al
+  cargar cada página (Partidos o Clasificación) avisa una vez a la app del
+  club (`POST /api/visitas-web-publica`, solo con el slug y la página), que
+  suma 1 al recuento del día (`visitas_web_publica`). No cuentan los
+  rastreadores conocidos, las peticiones de otro origen ni un slug o página
+  que no sean los del club; cambiar de equipos o de filtros no suma, recargar
+  sí. Si el aviso falla, la web se ve igual. Admin lo consulta en Ajustes ›
+  KPI; los recuentos de más de 12 meses se borran en la purga diaria.
 - Se regenera (cron externo, con el `schedule` de GitHub de respaldo) cada hora
   de sábado 07:00 a domingo 23:00 y cada 12 horas el resto de la semana: un cambio en la app aparece en la siguiente
   regeneración, no al momento. Si una regeneración falla, sigue la anterior.
@@ -2251,6 +2259,7 @@ por `app/[club]/layout.publica.tsx`; sin escudo, el icono genérico.
 - `.github/workflows/publicar-web-publica.yml`
 - Migración `1791665925971_728-web-publica` (rol `web_publica`, vistas `web_publica_*`)
 - Migración `1792098010386_823-patrocinadores-web-publica` (vista `web_publica_patrocinadores` y «Orden aleatorio» en `web_publica_club`)
+- Migración `1794900000000_774-visitas-web-publica` (tabla `visitas_web_publica`); `app/api/visitas-web-publica/`, `lib/webPublica/{visitas,enviarVisita,esBot}.ts`, `app/admin/ajustes/kpi/`
 
 ## Personas
 
@@ -2587,7 +2596,7 @@ operativo real (decisión del análisis #290: hoy todo cae en Admin).
 Alerta (issue #336) es el cuarto y último tipo previsto para el MVP, y el
 único que no crea ninguna persona: `detectarAlertasEntrenamientoInsuficiente()`
 (`lib/operaciones/`) se ejecuta bajo demanda al cargar `/admin/operaciones`
-(sin `schedule`/cron hasta desplegar a Vercel, ver más abajo "Pendiente"),
+(sin tarea programada propia),
 dentro de la misma transacción admin y antes de leer las operaciones. Por
 cada equipo compara, de lunes a ayer de la semana en curso, cuántas
 sesiones de `horarios_planificados` vigentes debían haber ocurrido (una
@@ -3071,10 +3080,10 @@ con permiso `gestionarDeportivo` (admin y director técnico; el entrenador no).
 
 **Estado:** Estructura y navegación implementadas (feature #670, épica
 #669); Identidad (feature #672), Apariencia (feature #673), General
-(feature #674), Administrador (feature #675) y Patrocinadores (feature
-#812) implementadas.
+(feature #674), Administrador (feature #675), Patrocinadores (feature
+#812) y KPI (feature #774) implementadas.
 
-- `/admin/ajustes/{identidad,apariencia,general,administrador,patrocinadores}` (sin
+- `/admin/ajustes/{identidad,apariencia,general,administrador,patrocinadores,kpi}` (sin
   Información, que el mockup no tiene — retirada en la feature #672),
   una ruta por pestaña (enlaces directos y "atrás" del navegador);
   `/admin/ajustes` abre Identidad.
@@ -3204,6 +3213,13 @@ con permiso `gestionarDeportivo` (admin y director técnico; el entrenador no).
   derecha, con lo que puede y no puede hacer (de `PERMISOS_POR_ROL`). Sin
   cambiar roles, altas ni bajas (siguen en Personas). La cuenta propia
   usa las mismas piezas y acciones que "Mi cuenta" (feature #723).
+- **KPI (feature #774):** visitas de la web pública
+  (`rotamos.github.io/<slug>/`) de los últimos 7 y 30 días: una franja con
+  el total de cada periodo (`KpiCard compacta`) y una tabla con Partidos,
+  Clasificación y Total (`DataTable`). Sin ninguna visita registrada,
+  `EmptyState` «Todavía no hay visitas». Es un recuento agregado y
+  orientativo, sin cookies ni datos de quien visita (ver «Web pública de
+  partidos»). Solo lo ve quien gestiona el club.
 - **Patrocinadores (feature #812):** lista de los patrocinadores del club
   en su orden — logotipo, nombre, descripción, dirección, persona de
   contacto, teléfono, email y web —, con «Activo» (interruptor que actúa al

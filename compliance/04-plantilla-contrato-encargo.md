@@ -192,7 +192,7 @@ irán incorporando con la épica #572.
 
 | Ámbito | Medida |
 |--------|--------|
-| Ubicación | Base de datos en la UE (Supabase, `eu-west-1`, Irlanda). |
+| Ubicación | Base de datos en la UE (Supabase, `eu-west-1`, Irlanda, o `eu-central-1`, Fráncfort, según el club). |
 | Cifrado | HTTPS/TLS en todas las conexiones; cifrado en reposo del proveedor de la base de datos. |
 | Autenticación | Contraseñas con hash irreversible; inicio de sesión opcional con Google; tokens de sesión, invitación, recuperación y cambio de email guardados solo como hash y con caducidad (sesión hasta 30 días, invitación 7 días, recuperación 1 hora, cambio de email 24 horas); el email de una cuenta solo cambia tras confirmarlo desde la dirección nueva; las cuentas desactivadas por el club no pueden entrar y sus intentos de acceso quedan registrados. |
 | Cookies | Solo técnicas, `httpOnly`. |
@@ -210,6 +210,6 @@ Ver el detalle en [05-proveedores-subencargados.md](05-proveedores-subencargados
 
 | Subencargado | Servicio | Ubicación de los datos |
 |--------------|----------|------------------------|
-| Supabase Inc. | Base de datos y almacenamiento de archivos | UE (Irlanda, `eu-west-1`) |
-| Vercel Inc. | Alojamiento de la aplicación | UE (Irlanda, `dub1`) para la ejecución; CDN global |
+| Supabase Inc. | Base de datos y almacenamiento de archivos | UE (Irlanda, `eu-west-1`, o Fráncfort, `eu-central-1`, según el club) |
+| Vercel Inc. (plan Pro, con DPA) | Alojamiento de la aplicación | UE (Irlanda, `dub1`) para la ejecución; CDN global |
 | Brevo (Sendinblue SAS) | Envío de emails | UE |

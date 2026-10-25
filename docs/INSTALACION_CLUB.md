@@ -383,11 +383,12 @@ monoclub, así que un despliegue lleva las variables de un solo club. Plan
    | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM` | las del proveedor de email |
    | `FMVB_API_BASE_URL`, `RFEVB_API_BASE_URL` | las de la plantilla |
    | `APP_URL` | `https://<club>.rotamos.es` |
+   | `WEB_PUBLICA_SLUG` | el slug de su web pública (el mismo del `.env.local.<club>`); solo si publica su web. Es el que acepta el contador de visitas |
    | `CRON_SECRET` | un valor propio de cada club (64 caracteres hexadecimales) |
    | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | opcionales |
 
    **Nunca** `DATABASE_URL` (el dueño de la base, solo para migrar), ni
-   `COPIA_*` ni `WEB_PUBLICA_*` (son de los workflows de GitHub). Las tres
+   `COPIA_*` ni ningún `WEB_PUBLICA_*` salvo `WEB_PUBLICA_SLUG` (los demás son de los workflows de GitHub). Las tres
    URLs de Supabase deben ser del mismo `<ref>`.
 3. **Solo `main`**: Settings › Build and Deployment › Ignored Build Step →
    *Only build production*. Sin previews.

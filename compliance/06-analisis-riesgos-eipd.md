@@ -71,7 +71,7 @@ residual es el que queda **cuando se cierre** la medida prevista.
 |---|--------|-------|---------|--------|--------|----------|
 | R1 | Un rol ve más de lo que necesita (p. ej. un entrenador ve el DNI o la fecha de nacimiento completa de un menor). | Alta | Medio | Matriz de mínimo acceso y DNI enmascarado (#581, hecho); datos federativos separados (#582, hecho). | Parcial | Bajo |
 | R2 | Un fallo en una comprobación del código expone datos de otro rol o de otro club. | Media | Alto | RLS real en Postgres por `club_id` y por rol, con un rol de aplicación no propietario (#583): implantado en todas las tablas (#892): ninguna política lo permite todo, y las tablas de credenciales solo las toca el camino de sistema. Un test comprueba en cada cambio que cada acción del servidor exige sesión o permiso (#895). | Implantado | Bajo |
-| R3 | Los emails salían por un Gmail personal sin DPA, y los DPA de Supabase y Vercel no estaban aceptados. | Alta (antes de #586) | Medio | Brevo (UE, con DPA) en vez de Gmail; funciones de Vercel en la UE (`dub1`) (#586). **Bloqueante antes de introducir datos reales**: falta aceptar los DPA y configurar Brevo (pasos manuales de [05](05-proveedores-subencargados.md)). | Parcial | Bajo |
+| R3 | Los emails salían por un Gmail personal sin DPA, y los DPA de Supabase y Vercel no estaban aceptados. | Alta (antes de #586) | Medio | Brevo (UE, con DPA) en vez de Gmail; funciones de Vercel en la UE (`dub1`) (#586), en plan Pro porque el DPA de Vercel no cubre Hobby (#571). Ya desplegado y con el correo funcionando; falta guardar la copia de los DPA (pasos manuales de [05](05-proveedores-subencargados.md)). | Parcial | Bajo |
 | R4 | Datos de salud en campos libres (`asistencias_evento.motivo`, `operaciones.descripcion`, también la de las incidencias), como "no viene, está lesionada". | Media | Medio | Aviso en la política de privacidad; instrucción a entrenadores y familias en el [compromiso de confidencialidad](10-modelo-confidencialidad.md). Mejora posible: motivos de ausencia de una lista cerrada. | Parcial | Bajo-Medio |
 | R5 | Una foto de incidencia (bucket `incidencias` de Supabase Storage) muestra a una persona y la ve alguien sin permiso. | Baja | Medio | Instrucción de no fotografiar personas (compromiso de confidencialidad). Bucket privado: solo el servidor accede, el admin la ve con una URL firmada de 5 minutos y el email de aviso la lleva adjunta, sin enlace (#590). Las fotos nuevas se recodifican en el servidor y se guardan **sin metadatos EXIF**: ni ubicación GPS, ni fecha y hora exactas, ni modelo del teléfono de quien las hace (#906). | Implantado | Bajo |
 | R6 | El iframe de Google Maps envía la IP de quien abre el mapa de un pabellón. | Alta | Bajo | Se informa en la política. Mejora posible: cargar el mapa solo al pulsar. | Informado | Bajo |
@@ -85,8 +85,9 @@ residual es el que queda **cuando se cierre** la medida prevista.
 
 ## 4. Medidas vigentes
 
-- Base de datos en la UE (Supabase `eu-west-1`) y funciones de la app
-  también en la UE (Vercel `dub1`, `vercel.json`).
+- Base de datos en la UE (Supabase `eu-west-1` en Collado y `eu-central-1`
+  en Dragons) y funciones de la app también en la UE (Vercel `dub1`,
+  `vercel.json`).
 - HTTPS en todas las conexiones.
 - Copia de seguridad diaria, cifrada y fuera de Supabase, en la UE, con 30
   días de retención (#903).
