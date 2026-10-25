@@ -864,7 +864,7 @@ Cuando Node publique un parche de seguridad de la línea 24:
    `publicar-web-publica.yml`.
 3. La clave de la caché de `node_modules` no se toca: solo lleva la versión
    mayor (`node24`), y un parche no cambia el ABI de los binarios nativos.
-4. Vercel, una vez desplegado (#571), usa la versión mayor configurada en
+4. Vercel usa la versión mayor configurada en
    el proyecto y el último parche que tenga en cada despliegue: comprobar en
    el log del build que ya lo ha incorporado y volver a desplegar.
 

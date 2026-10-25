@@ -461,7 +461,7 @@ para `collado` y `dragons`. Restauración ensayada el 2026-10-21 (copia de
 
 ## Baja, supresión, purga y exportación (feature #585, épica #572)
 
-**Estado:** Implementado (purga sin `schedule` hasta el despliegue)
+**Estado:** Implementado
 
 ### Incluye
 
@@ -2596,7 +2596,7 @@ operativo real (decisión del análisis #290: hoy todo cae en Admin).
 Alerta (issue #336) es el cuarto y último tipo previsto para el MVP, y el
 único que no crea ninguna persona: `detectarAlertasEntrenamientoInsuficiente()`
 (`lib/operaciones/`) se ejecuta bajo demanda al cargar `/admin/operaciones`
-(sin `schedule`/cron hasta desplegar a Vercel, ver más abajo "Pendiente"),
+(sin tarea programada propia),
 dentro de la misma transacción admin y antes de leer las operaciones. Por
 cada equipo compara, de lunes a ayer de la semana en curso, cuántas
 sesiones de `horarios_planificados` vigentes debían haber ocurrido (una

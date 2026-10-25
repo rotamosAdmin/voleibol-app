@@ -284,7 +284,7 @@ temporada (`liga_ediciones`, reglas de juego) y su logotipo (`logo_url`).
 
 ### API pública de liga (feature #834)
 
-Solo lectura, JSON, sin autenticación (`/api/ligas/` en `RUTAS_PUBLICAS` de `proxy.ts`), para que webs de otros clubes muestren una edición sin acceso a la app. Solo datos deportivos: nombres de equipos y clubes, pabellón y resultados; nunca personas (ni árbitros ni quién faltó) ni ids internos de pabellón. Cada equipo es `{ id, nombre, club }` con el id del participante en la edición. `404` si la liga o la edición no existen o los ids no son uuid; `200` con listas vacías si la edición aún no tiene datos. `Cache-Control: public, s-maxage=60, stale-while-revalidate=300`. Todas las respuestas llevan `liga`, `temporada` y `reglas` (`setsPartido`, `puntosSet`, `puntosSetDecisivo`, `diferenciaMinima`, `duracionPartidoMin`).
+Solo lectura, JSON, sin autenticación (`/api/ligas/` en `RUTAS_PUBLICAS` de `proxy.ts`), para que webs de otros clubes muestren una edición sin acceso a la app. Solo datos deportivos: nombres de equipos y clubes, pabellón y resultados; nunca personas (ni árbitros ni quién faltó) ni ids internos de pabellón. Cada equipo es `{ id, nombre, club }` con el id del participante en la edición. `404` si la liga o la edición no existen o los ids no son uuid; `200` con listas vacías si la edición aún no tiene datos. `Cache-Control: public, s-maxage=60, stale-while-revalidate=300`. Todas las respuestas llevan `liga`, `temporada` y `reglas` (`setsPartido`, `puntosSet`, `puntosSetDecisivo`, `diferenciaMinima`, `duracionPartidoMin`). Ejemplos de respuesta completos, para quien la consume: [`API_LIGA_EJEMPLOS.md`](API_LIGA_EJEMPLOS.md).
 
 ```jsonc
 // GET /api/ligas/<liga>/<temporada>/jornadas
@@ -382,8 +382,8 @@ ver `docs/CI.md` §"Versión de Node"; con Node 20 o inferior,
   `node-pg-migrate`.
 
 `node_modules` sale de una caché que crea `cache-dependencias.yml` en
-`main`. Detalle de cada paso: `docs/CI.md`. El despliegue en Vercel no está
-automatizado desde aquí (despliegue: #571).
+`main`. Detalle de cada paso: `docs/CI.md`. El despliegue en Vercel no se lanza
+desde aquí: lo hace Vercel al fusionar en `main` (`docs/WORKFLOW.md` §«Publicar una versión»).
 
 El check en rojo/verde se ve en la pestaña Actions y en la propia PR, pero
 todavía no bloquea la fusión: eso requiere activar "Require status checks
@@ -588,8 +588,8 @@ seguridad»). El proxy no comprueba roles: lo hace el layout de cada área
 **Modo informe:** con `CSP_SOLO_INFORME = true` la CSP va como
 `Content-Security-Policy-Report-Only` (el navegador avisa en la consola,
 sin bloquear) y sin `upgrade-insecure-requests`, que en ese modo se ignora.
-Se pasa a `false` cuando una *preview* del despliegue (#571) se recorre sin
-avisos en la consola. Mientras tanto, `X-Frame-Options: DENY` es lo que
+Se pasa a `false` cuando el despliegue de Producción se recorre sin
+avisos en la consola (no hay previews). Mientras tanto, `X-Frame-Options: DENY` es lo que
 impide incrustar la app.
 
 **`APP_URL`:** `origenActual()` (`lib/origenPeticion.ts`) construye los
