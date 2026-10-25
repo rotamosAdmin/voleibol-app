@@ -438,20 +438,78 @@ terminar.
 
 ---
 
+## Tareas programadas
+
+Las rutas `/api/*` de mantenimiento aceptan `POST` con
+`Authorization: Bearer <CRON_SECRET>` (el de cada club) y no saben quién las
+llama. Cada club es un despliegue con su URL y su secreto, así que cada
+disparador llama a los dos. Se reparten por frecuencia:
+
+| Tarea | Ruta | Cuándo | Quién la lanza |
+|---|---|---|---|
+| Cierre de sesiones vencidas | `/api/cerrar-sesiones-vencidas` | cada 15 min | cron-job.org |
+| Partidos jugados | `/api/actualizar-partidos-jugados` | cada 10 min, sábados y domingos de 10:00 a 23:00 (Europe/Madrid) | cron-job.org |
+| Competiciones | `/api/actualizar-competiciones` | cada día, 03:15 | cron-job.org → `actualizar-competiciones.yml` |
+| Purga de datos vencidos | `/api/purgar-datos-vencidos` | cada día, 03:45 | cron-job.org → `purgar-datos-vencidos.yml` |
+
+**Frecuentes, directos**: un repositorio privado tiene 2.000 min/mes de
+Actions. Son cuatro trabajos de cron-job.org (dos por club), `POST` a la ruta
+con la cabecera `Authorization: Bearer <secreto del club>`. cron-job.org
+espera 30 s la respuesta, así que solo caben tareas rápidas.
+
+**Diarios, por un workflow**: la actualización de competiciones tarda unos
+80 s en Collado, más de lo que espera cron-job.org. Por eso cron-job.org no
+llama a la app: lanza el workflow con `workflow_dispatch` por la API de GitHub
+(mismo método que la web pública, §"Disparador externo de la web pública"), y
+el workflow hace los `curl`. Los workflows no llevan `schedule`: GitHub no
+garantiza esas ejecuciones y descarta parte de ellas. Cada workflow tiene una
+matriz de clubes (`COLLADO`, `DRAGONS`) con `fail-fast: false`: si un club
+falla, el otro se ejecuta igualmente. Leen, por club:
+
+| Tipo | Nombre | Valor |
+|------|--------|-------|
+| Variable | `APP_URL_<CLUB>` | `https://<club>.rotamos.es` |
+| Secreto | `CRON_SECRET_<CLUB>` | el `CRON_SECRET` del proyecto de Vercel de ese club |
+
+(Settings › Secrets and variables › Actions.)
+
+Los dos trabajos de cron-job.org (uno por workflow, no por club) son:
+
+```
+POST https://api.github.com/repos/oianer/voleibol-app/actions/workflows/actualizar-competiciones.yml/dispatches
+POST https://api.github.com/repos/oianer/voleibol-app/actions/workflows/purgar-datos-vencidos.yml/dispatches
+```
+
+con las mismas cabeceras, cuerpo `{"ref":"main"}` y token que el de la web
+pública (§"Disparador externo de la web pública": el de *Actions: Read and
+write* sobre este repositorio sirve para los tres), a las 03:15 y a las 03:45
+(zona `Europe/Madrid`), todos los días, con aviso por email tras fallos
+seguidos. Responden `2xx` al crearse la ejecución; si el workflow falla, abre
+la issue de aviso (§"Avisos de fallos"); si no llega a lanzarse (token
+caducado), cron-job.org avisa por email.
+
+Un club nuevo se añade a la matriz de los dos workflows
+(`docs/INSTALACION_CLUB.md` §13). Los dos aceptan también *Run workflow* a
+mano.
+
+---
+
 ## Avisos de fallos (techdebt #903)
 
 `.github/workflows/avisar-fallos.yml` se dispara al terminar cada workflow
 de su lista (`workflow_run`). Si era una ejecución programada y ha fallado,
 abre la issue «[Aviso] Ha fallado «<workflow>»» (etiqueta `bug`, mencionando
 a la dueña del repositorio), o comenta en ella si ya está abierta, y GitHub
-la notifica por email. Las lanzadas a mano no avisan, salvo las de «Publicar web pública»: el cron
-externo la lanza con `workflow_dispatch`. La issue se cierra a
+la notifica por email. Las lanzadas a mano no avisan, salvo las de «Publicar web pública»,
+«Actualizar competiciones» y «Purgar datos vencidos»: el cron externo las
+lanza con `workflow_dispatch`. La issue se cierra a
 mano al arreglar la causa. El `GITHUB_TOKEN` no puede añadirla al proyecto
 «Voleibol App»: hay que hacerlo a mano si se va a trabajar en ella.
 
 La lista va por nombre (`name:` de cada workflow): **al añadir un workflow
-con `schedule`, añadirlo**. Ya están los de cron HTTP, que se programarán al
-desplegar (#571).
+con `schedule`, o que lance cron-job.org, añadirlo** (y, en el segundo caso,
+a la condición del job). Ya están los dos de cron HTTP diarios; los
+frecuentes los lanza cron-job.org sin pasar por Actions.
 
 ---
 
@@ -581,7 +639,7 @@ Configuración (una vez; el token se renueva al caducar):
 
 Un fallo de la ejecución abre la issue de aviso (§"Avisos de fallos"); si el
 token caduca o se revoca, cron-job.org recibe `401` y avisa por email. Los
-cron HTTP de Actions pendientes de #571 podrán usar el mismo servicio.
+crons frecuentes de las rutas `/api/*` los lanza el mismo servicio (§"Tareas programadas").
 
 ---
 
@@ -688,13 +746,14 @@ correctas), para no cortar una ejecución lenta pero legítima:
 | `cache-dependencias`, `publicar-web-publica`, `limpiar-actions` | 0,8–1,5 min | 10 |
 | `copia-seguridad` | 1,4 min | 30 |
 | `avisar-fallos` | — | 5 |
-| Crons de `/api/*` | sin medir (`schedule` retirado hasta #571) | 10 (15 el de competiciones) |
+| `actualizar-competiciones` | 1,3 min (Collado) | 10 |
+| `purgar-datos-vencidos` | sin medir | 10 |
 
-Los `curl` de los crons llevan `--max-time` algo por debajo del límite de su
-job (540 s para 10 min, 840 s para 15), para que el fallo diga «la app no
-respondió» y no «job cancelado». Los límites de los crons son una
-estimación: se revisan al medir tras #571. Si la duración de un job crece,
-se revisa su límite.
+Los `curl` de los crons llevan `--max-time` por debajo del límite de su job
+(540 s para 10 min; 320 s en competiciones, justo por encima de los 300 s de
+`maxDuration` de su ruta), para que el fallo diga «la app no respondió» y no
+«job cancelado». El límite de la purga es una estimación: se revisa al
+medirla. Si la duración de un job crece, se revisa su límite.
 
 `tests/lib/workflowsConTimeout.test.ts` falla si algún job no lleva
 `timeout-minutes` o lo lleva por encima de 60 sin un comentario en la misma

@@ -5,9 +5,9 @@ import { datosSeguros } from '@/lib/actions/erroresBD'
 
 // Endpoint de mantenimiento (issue #32): cierra sesiones vencidas hace más
 // de 60 minutos. No depende de sesión de usuario ni de quién lo invoca —
-// solo del secreto compartido — para que el disparador (hoy un workflow
-// programado de GitHub Actions) sea sustituible por cualquier otro cron
-// HTTP sin tocar este fichero.
+// solo del secreto compartido — para que el disparador (hoy cron-job.org,
+// cada 15 minutos) sea sustituible por cualquier otro cron HTTP sin tocar
+// este fichero.
 export async function POST(peticion: Request) {
   if (!autorizadoComoCron(peticion)) {
     return NextResponse.json({ error: 'No autorizado' }, { status: 401 })

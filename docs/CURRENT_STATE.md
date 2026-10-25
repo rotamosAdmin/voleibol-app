@@ -491,8 +491,8 @@ para `collado` y `dragons`. Restauración ensayada el 2026-10-21 (copia de
   alertas resueltas, a los 3 meses; los historiales técnicos, a las 2
   temporadas; y se anonimizan incidencias, cierres de pabellón y árbitros de
   liga. Por `POST /api/purgar-datos-vencidos`
-  con `CRON_SECRET`; el workflow solo tiene `workflow_dispatch` hasta el
-  despliegue (#571).
+  con `CRON_SECRET`, una vez al día (03:45) desde un workflow de GitHub
+  Actions, lanzado por cron-job.org, que llama a los dos clubes.
 - **Alerta "Invitación no aceptada"** en Operaciones (área Administración):
   una por persona con cuenta de hace 30 días o más que nunca ha entrado;
   no borra nada. Activable y desactivable como el resto.
@@ -1082,13 +1082,12 @@ mockup es de la issue #535.
 - Una sesión `pendiente`/`en_curso` cuya hora de finalización quedó hace más de 60 minutos y que nadie ha finalizado manualmente pasa a `finalizada` sin intervención humana.
 - Queda constancia auditable de que el cierre fue del sistema, no del entrenador, y de que no se ha podido verificar la cantidad de balones que deja la sesión al acabar.
 - Si el entrenador llegó a contar los balones recibidos y faltaban, abre la incidencia de material de inicio (feature #267, bugfix #887) a nombre de quien llevaba la sesión, con su aviso por email.
-- Disparador programado sustituible sin tocar código de la aplicación (hoy un workflow de GitHub Actions).
+- Disparador programado sustituible sin tocar código de la aplicación (hoy cron-job.org, cada 15 minutos).
 
 ### Archivos principales
 
 - `lib/cerrarSesionesVencidas.ts`
 - `app/api/cerrar-sesiones-vencidas/route.ts`
-- `.github/workflows/cerrar-sesiones-vencidas.yml`
 - `app/entrenador/sesion/[id]/PantallaSesion.tsx`
 - `migrations/1793600000000_887-incidencia-balones-cierre-automatico.sql`
 
@@ -1956,10 +1955,8 @@ organizador que no se puede deshabilitar (`?organizador=`):
   con el cron retrasado solo se lanza el último intento vencido, y una vez
   por competición. Más de 24 horas después de empezar ya no se reintenta
   solo. Si tras el intento de los 180 minutos sigue sin finalizar, alerta
-  "Partido sin resultado" en Operaciones (ver "Operaciones"). El workflow
-  `.github/workflows/actualizar-partidos-jugados.yml` solo tiene
-  `workflow_dispatch` hasta el despliegue (#571); cada ~10 minutos
-  al activarlo
+  "Partido sin resultado" en Operaciones (ver "Operaciones"). Lo lanza
+  cron-job.org cada 10 minutos, sábados y domingos de 10:00 a 23:00
 - Temporada completa desde el principio (feature #689): FMVB publica todas
   las jornadas pero deja sin hora (`0:00`) ni pabellón las que faltan más de
   ~2 semanas, con la fecha de referencia de la jornada. Antes

@@ -25,8 +25,8 @@ Cuando se incorpora o se sustituye un subencargado, hay que:
 
 - **GitHub**, salvo la copia de seguridad (arriba): aloja el código y la
   integración continua. Los tests de CI usan una base de datos efímera con
-  datos ficticios. Los workflows de cron (`.github/workflows/*.yml`) solo
-  llaman a la app con un secreto y no reciben datos personales. La **web pública de partidos** (feature #728,
+  datos ficticios. Los workflows de cron (`actualizar-competiciones.yml`,
+  `purgar-datos-vencidos.yml`) solo llaman a la app con un secreto y no reciben datos personales. La **web pública de partidos** (feature #728,
   GitHub Pages, `rotamos.github.io`) tampoco: el workflow
   `publicar-web-publica.yml` lee solo las vistas `web_publica_*` (equipos,
   rivales, fechas, pabellones, resultados y clasificaciones, ya públicos en

@@ -8,8 +8,7 @@ import { datosSeguros } from '@/lib/actions/erroresBD'
 // Operaciones de los que siguen sin él. Mismo patrón que
 // app/api/actualizar-competiciones/route.ts (issue #491): sin sesión de
 // usuario, solo el secreto compartido, para que el disparador (hoy
-// .github/workflows/actualizar-partidos-jugados.yml, cada ~10 minutos) sea
-// sustituible por cualquier otro cron HTTP sin tocar este fichero.
+// cron-job.org, cada 10 minutos los fines de semana) sea sustituible por cualquier otro cron HTTP sin tocar este fichero.
 export async function POST(peticion: Request) {
   if (!autorizadoComoCron(peticion)) {
     return NextResponse.json({ error: 'No autorizado' }, { status: 401 })
