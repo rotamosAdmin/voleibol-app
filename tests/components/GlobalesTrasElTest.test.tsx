@@ -34,8 +34,9 @@ function RenderizadoLento({ alMontar }: { alMontar: (tipo: string) => void }) {
 
 describe('globales de los tests de componentes (bugfix #1023)', () => {
   it('ResizeObserver sigue existiendo para un efecto que se ejecuta al desmontar, después de quitar los stubs', async () => {
-    const previo = globalThis.IS_REACT_ACT_ENVIRONMENT
-    globalThis.IS_REACT_ACT_ENVIRONMENT = false
+    const entorno = globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
+    const previo = entorno.IS_REACT_ACT_ENVIRONMENT
+    entorno.IS_REACT_ACT_ENVIRONMENT = false
     const contenedor = document.createElement('div')
     document.body.appendChild(contenedor)
     const vistos: string[] = []
@@ -56,7 +57,7 @@ describe('globales de los tests de componentes (bugfix #1023)', () => {
       expect(vistos).toEqual(['function'])
     } finally {
       contenedor.remove()
-      globalThis.IS_REACT_ACT_ENVIRONMENT = previo
+      entorno.IS_REACT_ACT_ENVIRONMENT = previo
     }
   })
 })
