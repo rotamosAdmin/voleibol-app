@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest'
 import {
   avisoCambioPuntos,
   errorDeReglasDelSet,
+  errorTiempoMuerto,
   errorDeSet,
   objetivoDelSet,
   partidoDecidido,
@@ -9,6 +10,7 @@ import {
   resultadoEditable,
   setsDeIncomparecencia,
   setsTerminados,
+  tiemposMuertosDe,
   validarFinalizarSet,
   validarMarcadorFinal,
   validarMarcadorParcial,
@@ -129,10 +131,12 @@ describe('transiciones de estado', () => {
     expect(puedeCambiarEstado('pendiente', 'finalizado', 'arbitro')).toBe(false)
   })
 
-  it('un finalizado solo vuelve a en curso', () => {
-    expect(puedeCambiarEstado('finalizado', 'en_curso', 'arbitro')).toBe(true)
-    expect(puedeCambiarEstado('finalizado', 'pendiente', 'organizador')).toBe(false)
-    expect(puedeCambiarEstado('finalizado', 'no_jugado', 'organizador')).toBe(false)
+  it('un finalizado solo vuelve a en curso, y solo con el administrador (feature #1019)', () => {
+    expect(puedeCambiarEstado('finalizado', 'en_curso', 'administrador')).toBe(true)
+    expect(puedeCambiarEstado('finalizado', 'en_curso', 'arbitro')).toBe(false)
+    expect(puedeCambiarEstado('finalizado', 'en_curso', 'organizador')).toBe(false)
+    expect(puedeCambiarEstado('finalizado', 'pendiente', 'administrador')).toBe(false)
+    expect(puedeCambiarEstado('finalizado', 'no_jugado', 'administrador')).toBe(false)
   })
 
   it('anular y reabrir un anulado es del organizador', () => {
@@ -282,5 +286,27 @@ describe('con el aviso de puntos irregulares aceptado', () => {
   it('el último set cuenta para el partido solo cuando está terminado', () => {
     expect(setsTerminados(REGLAS, [{ local: 25, visitante: 20 }, { local: 10, visitante: 8 }])).toEqual([{ local: 25, visitante: 20 }])
     expect(setsTerminados(REGLAS, [{ local: 22, visitante: 20 }, { local: 10, visitante: 8 }])).toHaveLength(1)
+  })
+})
+
+describe('tiempos muertos (feature #1019)', () => {
+  const lista = [
+    { set: 1, equipo: 'local' as const },
+    { set: 1, equipo: 'visitante' as const },
+    { set: 1, equipo: 'local' as const },
+    { set: 2, equipo: 'local' as const },
+  ]
+
+  it('cuenta los de un equipo en un set', () => {
+    expect(tiemposMuertosDe(lista, 1, 'local')).toBe(2)
+    expect(tiemposMuertosDe(lista, 1, 'visitante')).toBe(1)
+    expect(tiemposMuertosDe(lista, 3, 'local')).toBe(0)
+  })
+
+  it('no deja pasar del máximo de la edición', () => {
+    expect(errorTiempoMuerto(2, 1)).toBeNull()
+    expect(errorTiempoMuerto(2, 2)).toBe('Cada equipo puede pedir como mucho 2 tiempos muertos por set.')
+    expect(errorTiempoMuerto(1, 1)).toBe('Cada equipo puede pedir como mucho 1 tiempo muerto por set.')
+    expect(errorTiempoMuerto(0, 0)).toBe('Esta liga no admite tiempos muertos.')
   })
 })

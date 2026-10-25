@@ -20,6 +20,7 @@ const CAMPOS_NUMERICOS: { campo: Exclude<CampoReglaLiga, 'setsPartido'>; ayuda?:
   { campo: 'puntosSetDecisivo', ayuda: 'Puntos del último set cuando se llega al desempate.' },
   { campo: 'diferenciaMinima', ayuda: 'Ventaja mínima de puntos para cerrar un set.' },
   { campo: 'duracionPartidoMin', ayuda: 'Se usa para reservar la cancha de cada partido.' },
+  { campo: 'tiemposMuertosSet', ayuda: 'Máximo que puede pedir cada equipo en un set (de 0 a 5).' },
 ]
 
 type Borrador = Record<CampoReglaLiga, string>
@@ -31,6 +32,7 @@ function aBorrador(reglas: EdicionLiga['reglas']): Borrador {
     puntosSetDecisivo: String(reglas.puntosSetDecisivo),
     diferenciaMinima: String(reglas.diferenciaMinima),
     duracionPartidoMin: String(reglas.duracionPartidoMin),
+    tiemposMuertosSet: String(reglas.tiemposMuertosSet),
   }
 }
 

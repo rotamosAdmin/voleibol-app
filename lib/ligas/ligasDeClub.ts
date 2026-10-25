@@ -39,10 +39,12 @@ type FilaEdicion = {
   puntos_set_decisivo: number
   diferencia_minima: number
   duracion_partido_min: number
+  tiempos_muertos_set: number
 }
 
 const SELECT_EDICIONES = `select e.id, e.proveedor_id, e.temporada_id, t.nombre as temporada_nombre,
-         e.sets_partido, e.puntos_set, e.puntos_set_decisivo, e.diferencia_minima, e.duracion_partido_min
+         e.sets_partido, e.puntos_set, e.puntos_set_decisivo, e.diferencia_minima, e.duracion_partido_min,
+         e.tiempos_muertos_set
     from liga_ediciones e
     join temporadas t on t.id = e.temporada_id`
 
@@ -57,6 +59,7 @@ function aEdicion(fila: FilaEdicion): EdicionLiga {
       puntosSetDecisivo: fila.puntos_set_decisivo,
       diferenciaMinima: fila.diferencia_minima,
       duracionPartidoMin: fila.duracion_partido_min,
+      tiemposMuertosSet: fila.tiempos_muertos_set,
     },
   }
 }
@@ -155,8 +158,9 @@ export async function crearEdicion(
   if (errorTemporada) return { ok: false, error: errorTemporada }
   const { rowCount } = await client.query(
     `insert into liga_ediciones
-       (proveedor_id, temporada_id, sets_partido, puntos_set, puntos_set_decisivo, diferencia_minima, duracion_partido_min)
-     values ($1, $2, $3, $4, $5, $6, $7)
+       (proveedor_id, temporada_id, sets_partido, puntos_set, puntos_set_decisivo, diferencia_minima, duracion_partido_min,
+        tiempos_muertos_set)
+     values ($1, $2, $3, $4, $5, $6, $7, $8)
      on conflict (proveedor_id, temporada_id) do nothing`,
     [
       ligaId,
@@ -166,6 +170,7 @@ export async function crearEdicion(
       reglas.puntosSetDecisivo,
       reglas.diferenciaMinima,
       reglas.duracionPartidoMin,
+      reglas.tiemposMuertosSet,
     ]
   )
   if (rowCount === 0) return { ok: false, error: 'La liga ya tiene una edición en esa temporada.' }
@@ -188,9 +193,9 @@ export async function actualizarEdicion(
   await client.query(
     `update liga_ediciones
         set sets_partido = $2, puntos_set = $3, puntos_set_decisivo = $4, diferencia_minima = $5,
-            duracion_partido_min = $6
+            duracion_partido_min = $6, tiempos_muertos_set = $7
       where id = $1`,
-    [edicionId, reglas.setsPartido, reglas.puntosSet, reglas.puntosSetDecisivo, reglas.diferenciaMinima, reglas.duracionPartidoMin]
+    [edicionId, reglas.setsPartido, reglas.puntosSet, reglas.puntosSetDecisivo, reglas.diferenciaMinima, reglas.duracionPartidoMin, reglas.tiemposMuertosSet]
   )
   return { ok: true }
 }

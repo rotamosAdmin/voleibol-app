@@ -24,12 +24,14 @@ const CLASE_MANUAL = `${CLASE_ANOTACION} border-dashed border-line bg-surface te
  * Sin anotaciones (solo se escribió el contaje final), la fila no despliega:
  * el acta refleja únicamente el resultado del set. Un set con puntos
  * irregulares (aceptados por el árbitro tras el aviso) lleva su etiqueta, y
- * cada anotación irregular se distingue con el color de aviso.
+ * cada anotación irregular se distingue con el color de aviso. Debajo de la
+ * fila, los tiempos muertos del set (feature #1019): el equipo y la hora.
  */
 export default function SetDelActa({ indice, set, localNombre, visitanteNombre }: { indice: number; set: SetActa; localNombre: string; visitanteNombre: string }) {
   const zona = useZonaClub()
   const [abierto, setAbierto] = useState(false)
   const { puntos } = set
+  const tiemposMuertos = set.tiemposMuertos ?? []
   const desplegable = puntos.length > 0
   const horas = `${set.inicioEn ? horaEnZona(set.inicioEn, zona) : '-'} – ${set.finEn ? horaEnZona(set.finEn, zona) : '-'}`
 
@@ -69,6 +71,13 @@ export default function SetDelActa({ indice, set, localNombre, visitanteNombre }
         </button>
       ) : (
         <div className="flex items-center gap-3 py-2 font-body text-sm">{fila}</div>
+      )}
+
+      {tiemposMuertos.length > 0 && (
+        <p className="pb-2 font-body text-xs text-text-secondary">
+          Tiempos muertos:{' '}
+          {tiemposMuertos.map((t) => `${t.equipo === 'local' ? localNombre : visitanteNombre} (${horaEnZona(t.en, zona)})`).join(', ')}
+        </p>
       )}
 
       {desplegable && abierto && (

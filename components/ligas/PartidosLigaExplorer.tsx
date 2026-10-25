@@ -37,17 +37,20 @@ function coincide(p: PartidoLigaVista, filtros: Record<string, string>): boolean
  * estado; «Por jugar» al entrar), la lista de filas por fecha ascendente y,
  * al abrir una, el modal para llevar el partido y anotar sus sets. Sin
  * clasificación ni datos de personas. `puedeAnular` (organizador: admin y
- * director técnico) añade «No presentado» al modal. `soloAsignados` (feature
+ * director técnico) añade «No presentado» al modal y `puedeCorregir` (solo el
+ * admin, feature #1019), «Corregir resultado» en un finalizado. `soloAsignados` (feature
  * #875: un árbitro solo ve lo que tiene asignado) cambia el aviso de la lista
  * vacía.
  */
 export default function PartidosLigaExplorer({
   partidos,
   puedeAnular,
+  puedeCorregir = false,
   soloAsignados = false,
 }: {
   partidos: PartidoLigaVista[]
   puedeAnular: boolean
+  puedeCorregir?: boolean
   soloAsignados?: boolean
 }) {
   const [filtros, setFiltros] = useState<Record<string, string>>({ liga: TODOS, jornada: TODOS, estado: POR_JUGAR })
@@ -149,6 +152,7 @@ export default function PartidosLigaExplorer({
           key={`${abierto.id}-${abierto.estado}-${abierto.sets.length}`}
           partido={abierto}
           puedeAnular={puedeAnular}
+          puedeCorregir={puedeCorregir}
           onCerrar={() => setAbiertoId(null)}
         />
       )}

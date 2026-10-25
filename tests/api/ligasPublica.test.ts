@@ -9,6 +9,7 @@ import { GET as GET_RESULTADOS } from '@/app/api/ligas/[liga]/[edicion]/resultad
 import { GET as GET_CLASIFICACION } from '@/app/api/ligas/[liga]/[edicion]/clasificacion/route'
 import { obtenerParticipantes, obtenerPabellonesLiga } from '@/lib/ligas/edicionLiga'
 import { obtenerPartidosLiga } from '@/lib/ligas/partidosLigaVista'
+import { obtenerActaPublicaLiga } from '@/lib/ligas/actaPublicaLiga'
 import { REGLAS_LIGA_POR_DEFECTO } from '@/lib/ligas/reglasLiga'
 import { accionComo, peticionSinSesion } from '../setup/peticionComo'
 import { admin } from '../setup/seedUsuarios'
@@ -32,7 +33,7 @@ const SETS_2_0 = [
   { local: 25, visitante: 18 },
 ]
 
-type Escenario = { ligaId: string; temporadaId: string }
+type Escenario = { ligaId: string; temporadaId: string; finalizado: string; pendiente: string; conEscudo: string }
 
 let e: Escenario
 
@@ -95,16 +96,23 @@ beforeAll(async () => {
   const [a, b, c, d] = ['Club A 1', 'Club B 1', 'Club C 1', 'Club D 1'].map(por)
 
   // A-C y B-D finalizados 2-0, A-D sin jugar y C-B anulado.
+  const finalizados: string[] = []
   for (const [local, visitante, dia] of [[a, c, 10], [b, d, 11]] as const) {
     const id = await programar(edicionId, pabs[0].id, local, visitante, dia)
     expect(await accionComo('admin', () => cambiarEstadoPartidoLiga(id, 'en_curso'))).toEqual({ ok: true })
     expect(await accionComo('admin', () => finalizarPartidoLiga(id, SETS_2_0))).toEqual({ ok: true })
+    finalizados.push(id)
   }
-  await programar(edicionId, pabs[0].id, a, d, 12)
+  const pendiente = await programar(edicionId, pabs[0].id, a, d, 12)
   const anulado = await programar(edicionId, pabs[0].id, c, b, 13)
   expect(await accionComo('admin', () => noPresentadoLiga(anulado, 'local', 'anular'))).toEqual({ ok: true })
 
-  e = { ligaId, temporadaId }
+  // Feature #966: el club de A tiene escudo (URL de Storage, ya absoluta).
+  await conTransaccionPropietario((client) =>
+    client.query("update liga_clubes set escudo_url = 'https://almacen.example/club/escudo-prueba.png' where id = (select liga_club_id from liga_participantes where id = $1)", [a])
+  )
+
+  e = { ligaId, temporadaId, finalizado: finalizados[0], pendiente, conEscudo: a }
 })
 
 const params = (liga: string, edicion: string) => Promise.resolve({ liga, edicion })
@@ -131,6 +139,43 @@ describe('API pública de liga', () => {
       'pendiente',
       'no_jugado',
     ])
+    // Feature #966: estado de cada jornada y progreso del calendario (4 equipos, 6 cruces; el anulado libera el suyo).
+    expect(cuerpo.jornadas.map((j: { estado: string }) => j.estado)).toEqual(['finalizada', 'finalizada', 'programada', 'finalizada'])
+    expect(cuerpo.calendario).toEqual({ crucesTotales: 6, crucesProgramados: 3 })
+  })
+
+  it('escudos: URL absoluta en los equipos de los tres endpoints, null sin escudo (feature #966)', async () => {
+    const escudoDe = (equipos: { id: string; escudo: string | null }[]) => Object.fromEntries(equipos.map((q) => [q.id, q.escudo]))
+    const jornadas = await (await pedir(GET_JORNADAS)).json()
+    const resultados = await (await pedir(GET_RESULTADOS)).json()
+    const { clasificacion } = await (await pedir(GET_CLASIFICACION)).json()
+    const equipos = [
+      ...jornadas.jornadas.flatMap((j: { partidos: { local: object; visitante: object }[] }) => j.partidos.flatMap((p) => [p.local, p.visitante])),
+      ...resultados.jornadas.flatMap((j: { resultados: { local: object; visitante: object }[] }) => j.resultados.flatMap((p) => [p.local, p.visitante])),
+      ...clasificacion.map((f: { equipo: object }) => f.equipo),
+    ]
+    const escudos = escudoDe(equipos)
+    expect(escudos[e.conEscudo]).toBe('https://almacen.example/club/escudo-prueba.png')
+    expect(Object.entries(escudos).filter(([id]) => id !== e.conEscudo).every(([, url]) => url === null)).toBe(true)
+  })
+
+  it('resultados: cada finalizado enlaza su acta pública, permanente y por id (feature #966)', async () => {
+    const cuerpo = await (await pedir(GET_RESULTADOS)).json()
+    const resultado = cuerpo.jornadas.flatMap((j: { resultados: { id: string }[] }) => j.resultados).find((p: { id: string }) => p.id === e.finalizado)
+    expect(resultado.acta).toMatch(new RegExp(`^https?://[^/]+/liga/acta/${e.finalizado}$`))
+    expect(resultado.incomparecencia).toBeNull()
+    expect((await (await pedir(GET_RESULTADOS)).json()).jornadas[0].resultados[0].acta).toBe(resultado.acta)
+  })
+
+  it('el acta pública es la del partido finalizado, sin datos de personas; de un partido sin terminar o que no existe, nada', async () => {
+    const publica = await obtenerActaPublicaLiga(e.finalizado)
+    expect(publica?.acta).toMatchObject({ localNombre: 'Club A 1', visitanteNombre: 'Club C 1', sets: [{ local: 25, visitante: 20 }, { local: 25, visitante: 18 }] })
+    expect(publica?.acta).not.toHaveProperty('arbitroInicia')
+    expect(publica?.acta).not.toHaveProperty('arbitroFinaliza')
+    expect(publica?.acta).not.toHaveProperty('correcciones')
+    expect(await obtenerActaPublicaLiga(e.pendiente)).toBeNull()
+    expect(await obtenerActaPublicaLiga(randomUUID())).toBeNull()
+    expect(await obtenerActaPublicaLiga('no-es-un-uuid')).toBeNull()
   })
 
   it('resultados: solo los finalizados, con los puntos de cada set', async () => {
@@ -152,13 +197,14 @@ describe('API pública de liga', () => {
     expect(clasificacion.map((f: { puntos: number }) => f.puntos)).toEqual([3, 3, 0, 0])
     expect(clasificacion.map((f: { posicion: number }) => f.posicion)).toEqual([1, 1, 3, 3])
     expect(clasificacion[0]).toMatchObject({ jugados: 1, ganados: 1, ganados3: 1, setsFavor: 2, setsContra: 0, puntosFavor: 50, puntosContra: 38 })
-    expect(clasificacion[0].equipo).toEqual({ id: expect.any(String), nombre: expect.any(String), club: expect.any(String) })
+    expect(clasificacion[0].equipo).toEqual({ id: expect.any(String), nombre: expect.any(String), club: expect.any(String), escudo: expect.toBeOneOf([expect.any(String), null]) })
   })
 
   it('no publica datos personales ni campos internos', async () => {
     for (const get of [GET_JORNADAS, GET_RESULTADOS, GET_CLASIFICACION]) {
       const texto = await (await pedir(get)).text()
-      expect(texto).not.toMatch(/arbitro|ausente|email|persona|usuario|empatePendiente|participanteId/i)
+      // `incomparecencia.ausente` es público a propósito (feature #966); `ausenteId`, no.
+      expect(texto).not.toMatch(/arbitro|ausenteId|email|persona|usuario|empatePendiente|participanteId|correcciones/i)
     }
   })
 

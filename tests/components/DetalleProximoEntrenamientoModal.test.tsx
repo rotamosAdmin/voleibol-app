@@ -44,7 +44,6 @@ function pulsarFuera() {
 
 describe('DetalleProximoEntrenamientoModal', () => {
   afterEach(() => {
-    vi.unstubAllGlobals()
     routerRefresh.mockReset()
   })
 

@@ -11,6 +11,7 @@ import PaginaEquipos from '@/app/admin/temporadas/[id]/equipos/page'
 import PaginaDetalleTemporada from '@/app/admin/temporadas/[id]/page'
 import PaginaEntrenador from '@/app/entrenador/page'
 import PaginaCuadranteEntrenador from '@/app/entrenador/cuadrante/page'
+import PaginaActaPublicaLiga from '@/app/liga/acta/[partido]/page'
 import { conTransaccion, conTransaccionSistema, conLecturasAgrupadas } from '@/lib/db/conTransaccion'
 import { clienteComo } from '../setup/clienteComo'
 import { construirCookieSesion } from '../setup/peticionComo'
@@ -86,6 +87,13 @@ function casos(): CasoPagina[] {
       usuario: 'entrenadorPrincipal',
       cargar: () => PaginaCuadranteEntrenador(vacio),
       maximo: { usuario: 2, sistema: 3 },
+    },
+    {
+      // Pública: con un partido que no existe acaba en notFound(), después de leer lo mismo que con uno real.
+      nombre: 'Liga › Acta pública',
+      usuario: 'admin',
+      cargar: () => PaginaActaPublicaLiga({ params: Promise.resolve({ partido: randomUUID() }) }).catch(() => null),
+      maximo: { usuario: 0, sistema: 2 },
     },
   ]
 }

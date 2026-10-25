@@ -39,6 +39,7 @@ describe('matriz de permisos (feature #581)', () => {
         'gestionarAdministradores',
         'suprimirPersonas',
         'introducirResultadosLiga',
+        'corregirPartidoFinalizadoLiga',
       ],
     ],
     ['secretaria', ['accederAdmin', 'gestionarPersonas']],

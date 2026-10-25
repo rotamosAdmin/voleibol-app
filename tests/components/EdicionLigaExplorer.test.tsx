@@ -124,6 +124,7 @@ function pantalla(props: Partial<Parameters<typeof EdicionLigaExplorer>[0]> = {}
       clasificacion={SIN_CLASIFICACION}
       arbitros={[]}
       asignaciones={[]}
+      puedeCorregir
       {...props}
     />
   )

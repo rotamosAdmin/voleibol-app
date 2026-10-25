@@ -25,7 +25,7 @@ vi.mock('@/app/arbitro/actions', () => ({
 const refresh = vi.fn()
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh, push: vi.fn() }) }))
 
-const REGLAS = { setsPartido: 3, puntosSet: 25, puntosSetDecisivo: 15, diferenciaMinima: 2 }
+const REGLAS = { setsPartido: 3, puntosSet: 25, puntosSetDecisivo: 15, diferenciaMinima: 2, tiemposMuertosSet: 2 }
 
 function partido(extra: Partial<PartidoLigaVista> = {}): PartidoLigaVista {
   return {
@@ -51,6 +51,7 @@ function partido(extra: Partial<PartidoLigaVista> = {}): PartidoLigaVista {
     inicioEn: null,
     finEn: null,
     reglas: REGLAS,
+    tiemposMuertos: [],
     ...extra,
   }
 }

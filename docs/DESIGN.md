@@ -169,6 +169,7 @@ Iconos oficiales:
 * Pencil
 * ArrowRight
 * Lock — cerrar temporada (histórico inmutable, issue #361): nunca `Trash2`, no es un borrado
+* ArrowLeftRight — cambiar los equipos de lado en el marcador del árbitro (feature #1019): solo interfaz, no cambia local ni visitante
 
 ---
 

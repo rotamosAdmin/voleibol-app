@@ -45,7 +45,6 @@ function pulsarFuera() {
 // respuesta sin guardar.
 describe('DetalleProximoPartidoModal', () => {
   afterEach(() => {
-    vi.unstubAllGlobals()
     routerRefresh.mockReset()
   })
 

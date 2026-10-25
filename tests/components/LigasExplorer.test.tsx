@@ -53,8 +53,8 @@ describe('LigasExplorer', () => {
 
     expect(screen.getByRole('heading', { name: 'Liga de adultos' })).toBeInTheDocument()
     expect(screen.getByAltText('Logotipo de Liga de adultos')).toHaveAttribute('src', 'https://ejemplo.es/liga.png')
-    expect(screen.getByText('3 sets · 25 pts (15 el desempate) · dif. 2 · 60 min')).toBeInTheDocument()
-    expect(screen.getByText('3 sets · 25 pts (15 el desempate) · dif. 2 · 90 min')).toBeInTheDocument()
+    expect(screen.getByText('3 sets · 25 pts (15 el desempate) · dif. 2 · 60 min · 2 t. muertos')).toBeInTheDocument()
+    expect(screen.getByText('3 sets · 25 pts (15 el desempate) · dif. 2 · 90 min · 2 t. muertos')).toBeInTheDocument()
   })
 
   it('una liga sin ediciones lo indica', () => {

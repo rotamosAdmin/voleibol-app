@@ -4,7 +4,16 @@ import { anadirPabellonDelClubLiga, anadirParticipantePropioLiga, guardarPartici
 import { confirmarJornadaLiga } from '@/app/admin/ligas/jornadasLigaActions'
 import { guardarEdicionLiga } from '@/app/admin/ligas/actions'
 import { asignarArbitroLiga, guardarArbitrosDelObjetivoLiga, quitarAsignacionArbitroLiga } from '@/app/admin/ligas/arbitrosActions'
-import { cambiarEstadoPartidoLiga, finalizarPartidoLiga, finalizarSetLiga, guardarMarcadorLiga, noPresentadoLiga, obtenerActaLiga } from '@/app/arbitro/actions'
+import {
+  cambiarEstadoPartidoLiga,
+  finalizarPartidoLiga,
+  finalizarSetLiga,
+  guardarMarcadorLiga,
+  marcarTiempoMuertoLiga,
+  noPresentadoLiga,
+  obtenerActaLiga,
+  quitarTiempoMuertoLiga,
+} from '@/app/arbitro/actions'
 import { refresh } from 'next/cache'
 import { conTransaccion } from '@/lib/db/conTransaccion'
 import { obtenerAsignacionesDeArbitro, obtenerAsignacionesEdicion, obtenerArbitros } from '@/lib/ligas/arbitrosLigaDb'
@@ -129,6 +138,9 @@ async function programar(e: Escenario, localId: string, visitanteId: string, fec
   return partidos.find((p) => p.localId === localId && p.visitanteId === visitanteId && p.estado !== 'no_jugado')!.id
 }
 
+/** Acta del partido (feature #876), leída sin pasar por los permisos. */
+const acta = (id: string) => conTransaccionPropietario((client) => obtenerActaPartido(client, id))
+
 describe('flujo del árbitro', () => {
   it('empieza el partido, anota sets, finaliza y guarda el marcador', async () => {
     const e = await crearEscenario()
@@ -184,7 +196,7 @@ describe('flujo del árbitro', () => {
     expect((await partidoDe(e, id)).estado).toBe('en_curso')
   })
 
-  it('un finalizado no se edita: hay que volver a ponerlo en curso', async () => {
+  it('un finalizado no se edita: solo el administrador lo vuelve a poner en curso (feature #1019)', async () => {
     const e = await crearEscenario()
     const id = await programar(e, e.x, e.y)
     await comoArbitro(() => cambiarEstadoPartidoLiga(id, 'en_curso'))
@@ -193,7 +205,14 @@ describe('flujo del árbitro', () => {
     expect((await comoArbitro(() => guardarMarcadorLiga(id, [{ local: 1, visitante: 0 }]))).ok).toBe(false)
     expect((await comoArbitro(() => finalizarPartidoLiga(id, SETS_2_0))).ok).toBe(false)
 
-    expect(await comoArbitro(() => cambiarEstadoPartidoLiga(id, 'en_curso'))).toEqual({ ok: true })
+    // Ni el árbitro ni el director técnico lo reabren, y el partido sigue igual.
+    for (const intento of [() => comoArbitro(() => cambiarEstadoPartidoLiga(id, 'en_curso')), () => accionComo('directorTecnico', () => cambiarEstadoPartidoLiga(id, 'en_curso'))]) {
+      expect(await intento()).toEqual({ ok: false, error: 'El partido está finalizado: solo el administrador puede corregirlo.' })
+    }
+    expect(await partidoDe(e, id)).toMatchObject({ estado: 'finalizado', sets: SETS_2_0 })
+    expect((await acta(id))!.correcciones).toHaveLength(0)
+
+    expect(await accionComo('admin', () => cambiarEstadoPartidoLiga(id, 'en_curso'))).toEqual({ ok: true })
     expect((await partidoDe(e, id)).sets).toEqual(SETS_2_0)
     expect(
       await comoArbitro(() => finalizarPartidoLiga(id, [{ local: 20, visitante: 25 }, { local: 25, visitante: 23 }, { local: 15, visitante: 13 }]))
@@ -287,15 +306,13 @@ describe('no presentado', () => {
     const id = await programar(e, e.x, e.y)
     await accionComo('admin', () => noPresentadoLiga(id, 'local', 'derrota'))
 
-    expect(await comoArbitro(() => cambiarEstadoPartidoLiga(id, 'en_curso'))).toEqual({ ok: true })
+    expect(await accionComo('admin', () => cambiarEstadoPartidoLiga(id, 'en_curso'))).toEqual({ ok: true })
     // Reabrir sin marcador que conservar abre el set 1 a 0-0, como al empezar el partido.
     expect(await partidoDe(e, id)).toMatchObject({ estado: 'en_curso', setsLocal: 0, setsVisitante: 0, sets: [{ local: 0, visitante: 0 }], ausenteId: null })
   })
 })
 
 describe('acta del partido (feature #876)', () => {
-  const acta = (id: string) => conTransaccionPropietario((client) => obtenerActaPartido(client, id))
-
   it('empezar abre el set 1 a 0-0 y guarda la hora y quién arbitra', async () => {
     const e = await crearEscenario()
     const id = await programar(e, e.x, e.y)
@@ -378,7 +395,7 @@ describe('acta del partido (feature #876)', () => {
     await comoArbitro(() => finalizarPartidoLiga(id, SETS_2_0))
     const antes = (await acta(id))!.inicioEn
 
-    expect(await comoArbitro(() => cambiarEstadoPartidoLiga(id, 'en_curso'))).toEqual({ ok: true })
+    expect(await accionComo('admin', () => cambiarEstadoPartidoLiga(id, 'en_curso'))).toEqual({ ok: true })
     const corregido = await acta(id)
     expect(corregido).toMatchObject({ inicioEn: antes, finEn: null })
     expect(corregido!.sets).toHaveLength(2)
@@ -473,7 +490,7 @@ describe('acta del partido (feature #876)', () => {
     await comoArbitro(() => finalizarSetLiga(id, [{ local: 25, visitante: 20 }]))
     await comoArbitro(() => finalizarSetLiga(id, SETS_2_0))
     await comoArbitro(() => finalizarPartidoLiga(id, SETS_2_0))
-    await comoArbitro(() => cambiarEstadoPartidoLiga(id, 'en_curso'))
+    await accionComo('admin', () => cambiarEstadoPartidoLiga(id, 'en_curso'))
 
     expect((await acta(id))!.sets[0].puntos.length).toBeGreaterThan(0)
   })
@@ -699,5 +716,92 @@ describe('asignaciones de árbitros (feature #875)', () => {
     expect((await asignar('edicion', e.edicionId, [])).ok).toBe(false)
     const [asignacion] = await conTransaccionPropietario((client) => obtenerAsignacionesDeArbitro(client, arbitro.personaId))
     expect((await accionComo('admin', () => quitarAsignacionArbitroLiga(asignacion.id))).ok).toBe(false)
+  })
+})
+
+describe('tiempos muertos (feature #1019)', () => {
+  const tiemposMuertos = async (id: string) =>
+    (await conTransaccionPropietario((client) => client.query('select set_numero, equipo from liga_partidos_tiempos_muertos where partido_id = $1 order by id', [id]))).rows
+
+  it('cada equipo pide hasta el máximo por set de la edición (2 por defecto), y en el set siguiente vuelve a tenerlos', async () => {
+    const e = await crearEscenario()
+    const id = await programar(e, e.x, e.y)
+    await comoArbitro(() => cambiarEstadoPartidoLiga(id, 'en_curso'))
+
+    expect(await comoArbitro(() => marcarTiempoMuertoLiga(id, 1, 'local'))).toEqual({ ok: true, tiemposMuertos: [{ set: 1, equipo: 'local' }] })
+    expect((await comoArbitro(() => marcarTiempoMuertoLiga(id, 1, 'local'))).ok).toBe(true)
+    expect(await comoArbitro(() => marcarTiempoMuertoLiga(id, 1, 'local'))).toEqual({ ok: false, error: 'Cada equipo puede pedir como mucho 2 tiempos muertos por set.' })
+    // El límite es por equipo: el visitante sigue teniendo los suyos.
+    expect((await comoArbitro(() => marcarTiempoMuertoLiga(id, 1, 'visitante'))).ok).toBe(true)
+
+    await comoArbitro(() => finalizarSetLiga(id, [{ local: 25, visitante: 20 }]))
+    expect((await comoArbitro(() => marcarTiempoMuertoLiga(id, 2, 'local'))).ok).toBe(true)
+    expect(await tiemposMuertos(id)).toEqual([
+      { set_numero: 1, equipo: 'local' },
+      { set_numero: 1, equipo: 'local' },
+      { set_numero: 1, equipo: 'visitante' },
+      { set_numero: 2, equipo: 'local' },
+    ])
+    expect((await partidoDe(e, id)).tiemposMuertos).toHaveLength(4)
+  })
+
+  it('el máximo es el de la edición: con 0, la liga no admite tiempos muertos', async () => {
+    const e = await crearEscenario()
+    await conTransaccionPropietario((client) => client.query('update liga_ediciones set tiempos_muertos_set = 0 where id = $1', [e.edicionId]))
+    const id = await programar(e, e.x, e.y)
+    await comoArbitro(() => cambiarEstadoPartidoLiga(id, 'en_curso'))
+    expect(await comoArbitro(() => marcarTiempoMuertoLiga(id, 1, 'local'))).toEqual({ ok: false, error: 'Esta liga no admite tiempos muertos.' })
+  })
+
+  it('quitar borra el último de ese equipo y set, sin dejar rastro en el acta', async () => {
+    const e = await crearEscenario()
+    const id = await programar(e, e.x, e.y)
+    await comoArbitro(() => cambiarEstadoPartidoLiga(id, 'en_curso'))
+    await comoArbitro(() => marcarTiempoMuertoLiga(id, 1, 'local'))
+    await comoArbitro(() => marcarTiempoMuertoLiga(id, 1, 'visitante'))
+
+    expect(await comoArbitro(() => quitarTiempoMuertoLiga(id, 1, 'local'))).toEqual({ ok: true, tiemposMuertos: [{ set: 1, equipo: 'visitante' }] })
+    expect((await comoArbitro(() => quitarTiempoMuertoLiga(id, 1, 'local'))).ok).toBe(false)
+    expect(await tiemposMuertos(id)).toEqual([{ set_numero: 1, equipo: 'visitante' }])
+  })
+
+  it('solo en un partido en curso, en un set ya abierto y con un equipo válido', async () => {
+    const e = await crearEscenario()
+    const id = await programar(e, e.x, e.y)
+    expect((await comoArbitro(() => marcarTiempoMuertoLiga(id, 1, 'local'))).ok).toBe(false)
+
+    await comoArbitro(() => cambiarEstadoPartidoLiga(id, 'en_curso'))
+    expect((await comoArbitro(() => marcarTiempoMuertoLiga(id, 2, 'local'))).ok).toBe(false)
+    expect((await comoArbitro(() => marcarTiempoMuertoLiga(id, 0, 'local'))).ok).toBe(false)
+    expect((await comoArbitro(() => marcarTiempoMuertoLiga(id, 1, 'arbitro'))).ok).toBe(false)
+    expect((await comoArbitro(() => marcarTiempoMuertoLiga('no-es-un-uuid', 1, 'local'))).ok).toBe(false)
+
+    await comoArbitro(() => finalizarSetLiga(id, [{ local: 25, visitante: 20 }]))
+    await comoArbitro(() => finalizarSetLiga(id, SETS_2_0))
+    await comoArbitro(() => finalizarPartidoLiga(id, SETS_2_0))
+    expect((await comoArbitro(() => marcarTiempoMuertoLiga(id, 1, 'local'))).ok).toBe(false)
+    expect(await tiemposMuertos(id)).toEqual([])
+  })
+
+  it('un árbitro sin el partido asignado no los anota', async () => {
+    const e = await crearEscenario()
+    const id = await programar(e, e.x, e.y)
+    await comoArbitro(() => cambiarEstadoPartidoLiga(id, 'en_curso'))
+    const otro = await nuevoArbitro()
+    expect((await comoArbitro(() => marcarTiempoMuertoLiga(id, 1, 'local'), otro)).ok).toBe(false)
+    expect(await tiemposMuertos(id)).toEqual([])
+  })
+
+  it('el acta los lleva por set con el equipo y la hora; volver a pendiente los borra', async () => {
+    const e = await crearEscenario()
+    const id = await programar(e, e.x, e.y)
+    await comoArbitro(() => cambiarEstadoPartidoLiga(id, 'en_curso'))
+    await comoArbitro(() => marcarTiempoMuertoLiga(id, 1, 'visitante'))
+
+    const conTiempo = await acta(id)
+    expect(conTiempo!.sets[0].tiemposMuertos).toEqual([{ equipo: 'visitante', en: expect.any(String) }])
+
+    await comoArbitro(() => cambiarEstadoPartidoLiga(id, 'pendiente'))
+    expect(await tiemposMuertos(id)).toEqual([])
   })
 })

@@ -138,7 +138,7 @@ Convenciones de ubicación:
 | `PartidosLigaExplorer` | Partidos de las ligas. Prop `soloAsignados` (aviso «Sin partidos asignados»). | #831, #875 |
 | `FilaPartidoLiga`, `EscudoPartidoLiga` | Fila (anatomía de `FilaPartidoModulo`) y escudo de un equipo de liga. | #831, #875 |
 | `ModalResultadoPartidoLiga` (con `DetallePartidoLiga` y `PanelNoPresentadoLiga`) | Flujo del árbitro: detalle, set en curso, «¿Finalizar partido?» (mockup `docs/mockups/league/Referee_Match_Detail_Mobile.png`). «No presentado» solo para el organizador. | #831, #876 |
-| `MarcadorSetEnCurso`, `ResumenFinalizarPartidoLiga`, `TablaSetsLiga`, `AvisoPuntosIrregulares` | Pasos del flujo del árbitro. | #876 |
+| `MarcadorSetEnCurso`, `ResumenFinalizarPartidoLiga`, `TablaSetsLiga`, `AvisoPuntosIrregulares` | Pasos del flujo del árbitro. `MarcadorSetEnCurso` lleva `invertido`/`onInvertir` (⇄, cambio de lado) y `tiemposMuertos`/`maximoTiemposMuertos`/`onTiempoMuerto` (#1019); su estado vive en `useMarcadorArbitro`. | #876, #1019 |
 | `ModalActaPartidoLiga`, `ContenidoActaPartidoLiga`, `SetDelActa` | Acta del partido de liga (sets desplegables con la evolución de los puntos). `ContenidoActaPartidoLiga` no usa Server Actions: sirve en la web pública. | #876, #877 |
 
 ## Pabellones, patrocinadores, cuenta y otros dominios

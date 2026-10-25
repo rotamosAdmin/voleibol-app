@@ -8,6 +8,8 @@ import {
   validarFinalizarSet,
   avisoCambioPuntos,
   setsTerminados,
+  tiemposMuertosDe,
+  errorTiempoMuerto,
   AVISO_PUNTOS_IRREGULARES,
   type Actor,
   type DecisionNoPresentado,
@@ -15,8 +17,10 @@ import {
   type OrigenCambioPuntos,
   type SetLiga,
   type TipoAnotacionPuntos,
+  type TiempoMuertoLiga,
 } from './resultadoPartidoLiga'
 import { NUMEROS_SET, type PartidoLigaVista, type Resultado, partidoEditable } from './partidosLigaVista'
+import { enteroNoNegativo } from '@/lib/validacion'
 
 /**
  * Resultados de los partidos de liga (feature #831). Los permisos
@@ -71,6 +75,7 @@ const COLUMNAS_ACTA = ['inicio_en', 'fin_en', 'arbitro_inicia_id', 'arbitro_fina
 async function limpiarActa(client: PoolClient, partidoId: string): Promise<void> {
   await client.query(`update liga_partidos set ${COLUMNAS_ACTA.map((c) => `${c} = null`).join(', ')} where id = $1`, [partidoId])
   await client.query('delete from liga_partidos_puntos where partido_id = $1', [partidoId])
+  await client.query('delete from liga_partidos_tiempos_muertos where partido_id = $1', [partidoId])
 }
 
 /**
@@ -122,6 +127,7 @@ async function abrirSets(client: PoolClient, partidoId: string, cantidad: number
   )
   await client.query(`update liga_partidos set ${cambios.join(', ')} where id = $1`, [partidoId])
   await client.query('delete from liga_partidos_puntos where partido_id = $1 and set_numero > $2', [partidoId, cantidad])
+  await client.query('delete from liga_partidos_tiempos_muertos where partido_id = $1 and set_numero > $2', [partidoId, cantidad])
 }
 
 /** Marca la hora de fin de los `cantidad` primeros sets: el último (`forzarUltimo`) a la hora actual, los demás solo si no la tenían. */
@@ -132,11 +138,13 @@ async function cerrarSets(client: PoolClient, partidoId: string, cantidad: numbe
   if (cambios.length > 0) await client.query(`update liga_partidos set ${cambios.join(', ')} where id = $1`, [partidoId])
 }
 
-const ERROR_REABRIR_ANULADO = 'Ese cruce o esa franja ya los ocupa otro partido. No se puede reabrir.'
+const ERROR_CORREGIR_FINALIZADO = 'El partido está finalizado: solo el administrador puede corregirlo.'
+
+const ERROR_REABRIR_ANULADO ='Ese cruce o esa franja ya los ocupa otro partido. No se puede reabrir.'
 
 /**
  * Cambio de estado sin marcador nuevo: empezar (pendiente → en curso), volver
- * a pendiente, corregir un finalizado (→ en curso) y reabrir un anulado. El
+ * a pendiente, corregir un finalizado (→ en curso, solo el administrador) y reabrir un anulado. El
  * marcador se conserva al corregir y se borra al volver a pendiente.
  */
 export async function cambiarEstadoPartido(
@@ -149,6 +157,7 @@ export async function cambiarEstadoPartido(
   if (!cargado.ok) return cargado
   const { partido } = cargado
   if (!puedeCambiarEstado(partido.estado, hacia, actor)) {
+    if (partido.estado === 'finalizado' && hacia === 'en_curso') return { ok: false, error: ERROR_CORREGIR_FINALIZADO }
     return { ok: false, error: `No se puede pasar un partido ${partido.estado === 'finalizado' ? 'finalizado' : 'en ese estado'} a ese estado.` }
   }
   // «No jugado» solo por el no presentado, que decide el organizador (`marcarNoPresentado`).
@@ -283,6 +292,62 @@ export async function finalizarPartido(client: PoolClient, partidoId: string, se
     [partido.id]
   )
   return { ok: true }
+}
+
+/** Set (1 = primero) y equipo de un tiempo muerto que llegan del cliente, comprobados contra el partido en curso. */
+function entradaTiempoMuerto(partido: PartidoLigaVista, setNumero: unknown, equipo: unknown): Resultado<TiempoMuertoLiga> {
+  if (partido.estado !== 'en_curso') return { ok: false, error: 'Empieza el partido para anotar un tiempo muerto.' }
+  if (equipo !== 'local' && equipo !== 'visitante') return { ok: false, error: 'Indica qué equipo pide el tiempo muerto.' }
+  if (!enteroNoNegativo(setNumero) || setNumero < 1 || setNumero > partido.sets.length) {
+    return { ok: false, error: 'Ese set todavía no se ha jugado.' }
+  }
+  return { ok: true, set: setNumero, equipo }
+}
+
+/**
+ * Tiempo muerto (feature #1019): el equipo lo pide en un set del partido en
+ * curso, sin pasar del máximo por set de la edición. Devuelve la lista al día.
+ */
+export async function marcarTiempoMuerto(
+  client: PoolClient,
+  partidoId: string,
+  setNumero: unknown,
+  equipo: unknown
+): Promise<Resultado<{ tiemposMuertos: TiempoMuertoLiga[] }>> {
+  const cargado = await partidoEditable(client, partidoId)
+  if (!cargado.ok) return cargado
+  const { partido } = cargado
+  const entrada = entradaTiempoMuerto(partido, setNumero, equipo)
+  if (!entrada.ok) return entrada
+  const error = errorTiempoMuerto(partido.reglas.tiemposMuertosSet, tiemposMuertosDe(partido.tiemposMuertos, entrada.set, entrada.equipo))
+  if (error) return { ok: false, error }
+  await client.query('insert into liga_partidos_tiempos_muertos (partido_id, set_numero, equipo) values ($1, $2, $3)', [partido.id, entrada.set, entrada.equipo])
+  return { ok: true, tiemposMuertos: [...partido.tiemposMuertos, { set: entrada.set, equipo: entrada.equipo }] }
+}
+
+/** Quita el último tiempo muerto del equipo en ese set (marcado por error): no queda en el acta. */
+export async function quitarTiempoMuerto(
+  client: PoolClient,
+  partidoId: string,
+  setNumero: unknown,
+  equipo: unknown
+): Promise<Resultado<{ tiemposMuertos: TiempoMuertoLiga[] }>> {
+  const cargado = await partidoEditable(client, partidoId)
+  if (!cargado.ok) return cargado
+  const { partido } = cargado
+  const entrada = entradaTiempoMuerto(partido, setNumero, equipo)
+  if (!entrada.ok) return entrada
+  const { rowCount } = await client.query(
+    `delete from liga_partidos_tiempos_muertos
+      where id = (select id from liga_partidos_tiempos_muertos
+                   where partido_id = $1 and set_numero = $2 and equipo = $3
+                   order by id desc limit 1)`,
+    [partido.id, entrada.set, entrada.equipo]
+  )
+  if (!rowCount) return { ok: false, error: 'Ese equipo no ha pedido ningún tiempo muerto en este set.' }
+  const restantes = [...partido.tiemposMuertos]
+  restantes.splice(restantes.findLastIndex((t) => t.set === entrada.set && t.equipo === entrada.equipo), 1)
+  return { ok: true, tiemposMuertos: restantes }
 }
 
 /**

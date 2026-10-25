@@ -21,6 +21,7 @@ export default async function PaginaArbitro() {
     return {
       partidos: await obtenerPartidosLiga(client, undefined, { soloAsignados: !organizador }),
       organizador,
+      puedeCorregir: await comprobarPermiso(client, 'corregirPartidoFinalizadoLiga'),
     }
   }, usuarioId)
 
@@ -30,7 +31,9 @@ export default async function PaginaArbitro() {
         subtitulo="Lleva los partidos de las ligas y anota sus resultados"
         icono={<VolleyballIcon size={40} className="text-club" />}
       />
-      <PartidosLigaExplorer partidos={datos?.partidos ?? []} puedeAnular={datos?.organizador ?? false} soloAsignados={!datos?.organizador} />
+      <PartidosLigaExplorer partidos={datos?.partidos ?? []} puedeAnular={datos?.organizador ?? false}
+        puedeCorregir={datos?.puedeCorregir ?? false}
+        soloAsignados={!datos?.organizador} />
     </div>
   )
 }

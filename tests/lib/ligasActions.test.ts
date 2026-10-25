@@ -171,12 +171,12 @@ describe('ediciones de una liga', () => {
     const temporadaId = await crearTemporada()
 
     const alta = await accionComo('admin', () =>
-      guardarEdicionLiga(ligaId, temporadaId, { ...REGLAS_LIGA_POR_DEFECTO, duracionPartidoMin: '75' })
+      guardarEdicionLiga(ligaId, temporadaId, { ...REGLAS_LIGA_POR_DEFECTO, duracionPartidoMin: '75', tiemposMuertosSet: '3' })
     )
     expect(alta).toEqual({ ok: true })
     const liga = (await ligaDeBD(ligaId))!
     expect(liga.ediciones).toHaveLength(1)
-    expect(liga.ediciones[0].reglas).toEqual({ ...REGLAS_LIGA_POR_DEFECTO, duracionPartidoMin: 75 })
+    expect(liga.ediciones[0].reglas).toEqual({ ...REGLAS_LIGA_POR_DEFECTO, duracionPartidoMin: 75, tiemposMuertosSet: 3 })
 
     const repetida = await accionComo('admin', () => guardarEdicionLiga(ligaId, temporadaId, REGLAS_LIGA_POR_DEFECTO))
     expect(repetida).toEqual({ ok: false, error: 'La liga ya tiene una edición en esa temporada.' })

@@ -3991,11 +3991,13 @@ CREATE TABLE IF NOT EXISTS "public"."liga_ediciones" (
     "duracion_partido_min" integer DEFAULT 60 NOT NULL,
     "created_at" timestamp with time zone DEFAULT "now"() NOT NULL,
     "updated_at" timestamp with time zone DEFAULT "now"() NOT NULL,
+    "tiempos_muertos_set" integer DEFAULT 2 NOT NULL,
     CONSTRAINT "liga_ediciones_diferencia_minima_check" CHECK ((("diferencia_minima" >= 1) AND ("diferencia_minima" <= 10))),
     CONSTRAINT "liga_ediciones_duracion_partido_check" CHECK ((("duracion_partido_min" >= 10) AND ("duracion_partido_min" <= 300))),
     CONSTRAINT "liga_ediciones_puntos_set_check" CHECK ((("puntos_set" >= 1) AND ("puntos_set" <= 99))),
     CONSTRAINT "liga_ediciones_puntos_set_decisivo_check" CHECK ((("puntos_set_decisivo" >= 1) AND ("puntos_set_decisivo" <= 99))),
-    CONSTRAINT "liga_ediciones_sets_partido_check" CHECK (("sets_partido" = ANY (ARRAY[1, 3, 5])))
+    CONSTRAINT "liga_ediciones_sets_partido_check" CHECK (("sets_partido" = ANY (ARRAY[1, 3, 5]))),
+    CONSTRAINT "liga_ediciones_tiempos_muertos_set_check" CHECK ((("tiempos_muertos_set" >= 0) AND ("tiempos_muertos_set" <= 5)))
 );
 
 
@@ -4150,6 +4152,31 @@ ALTER TABLE "public"."liga_partidos_puntos" OWNER TO "postgres";
 
 ALTER TABLE "public"."liga_partidos_puntos" ALTER COLUMN "id" ADD GENERATED ALWAYS AS IDENTITY (
     SEQUENCE NAME "public"."liga_partidos_puntos_id_seq"
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1
+);
+
+
+
+CREATE TABLE IF NOT EXISTS "public"."liga_partidos_tiempos_muertos" (
+    "id" bigint NOT NULL,
+    "partido_id" "uuid" NOT NULL,
+    "set_numero" smallint NOT NULL,
+    "equipo" "text" NOT NULL,
+    "creado_en" timestamp with time zone DEFAULT "now"() NOT NULL,
+    CONSTRAINT "liga_partidos_tiempos_muertos_equipo_check" CHECK (("equipo" = ANY (ARRAY['local'::"text", 'visitante'::"text"]))),
+    CONSTRAINT "liga_partidos_tiempos_muertos_set_numero_check" CHECK ((("set_numero" >= 1) AND ("set_numero" <= 5)))
+);
+
+
+ALTER TABLE "public"."liga_partidos_tiempos_muertos" OWNER TO "postgres";
+
+
+ALTER TABLE "public"."liga_partidos_tiempos_muertos" ALTER COLUMN "id" ADD GENERATED ALWAYS AS IDENTITY (
+    SEQUENCE NAME "public"."liga_partidos_tiempos_muertos_id_seq"
     START WITH 1
     INCREMENT BY 1
     NO MINVALUE
@@ -5177,6 +5204,11 @@ ALTER TABLE ONLY "public"."liga_partidos_puntos"
 
 
 
+ALTER TABLE ONLY "public"."liga_partidos_tiempos_muertos"
+    ADD CONSTRAINT "liga_partidos_tiempos_muertos_pkey" PRIMARY KEY ("id");
+
+
+
 ALTER TABLE ONLY "public"."liga_sorteos"
     ADD CONSTRAINT "liga_sorteos_pkey" PRIMARY KEY ("id");
 
@@ -5675,6 +5707,10 @@ CREATE INDEX "idx_liga_partidos_local_id" ON "public"."liga_partidos" USING "btr
 
 
 CREATE INDEX "idx_liga_partidos_puntos_partido_set" ON "public"."liga_partidos_puntos" USING "btree" ("partido_id", "set_numero", "id");
+
+
+
+CREATE INDEX "idx_liga_partidos_tiempos_muertos_partido_set" ON "public"."liga_partidos_tiempos_muertos" USING "btree" ("partido_id", "set_numero", "id");
 
 
 
@@ -6579,6 +6615,11 @@ ALTER TABLE ONLY "public"."liga_partidos_puntos"
 
 
 
+ALTER TABLE ONLY "public"."liga_partidos_tiempos_muertos"
+    ADD CONSTRAINT "liga_partidos_tiempos_muertos_partido_id_fkey" FOREIGN KEY ("partido_id") REFERENCES "public"."liga_partidos"("id") ON DELETE CASCADE;
+
+
+
 ALTER TABLE ONLY "public"."liga_partidos"
     ADD CONSTRAINT "liga_partidos_visitante_id_fkey" FOREIGN KEY ("visitante_id") REFERENCES "public"."liga_participantes"("id");
 
@@ -6978,6 +7019,10 @@ CREATE POLICY "El organizador o el arbitro del partido escribe" ON "public"."lig
 
 
 
+CREATE POLICY "El organizador o el arbitro del partido escribe" ON "public"."liga_partidos_tiempos_muertos" TO "app_voleibol" USING ((( SELECT "public"."app_es_sistema"() AS "app_es_sistema") OR ( SELECT "public"."puede_gestionar_deportivo"() AS "puede_gestionar_deportivo") OR ( SELECT "public"."arbitra_partido_liga"("liga_partidos_tiempos_muertos"."partido_id") AS "arbitra_partido_liga"))) WITH CHECK ((( SELECT "public"."app_es_sistema"() AS "app_es_sistema") OR ( SELECT "public"."puede_gestionar_deportivo"() AS "puede_gestionar_deportivo") OR ( SELECT "public"."arbitra_partido_liga"("liga_partidos_tiempos_muertos"."partido_id") AS "arbitra_partido_liga")));
+
+
+
 CREATE POLICY "El organizador o su arbitro lleva el partido" ON "public"."liga_partidos" FOR UPDATE TO "app_voleibol" USING ((( SELECT "public"."app_es_sistema"() AS "app_es_sistema") OR ( SELECT "public"."puede_gestionar_deportivo"() AS "puede_gestionar_deportivo") OR ( SELECT "public"."arbitra_partido_liga"("liga_partidos"."id") AS "arbitra_partido_liga"))) WITH CHECK ((( SELECT "public"."app_es_sistema"() AS "app_es_sistema") OR ( SELECT "public"."puede_gestionar_deportivo"() AS "puede_gestionar_deportivo") OR ( SELECT "public"."arbitra_partido_liga"("liga_partidos"."id") AS "arbitra_partido_liga")));
 
 
@@ -7196,6 +7241,10 @@ CREATE POLICY "Lectura para los usuarios del club" ON "public"."liga_partidos_pu
 
 
 
+CREATE POLICY "Lectura para los usuarios del club" ON "public"."liga_partidos_tiempos_muertos" FOR SELECT TO "app_voleibol" USING ((( SELECT "public"."app_es_sistema"() AS "app_es_sistema") OR (( SELECT "public"."app_club_id"() AS "app_club_id") IS NOT NULL)));
+
+
+
 CREATE POLICY "Lectura para los usuarios del club" ON "public"."liga_sorteos" FOR SELECT TO "app_voleibol" USING ((( SELECT "public"."app_es_sistema"() AS "app_es_sistema") OR (( SELECT "public"."app_club_id"() AS "app_club_id") IS NOT NULL)));
 
 
@@ -7403,6 +7452,10 @@ CREATE POLICY "Sin acceso vía PostgREST" ON "public"."liga_partidos_correccione
 
 
 CREATE POLICY "Sin acceso vía PostgREST" ON "public"."liga_partidos_puntos" TO "authenticated", "anon" USING (false);
+
+
+
+CREATE POLICY "Sin acceso vía PostgREST" ON "public"."liga_partidos_tiempos_muertos" TO "authenticated", "anon" USING (false);
 
 
 
@@ -7719,6 +7772,9 @@ ALTER TABLE "public"."liga_partidos_correcciones" ENABLE ROW LEVEL SECURITY;
 
 
 ALTER TABLE "public"."liga_partidos_puntos" ENABLE ROW LEVEL SECURITY;
+
+
+ALTER TABLE "public"."liga_partidos_tiempos_muertos" ENABLE ROW LEVEL SECURITY;
 
 
 ALTER TABLE "public"."liga_sorteos" ENABLE ROW LEVEL SECURITY;
@@ -8635,6 +8691,18 @@ GRANT SELECT ON TABLE "public"."liga_partidos_puntos" TO "copia_seguridad";
 GRANT ALL ON SEQUENCE "public"."liga_partidos_puntos_id_seq" TO "service_role";
 GRANT SELECT,USAGE ON SEQUENCE "public"."liga_partidos_puntos_id_seq" TO "app_voleibol";
 GRANT SELECT ON SEQUENCE "public"."liga_partidos_puntos_id_seq" TO "copia_seguridad";
+
+
+
+GRANT ALL ON TABLE "public"."liga_partidos_tiempos_muertos" TO "service_role";
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."liga_partidos_tiempos_muertos" TO "app_voleibol";
+GRANT SELECT ON TABLE "public"."liga_partidos_tiempos_muertos" TO "copia_seguridad";
+
+
+
+GRANT ALL ON SEQUENCE "public"."liga_partidos_tiempos_muertos_id_seq" TO "service_role";
+GRANT SELECT,USAGE ON SEQUENCE "public"."liga_partidos_tiempos_muertos_id_seq" TO "app_voleibol";
+GRANT SELECT ON SEQUENCE "public"."liga_partidos_tiempos_muertos_id_seq" TO "copia_seguridad";
 
 
 

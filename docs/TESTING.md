@@ -245,6 +245,19 @@ Techdebt #905. `tests/components/AccesibilidadComponentesBase.test.tsx` pasa `ax
   `asegurarSesionesDeHoy()`: ese barrido no acota por equipo y recogería
   horarios de otros ficheros. Se usa un entrenador propio de usar y tirar
   (`crearPerfilDePrueba`/`borrarUsuarioDePrueba`).
+- **Stubs globales en los tests de componentes** (bugfix #1023): los quita
+  solo `tests/components/setup/setupTests.ts`, en su `afterEach` y
+  **después** de `cleanup()`. Un fichero de test no lleva su propio
+  `afterEach(vi.unstubAllGlobals)`: Vitest ejecuta los `afterEach` en orden
+  inverso al de registro, así que iría antes del desmontaje. El planificador
+  de React cede el hilo tras unos 5 ms, de modo que con la máquina cargada
+  `findBy…` puede terminar con el componente pintado pero sus efectos de
+  montaje pendientes, y el desmontaje los ejecuta ya sin `fetch`,
+  `matchMedia`… simulados (`ResizeObserver is not defined` en
+  `WebPublicaClub.test.tsx`). `ResizeObserver`, que jsdom no trae, se
+  instala una vez para todo el fichero y no se quita. Lo vigila
+  `tests/lib/testsComponentesSinUnstubPropio.test.ts`, y
+  `tests/components/GlobalesTrasElTest.test.tsx` lo reproduce.
 - **Antes de llamarlo intermitente, mirar la hora.** Un fallo que solo
   aparece de madrugada (entre las 0:00 y las 2:00 de Madrid) suele ser un
   rango de fecha sin desfase horario, no un test inestable (regla de

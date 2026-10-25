@@ -2850,9 +2850,23 @@ con permiso `gestionarDeportivo` (admin y director técnico; el entrenador no).
     * **Estados** de `liga_partidos`: `pendiente` → `en_curso` → `finalizado`,
       y `no_jugado` (antes `cancelado`). El árbitro empieza el partido, anota
       los sets (marcador provisional, «Guardar marcador») y lo finaliza; un
-      finalizado **no se edita**: «Corregir resultado» lo devuelve a `en_curso`
+      finalizado **no se edita** ni cambia al abrirlo: «Corregir resultado» lo devuelve a `en_curso`
       (conserva los sets). Transiciones en `puedeCambiarEstado`
       (`lib/ligas/resultadoPartidoLiga.ts`).
+    * **Cambio de lado** (feature #1019): en el set en curso, ⇄ (`ArrowLeftRight`)
+      pasa al visitante a la izquierda y al local a la derecha (escudo, nombre,
+      sets y −/puntos/+), para que el marcador quede como el árbitro ve la
+      pista. Solo es interfaz: los sets se siguen guardando desde el local y no
+      cambia quién es local. Se recuerda por partido en ese navegador
+      (`localStorage`, `lib/ligas/ladoMarcador.ts`); sin almacenamiento se
+      aplica igual mientras el partido está abierto.
+    * **Un finalizado no cambia** (feature #1019): corregirlo es solo del
+      admin (permiso `corregirPartidoFinalizadoLiga`, actor `administrador`);
+      ni el árbitro ni el director técnico ven «Corregir resultado», y el
+      servidor rechaza el cambio («solo el administrador puede corregirlo»).
+      El admin lo confirma antes en un `ModalConfirmacion`; si cancela, nada
+      cambia. Antes un árbitro podía reabrirlo con un solo toque al abrir el
+      partido solo para verlo.
     * **Marcador por sets**, validado con las reglas de la edición (#828)
       aquí y en el servidor (`validarMarcadorFinal`): cada set llega a 25 (15 el
       de desempate) con 2 de diferencia — pasado el objetivo se gana por
@@ -2891,6 +2905,16 @@ con permiso `gestionarDeportivo` (admin y director técnico; el entrenador no).
     despliega y muestra cómo se fueron sumando (`SetDelActa`); un set sin anotaciones, o solo escrito a mano,
     refleja únicamente su contaje final. Volver a pendiente, anular o reabrir sin marcador borran la evolución;
     corregir un finalizado la conserva.
+    * **Tiempos muertos** (feature #1019, `liga_partidos_tiempos_muertos`, migración
+    `1795000000000_1019-tiempos-muertos-liga`): cada edición fija cuántos puede pedir cada equipo en un set
+    («Tiempos muertos por set», 0-5, 2 por defecto, en las reglas de la edición). En el set en curso, debajo de
+    los puntos de cada equipo, «T. muerto n/máx.» lo anota en el set elegido y − quita el último (marcado por
+    error: no queda en el acta); al llegar al máximo el botón se deshabilita y el servidor lo exige igual
+    (`marcarTiempoMuertoLiga`/`quitarTiempoMuertoLiga`, sin recargar la pantalla, como los puntos). Con
+    máximo 0 no se ofrecen. Se guarda solo el equipo que lo pide y la hora, ninguna persona, así que el acta
+    del club y la de la web pública muestran lo mismo: «Tiempos muertos: equipo (hora), …» bajo cada set
+    (`SetDelActa`). Volver a pendiente o anular los borra, y cerrar un set no los toca. La API pública de
+    liga (#834) no cambia: sus reglas no incluyen los tiempos muertos.
     * **Puntos irregulares**: el marcador se controla con las reglas de la edición (sets del partido, puntos del
     set, puntos del set decisivo y diferencia mínima, no números fijos: p. ej. a 5 sets los 4 primeros a 25 y el
     quinto a 15, con diferencia de 2). Es irregular un marcador que no se puede dar jugando (27-20) y sumar con el +
@@ -2912,8 +2936,8 @@ con permiso `gestionarDeportivo` (admin y director técnico; el entrenador no).
     (`SetDelActa`). En el club lleva el nombre del árbitro (dato de la app); en la web pública, la vista
     `web_publica_partidos` (`acta_liga`) quita `arbitroInicia`, `arbitroFinaliza` y `correcciones`, así
     que `datos.json` no lleva ningún dato de personas (prueba explícita). La API pública de liga (#834)
-    **no cambia**: añadir el acta a «resultados» modificaría su contrato, y los árbitros siguen sin
-    exponerse. `LigaAdapter` implementa además `getCompetitionMatches`
+    no se tocó entonces; desde la feature #966 enlaza el acta en una página pública (más abajo), y los
+    árbitros siguen sin exponerse. `LigaAdapter` implementa además `getCompetitionMatches`
     (todos los partidos de la edición): sin él, «Resultados de la jornada» de una liga del club decía que no había
     resultados porque `partidos_competicion` quedaba vacía; se rellena en la siguiente sincronización.
   * **Asignaciones de árbitros** (feature #875, sub-issue 1/3 de la épica
@@ -3063,7 +3087,21 @@ con permiso `gestionarDeportivo` (admin y director técnico; el entrenador no).
     (los empatados comparten posición y el siguiente salta: 1, 1, 3). Solo
     datos deportivos, nunca personas ni árbitros; `404` si no existe,
     listas vacías si aún no hay datos y caché HTTP de un minuto. Ejemplos en
-    `docs/ARCHITECTURE.md` §«API pública de liga».
+    `docs/API_LIGA_EJEMPLOS.md`.
+    * **Acta, escudos y más datos** (feature #966, pedida por la web de la liga
+      Super Senior; solo campos nuevos, lo de antes no cambia):
+      * Cada partido de «resultados» lleva `acta`: la URL absoluta y permanente de
+        la página pública `/liga/acta/<id>` (HTML, sin sesión). Muestra el acta
+        como la web pública: equipos, horas, sets con los puntos uno a uno,
+        tiempos muertos y quién no se presentó, sin árbitros ni correcciones.
+        Solo existe con el partido finalizado; si no, 404.
+      * Cada equipo, en los tres endpoints, lleva `escudo`: la URL pública del PNG
+        de su club. Cambia si cambia el escudo.
+      * «Jornadas» añade el `estado` de cada jornada (`programada`, `en_juego`
+        o `finalizada`) y `calendario` (cruces totales de la liga solo ida y
+        cuántos están ya programados).
+      * «Resultados» añade `incomparecencia: { ausente }` en un 0-2 por no
+        presentado.
 
 ### Archivos principales
 
