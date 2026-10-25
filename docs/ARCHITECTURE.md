@@ -284,7 +284,13 @@ temporada (`liga_ediciones`, reglas de juego) y su logotipo (`logo_url`).
 
 ### API pública de liga (feature #834)
 
-Solo lectura, JSON, sin autenticación (`/api/ligas/` en `RUTAS_PUBLICAS` de `proxy.ts`), para que webs de otros clubes muestren una edición sin acceso a la app. Solo datos deportivos: nombres de equipos y clubes, pabellón y resultados; nunca personas (ni árbitros ni quién faltó) ni ids internos de pabellón. Cada equipo es `{ id, nombre, club }` con el id del participante en la edición. `404` si la liga o la edición no existen o los ids no son uuid; `200` con listas vacías si la edición aún no tiene datos. `Cache-Control: public, s-maxage=60, stale-while-revalidate=300`. Todas las respuestas llevan `liga`, `temporada` y `reglas` (`setsPartido`, `puntosSet`, `puntosSetDecisivo`, `diferenciaMinima`, `duracionPartidoMin`). Ejemplos de respuesta completos, para quien la consume: [`API_LIGA_EJEMPLOS.md`](API_LIGA_EJEMPLOS.md).
+Solo lectura, JSON, sin autenticación (`/api/ligas/` en `RUTAS_PUBLICAS` de `proxy.ts`), para que webs de otros clubes muestren una edición sin acceso a la app. Solo datos deportivos: nombres de equipos y clubes, pabellón y resultados; nunca personas (ni árbitros) ni ids internos de pabellón. Cada equipo es `{ id, nombre, club, escudo }` con el id del participante en la edición. Desde la feature #966, con campos solo aditivos (`lib/ligas/apiPublica.ts`):
+  * `escudo`: la URL absoluta del PNG del club en el bucket público `club` (`escudosDeParticipantesLiga`, `lib/ligas/escudoParticipanteLiga.ts`), o `null`.
+  * `/resultados`: `acta`, la URL absoluta de la página pública `/liga/acta/<id>` (`rutaActaPublica`), e `incomparecencia: { ausente }` en un 0-2 por no presentado.
+  * `/jornadas`: `estado` de cada jornada (`estadoJornada`) y `calendario: { crucesTotales, crucesProgramados }` (`calendarioPublico`).
+  * El origen de las URL sale de `origenActual()` (`APP_URL`).
+
+  La página del acta (`app/liga/acta/[partido]/page.tsx`, en `RUTAS_PUBLICAS`) carga con `obtenerActaPublicaLiga` (`lib/ligas/actaPublicaLiga.ts`, como sistema): solo de un partido `finalizado` y sin personas (`actaSinPersonas`, `lib/partidos/actaLiga.ts`, lo mismo que la vista `web_publica_partidos`); si no, 404. `404` si la liga o la edición no existen o los ids no son uuid; `200` con listas vacías si la edición aún no tiene datos. `Cache-Control: public, s-maxage=60, stale-while-revalidate=300`. Todas las respuestas llevan `liga`, `temporada` y `reglas` (`setsPartido`, `puntosSet`, `puntosSetDecisivo`, `diferenciaMinima`, `duracionPartidoMin`). Ejemplos de respuesta completos y al día (los de abajo omiten los campos de la #966), para quien la consume: [`API_LIGA_EJEMPLOS.md`](API_LIGA_EJEMPLOS.md).
 
 ```jsonc
 // GET /api/ligas/<liga>/<temporada>/jornadas

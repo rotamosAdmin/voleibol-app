@@ -2936,8 +2936,8 @@ con permiso `gestionarDeportivo` (admin y director técnico; el entrenador no).
     (`SetDelActa`). En el club lleva el nombre del árbitro (dato de la app); en la web pública, la vista
     `web_publica_partidos` (`acta_liga`) quita `arbitroInicia`, `arbitroFinaliza` y `correcciones`, así
     que `datos.json` no lleva ningún dato de personas (prueba explícita). La API pública de liga (#834)
-    **no cambia**: añadir el acta a «resultados» modificaría su contrato, y los árbitros siguen sin
-    exponerse. `LigaAdapter` implementa además `getCompetitionMatches`
+    no se tocó entonces; desde la feature #966 enlaza el acta en una página pública (más abajo), y los
+    árbitros siguen sin exponerse. `LigaAdapter` implementa además `getCompetitionMatches`
     (todos los partidos de la edición): sin él, «Resultados de la jornada» de una liga del club decía que no había
     resultados porque `partidos_competicion` quedaba vacía; se rellena en la siguiente sincronización.
   * **Asignaciones de árbitros** (feature #875, sub-issue 1/3 de la épica
@@ -3087,7 +3087,21 @@ con permiso `gestionarDeportivo` (admin y director técnico; el entrenador no).
     (los empatados comparten posición y el siguiente salta: 1, 1, 3). Solo
     datos deportivos, nunca personas ni árbitros; `404` si no existe,
     listas vacías si aún no hay datos y caché HTTP de un minuto. Ejemplos en
-    `docs/ARCHITECTURE.md` §«API pública de liga».
+    `docs/API_LIGA_EJEMPLOS.md`.
+    * **Acta, escudos y más datos** (feature #966, pedida por la web de la liga
+      Super Senior; solo campos nuevos, lo de antes no cambia):
+      * Cada partido de «resultados» lleva `acta`: la URL absoluta y permanente de
+        la página pública `/liga/acta/<id>` (HTML, sin sesión). Muestra el acta
+        como la web pública: equipos, horas, sets con los puntos uno a uno,
+        tiempos muertos y quién no se presentó, sin árbitros ni correcciones.
+        Solo existe con el partido finalizado; si no, 404.
+      * Cada equipo, en los tres endpoints, lleva `escudo`: la URL pública del PNG
+        de su club. Cambia si cambia el escudo.
+      * «Jornadas» añade el `estado` de cada jornada (`programada`, `en_juego`
+        o `finalizada`) y `calendario` (cruces totales de la liga solo ida y
+        cuántos están ya programados).
+      * «Resultados» añade `incomparecencia: { ausente }` en un 0-2 por no
+        presentado.
 
 ### Archivos principales
 

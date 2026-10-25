@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import { obtenerDatosPublicosLiga, type TipoDatosLiga } from './apiPublicaDb'
+import { origenActual } from '@/lib/origenPeticion'
 
 /**
  * Cuerpo común de las tres rutas públicas de liga (feature #834): 404 si la
@@ -15,7 +16,7 @@ export async function respuestaApiLiga(
 ): Promise<NextResponse> {
   const { liga, edicion } = await params
   try {
-    const datos = await obtenerDatosPublicosLiga(tipo as 'jornadas', liga, edicion)
+    const datos = await obtenerDatosPublicosLiga(tipo as 'jornadas', liga, edicion, await origenActual())
     if (!datos) return NextResponse.json({ error: 'Liga o edición no encontrada' }, { status: 404 })
     return NextResponse.json(datos, { headers: { 'Cache-Control': CACHE } })
   } catch (error) {

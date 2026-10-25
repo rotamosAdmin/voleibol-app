@@ -1,3 +1,5 @@
+'use client'
+
 import type { ReactNode } from 'react'
 import type { ActaLigaClub } from '@/lib/partidos/actaLiga'
 import SetDelActa from './SetDelActa'
@@ -21,7 +23,8 @@ function Dato({ etiqueta, children }: { etiqueta: string; children: ReactNode })
  * acta del árbitro (`ModalActaPartidoLiga`) y la que ve el club y la web
  * pública (`EnlaceActa`). Sin `arbitroInicia`/`correcciones` (web pública, que
  * no lleva datos de personas) esas líneas no salen. Sin hooks ni Server
- * Actions: sirve en la web pública estática.
+ * Actions: sirve en la web pública estática y en la página pública del acta
+ * (`/liga/acta/<id>`, feature #966), que lo monta desde un Server Component.
  */
 export default function ContenidoActaPartidoLiga({ acta }: { acta: ActaLigaClub }) {
   const zona = useZonaClub()

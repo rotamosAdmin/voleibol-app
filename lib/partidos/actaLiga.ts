@@ -15,3 +15,14 @@ export type ActaLigaClub = Omit<ActaPartidoLiga, 'arbitroInicia' | 'arbitroFinal
     /** Nombre del equipo que no se presentó, si lo hubo. */
     ausenteNombre?: string | null
   }
+
+/**
+ * El acta sin datos de personas (feature #966): quita `arbitroInicia`,
+ * `arbitroFinaliza` y `correcciones`, lo mismo que la vista
+ * `web_publica_partidos` hace con `partidos.acta_liga`. La de la página
+ * pública `/liga/acta/<id>`.
+ */
+export function actaSinPersonas(acta: ActaLigaClub): ActaLigaClub {
+  const { arbitroInicia: _arbitroInicia, arbitroFinaliza: _arbitroFinaliza, correcciones: _correcciones, ...publica } = acta
+  return publica
+}

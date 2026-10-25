@@ -3,6 +3,7 @@ import { obtenerPabellonesLiga, obtenerParticipantes } from './edicionLiga'
 import { obtenerJornadas } from './jornadasLigaDb'
 import { obtenerClasificacionEdicion } from './clasificacionDb'
 import { obtenerPartidosLiga } from './partidosLigaVista'
+import { escudosDeParticipantesLiga } from './escudoParticipanteLiga'
 import {
   serializarClasificacion,
   serializarJornadas,
@@ -21,7 +22,8 @@ import { esUuid } from '@/lib/validacion'
  * sistema (`conTransaccionSistema`) y solo leen. Devuelven `null` si la
  * liga o la edición no existen. La edición se identifica por la liga
  * (`proveedores_competicion.id`) y la temporada (`temporadas.id`), igual que
- * la pantalla `/admin/ligas/[ligaId]/[temporadaId]`.
+ * la pantalla `/admin/ligas/[ligaId]/[temporadaId]`. `origen` (protocolo y
+ * dominio de la app) hace absolutas las URL del acta y de los escudos.
  */
 
 export type TipoDatosLiga = 'jornadas' | 'resultados' | 'clasificacion'
@@ -42,22 +44,26 @@ type FilaEdicion = {
 export async function obtenerDatosPublicosLiga(
   tipo: 'jornadas',
   ligaId: string,
-  temporadaId: string
+  temporadaId: string,
+  origen: string
 ): Promise<RespuestaJornadas | null>
 export async function obtenerDatosPublicosLiga(
   tipo: 'resultados',
   ligaId: string,
-  temporadaId: string
+  temporadaId: string,
+  origen: string
 ): Promise<RespuestaResultados | null>
 export async function obtenerDatosPublicosLiga(
   tipo: 'clasificacion',
   ligaId: string,
-  temporadaId: string
+  temporadaId: string,
+  origen: string
 ): Promise<RespuestaClasificacion | null>
 export async function obtenerDatosPublicosLiga(
   tipo: TipoDatosLiga,
   ligaId: string,
-  temporadaId: string
+  temporadaId: string,
+  origen: string
 ): Promise<RespuestaJornadas | RespuestaResultados | RespuestaClasificacion | null> {
   if (!esUuid(ligaId) || !esUuid(temporadaId)) return null
 
@@ -86,7 +92,13 @@ export async function obtenerDatosPublicosLiga(
       duracionPartidoMin: fila.duracion_partido_min,
     }
     const participantes = await obtenerParticipantes(client, fila.id)
-    const equipos: EntradaEquipo[] = participantes.map((p) => ({ id: p.id, nombre: p.nombre, clubNombre: p.clubNombre }))
+    const escudos = await escudosDeParticipantesLiga(client, fila.id)
+    const equipos: EntradaEquipo[] = participantes.map((p) => ({
+      id: p.id,
+      nombre: p.nombre,
+      clubNombre: p.clubNombre,
+      escudoUrl: urlAbsoluta(escudos.get(p.id) ?? null, origen),
+    }))
 
     if (tipo === 'clasificacion') {
       const { filas } = await obtenerClasificacionEdicion(client, fila.id)
@@ -117,12 +129,19 @@ export async function obtenerDatosPublicosLiga(
           setsLocal: vista?.setsLocal ?? null,
           setsVisitante: vista?.setsVisitante ?? null,
           sets: vista?.sets ?? [],
+          ausenteId: vista?.ausenteId ?? null,
         }
       }),
     }))
 
     return tipo === 'jornadas'
       ? serializarJornadas(edicion, entradas, equipos)
-      : serializarResultados(edicion, entradas, equipos)
+      : serializarResultados(edicion, entradas, equipos, origen)
   })
+}
+
+/** Una URL de Storage ya es absoluta; una ruta suelta de la app (`/escudo.png`) se completa con el origen. */
+function urlAbsoluta(url: string | null, origen: string): string | null {
+  if (!url) return null
+  return url.startsWith('/') ? `${origen}${url}` : url
 }

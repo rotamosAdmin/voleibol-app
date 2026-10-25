@@ -47,6 +47,14 @@ Sin mockup propio; se compone con la ventana de Partidos (`PartidosExplorer`, mo
 * `ModalActaPartidoLiga` (`Modal` `md` con `conCerrar`, feature #876): lista de datos con `border-b border-line` (árbitro, quién lo finalizó si es otra persona, inicio y fin del partido, quién no se presentó), los sets (`SetDelActa`) y las correcciones («Resultado corregido por …»). Cada set es una fila «Set N · marcador final en Oswald · horas», con sus tiempos muertos debajo en `text-xs text-text-secondary` («Tiempos muertos: equipo (hora), …», feature #1019); si se anotó punto a punto, la fila es un botón con `ChevronDown`/`ChevronUp` (`aria-expanded`) que despliega la evolución: una leyenda y el marcador tras cada anotación en fichas `rounded-lg` de `text-xs` — `bg-club/10` si puntúa el local, `bg-marfil` si puntúa el visitante, `text-danger` con «−» para una corrección y borde discontinuo con `Pencil` para puntos escritos a mano —, con la hora con segundos en el `title`. Sin anotaciones, la fila no se despliega y solo muestra el contaje final.
 * Pestaña Jornadas de la edición: columna «Resultado» de `ListaJornadasLiga` con el marcador y un enlace «Resultado» que abre el mismo modal.
 
+### Acta pública de un partido (feature #966)
+
+Sin mockup propio; se compone como `/privacidad`: página pública (`/liga/acta/<id>`), sin sesión ni navegación de ningún rol.
+
+* Fondo marfil, `AppHeader` del club y, en una columna de `max-w-3xl`, `PageHeader` «Acta del partido» con `FileText` y la liga, la jornada y el día y la hora del partido como subtítulo.
+* Una caja (`border-line`, `rounded-lg`, `bg-surface`, sin sombra) con «LOCAL - VISITANTE» en Oswald mayúsculas, el pabellón y la cancha en `text-text-secondary`, y debajo `ContenidoActaPartidoLiga` sin árbitro ni correcciones, el mismo que en la web pública.
+* Un partido que no está finalizado o no existe: la página 404 de la app.
+
 ### Asignaciones de árbitros (feature #875)
 
 Sin mockup propio (el mock `docs/mockups/league/Referee_Main*.png` es de la lista del árbitro, que sigue siendo la ventana de Partidos); se compone con Personas y la pestaña Jornadas.

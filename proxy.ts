@@ -47,6 +47,9 @@ const RUTAS_PUBLICAS = [
   // de una edición, solo lectura y sin datos personales, para webs de otros
   // clubes sin cuenta en la app.
   '/api/ligas/',
+  // Acta pública de un partido de liga (feature #966): la URL permanente que
+  // la API pública enlaza en `/resultados`, sin datos de personas.
+  '/liga/acta/',
   // Lo piden los buscadores, sin sesión (app/robots.ts, techdebt #891).
   '/robots.txt',
 ]
