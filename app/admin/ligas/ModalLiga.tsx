@@ -7,17 +7,20 @@ import PrimaryButton from '@/components/ui/PrimaryButton'
 import SecondaryButton from '@/components/ui/SecondaryButton'
 import { motivoImagenNoValida } from '@/lib/formatoImagenClub'
 import { reducirImagenClub } from '@/lib/reducirImagenClub'
+import { validarColoresLiga } from '@/lib/ligas/coloresLiga'
 import { LONGITUD_MAXIMA_NOMBRE_LIGA, validarNombreLiga } from '@/lib/ligas/reglasLiga'
 import type { Liga } from '@/lib/ligas/ligasDeClub'
 import BloqueImagenClub from '../ajustes/identidad/BloqueImagenClub'
+import SelectorColor from '../ajustes/apariencia/SelectorColor'
 import { guardarLiga } from './actions'
 import { CampoTexto } from '@/components/ui/Campo'
 
-type Errores = { nombre?: string; logo?: string }
+type Errores = { nombre?: string; logo?: string; colorPrimario?: string; colorSecundario?: string }
 
 /**
  * Alta y edición de una liga (feature #828): nombre y logotipo, en un `Modal`
- * como el de patrocinadores. El logotipo reutiliza `BloqueImagenClub`
+ * como el de patrocinadores, y los dos colores opcionales de la página
+ * pública de sus actas (feature #1026; vacío = el de serie). El logotipo reutiliza `BloqueImagenClub`
  * (reducido en el navegador, validado y subido al bucket `club` en el
  * servidor); es obligatorio al crear y se conserva al editar sin archivo nuevo.
  */
@@ -32,6 +35,8 @@ export default function ModalLiga({
   onCerrar: () => void
 }) {
   const [nombre, setNombre] = useState(liga?.nombre ?? '')
+  const [colorPrimario, setColorPrimario] = useState(liga?.colores.primario ?? '')
+  const [colorSecundario, setColorSecundario] = useState(liga?.colores.secundario ?? '')
   const [errores, setErrores] = useState<Errores>({})
   const [logo, setLogo] = useState<{ blob: Blob; vistaPrevia: string } | null>(null)
   const [procesandoLogo, setProcesandoLogo] = useState(false)
@@ -71,16 +76,20 @@ export default function ModalLiga({
     setError(null)
     const validacion = validarNombreLiga(nombre)
     const sinLogo = !liga && !logo
-    if (!validacion.ok || sinLogo) {
+    const colores = validarColoresLiga(colorPrimario, colorSecundario)
+    if (!validacion.ok || sinLogo || !colores.ok) {
       setErrores({
         ...(validacion.ok ? {} : { nombre: validacion.error }),
         ...(sinLogo ? { logo: 'El logotipo es obligatorio.' } : {}),
+        ...(colores.ok ? {} : colores.errores),
       })
       return
     }
     setGuardando(true)
     const formData = new FormData()
     formData.set('nombre', validacion.nombre)
+    formData.set('colorPrimario', colores.colores.primario ?? '')
+    formData.set('colorSecundario', colores.colores.secundario ?? '')
     if (logo) formData.set('logo', logo.blob, 'logo.png')
     try {
       const respuesta = await guardarLiga(liga?.id ?? null, formData)
@@ -89,7 +98,10 @@ export default function ModalLiga({
         return
       }
       setError(respuesta.error)
-      if (respuesta.errores) setErrores({ nombre: respuesta.errores.nombre, logo: respuesta.errores.logo })
+      if (respuesta.errores) {
+        const { nombre: errorNombre, logo: errorLogo, colorPrimario: errorPrimario, colorSecundario: errorSecundario } = respuesta.errores
+        setErrores({ nombre: errorNombre, logo: errorLogo, colorPrimario: errorPrimario, colorSecundario: errorSecundario })
+      }
     } catch {
       setError('No se han podido guardar los cambios. Comprueba la conexión e inténtalo de nuevo.')
     } finally {
@@ -124,6 +136,32 @@ export default function ModalLiga({
             }} invalido={errores.nombre}
           />
         </FormField>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <SelectorColor
+            id="liga-color-primario"
+            etiqueta="Color primario"
+            uso="Cabecera y títulos del acta pública. Vacío: el de la aplicación."
+            valor={colorPrimario}
+            onCambiar={(valor) => {
+              setColorPrimario(valor)
+              if (errores.colorPrimario) setErrores(({ colorPrimario: _c, ...resto }) => resto)
+            }}
+            error={errores.colorPrimario}
+            obligatorio={false}
+          />
+          <SelectorColor
+            id="liga-color-secundario"
+            etiqueta="Color secundario"
+            uso="Acciones de competición del acta. Vacío: el de la aplicación."
+            valor={colorSecundario}
+            onCambiar={(valor) => {
+              setColorSecundario(valor)
+              if (errores.colorSecundario) setErrores(({ colorSecundario: _c, ...resto }) => resto)
+            }}
+            error={errores.colorSecundario}
+            obligatorio={false}
+          />
+        </div>
         {error && (
           <p role="alert" className="text-sm font-body text-danger">
             {error}

@@ -99,31 +99,41 @@ export async function borrarPartidosObsoletos(
   return partidosEliminados
 }
 
+/**
+ * Feature #1022: el organizador pide el resultado oficial de un partido con
+ * resultado manual. Quita la marca y el marcador puesto a mano, y el partido
+ * vuelve a «Confirmado» para que `aplicarResultados` le dé lo que publique la
+ * federación como a cualquier otro. Va en la transacción de la sincronización:
+ * si falla, el resultado manual se conserva.
+ */
+export async function liberarResultadoManual(client: PoolClient, competicionId: string, partidoId: string): Promise<void> {
+  await client.query(
+    `update partidos set
+       estado = 'confirmado', resultado_manual = false,
+       sets_favor = null, sets_contra = null,
+       set1_favor = null, set1_contra = null, set2_favor = null, set2_contra = null,
+       set3_favor = null, set3_contra = null, set4_favor = null, set4_contra = null,
+       set5_favor = null, set5_contra = null
+     where id = $1 and competicion_id = $2 and resultado_manual`,
+    [partidoId, competicionId]
+  )
+}
+
 /** Estado, marcador y puntos de cada set de los resultados del proveedor; devuelve los que se han aplicado (sin los resultados manuales protegidos). */
 export async function aplicarResultados(client: PoolClient, competicionId: string, resultados: ResultadoDTO[]): Promise<ResultadoDTO[]> {
   // Issue #391: cada sincronización recalcula y aplica el estado que
   // devuelve el proveedor para cada partido (no solo 'finalizado') —
   // no hace falta backfill de los partidos ya cargados, su estado se
   // corrige solo en la siguiente sincronización.
-  // Feature #799: un resultado puesto a mano no se pisa hasta que el
-  // organizador da el partido por finalizado con un marcador válido
-  // (el acta irregular ya llega aquí como no finalizado): entonces
-  // manda el suyo y la marca desaparece.
+  // Feature #799 / #1022: un resultado puesto a mano no se pisa nunca
+  // aquí, ni con un marcador que parezca válido (el acta de la federación
+  // puede estar mal, y por eso se puso a mano): solo lo libera el
+  // organizador para ese partido (`liberarResultadoManual`).
   const { rows: filasManuales } = await client.query<{ external_id: string }>(
     'select external_id from partidos where competicion_id = $1 and resultado_manual and external_id is not null',
     [competicionId]
   )
-  const externalIdsManuales = new Set(filasManuales.map((f) => f.external_id))
-  const externalIdsOficiales = resultados
-    .filter((r) => externalIdsManuales.has(r.externalId) && r.estado === 'finalizado' && r.setsFavor != null && r.setsContra != null)
-    .map((r) => r.externalId)
-  if (externalIdsOficiales.length > 0) {
-    await client.query(
-      'update partidos set resultado_manual = false where competicion_id = $1 and external_id = any($2::text[])',
-      [competicionId, externalIdsOficiales]
-    )
-  }
-  const externalIdsProtegidos = new Set([...externalIdsManuales].filter((id) => !externalIdsOficiales.includes(id)))
+  const externalIdsProtegidos = new Set(filasManuales.map((f) => f.external_id))
   const resultadosAplicables = resultados.filter((r) => !externalIdsProtegidos.has(r.externalId))
 
   const externalIdsPorEstado = new Map<EstadoPartido, string[]>()

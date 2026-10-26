@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import { RefreshCw } from 'lucide-react'
 import FilterBar, { CampoFilterBar } from '@/components/ui/FilterBar'
 import SecondaryButton from '@/components/ui/SecondaryButton'
+import { useConfirmacion } from '@/components/ui/ModalConfirmacion'
 import DetalleProximoPartidoModal from '@/components/deportista/DetalleProximoPartidoModal'
 import DetallePartidoJugadoModal from '@/components/deportista/DetallePartidoJugadoModal'
 import { puedeActualizarResultadoPartido } from '@/lib/partidos/puedeActualizarResultadoPartido'
@@ -25,6 +26,9 @@ import SeccionListaPartidos from './SeccionListaPartidos'
 import { useZonaClub } from '@/components/ProveedorZonaClub'
 
 /** Filas que se pintan de entrada y que añade cada "Mostrar más" (una temporada entera son cientos). */
+const MENSAJE_SUSTITUIR_RESULTADO_MANUAL =
+  'Este partido tiene un resultado puesto a mano. Se descartará y se aplicará el que publique la federación, aunque sea el que motivó la corrección.'
+
 const FILAS_POR_TANDA = 30
 
 type PartidosExplorerProps = {
@@ -132,6 +136,7 @@ export default function PartidosExplorer({
   const [partidoGestionado, setPartidoGestionado] = useState<PartidoEditable | null>(null)
   const [actualizandoId, setActualizandoId] = useState<string | null>(null)
   const [errorActualizar, setErrorActualizar] = useState<{ texto: string; enlace?: string } | null>(null)
+  const { confirmar, modal: modalConfirmacion } = useConfirmacion()
   const [filasVisibles, setFilasVisibles] = useState(FILAS_POR_TANDA)
   const [mostrarJugados, setMostrarJugados] = useState(filtrosIniciales.jugados === 'mostrar')
   const esAdmin = modo === 'admin'
@@ -179,7 +184,10 @@ export default function PartidosExplorer({
     window.history.replaceState(null, '', href({ inicio }, nuevos))
   }
 
-  async function actualizarResultado(partidoId: string) {
+  async function actualizarResultado(partido: PartidoAdmin) {
+    // Feature #1022: pedir el oficial de un partido con resultado manual lo descarta.
+    if (partido.resultadoManual && !(await confirmar({ titulo: 'Actualizar resultado', mensaje: MENSAJE_SUSTITUIR_RESULTADO_MANUAL, accion: 'Actualizar', tono: 'club' }))) return
+    const partidoId = partido.id
     setActualizandoId(partidoId)
     setErrorActualizar(null)
     const resultado = await actualizarResultadoAccion!(partidoId)
@@ -271,7 +279,7 @@ export default function PartidosExplorer({
     return (
       <button
         type="button"
-        onClick={() => actualizarResultado(partido.id)}
+        onClick={() => actualizarResultado(partido)}
         disabled={actualizando}
         className="flex h-11 w-11 items-center justify-center rounded-lg text-text-secondary hover:bg-marfil hover:text-club disabled:opacity-50"
         aria-label="Actualizar resultado"
@@ -363,6 +371,8 @@ export default function PartidosExplorer({
             nombreClub={nombreClub}
           />
         ))}
+
+      {modalConfirmacion}
 
       {partidoGestionado && gestion && (
         <ModalPartido

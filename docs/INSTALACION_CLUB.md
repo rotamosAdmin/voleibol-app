@@ -10,7 +10,7 @@ despliegue (el origen público del club, p. ej.
 construyen los enlaces de los emails y el acceso con Google (ver
 `.env.club.example` y `docs/ARCHITECTURE.md` §«Cabeceras de seguridad»).
 Las tareas programadas (crons) de un club nuevo están en el §13; las
-credenciales de Google por club quedan fuera de esta guía.
+login con Google (un solo cliente OAuth para todos los clubes) está en el §14.
 
 Los detalles técnicos de cada comando están en `docs/CI.md`
 §"Sincronización con cada club"; esta guía dice qué hacer y en qué orden.
@@ -64,7 +64,8 @@ plantilla explica cada variable. Este fichero nunca se versiona.
 - SMTP: los datos del proveedor de email del club (hoy Brevo). Sin ellos
   la app arranca, pero no envía invitaciones ni enlaces de recuperación.
 - Google (`GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET`): opcional. Las
-  credenciales de desarrollo solo cubren `localhost`.
+  credenciales de desarrollo solo cubren `localhost`; las de Producción,
+  en el §14.
 - Federaciones: dejar las URLs de la plantilla. El id del club en cada
   federación no va aquí, va en la temporada (paso 8).
 
@@ -385,7 +386,7 @@ monoclub, así que un despliegue lleva las variables de un solo club. Plan
    | `APP_URL` | `https://<club>.rotamos.es` |
    | `WEB_PUBLICA_SLUG` | el slug de su web pública (el mismo del `.env.local.<club>`); solo si publica su web. Es el que acepta el contador de visitas |
    | `CRON_SECRET` | un valor propio de cada club (64 caracteres hexadecimales) |
-   | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | opcionales |
+   | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | opcionales: las del cliente OAuth común (§14) |
 
    **Nunca** `DATABASE_URL` (el dueño de la base, solo para migrar), ni
    `COPIA_*` ni ningún `WEB_PUBLICA_*` salvo `WEB_PUBLICA_SLUG` (los demás son de los workflows de GitHub). Las tres
@@ -420,6 +421,57 @@ las funciones de Vercel salen de IPs que cambian, así que se desactiva
 
 Cada versión nueva se publica fusionando en `main`
 (`docs/WORKFLOW.md` §«Publicar una versión»).
+
+---
+
+## 14. Login con Google
+
+Un solo cliente OAuth de Google sirve a todos los clubes: la app no guarda
+credenciales por club, solo `GOOGLE_CLIENT_ID` y `GOOGLE_CLIENT_SECRET` en
+Production de cada proyecto de Vercel (los mismos valores en todos). Vive en
+un proyecto de Google Cloud propio de Rotamos, con una cuenta de Google sin
+datos personales, y se maneja desde **Google Auth Platform** (buscarlo en la
+barra de la consola).
+
+**Configuración del proyecto (una sola vez)**
+
+1. **Información de la marca**: nombre «Rotamos», correo de asistencia (el de
+   la cuenta con la que se entra en la consola o un Grupo de Google que
+   gestione; no admite otro), página principal y política de privacidad (la
+   de un club, `https://<club>.rotamos.es/privacidad`, que es pública), el
+   dominio autorizado `rotamos.es` y un contacto del desarrollador.
+2. **Dominio verificado**: Google exige que `rotamos.es` esté verificado en
+   Search Console, con la misma cuenta que administra el proyecto, como
+   propiedad de tipo **Dominio** (registro `TXT` `google-site-verification=…`
+   en el DNS, junto a los demás sin tocarlos). **No se borra nunca**. Si falta,
+   la marca no se puede publicar («el sitio web … no está registrado a tu
+   nombre»); tras verificar hay que esperar hasta 24 horas.
+3. **Público**: tipo **Externo** y estado **En producción**. En «Pruebas» solo
+   entran los usuarios de prueba y las sesiones de Google caducan a los 7 días.
+4. **Acceso a los datos**: solo `openid`, `userinfo.email` y `userinfo.profile`
+   (no son sensibles: la app no necesita verificación de Google).
+
+**Cliente OAuth** (Clientes › Crear cliente): tipo *Aplicación web*, sin
+«Orígenes de JavaScript» (el flujo va por el servidor) y con una **URI de
+redirección por club**, exacta y sin barra final:
+
+```
+https://<club>.rotamos.es/api/auth/google/callback
+```
+
+**Alta de un club nuevo**: añadir su URI al cliente existente, cargar las dos
+variables en Production de su proyecto de Vercel y **redesplegar** (las
+variables solo se aplican a despliegues nuevos). El secreto no va en el
+repositorio ni se pega en chats o tickets; en Google Cloud solo se ve entero al
+crearlo.
+
+**Comprobar**: en `https://<club>.rotamos.es/login`, «Google» con una cuenta
+cuyo email exista en la app entra. Con un email sin cuenta, la app responde «No
+hay ninguna cuenta con ese email de Google»: el login funciona y falta el
+alta.
+
+Google es un responsable independiente del tratamiento
+(`compliance/05-proveedores-subencargados.md`).
 
 ---
 
@@ -724,4 +776,4 @@ no queda nada; si sigue bloqueada, reiniciar y borrarla después.
 | La copia de Storage falla con `AccessDenied` o `InvalidAccessKeyId` | Clave S3 borrada o mal copiada | Una clave nueva (paso 10.2) y repetir `copias:clubes -- --subir` |
 | Un club ha dejado de copiarse | Su `.env.local.<club>` no tenía las variables `COPIA_*` al subir el secreto | Añadírselas y repetir `copias:clubes -- --subir` |
 | No llegan los emails | SMTP sin configurar en `.env.local.<club>` | Rellenar el bloque de email (paso 3) |
-| El botón de Google no funciona | Sin credenciales, o redirección no autorizada | Opcional en local; ver el despliegue (#571) y #917 |
+| El botón de Google no funciona | Sin credenciales (Google responde «Missing required parameter: client_id»), o redirección no autorizada (`redirect_uri_mismatch`) | Opcional en local; en Producción, §14 (variables en Vercel y redespliegue) |

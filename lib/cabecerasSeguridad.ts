@@ -12,8 +12,8 @@ export const RUTAS_CON_TOKEN = ['/restablecer-contrasena', '/aceptar-invitacion'
 export const CABECERAS_FIJAS: { key: string; value: string }[] = [
   { key: 'Strict-Transport-Security', value: 'max-age=63072000; includeSubDomains' },
   { key: 'X-Content-Type-Options', value: 'nosniff' },
-  // Mientras la CSP vaya en modo informe, `frame-ancestors` no bloquea nada:
-  // esta es la que impide incrustar la app en un iframe.
+  // Lo mismo que `frame-ancestors 'none'` de la CSP, para los navegadores que
+  // no la aplican.
   { key: 'X-Frame-Options', value: 'DENY' },
   { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
   // La foto de las incidencias y del cierre de pabellón usa
@@ -23,12 +23,12 @@ export const CABECERAS_FIJAS: { key: string; value: string }[] = [
 ]
 
 /**
- * `true`: la CSP va como `Content-Security-Policy-Report-Only` (el navegador
- * avisa en la consola de lo que bloquearía, sin bloquearlo). Se pasa a
- * `false` cuando una *preview* del despliegue (#571) recorra la app sin
- * avisos.
+ * `false`: la CSP va efectiva (`Content-Security-Policy`). `true` la baja a
+ * `Content-Security-Policy-Report-Only` (el navegador avisa en la consola de
+ * lo que bloquearía, sin bloquearlo): sirve para depurar un bloqueo
+ * inesperado sin romper la app.
  */
-export const CSP_SOLO_INFORME = true
+export const CSP_SOLO_INFORME = false
 
 export const NOMBRE_CABECERA_CSP = CSP_SOLO_INFORME
   ? 'Content-Security-Policy-Report-Only'

@@ -1059,7 +1059,7 @@ describe('CompetitionService.sincronizarCompeticion — posición y resultado ma
     expect(await leerPartido(competicionId, futuro)).toMatchObject({ posicion_propia: null, posicion_rival: null })
   })
 
-  it('respeta un resultado manual hasta que el organizador publica uno válido, que lo sustituye y quita la marca', async () => {
+  it('respeta un resultado manual aunque la federación publique uno válido, y solo lo libera el organizador para ese partido (feature #1022)', async () => {
     const equipoId = await crearEquipoDePrueba()
     const proveedorId = await obtenerProveedorManualId()
     const competicionId = await crearCompeticionDePrueba(equipoId, proveedorId, `comp-${randomUUID()}`, '2025-2026')
@@ -1083,9 +1083,27 @@ describe('CompetitionService.sincronizarCompeticion — posición y resultado ma
     const { data: alertas } = await admin.from('operaciones').select('id').eq('tipo', 'alerta').eq('partido_id', id)
     for (const fila of alertas ?? []) limpieza.operacion(fila.id as string)
 
-    // El oficial sustituye al manual.
-    expect(await sincronizar([{ externalId, estado: 'finalizado', setsFavor: 3, setsContra: 2, detalleSets: [{ favor: 20, contra: 25 }] }])).toEqual({ ok: true })
-    expect(await leerPartido(competicionId, externalId)).toMatchObject({ estado: 'finalizado', resultado_manual: false, sets_favor: 3, sets_contra: 2, set1_favor: 20 })
+    // Un marcador válido de la federación (el acta errónea que motivó la corrección) tampoco lo pisa.
+    const oficial: ResultadoDTO = { externalId, estado: 'finalizado', setsFavor: 0, setsContra: 3, detalleSets: [{ favor: 20, contra: 25 }] }
+    expect(await sincronizar([oficial])).toEqual({ ok: true })
+    expect(await leerPartido(competicionId, externalId)).toMatchObject({ estado: 'finalizado', resultado_manual: true, sets_favor: 3, sets_contra: 1, set1_favor: 25 })
+
+    // El organizador pide el oficial de otro partido: el nuestro sigue igual.
+    const sincronizarLiberando = (liberarPartidoId: string, resultados: ResultadoDTO[]) =>
+      accionComo('admin', () =>
+        new CompetitionService(new ProveedorPrueba({ fixtures, resultados })).sincronizarCompeticion(competicionId, { liberarPartidoId })
+      )
+    expect(await sincronizarLiberando(randomUUID(), [oficial])).toEqual({ ok: true })
+    expect(await leerPartido(competicionId, externalId)).toMatchObject({ resultado_manual: true, sets_favor: 3 })
+
+    // Pedido para este partido: se descarta el manual y manda el oficial.
+    expect(await sincronizarLiberando(id, [oficial])).toEqual({ ok: true })
+    expect(await leerPartido(competicionId, externalId)).toMatchObject({ estado: 'finalizado', resultado_manual: false, sets_favor: 0, sets_contra: 3, set1_favor: 20 })
+
+    // Sin resultado oficial todavía, queda como cualquier otro: confirmado y sin marcador.
+    await admin.from('partidos').update({ estado: 'finalizado', resultado_manual: true, sets_favor: 3, sets_contra: 1 }).eq('id', id)
+    expect(await sincronizarLiberando(id, [{ externalId, estado: 'confirmado' }])).toEqual({ ok: true })
+    expect(await leerPartido(competicionId, externalId)).toMatchObject({ estado: 'confirmado', resultado_manual: false, sets_favor: null, sets_contra: null })
   })
 })
 

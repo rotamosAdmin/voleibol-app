@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import type { PoolClient } from 'pg'
 import { errorTemporadaCerradaPorId } from '@/lib/db/comprobarTemporadaAbierta'
+import { coloresDeLiga, type ColoresLiga } from './coloresLiga'
 import type { ReglasLiga } from './reglasLiga'
 
 /**
@@ -24,6 +25,8 @@ export type Liga = {
   id: string
   nombre: string
   logoUrl: string | null
+  /** Identidad de la página pública de sus actas (feature #1026). */
+  colores: ColoresLiga
   ediciones: EdicionLiga[]
 }
 
@@ -66,8 +69,14 @@ function aEdicion(fila: FilaEdicion): EdicionLiga {
 
 /** Todas las ligas por nombre, con sus ediciones de la temporada más reciente a la más antigua. */
 export async function obtenerLigas(client: PoolClient): Promise<Liga[]> {
-  const { rows: ligas } = await client.query<{ id: string; nombre: string; logo_url: string | null }>(
-    `select id, nombre, logo_url from proveedores_competicion where tipo = 'liga' order by nombre`
+  const { rows: ligas } = await client.query<{
+    id: string
+    nombre: string
+    logo_url: string | null
+    color_primario: string | null
+    color_secundario: string | null
+  }>(
+    `select id, nombre, logo_url, color_primario, color_secundario from proveedores_competicion where tipo = 'liga' order by nombre`
   )
   const { rows: ediciones } = await client.query<FilaEdicion>(
     `${SELECT_EDICIONES} order by t.fecha_inicio desc, t.created_at desc`
@@ -76,6 +85,7 @@ export async function obtenerLigas(client: PoolClient): Promise<Liga[]> {
     id: liga.id,
     nombre: liga.nombre,
     logoUrl: liga.logo_url,
+    colores: coloresDeLiga(liga.color_primario, liga.color_secundario),
     ediciones: ediciones.filter((e) => e.proveedor_id === liga.id).map(aEdicion),
   }))
 }
@@ -111,27 +121,29 @@ const ERROR_NO_EXISTE = 'La liga ya no existe. Recarga la página.'
 export async function crearLiga(
   client: PoolClient,
   nombre: string,
-  logoUrl: string
+  logoUrl: string,
+  colores: ColoresLiga
 ): Promise<{ ok: true; id: string } | { ok: false; error: string }> {
   if (await nombreEnUso(client, nombre, null)) return { ok: false, error: ERROR_NOMBRE_EN_USO }
   const { rows } = await client.query<{ id: string }>(
-    `insert into proveedores_competicion (code, nombre, tipo, adaptador, activo, logo_url)
-     values ($1, $2, 'liga', 'liga', true, $3)
+    `insert into proveedores_competicion (code, nombre, tipo, adaptador, activo, logo_url, color_primario, color_secundario)
+     values ($1, $2, 'liga', 'liga', true, $3, $4, $5)
      returning id`,
-    [`liga-${randomUUID().slice(0, 8)}`, nombre, logoUrl]
+    [`liga-${randomUUID().slice(0, 8)}`, nombre, logoUrl, colores.primario, colores.secundario]
   )
   return { ok: true, id: rows[0].id }
 }
 
 /**
- * Cambia el nombre y, si llega, el logotipo. Devuelve el logotipo anterior
+ * Cambia el nombre, los colores (`null`: sin color propio) y, si llega, el logotipo. Devuelve el logotipo anterior
  * cuando se ha sustituido (para borrarlo del bucket una vez confirmado).
  */
 export async function actualizarLiga(
   client: PoolClient,
   id: string,
   nombre: string,
-  logoUrl: string | null
+  logoUrl: string | null,
+  colores: ColoresLiga
 ): Promise<{ ok: true; logoAnterior: string | null } | { ok: false; error: string }> {
   const { rows } = await client.query<{ logo_url: string | null }>(
     `select logo_url from proveedores_competicion where id = $1 and tipo = 'liga' for update`,
@@ -140,8 +152,10 @@ export async function actualizarLiga(
   if (rows.length === 0) return { ok: false, error: ERROR_NO_EXISTE }
   if (await nombreEnUso(client, nombre, id)) return { ok: false, error: ERROR_NOMBRE_EN_USO }
   await client.query(
-    `update proveedores_competicion set nombre = $2, logo_url = coalesce($3, logo_url) where id = $1`,
-    [id, nombre, logoUrl]
+    `update proveedores_competicion
+        set nombre = $2, logo_url = coalesce($3, logo_url), color_primario = $4, color_secundario = $5
+      where id = $1`,
+    [id, nombre, logoUrl, colores.primario, colores.secundario]
   )
   return { ok: true, logoAnterior: logoUrl && rows[0].logo_url !== logoUrl ? rows[0].logo_url : null }
 }

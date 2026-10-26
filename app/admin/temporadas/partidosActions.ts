@@ -227,9 +227,10 @@ export async function cambiarEstadoPartido(partidoId: string, nuevoEstado: strin
  * Feature #799: resultado puesto a mano desde «Gestionar partido» — sets
  * obligatorios y parciales opcionales (`validarResultadoManual`, con los
  * sets por partido de la competición). Deja el partido `finalizado`. En un
- * partido sincronizado lo marca como `resultado_manual`: la sincronización
- * lo respeta hasta que la federación publique el suyo, y su clasificación
- * lleva asterisco mientras tanto.
+ * partido sincronizado lo marca como `resultado_manual`: ninguna
+ * sincronización lo toca (feature #1022) hasta que el organizador pide el
+ * oficial con «Actualizar resultado», y su clasificación lleva asterisco
+ * mientras tanto.
  */
 export async function guardarResultadoPartido(partidoId: string, datos: DatosResultadoManual): Promise<ResultadoTemporadas> {
   const resultado = await accionConPermiso(

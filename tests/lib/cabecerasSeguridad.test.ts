@@ -1,6 +1,11 @@
 import { describe, it, expect } from 'vitest'
 import nextConfig from '../../next.config'
-import { CSP_SOLO_INFORME, generarNonce, politicaSeguridadContenido } from '@/lib/cabecerasSeguridad'
+import {
+  CSP_SOLO_INFORME,
+  NOMBRE_CABECERA_CSP,
+  generarNonce,
+  politicaSeguridadContenido,
+} from '@/lib/cabecerasSeguridad'
 
 // Techdebt #891: cabeceras de seguridad HTTP.
 
@@ -50,6 +55,11 @@ describe('politicaSeguridadContenido', () => {
     expect(csp).toContain("'unsafe-eval'")
     expect(csp).not.toContain('upgrade-insecure-requests')
     expect(csp).toContain("img-src 'self' blob: data:;")
+  })
+
+  it('va efectiva, no en modo informe', () => {
+    expect(CSP_SOLO_INFORME).toBe(false)
+    expect(NOMBRE_CABECERA_CSP).toBe('Content-Security-Policy')
   })
 
   it('genera un nonce distinto cada vez', () => {

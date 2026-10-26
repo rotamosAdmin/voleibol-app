@@ -27,7 +27,7 @@ Convenciones de ubicación:
 |---|---|---|
 | `AppLayout` (`layout/`) | Estructura de las cinco áreas: cabecera, navegación, contenido. Props: `club`, `usuario` (perfil de la cabecera), `acciones` (a la izquierda del perfil, p. ej. patrocinadores, en su propio `Suspense`), `patrocinadores` (franja al final del contenido), `pie` (línea final para lo que no cabe en una navegación sin «Más»), `sidebar`, `tabsMobile`. | #72, #577, #723, #814, #815 |
 | `AuthLayout` (`layout/`) | Pantallas sin sesión (login, recuperar, restablecer, invitación). Recibe `club`; lleva `EnlacePrivacidad` al pie. | #241, #672 |
-| `AppHeader` | Cabecera verde institucional. Recibe `club` (con `EscudoClub`) y `usuario` (`MenuUsuario`). | #72, #672, #723 |
+| `AppHeader` | Cabecera verde institucional. Recibe `club` (con `EscudoClub`; `escudoAlt` si lo que muestra es otra marca, p. ej. el logotipo de una liga) y `usuario` (`MenuUsuario`). | #72, #672, #723, #1026 |
 | `MenuUsuario` | Perfil de la cabecera: iniciales, nombre, rol y menú «Mi cuenta» / «Cerrar sesión». En móvil, solo iniciales. | #723 |
 | `AdminSidebar` | Navegación lateral de Admin y Entrenador en desktop/tablet. Prop `seccion` (bloque «Administración» al pie, con rótulo); items con `modal: "privacidad"` abren la política. | #321, #565, #670, #863 |
 | `BottomNav` | Navegación móvil de Admin y Entrenador, con pantalla «Más». Items con `modal: "privacidad"`. | #321, #863 |
@@ -65,7 +65,7 @@ Convenciones de ubicación:
 | `DistintivoCapitania` | «C»/«SC» junto al nombre de un deportista. | #640 |
 | `TextoRecortado` | Texto con «…» que, solo si no cabe, se lee entero en un popover (ratón o toque). | #797 |
 | `Interruptor` | `role="switch"`; actúa al momento (p. ej. «Activo» de un patrocinador). | #812 |
-| `EscudoClub` | Escudo de `clubes.escudo_url` o `Shield` si no hay. | #672 |
+| `EscudoClub` | Escudo de `clubes.escudo_url` o `Shield` si no hay; `alt` opcional. | #672, #1026 |
 | `LogoGoogle` | Logo «G» de Google (colores de marca de Google, única excepción a los tokens). | #675 |
 | `EnlacePrivacidad`, `BotonPrivacidad`, `ModalPrivacidad`, `FilaPrivacidadMas` | La política se abre en un `Modal` `xl` con `X`; el texto lo carga `GET /api/privacidad` (no una Server Action: la web pública estática no las admite) y el Markdown se pinta con `ContenidoTextoLegal` cargado por `next/dynamic` al abrirla. | #577, #863, #900 |
 | `CounterField`, `DataCard`, `InfoBlock`, `PersonHeader`, `ActionRow`, `IncidentForm`, `TrainingSessionHeader`, `DiaColumnaCuadrante`, `VolleyballIcon` | Ver su sección en `docs/DESIGN.md`. En la cabecera de una ficha (`PersonHeader`) la llave de contraseña es `BotonRestablecerContrasena` con `enCabecera`. | — |
