@@ -271,7 +271,12 @@ Sin mockup: se reutilizan los componentes de los detalles de partido.
   `ChevronRight`, y la fila no se abre.
 * **Resultado manual**: `StatusBadge` neutro «Resultado manual» bajo los
   parciales de la fila y del detalle disputado; «· manual» en
-  `text-text-secondary` tras el marcador de las listas compactas.
+  `text-text-secondary` tras el marcador de las listas compactas. En
+  Partidos (Admin), «Actualizar resultado» (`RefreshCw`) sigue en la fila
+  y, con resultado manual, abre antes un `ModalConfirmacion` («Se
+  descartará y se aplicará el que publique la federación», acción
+  «Actualizar», tono `club`): es la única vía que libera el resultado
+  manual para que la sincronización vuelva a tocarlo (feature #1022).
 * **Bloque «Resultado» de `ModalPartido`** (`BloqueResultadoManual`, entre
   el estado y el formulario, solo con el partido empezado): rejilla de dos
   filas (nuestro equipo y el rival) con «Sets» y «Set 1»…«Set 5», campos

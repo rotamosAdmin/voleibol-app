@@ -22,6 +22,7 @@ import {
   borrarPartidosObsoletos,
   guardarActasLiga,
   guardarFixtures,
+  liberarResultadoManual,
   limpiarActasIrregulares,
 } from './escrituraPartidosSincronizados'
 import { guardarClasificacion, guardarPosicionesAlComenzar, marcarSincronizada } from './escrituraClasificacionSincronizada'
@@ -32,6 +33,9 @@ import { ERROR_SESION_CADUCADA, mensajeDeSincronizacion, datosSeguros } from '@/
 type EjecutorTransaccion = <T>(fn: (client: PoolClient) => Promise<T>) => Promise<T>
 
 export type ResultadoCompetitionService = { ok: true } | { ok: false; error: string }
+/** Feature #1022: partido con resultado manual cuyo resultado oficial pide el organizador en esta sincronización. */
+export type OpcionesSincronizacion = { liberarPartidoId?: string }
+
 export type ResultadoBusquedaCatalogo = { ok: true; competicion: CompeticionCatalogoDTO } | { ok: false; error: string }
 
 const ERROR_NO_ADMIN = 'Solo un administrador puede hacer esto.'
@@ -156,7 +160,7 @@ export class CompetitionService {
    * segunda transacción es la única forma de dejar constancia del error sin
    * perderla también.
    */
-  async sincronizarCompeticion(competicionId: string): Promise<ResultadoCompetitionService> {
+  async sincronizarCompeticion(competicionId: string, opciones: OpcionesSincronizacion = {}): Promise<ResultadoCompetitionService> {
     const usuarioId = await obtenerUsuarioActual()
     if (!usuarioId) return { ok: false, error: ERROR_SESION_CADUCADA }
 
@@ -169,7 +173,7 @@ export class CompetitionService {
 
     if (!previo.esAdmin) return { ok: false, error: ERROR_NO_ADMIN }
     if (!previo.competicion) return { ok: false, error: 'La competición no existe.' }
-    return this.ejecutarSincronizacion(previo.competicion, (fn) => conTransaccion(fn, usuarioId))
+    return this.ejecutarSincronizacion(previo.competicion, (fn) => conTransaccion(fn, usuarioId), opciones)
   }
 
   /**
@@ -192,7 +196,8 @@ export class CompetitionService {
 
   private async ejecutarSincronizacion(
     competicion: FilaCompeticion,
-    enTransaccion: EjecutorTransaccion
+    enTransaccion: EjecutorTransaccion,
+    opciones: OpcionesSincronizacion = {}
   ): Promise<ResultadoCompetitionService> {
     // Feature #764: pasada su fecha de fin una competición ya no se
     // sincroniza por ninguna vía (cron, temporada, «Sincronizar ahora»,
@@ -231,6 +236,8 @@ export class CompetitionService {
       const conflictos = await enTransaccion(async (client) => {
         await guardarFixtures(client, competicion, fixtures)
         const partidosEliminados = await borrarPartidosObsoletos(client, competicionId, fixtures, resultados)
+        // Feature #1022: un resultado manual solo se libera aquí, a petición del organizador.
+        if (opciones.liberarPartidoId) await liberarResultadoManual(client, competicionId, opciones.liberarPartidoId)
         const resultadosAplicables = await aplicarResultados(client, competicionId, resultados)
         await guardarActas(client, competicionId, actas)
         await guardarActasLiga(client, competicionId, resultadosAplicables)

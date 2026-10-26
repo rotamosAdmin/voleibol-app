@@ -85,8 +85,9 @@ type FilaPartidoActualizable = {
  * que haya empezado. La temporada cerrada y la espera mínima siguen
  * acotando su uso.
  *
- * Feature #799: también en un partido finalizado con resultado manual, para
- * traer el oficial en cuanto la federación lo publique.
+ * Feature #799 / #1022: también en un partido finalizado con resultado
+ * manual, que ninguna otra sincronización toca: esta lo libera (quita el
+ * marcador manual) y le aplica lo que publique la federación.
  */
 export async function actualizarResultadoPartidoAction(partidoId: string): Promise<ResultadoCompeticiones> {
   const previo = await accionConPermiso(
@@ -150,7 +151,7 @@ export async function actualizarResultadoPartidoAction(partidoId: string): Promi
 
   try {
     const servicio = new CompetitionService(construirAdaptador(previo.adaptador, previo.contexto ?? undefined))
-    const resultado = conEnlace(await servicio.sincronizarCompeticion(previo.competicionId), previo.adaptador, previo.contexto)
+    const resultado = conEnlace(await servicio.sincronizarCompeticion(previo.competicionId, { liberarPartidoId: partidoId }), previo.adaptador, previo.contexto)
     refresh() // el historial de sincronizaciones se escribe también si falla
     return resultado
   } catch (error) {

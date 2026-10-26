@@ -30,8 +30,8 @@ function numero(valor: string): number {
  * Feature #799: bloque «Resultado» de «Gestionar partido» (`ModalPartido`),
  * solo en partidos que ya han empezado. Sets obligatorios y puntos por set
  * opcionales, en una rejilla de dos filas (nuestro equipo y el rival). En
- * un partido sincronizado queda marcado como resultado manual hasta que la
- * federación publique el suyo.
+ * un partido sincronizado queda marcado como resultado manual: ninguna
+ * sincronización lo toca hasta que el organizador pide el oficial (#1022).
  */
 export default function BloqueResultadoManual({ partido, equipoNombre, acciones, onGuardado }: BloqueResultadoManualProps) {
   const [setsFavor, setSetsFavor] = useState(texto(partido.setsFavor))
@@ -145,7 +145,7 @@ export default function BloqueResultadoManual({ partido, equipoNombre, acciones,
 
       <p className="font-body text-xs text-text-secondary">
         Los puntos de cada set son opcionales.
-        {partido.sincronizado && ' Quedará como resultado manual hasta que la federación publique el suyo, que lo sustituirá.'}
+        {partido.sincronizado && ' Quedará como resultado manual: la sincronización no lo tocará hasta que pidas el oficial con «Actualizar resultado».'}
       </p>
 
       {error && <p className="text-sm font-body text-danger">{error}</p>}

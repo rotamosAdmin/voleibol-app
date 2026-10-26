@@ -12,7 +12,7 @@ que Temporadas y Ajustes › Patrocinadores.
 * `PageHeader` («Torneos y ligas») con «+ Nueva liga» (`PrimaryButton tono="accion"`: el amarillo es de competición). No lleva buscador: hay pocas ligas, así que no se usa `AdminPageHeader`.
 * Una caja por liga (`rounded-lg border border-line`, sin sombra): logotipo (48 px, `object-contain`; `Trophy` sin él), nombre en Oswald mayúsculas, lápiz (mismo botón de 32 px que en Patrocinadores) y «+ Nueva edición» (`SecondaryButton`; en móvil pasa debajo del título, a todo el ancho).
 * Dentro, `DataTable` con `cabecera="texto"` de sus ediciones (Temporada y Reglas, con un lápiz por fila); sin ediciones, `EmptyState` `compacta`. Sin ligas, `EmptyState` con «Nueva liga».
-* Alta y edición en `Modal` (`ModalLiga` con `BloqueImagenClub tipo="liga"`; `ModalEdicionLiga` con `FormField`). Mensaje de guardado en `text-success`/`text-danger` bajo la cabecera.
+* Alta y edición en `Modal` (`ModalLiga` con `BloqueImagenClub tipo="liga"` y dos `SelectorColor obligatorio={false}` —primario y secundario del acta pública, feature #1026; vacío = el de serie, con las mismas comprobaciones de formato y contraste que Apariencia—; `ModalEdicionLiga` con `FormField`). Mensaje de guardado en `text-success`/`text-danger` bajo la cabecera.
 * Icono: `Trophy`, ya el de «Competición» en Equipos. En móvil, entrada en «Más».
 
 ### Edición de una liga (feature #829)
@@ -51,8 +51,9 @@ Sin mockup propio; se compone con la ventana de Partidos (`PartidosExplorer`, mo
 
 Sin mockup propio; se compone como `/privacidad`: página pública (`/liga/acta/<id>`), sin sesión ni navegación de ningún rol.
 
-* Fondo marfil, `AppHeader` del club y, en una columna de `max-w-3xl`, `PageHeader` «Acta del partido» con `FileText` y la liga, la jornada y el día y la hora del partido como subtítulo.
+* Fondo marfil y, en una columna de `max-w-3xl`, `PageHeader` «Acta del partido» con `FileText` y la liga, la jornada y el día y la hora del partido como subtítulo.
 * Una caja (`border-line`, `rounded-lg`, `bg-surface`, sin sombra) con «LOCAL - VISITANTE» en Oswald mayúsculas, el pabellón y la cancha en `text-text-secondary`, y debajo `ContenidoActaPartidoLiga` sin árbitro ni correcciones, el mismo que en la web pública.
+* **Marco de la liga (feature #1026).** La página es de la liga, no del club que la organiza: el `AppHeader` lleva el logotipo y el nombre de la liga (sin línea pequeña) y una regla `:root` redefine solo `--color-club` (primario) y `--color-competicion` (secundario) con los colores de la liga; el resto es la paleta de serie (`paletaDeLiga`, `lib/ligas/coloresLiga.ts`), también cuando el club tiene la suya en Apariencia. Sin colores, los de serie. Referencia de identidad: la web de la Liga Super Senior (marino y naranja, logotipo circular), sin mockup propio.
 * Un partido que no está finalizado o no existe: la página 404 de la app.
 
 ### Asignaciones de árbitros (feature #875)

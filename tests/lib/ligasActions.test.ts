@@ -142,6 +142,37 @@ describe('guardarLiga', () => {
     expect(storageRemove.mock.calls[0][0]).toHaveLength(1)
   })
 
+  it('guarda, cambia y quita los colores de la liga; sin ellos, null', async () => {
+    const id = await crearLiga()
+    expect((await ligaDeBD(id))!.colores).toEqual({ primario: null, secundario: null })
+
+    const fd = await formulario('Liga con colores', false)
+    fd.set('colorPrimario', '#0f1f3d')
+    fd.set('colorSecundario', 'F26A00')
+    expect(await accionComo('admin', async () => guardarLiga(id, fd))).toEqual({ ok: true })
+    expect((await ligaDeBD(id))!.colores).toEqual({ primario: '#0F1F3D', secundario: '#F26A00' })
+
+    const sinColores = await formulario('Liga con colores', false)
+    sinColores.set('colorPrimario', '')
+    sinColores.set('colorSecundario', '')
+    expect(await accionComo('admin', async () => guardarLiga(id, sinColores))).toEqual({ ok: true })
+    expect((await ligaDeBD(id))!.colores).toEqual({ primario: null, secundario: null })
+  })
+
+  it('rechaza un color que no es hexadecimal o sin contraste con el texto', async () => {
+    const id = await crearLiga()
+    const malo = await formulario('Liga mala', false)
+    malo.set('colorPrimario', 'azul')
+    const formato = await accionComo('admin', async () => guardarLiga(id, malo))
+    expect(formato).toMatchObject({ ok: false, errores: { colorPrimario: expect.any(String) } })
+
+    const claro = await formulario('Liga mala', false)
+    claro.set('colorPrimario', '#FFFF99')
+    const contraste = await accionComo('admin', async () => guardarLiga(id, claro))
+    expect(contraste).toMatchObject({ ok: false, errores: { colorPrimario: expect.any(String) } })
+    expect((await ligaDeBD(id))!.colores.primario).toBeNull()
+  })
+
   it('no edita un proveedor que no es una liga', async () => {
     const { rows } = await conTransaccionPropietario((client) => client.query<{ id: string }>(`select id from proveedores_competicion where code = 'fmvb'`))
     const resultado = await accionComo('admin', async () => guardarLiga(rows[0].id, await formulario('Intento')))

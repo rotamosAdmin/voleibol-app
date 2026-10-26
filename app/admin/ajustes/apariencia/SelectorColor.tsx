@@ -16,6 +16,8 @@ type SelectorColorProps = {
   error?: string
   /** Contraste de controles/bordes por debajo de 3:1: solo avisa. */
   avisos?: string[]
+  /** `false`: el color es opcional (sin asterisco; vacío = sin color). */
+  obligatorio?: boolean
 }
 
 type EyeDropperConstructor = new () => { open: () => Promise<{ sRGBHex: string }> }
@@ -30,7 +32,7 @@ const CLASE_CAMPO =
  * cuentagotas del navegador si lo tiene (EyeDropper, Chromium), si no, el
  * mismo selector nativo que la muestra.
  */
-export default function SelectorColor({ id, etiqueta, uso, valor, onCambiar, error, avisos = [] }: SelectorColorProps) {
+export default function SelectorColor({ id, etiqueta, uso, valor, onCambiar, error, avisos = [], obligatorio = true }: SelectorColorProps) {
   const selector = useRef<HTMLInputElement>(null)
   const hex = normalizarHex(valor)
 
@@ -64,7 +66,7 @@ export default function SelectorColor({ id, etiqueta, uso, valor, onCambiar, err
 
   return (
     <div className="flex flex-col gap-2">
-      <FormField label={`${etiqueta} *`} htmlFor={id} error={error} helper={uso}>
+      <FormField label={obligatorio ? `${etiqueta} *` : etiqueta} htmlFor={id} error={error} helper={uso}>
         <div className="flex items-center gap-2">
           <label
             className="relative h-11 w-11 shrink-0 cursor-pointer overflow-hidden rounded-lg border border-line"
@@ -86,7 +88,7 @@ export default function SelectorColor({ id, etiqueta, uso, valor, onCambiar, err
               type="text"
               value={valor}
               maxLength={7}
-              required
+              required={obligatorio}
               spellCheck={false}
               autoComplete="off"
               aria-invalid={!!error}

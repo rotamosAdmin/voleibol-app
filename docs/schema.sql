@@ -4565,7 +4565,11 @@ CREATE TABLE IF NOT EXISTS "public"."proveedores_competicion" (
     "descripcion" "text",
     "logo_url" "text",
     "ofrece_acta" boolean DEFAULT false NOT NULL,
+    "color_primario" "text",
+    "color_secundario" "text",
     CONSTRAINT "proveedores_competicion_adaptador_check" CHECK (("adaptador" = ANY (ARRAY['manual'::"text", 'csv'::"text", 'fmvb'::"text", 'rfevb'::"text", 'liga'::"text"]))),
+    CONSTRAINT "proveedores_competicion_color_primario_check" CHECK (("color_primario" ~ '^#[0-9A-F]{6}$'::"text")),
+    CONSTRAINT "proveedores_competicion_color_secundario_check" CHECK (("color_secundario" ~ '^#[0-9A-F]{6}$'::"text")),
     CONSTRAINT "proveedores_competicion_tipo_check" CHECK (("tipo" = ANY (ARRAY['federacion'::"text", 'manual'::"text", 'csv'::"text", 'liga'::"text"])))
 );
 

@@ -27,6 +27,7 @@ const LIGA: Liga = {
   id: 'liga-1',
   nombre: 'Liga de adultos',
   logoUrl: 'https://ejemplo.es/liga.png',
+  colores: { primario: null, secundario: null },
   ediciones: [
     { id: 'e-1', temporadaId: 't-2026', temporadaNombre: '2026-2027', reglas: REGLAS_LIGA_POR_DEFECTO },
     { id: 'e-0', temporadaId: 't-2025', temporadaNombre: '2025-2026', reglas: { ...REGLAS_LIGA_POR_DEFECTO, duracionPartidoMin: 90 } },

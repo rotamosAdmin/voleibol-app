@@ -1792,10 +1792,15 @@ En la app (las cuatro áreas) y en la web pública:
   partido de la competición) y puntos por set opcionales
   (`lib/partidos/resultadoManual.ts`); «Guardar resultado» lo finaliza y
   «Quitar resultado» lo devuelve a «Confirmado». En un partido
-  sincronizado queda marcado (`partidos.resultado_manual`): la
-  sincronización lo respeta hasta que la federación lo da por finalizado
-  con un marcador válido, y entonces lo sustituye. «Actualizar resultado»
-  sigue disponible mientras tanto. Se ve «Resultado manual» en la fila y el
+  sincronizado queda marcado (`partidos.resultado_manual`): ninguna
+  sincronización (cron, «Actualizar todo», «Sincronizar ahora») le toca
+  estado, marcador, acta ni puntos, ni siquiera cuando la federación
+  publica un marcador que parece válido (el acta puede ser la errónea que
+  motivó la corrección; feature #1022). Solo lo libera «Actualizar
+  resultado» de ese partido en Partidos, tras confirmar: descarta el
+  marcador manual y aplica lo que publique la federación, y desde
+  entonces es un partido más. Fecha, hora, lugar y rival sí se siguen
+  sincronizando. Se ve «Resultado manual» en la fila y el
   detalle, y «· manual» en las listas compactas. La clasificación de esa
   competición lleva asterisco en nuestro equipo y en el rival, con la nota
   «* Falta sumar al menos un resultado añadido manualmente.».
@@ -2758,8 +2763,10 @@ integración con el resto de la app llegan en #830-#833.
 Ruta `/admin/ligas` («Torneos y Ligas» en `AdminSidebar` y en «Más» de móvil),
 con permiso `gestionarDeportivo` (admin y director técnico; el entrenador no).
 
-* **Liga:** nombre y logotipo (obligatorio al crear; PNG en el bucket `club`,
-  tipo de imagen `liga`, mismo tratamiento que el escudo y los patrocinadores).
+* **Liga:** nombre, logotipo (obligatorio al crear; PNG en el bucket `club`,
+  tipo de imagen `liga`, mismo tratamiento que el escudo y los patrocinadores)
+  y, opcionales, color primario y secundario (feature #1026: los de su acta
+  pública).
   Al crearla se da de alta su fila en `proveedores_competicion` (`tipo` y
   `adaptador` `liga`, sin datos de configuración del club): es un organizador
   más y aparece en el bloque «Organizadores» de la temporada (`SelectorOrganizadores`)
@@ -3095,6 +3102,11 @@ con permiso `gestionarDeportivo` (admin y director técnico; el entrenador no).
         como la web pública: equipos, horas, sets con los puntos uno a uno,
         tiempos muertos y quién no se presentó, sin árbitros ni correcciones.
         Solo existe con el partido finalizado; si no, 404.
+      * La página del acta lleva el marco de la **liga**, no el del club
+        organizador (feature #1026): logotipo y nombre de la liga en la cabecera
+        y sus colores primario y secundario (opcionales, editables en «Editar
+        liga»; sin ellos, la paleta de serie, nunca la del club). El acta
+        dentro de la aplicación y la web pública del club no cambian.
       * Cada equipo, en los tres endpoints, lleva `escudo`: la URL pública del PNG
         de su club. Cambia si cambia el escudo.
       * «Jornadas» añade el `estado` de cada jornada (`programada`, `en_juego`

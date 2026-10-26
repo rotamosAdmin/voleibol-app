@@ -1,12 +1,13 @@
 import { refresh, revalidatePath } from 'next/cache'
 import type { PoolClient } from 'pg'
 import { accionConPermiso, type OpcionesAccion } from '@/lib/actions/accion'
+import { type ErroresColoresLiga } from '@/lib/ligas/coloresLiga'
 import { type ErroresReglasLiga } from '@/lib/ligas/reglasLiga'
 import { esUuid } from '@/lib/validacion'
 
 export type ResultadoLiga =
   | { ok: true }
-  | { ok: false; error: string; errores?: ErroresReglasLiga & { nombre?: string; logo?: string } }
+  | { ok: false; error: string; errores?: ErroresReglasLiga & ErroresColoresLiga & { nombre?: string; logo?: string } }
 
 export const ERROR_GENERICO = 'No se han podido guardar los cambios. Inténtalo de nuevo.'
 

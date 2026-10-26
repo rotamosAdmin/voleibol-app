@@ -585,6 +585,25 @@ describe('PartidosExplorer', () => {
       expect(await screen.findByRole('alert')).toHaveTextContent('Espera unos minutos')
     })
 
+    // Feature #1022: forzar el resultado oficial descarta el manual, así que se confirma.
+    it('en un partido con resultado manual pide confirmación antes de actualizar', async () => {
+      vi.mocked(actualizarResultadoPartidoAction).mockClear()
+      vi.mocked(actualizarResultadoPartidoAction).mockResolvedValueOnce({ ok: true })
+      const MANUAL = { ...EN_JUEGO, estado: 'finalizado', resultadoManual: true, setsFavor: 3, setsContra: 0 }
+      renderizar({ partidos: [MANUAL] })
+
+      fireEvent.click(screen.getByRole('button', { name: 'Actualizar resultado' }))
+      expect(await screen.findByText(/resultado puesto a mano/)).toBeInTheDocument()
+      expect(actualizarResultadoPartidoAction).not.toHaveBeenCalled()
+
+      fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }))
+      expect(actualizarResultadoPartidoAction).not.toHaveBeenCalled()
+
+      fireEvent.click(screen.getByRole('button', { name: 'Actualizar resultado' }))
+      fireEvent.click(await screen.findByRole('button', { name: 'Actualizar' }))
+      await waitFor(() => expect(actualizarResultadoPartidoAction).toHaveBeenCalledWith('en-juego'))
+    })
+
     // Feature #751: si faltan los datos del club del organizador, enlaza a la temporada.
     it('si faltan los datos del organizador, el error enlaza a la temporada', async () => {
       vi.mocked(actualizarResultadoPartidoAction).mockResolvedValueOnce({

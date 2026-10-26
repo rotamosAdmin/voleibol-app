@@ -4,6 +4,7 @@ import { conTransaccion } from '@/lib/db/conTransaccion'
 import { accionConPermiso, autorizarPermiso } from '@/lib/actions/accion'
 import { borrarImagenesClub, procesarImagenClub, subirImagenClub } from '@/lib/imagenesClub'
 import { actualizarEdicion, actualizarLiga, crearEdicion, crearLiga, eliminarLiga } from '@/lib/ligas/ligasDeClub'
+import { validarColoresLiga } from '@/lib/ligas/coloresLiga'
 import { validarNombreLiga, validarReglasLiga } from '@/lib/ligas/reglasLiga'
 import { ERROR_GENERICO, ERROR_SIN_PERMISO_LIGAS, type ResultadoEdicionLiga, type ResultadoLiga, opcionesLigas, revalidar } from './ligasComun'
 import { esUuid } from '@/lib/validacion'
@@ -20,8 +21,8 @@ async function subirLogo(formData: FormData): Promise<{ ok: true; url: string | 
 }
 
 /**
- * Alta (`id` = null) o edición de una liga: nombre y logotipo. Mismo orden
- * que los patrocinadores: permiso → validar → subir el logotipo → escribir
+ * Alta (`id` = null) o edición de una liga: nombre, logotipo y los colores
+ * opcionales de sus actas públicas. Mismo orden que los patrocinadores: permiso → validar → subir el logotipo → escribir
  * (ya confirmado, borrar el anterior); si la escritura falla, se borra el
  * recién subido. El logotipo es obligatorio al crear; al editar, sin archivo
  * nuevo se conserva.
@@ -33,12 +34,17 @@ export async function guardarLiga(id: string | null, formData: FormData): Promis
   if (id !== null && !esUuid(id)) return { ok: false, error: 'La liga ya no existe. Recarga la página.' }
 
   const nombre = validarNombreLiga(formData.get('nombre'))
+  const colores = validarColoresLiga(formData.get('colorPrimario'), formData.get('colorSecundario'))
   const sinLogo = id === null && !(formData.get('logo') instanceof File && (formData.get('logo') as File).size > 0)
-  if (!nombre.ok || sinLogo) {
+  if (!nombre.ok || sinLogo || !colores.ok) {
     return {
       ok: false,
       error: 'Revisa los campos marcados.',
-      errores: { ...(nombre.ok ? {} : { nombre: nombre.error }), ...(sinLogo ? { logo: 'El logotipo es obligatorio.' } : {}) },
+      errores: {
+        ...(nombre.ok ? {} : { nombre: nombre.error }),
+        ...(sinLogo ? { logo: 'El logotipo es obligatorio.' } : {}),
+        ...(colores.ok ? {} : colores.errores),
+      },
     }
   }
 
@@ -49,10 +55,10 @@ export async function guardarLiga(id: string | null, formData: FormData): Promis
   try {
     resultado = await conTransaccion(async (client) => {
       if (id === null) {
-        const alta = await crearLiga(client, nombre.nombre, logo.url as string)
+        const alta = await crearLiga(client, nombre.nombre, logo.url as string, colores.colores)
         return alta.ok ? { ok: true as const, logoAnterior: null } : alta
       }
-      return actualizarLiga(client, id, nombre.nombre, logo.url)
+      return actualizarLiga(client, id, nombre.nombre, logo.url, colores.colores)
     }, autorizacion.usuarioId)
   } catch {
     resultado = { ok: false, error: ERROR_GENERICO }

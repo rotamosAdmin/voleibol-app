@@ -8,7 +8,10 @@ import MenuUsuario from './MenuUsuario'
 
 type AppHeaderProps = {
   /** Nombre, nombre corto y escudo, editables en Ajustes › Identidad (feature #672). */
-  club: Pick<Club, 'nombre' | 'nombreCorto' | 'escudoUrl'>
+  club: Pick<Club, 'nombre' | 'nombreCorto' | 'escudoUrl'> & {
+    /** Texto alternativo del escudo cuando la cabecera no es la del club (la de una liga: su logotipo). */
+    escudoAlt?: string
+  }
   /**
    * Persona de la sesión: avatar con iniciales, nombre y rol que abre "Mi
    * cuenta" / "Cerrar sesión" (`MenuUsuario`, feature #723). Sin él (login,
@@ -42,7 +45,7 @@ export default function AppHeader({ club, usuario, acciones, onNotificaciones, o
     <header className="flex h-[72px] items-center gap-3 bg-club px-4 md:px-6">
       <div className="flex items-center gap-3 min-w-0">
         <span className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-full bg-white">
-          <EscudoClub url={club.escudoUrl} tamano={40} />
+          <EscudoClub url={club.escudoUrl} tamano={40} alt={club.escudoAlt} />
         </span>
         <span className="min-w-0 leading-tight text-white">
           {generico && (
