@@ -591,12 +591,14 @@ seguridad»). El proxy no comprueba roles: lo hace el layout de cada área
   `object-src 'none'`; `frame-ancestors 'none'`. Las redirecciones del proxy
   no la llevan.
 
-**Modo informe:** con `CSP_SOLO_INFORME = true` la CSP va como
-`Content-Security-Policy-Report-Only` (el navegador avisa en la consola,
-sin bloquear) y sin `upgrade-insecure-requests`, que en ese modo se ignora.
-Se pasa a `false` cuando el despliegue de Producción se recorre sin
-avisos en la consola (no hay previews). Mientras tanto, `X-Frame-Options: DENY` es lo que
-impide incrustar la app.
+**CSP efectiva:** con `CSP_SOLO_INFORME = false` la CSP va como
+`Content-Security-Policy` y con `upgrade-insecure-requests` (excepto en
+desarrollo). Se validó recorriendo Producción de los dos clubes con la
+consola abierta, sin avisos (#571). Poniéndola a `true` pasa a
+`Content-Security-Policy-Report-Only`: el navegador avisa en la consola sin
+bloquear y sin `upgrade-insecure-requests`, que en ese modo se ignora; sirve
+para depurar un bloqueo inesperado. `X-Frame-Options: DENY` repite
+`frame-ancestors 'none'` para los navegadores que no aplican la CSP.
 
 **`APP_URL`:** `origenActual()` (`lib/origenPeticion.ts`) construye los
 enlaces de los emails y el `redirect_uri` de Google con el origen de
