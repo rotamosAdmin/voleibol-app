@@ -37,7 +37,9 @@ Mockup `docs/mockups/adjustments/Identidad_Desktop.png`. Una sola tarjeta
 * **Datos del club** (solo lectura): nombre oficial (Oswald, `text-club`),
   subtítulo y `PrimaryButton` "Editar" (`Pencil`, verde; no está en el
   mockup: lo pide la issue) que abre `ModalDatosClub` (`Modal ancho="lg"`, campos
-  con `FormField`, obligatorios con "*"). Debajo, contacto (`MapPin`,
+  con `FormField`, obligatorios con "*"; «Nombre de la aplicación» es
+  opcional: es el nombre con el que se instala la app en el móvil, y vacío
+  usa el nombre corto). Debajo, contacto (`MapPin`,
   `Globe`, `Mail`, `Phone`), "Descripción" (`FileText`), "Datos de
   registro" (`ClipboardList`) y "Redes sociales" (`Share2`). Las redes son
   filas con icono, nombre de la red, usuario y `ChevronRight`: Lucide no

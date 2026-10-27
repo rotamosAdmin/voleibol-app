@@ -65,6 +65,7 @@ Convenciones de ubicación:
 | `DistintivoCapitania` | «C»/«SC» junto al nombre de un deportista. | #640 |
 | `TextoRecortado` | Texto con «…» que, solo si no cabe, se lee entero en un popover (ratón o toque). | #797 |
 | `Interruptor` | `role="switch"`; actúa al momento (p. ej. «Activo» de un patrocinador). | #812 |
+| `AvisoInstalarApp` | Banner solo móvil (`md:hidden`) para instalar la app: «Instalar» (aviso nativo en Android/Chrome) o guía «Añadir a pantalla de inicio» (Safari iOS); «Ahora no» lo oculta 30 días. Lo montan `AppLayout` y `AuthLayout`; reglas en `lib/instalarApp.ts`. | #1020 |
 | `EscudoClub` | Escudo de `clubes.escudo_url` o `Shield` si no hay; `alt` opcional. | #672, #1026 |
 | `LogoGoogle` | Logo «G» de Google (colores de marca de Google, única excepción a los tokens). | #675 |
 | `EnlacePrivacidad`, `BotonPrivacidad`, `ModalPrivacidad`, `FilaPrivacidadMas` | La política se abre en un `Modal` `xl` con `X`; el texto lo carga `GET /api/privacidad` (no una Server Action: la web pública estática no las admite) y el Markdown se pinta con `ContenidoTextoLegal` cargado por `next/dynamic` al abrirla. | #577, #863, #900 |

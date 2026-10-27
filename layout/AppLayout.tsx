@@ -6,6 +6,7 @@ import type { Club } from '@/lib/club'
 import type { UsuarioCabecera } from '@/lib/cuentaPropia'
 import TopTabs from '@/components/ui/TopTabs'
 import BottomNav from '@/components/ui/BottomNav'
+import AvisoInstalarApp from '@/components/ui/AvisoInstalarApp'
 
 type Tab = {
   href: string
@@ -87,6 +88,7 @@ export default function AppLayout({ club, usuario, acciones, tabs, tabsMobile, s
         acciones={acciones}
         onToggleSidebar={sidebar ? () => setSidebarColapsado((v) => !v) : undefined}
       />
+      <AvisoInstalarApp className="mx-4 mt-3" />
       {tabs && tabs.length > 0 && (
         <div className="hidden md:block">
           <TopTabs tabs={tabs} />

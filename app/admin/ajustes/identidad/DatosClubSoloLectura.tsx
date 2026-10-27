@@ -1,4 +1,4 @@
-import { Camera, ChevronRight, ClipboardList, FileText, Globe, Mail, MapPin, Pencil, Phone, Share2, SquarePlay, ThumbsUp, AtSign } from 'lucide-react'
+import { Camera, ChevronRight, ClipboardList, FileText, Globe, Mail, MapPin, Pencil, Phone, Share2, Smartphone, SquarePlay, ThumbsUp, AtSign } from 'lucide-react'
 import PrimaryButton from '@/components/ui/PrimaryButton'
 import EmptyState from '@/components/ui/EmptyState'
 import { PREFIJO_RED, urlPerfilRed, webVisible, type DatosIdentidadClub, type RedSocial } from '@/lib/identidadClub'
@@ -71,6 +71,13 @@ export default function DatosClubSoloLectura({ datos, onEditar }: { datos: Datos
         ) : (
           <EmptyState sinMarco compacta icono={<FileText size={24} className="text-club" aria-hidden="true" />} titulo="Sin descripción" descripcion="El club no ha escrito una descripción." />
         )}
+      </Apartado>
+
+      <Apartado Icono={Smartphone} titulo="Aplicación">
+        <dl className="grid grid-cols-[auto_1fr] gap-x-8 gap-y-2 text-sm font-body">
+          <dt className="text-text-secondary">Nombre de la aplicación</dt>
+          <dd className="text-ink">{datos.nombreApp ?? `${datos.nombreCorto} (nombre corto)`}</dd>
+        </dl>
       </Apartado>
 
       <Apartado Icono={ClipboardList} titulo="Datos de registro">

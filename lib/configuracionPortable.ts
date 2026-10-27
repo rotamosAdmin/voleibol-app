@@ -68,6 +68,7 @@ export function construirConfiguracionPortable(
     identidad: {
       nombre: i.nombre,
       nombreCorto: i.nombreCorto,
+      nombreApp: i.nombreApp,
       subtitulo: i.subtitulo,
       ciudad: i.ciudad,
       emailContacto: i.emailContacto,

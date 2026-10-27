@@ -102,7 +102,7 @@ export async function guardarIdentidadClub(formData: FormData): Promise<Resultad
            nombre = $1, nombre_corto = $2, subtitulo = $3, ciudad = $4, email_contacto = $5,
            telefono = $6, web = $7, descripcion = $8, cif = $9, numero_registro = $10,
            fecha_constitucion = $11, red_instagram = $12, red_x = $13, red_facebook = $14,
-           red_youtube = $15, escudo_url = $16, login_imagen_url = $17`,
+           red_youtube = $15, escudo_url = $16, login_imagen_url = $17, nombre_app = $18`,
         [
           datos.nombre,
           datos.nombreCorto,
@@ -121,6 +121,7 @@ export async function guardarIdentidadClub(formData: FormData): Promise<Resultad
           datos.redYoutube,
           escudoUrl,
           loginImagenUrl,
+          datos.nombreApp,
         ]
       )
       if (rowCount !== 1) throw new Error('clubes: fila no actualizada')

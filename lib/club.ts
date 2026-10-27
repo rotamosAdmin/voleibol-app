@@ -25,10 +25,10 @@ export type Club = {
  */
 const leerClub = cache(async () => {
   return conTransaccionSistema(async (client) => {
-    const { rows } = await client.query<Club & { paleta: unknown; duracionEntrenamientoMinutos: number }>(
+    const { rows } = await client.query<Club & { nombreApp: string | null; paleta: unknown; duracionEntrenamientoMinutos: number }>(
       `select nombre, nombre_corto as "nombreCorto", escudo_url as "escudoUrl",
               login_imagen_url as "loginImagenUrl", zona_horaria as "zonaHoraria",
-              paleta, duracion_entrenamiento_minutos as "duracionEntrenamientoMinutos"
+              nombre_app as "nombreApp", paleta, duracion_entrenamiento_minutos as "duracionEntrenamientoMinutos"
        from clubes limit 1`
     )
     return rows[0]
@@ -81,15 +81,29 @@ export async function obtenerPaletaClub(): Promise<{ paleta: PaletaClub; persona
 }
 
 /**
+ * Nombre con el que se instala la aplicación en el móvil (feature #1020,
+ * Ajustes › Identidad › «Nombre de la aplicación»): sin él, el nombre corto.
+ * Sale de la misma lectura cacheada que `obtenerClubActual()`.
+ */
+export async function obtenerNombreAppClub(): Promise<string> {
+  const { nombreApp, nombreCorto } = await leerClub()
+  return nombreApp ?? nombreCorto
+}
+
+/**
  * El club y su paleta de una sola lectura, para el manifiesto de la
  * aplicación instalable (feature #1015, `app/manifest.ts`). Fuera de un
  * renderizado `cache()` no deduplica, así que `obtenerClubActual()` más
  * `obtenerPaletaClub()` abrirían dos transacciones.
  */
-export async function obtenerClubYPaleta(): Promise<{ club: Club; paleta: PaletaClub }> {
+export async function obtenerClubYPaleta(): Promise<{ club: Club; nombreApp: string; paleta: PaletaClub }> {
   const fila = await leerClub()
   const { nombre, nombreCorto, escudoUrl, loginImagenUrl, zonaHoraria } = fila
-  return { club: { nombre, nombreCorto, escudoUrl, loginImagenUrl, zonaHoraria }, paleta: paletaDesdeBD(fila?.paleta ?? null) }
+  return {
+    club: { nombre, nombreCorto, escudoUrl, loginImagenUrl, zonaHoraria },
+    nombreApp: fila.nombreApp ?? nombreCorto,
+    paleta: paletaDesdeBD(fila?.paleta ?? null),
+  }
 }
 
 /**
@@ -115,7 +129,7 @@ export type IdentidadClub = DatosIdentidadClub & {
 export async function obtenerIdentidadClub(): Promise<IdentidadClub> {
   return conTransaccionSistema(async (client) => {
     const { rows } = await client.query<IdentidadClub>(
-      `select nombre, nombre_corto as "nombreCorto", subtitulo, ciudad,
+      `select nombre, nombre_corto as "nombreCorto", nombre_app as "nombreApp", subtitulo, ciudad,
               email_contacto as "emailContacto", telefono, web, descripcion, cif,
               numero_registro as "numeroRegistro",
               to_char(fecha_constitucion, 'YYYY-MM-DD') as "fechaConstitucion",
@@ -141,7 +155,7 @@ export async function obtenerConfiguracionGuardadaClub(): Promise<
     const { rows } = await client.query<
       IdentidadClub & { paleta: unknown; duracionEntrenamientoMinutos: number; zonaHoraria: string }
     >(
-      `select nombre, nombre_corto as "nombreCorto", subtitulo, ciudad,
+      `select nombre, nombre_corto as "nombreCorto", nombre_app as "nombreApp", subtitulo, ciudad,
               email_contacto as "emailContacto", telefono, web, descripcion, cif,
               numero_registro as "numeroRegistro",
               to_char(fecha_constitucion, 'YYYY-MM-DD') as "fechaConstitucion",

@@ -113,7 +113,8 @@ export async function POST(peticion: Request) {
            telefono = $6, web = $7, descripcion = $8, cif = $9, numero_registro = $10,
            fecha_constitucion = $11, red_instagram = $12, red_x = $13, red_facebook = $14,
            red_youtube = $15, escudo_url = $16, login_imagen_url = $17, paleta = $18,
-           duracion_entrenamiento_minutos = $19, zona_horaria = coalesce($20, zona_horaria)`,
+           duracion_entrenamiento_minutos = $19, zona_horaria = coalesce($20, zona_horaria),
+           nombre_app = $21`,
         [
           datos.nombre,
           datos.nombreCorto,
@@ -135,6 +136,7 @@ export async function POST(peticion: Request) {
           paleta === null ? null : JSON.stringify(paleta),
           duracionEntrenamientoMinutos,
           zonaHoraria,
+          datos.nombreApp,
         ]
       )
       if (rowCount !== 1) throw new Error('clubes: fila no actualizada')

@@ -59,6 +59,7 @@ beforeEach(() => {
 const DATOS = {
   nombre: 'Club Voleibol Prueba Identidad',
   nombreCorto: 'Prueba Identidad',
+  nombreApp: 'Voleibol Prueba',
   subtitulo: 'Club de Voleibol',
   ciudad: 'Collado Villalba, Madrid',
   emailContacto: 'Club@Prueba.es',
@@ -95,6 +96,7 @@ describe('guardarIdentidadClub', () => {
     expect(identidad).toMatchObject({
       nombre: 'Club Voleibol Prueba Identidad',
       nombreCorto: 'Prueba Identidad',
+      nombreApp: 'Voleibol Prueba',
       emailContacto: 'club@prueba.es',
       web: 'https://www.prueba.es',
       cif: 'G12345678',

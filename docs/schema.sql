@@ -3543,6 +3543,7 @@ CREATE TABLE IF NOT EXISTS "public"."clubes" (
     "duracion_entrenamiento_minutos" integer DEFAULT 90 NOT NULL,
     "patrocinadores_orden_aleatorio" boolean DEFAULT false NOT NULL,
     "zona_horaria" "text" DEFAULT 'Europe/Madrid'::"text" NOT NULL,
+    "nombre_app" "text",
     CONSTRAINT "clubes_duracion_entrenamiento_rango" CHECK ((("duracion_entrenamiento_minutos" >= 15) AND ("duracion_entrenamiento_minutos" <= 180))),
     CONSTRAINT "clubes_paleta_objeto" CHECK ((("paleta" IS NULL) OR ("jsonb_typeof"("paleta") = 'object'::"text"))),
     CONSTRAINT "clubes_zona_horaria_valida" CHECK ("public"."es_zona_horaria_valida"("zona_horaria"))
@@ -4751,7 +4752,9 @@ CREATE OR REPLACE VIEW "public"."web_publica_clasificaciones" AS
     "cf"."sets_favor",
     "cf"."sets_contra",
     "cf"."puntos_favor",
-    "cf"."puntos_contra"
+    "cf"."puntos_contra",
+    "c"."fecha_fin" AS "competicion_fecha_fin",
+    "c"."created_at" AS "competicion_creada_en"
    FROM (((("public"."competiciones" "c"
      JOIN "public"."proveedores_competicion" "pc" ON (("pc"."id" = "c"."proveedor_id")))
      JOIN "public"."equipos" "eq" ON (("eq"."id" = "c"."equipo_id")))

@@ -46,7 +46,7 @@ async function crearPartido(equipoId: string, fechaHora: string, datos: Record<s
   return partido!.id as string
 }
 
-async function crearCompeticion(equipoId: string): Promise<string> {
+async function crearCompeticion(equipoId: string, fechaFin: string | null = null): Promise<string> {
   const { data: proveedor } = await admin.from('proveedores_competicion').select('id').eq('code', 'fmvb').single()
   const { data: competicion } = await admin
     .from('competiciones')
@@ -60,6 +60,7 @@ async function crearCompeticion(equipoId: string): Promise<string> {
       division: '1ª DIVISIÓN',
       grupo: 'B',
       tipo_competicion: 'Federadas',
+      fecha_fin: fechaFin,
     })
     .select('id')
     .single()
@@ -293,6 +294,25 @@ describe('obtenerDatosWebPublica (feature #728)', () => {
         { proveedorCode: 'fmvb', clubIdExterno: '902' },
       ])
     )
+  })
+
+  // Bugfix #1030: un equipo con una competición terminada y otra en curso;
+  // la web pinta la primera en Partidos, como la app, así que tiene que ser
+  // la vigente (antes salían por `competicion_id`, sin criterio).
+  it('las competiciones de un equipo van en el mismo orden que en la app: la vigente primero', async () => {
+    const idAdmin = await idPerfilPorEmail('admin@test.local')
+    const { id: equipoId, nombre, clubId } = await crearEquipo()
+    const terminada = await crearCompeticion(equipoId, '2020-01-31')
+    const vigente = await crearCompeticion(equipoId)
+    for (const competicionId of [terminada, vigente]) {
+      await admin.from('clasificaciones').insert({ competicion_id: competicionId, equipo_nombre: nombre, equipo_id: equipoId, posicion: 1, puntos: 3 })
+    }
+
+    const { datos } = await datosWebPublica(clubId)
+    const delEquipo = datos.clasificaciones.filter((c) => c.equipoId === equipoId).map((c) => c.competicionId)
+
+    expect(delEquipo).toEqual([vigente, terminada])
+    expect(delEquipo).toEqual((await obtenerClasificaciones([equipoId], idAdmin)).map((c) => c.competicionId))
   })
 
   it('club e identidad: nombre, nombre corto, temporada activa; la paleta, completada si está personalizada', async () => {

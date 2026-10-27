@@ -23,6 +23,7 @@ vi.mock('@/lib/reducirImagenClub', () => ({
 const IDENTIDAD: IdentidadClub = {
   nombre: 'Club Voleibol Collado Villalba',
   nombreCorto: 'Collado Villalba',
+  nombreApp: 'Voleibol CVillalba',
   subtitulo: 'Club de Voleibol',
   ciudad: 'Collado Villalba, Madrid',
   emailContacto: 'club@cvillalba.es',
@@ -79,6 +80,16 @@ describe('PestanaIdentidad', () => {
     expect(screen.getByText('672-identidad-club')).toBeInTheDocument()
     expect(screen.getByText('Los cambios no se aplicarán hasta que los guardes.')).toBeInTheDocument()
     expect(botonGuardar()).toBeDisabled()
+  })
+
+  // Feature #1020: el nombre de la app se ve en los datos, no solo al editar.
+  it('muestra el nombre de la aplicación y, sin él, el nombre corto', () => {
+    const { unmount } = montar()
+    expect(screen.getByText('Voleibol CVillalba')).toBeInTheDocument()
+    unmount()
+
+    render(<PestanaIdentidad identidad={{ ...IDENTIDAD, nombreApp: null }} version={VERSION} />)
+    expect(screen.getByText('Collado Villalba (nombre corto)')).toBeInTheDocument()
   })
 
   it('"Editar" abre el formulario; "Aplicar" deja el cambio pendiente y "Descartar" lo deshace', () => {

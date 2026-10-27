@@ -1531,7 +1531,8 @@ Partidos" en docs/pantallas/partidos.md), con todos los equipos del club. Tiene
 pestañas Partidos / Clasificación. La pestaña Clasificación
 (`/admin/partidos/clasificacion`) muestra las clasificaciones completas de
 los equipos de la temporada activa, y se pueden marcar varios equipos a la
-vez.
+vez. De cada equipo salen todas sus competiciones de la temporada: primero
+las que no han terminado y después las terminadas (bugfix #1030).
 
 - Todos los partidos del club, en cualquier estado:
   - de una jornada (feature #807, ver "Jornada, partidos jugados y
@@ -2050,7 +2051,16 @@ enlazadas a una lista de `equipoIds` y su clasificación (mismas dos
 consultas que hacía `/admin/temporadas/[id]` para `ModalCompeticion` hasta
 la #754, que la pide por competición con `obtenerFilasClasificacion`) —
 compartida por los tres roles, mismo patrón que
-`lib/calendario/obtenerSemanaEntrenamientos.ts`.
+`lib/calendario/obtenerSemanaEntrenamientos.ts`. Las competiciones de cada
+equipo salen en `sqlOrdenCompeticiones` (`lib/competiciones/reglasCompeticion.ts`,
+bugfix #1030): la que termina más tarde primero (sin `fecha_fin`, antes que
+todas) y, a igualdad, la más reciente, así que las vigentes van siempre
+delante de las terminadas. `obtenerResultados` y la web pública
+(`SQL_ORDEN_COMPETICIONES_WEB_PUBLICA` sobre `web_publica_clasificaciones`)
+siguen el mismo orden. Las
+vistas de un solo equipo (inicio de Deportista/Familia, clasificación del
+entrenador, panel de la pestaña Partidos) muestran la primera, así que una
+competición terminada nunca tapa la que está en curso.
 
 Dos vistas de la misma tabla (`TablaClasificacionCompacta`, feature #742):
 **compacta** (Pos · Equipo · Pts · PJ · PG · PP) en las tarjetas
@@ -3166,6 +3176,16 @@ con permiso `gestionarDeportivo` (admin y director técnico; el entrenador no).
   192 y 512 px de `/api/club/icono`, y `appleWebApp` en la metadata abre en
   iOS a pantalla completa. Sin escudo no hay iconos y no se ofrece instalarla.
   Sin service worker: no hay modo sin conexión ni notificaciones push.
+- **Aviso para instalar la app y nombre de la app (feature #1020):** en el
+  móvil (`md:hidden`), `AvisoInstalarApp` (login y pantallas con sesión)
+  invita a instalarla: en Android/Chrome, botón «Instalar» que lanza el aviso
+  nativo (`beforeinstallprompt`); en Safari de iOS, la guía «Compartir ›
+  Añadir a pantalla de inicio». No sale si ya está instalada
+  (`display-mode: standalone`), y «Ahora no» lo oculta 30 días
+  (localStorage). El nombre con el que queda instalada es el campo
+  «Nombre de la aplicación» de Ajustes › Identidad (opcional, máx. 30
+  caracteres; vacío = nombre corto): `short_name` del manifiesto y título de
+  iOS. Entra en la exportación e importación de configuración.
 - **Exportar configuración (feature #677):** botón "Exportar
   configuración" en el pie de Identidad (franja sobre "Guardar cambios",
   como en el mockup). Descarga

@@ -9,6 +9,8 @@
 export type DatosIdentidadClub = {
   nombre: string
   nombreCorto: string
+  /** Nombre con el que se instala la app en el móvil; `null` = el nombre corto (feature #1020). */
+  nombreApp: string | null
   subtitulo: string | null
   ciudad: string | null
   emailContacto: string | null
@@ -33,6 +35,7 @@ export type RedSocial = 'redInstagram' | 'redX' | 'redFacebook' | 'redYoutube'
 export const LONGITUD_MAXIMA: Record<Exclude<CampoIdentidadClub, 'fechaConstitucion'>, number> = {
   nombre: 120,
   nombreCorto: 40,
+  nombreApp: 30,
   subtitulo: 80,
   ciudad: 80,
   emailContacto: 254,
@@ -52,10 +55,11 @@ export const LONGITUD_MAXIMA_ENLACE_RED = 200
 
 export const CAMPOS_OBLIGATORIOS: readonly CampoIdentidadClub[] = ['nombre', 'nombreCorto']
 
-/** Los 15 campos, en el orden del formulario. */
+/** Los 16 campos, en el orden del formulario. */
 export const CAMPOS_IDENTIDAD: readonly CampoIdentidadClub[] = [
   'nombre',
   'nombreCorto',
+  'nombreApp',
   'subtitulo',
   'ciudad',
   'emailContacto',
@@ -75,6 +79,7 @@ export const CAMPOS_IDENTIDAD: readonly CampoIdentidadClub[] = [
 export const ETIQUETA_CAMPO_IDENTIDAD: Record<CampoIdentidadClub, string> = {
   nombre: 'Nombre oficial',
   nombreCorto: 'Nombre corto',
+  nombreApp: 'Nombre de la aplicación',
   subtitulo: 'Subtítulo',
   ciudad: 'Ciudad',
   emailContacto: 'Email de contacto',
