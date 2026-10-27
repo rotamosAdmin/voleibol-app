@@ -32,6 +32,7 @@
 import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { Client } from 'pg'
+import { opcionesConexion } from '@/lib/db/conexionSegura'
 import { normalizarEscudo } from '@/lib/competiciones/normalizarEscudo'
 import { nombreFicheroEscudo } from '@/lib/competiciones/urlEscudo'
 import { iconoClub, LADO_FAVICON, LADO_ICONO_APPLE } from '@/lib/iconoClub'
@@ -82,7 +83,7 @@ async function leerImagenClub(origen: string): Promise<Buffer | null> {
 }
 
 async function generarClub(club: ClubWebPublica, salida: string): Promise<void> {
-  const cliente = new Client({ connectionString: club.databaseUrl })
+  const cliente = new Client(opcionesConexion(club.databaseUrl))
   await cliente.connect()
   let resultado
   let pares: ReturnType<typeof escudosNecesarios>

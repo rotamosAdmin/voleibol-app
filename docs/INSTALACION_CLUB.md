@@ -37,6 +37,12 @@ Docker ni el CLI global de Supabase: los scripts usan el de
    RGPD: `compliance/05-proveedores-subencargados.md`.
 3. Contraseña de la base: generarla y guardarla aparte. Es la del usuario
    `postgres` (dueño) y solo se usa para migrar.
+4. **TLS obligatorio:** Database → Settings → SSL Configuration →
+   «Download certificate» y compararlo con `certificados/supabase-ca.crt`
+   (`Get-FileHash`). Si es distinto, se concatena a ese fichero en una
+   rama y se publica antes de seguir (`docs/CI.md` §«Conexión TLS a
+   Postgres»). Después, activar «Enforce SSL on incoming connections»: en un
+   club nuevo no hay ninguna versión anterior que conecte sin cifrar.
 
 ## 2. Dónde sacar cada valor
 
@@ -624,8 +630,13 @@ En una sola transacción: si algo falla, no se aplica nada.
 - Restauración real:
 
   ```
-  docker exec -i supabase_db_voleibol-app psql "<DATABASE_URL del club nuevo>" --single-transaction -v ON_ERROR_STOP=1 -f - < base/restaurar.sql
+  docker cp certificados/supabase-ca.crt supabase_db_voleibol-app:/tmp/supabase-ca.crt
+  docker exec -i -e PGSSLMODE=verify-full -e PGSSLROOTCERT=/tmp/supabase-ca.crt supabase_db_voleibol-app psql "<DATABASE_URL del club nuevo>" --single-transaction -v ON_ERROR_STOP=1 -f - < base/restaurar.sql
   ```
+
+  La primera línea, desde la carpeta del proyecto: el `psql` del contenedor
+  necesita la CA de Supabase para verificar la conexión (`docs/CI.md`
+  §«Conexión TLS a Postgres»).
 - Ensayo:
 
   ```
@@ -741,6 +752,8 @@ no queda nada; si sigue bloqueada, reiniciar y borrarla después.
 - [ ] Storage del proyecto: existen los buckets `club`, `escudos` e
       `incidencias`.
 - [ ] Data API desactivada.
+- [ ] «Enforce SSL on incoming connections» activado y la CA del proyecto
+      en `certificados/supabase-ca.crt`.
 - [ ] Temporada activa con los organizadores del club marcados y sin
       «Faltan datos».
 - [ ] Si tiene web pública: `npm run web-publica:clubes` en verde para

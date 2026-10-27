@@ -30,6 +30,18 @@ for variable in COPIAS_CLUBES AGE_DESTINATARIO B2_ENDPOINT B2_BUCKET B2_KEY_ID B
   fi
 done
 
+# TLS verificando el certificado y el nombre del servidor contra la CA de
+# Supabase, como el resto de conexiones (lib/db/conexionSegura.ts): el
+# `prefer` por defecto de libpq no comprueba al servidor y se puede degradar
+# a una conexión en claro.
+ca_supabase="$(cd "$(dirname "$0")/../.." && pwd)/certificados/supabase-ca.crt"
+if [ ! -s "$ca_supabase" ]; then
+  echo "::error::Falta certificados/supabase-ca.crt (docs/CI.md, \"Conexión TLS a Postgres\")."
+  exit 1
+fi
+export PGSSLMODE=verify-full
+export PGSSLROOTCERT="$ca_supabase"
+
 # Supabase Storage y B2 no admiten las sumas de comprobación que la CLI de AWS
 # añade por defecto desde la 2.23.
 export AWS_REQUEST_CHECKSUM_CALCULATION=when_required

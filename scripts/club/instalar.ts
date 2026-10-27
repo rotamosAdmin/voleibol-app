@@ -19,6 +19,7 @@
 import { createInterface, type Interface } from 'node:readline/promises'
 import { stdin, stdout } from 'node:process'
 import { Pool } from 'pg'
+import { opcionesConexion } from '@/lib/db/conexionSegura'
 import { cargarClub, describirClub, ejecutar, ErrorEntornoClub, errorDeConexion, ocultarContrasena } from './entornoClub'
 import {
   comprobarPrecondiciones,
@@ -82,7 +83,7 @@ ejecutar(async () => {
   console.log(`  DATABASE_URL: ${ocultarContrasena(club.variables.DATABASE_URL)}`)
 
   const rl = createInterface({ input: stdin, output: stdout })
-  const pool = new Pool({ connectionString: club.variables.DATABASE_URL, max: 1 })
+  const pool = new Pool({ ...opcionesConexion(club.variables.DATABASE_URL), max: 1 })
   try {
     if (!(await confirmar(rl, '\n¿Instalar en este club?'))) {
       console.log('Cancelado. Nada escrito.')

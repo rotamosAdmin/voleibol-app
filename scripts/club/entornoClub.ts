@@ -16,6 +16,7 @@ import { spawn } from 'node:child_process'
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { parse } from 'dotenv'
+import { esHostLocal, urlConTls } from '@/lib/db/conexionSegura'
 
 export const PREFIJO_ENV_CLUB = '.env.local.'
 
@@ -49,10 +50,6 @@ export function listarClubes(dir = process.cwd()): string[] {
     .sort()
 }
 
-function esLocal(host: string): boolean {
-  return host === '127.0.0.1' || host === 'localhost'
-}
-
 /**
  * Proyecto Supabase de una URL de la API (`https://<ref>.supabase.co`) o de
  * una conexión Postgres: pooler (`<usuario>.<ref>@…pooler.supabase.com`) o
@@ -62,7 +59,7 @@ function esLocal(host: string): boolean {
 export function refDeUrl(url: string): string | null {
   const { usuario, host } = partesDeUrl(url)
   if (!host) return null
-  if (esLocal(host)) return REF_LOCAL
+  if (esHostLocal(host)) return REF_LOCAL
   const directa = /^db\.([a-z0-9]+)\.supabase\.co$/.exec(host)
   if (directa) return directa[1]
   if (host.endsWith('.pooler.supabase.com')) {
@@ -237,6 +234,16 @@ export function entornoProceso(
   extra: Record<string, string> = {},
 ): NodeJS.ProcessEnv {
   return { ...process.env, ...extra, ...club.variables }
+}
+
+/**
+ * Variables de `node-pg-migrate` y `supabase db push`: las de
+ * `entornoProceso` con `DATABASE_URL` con TLS verificado fuera de local
+ * (`urlConTls`). `node-pg-migrate --envPath` no pisa una variable ya
+ * definida en el proceso.
+ */
+export function entornoMigraciones(club: EntornoClub): NodeJS.ProcessEnv {
+  return { ...entornoProceso(club), DATABASE_URL: urlConTls(club.variables.DATABASE_URL) }
 }
 
 export function describirClub(club: EntornoClub): string {

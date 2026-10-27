@@ -20,6 +20,10 @@ export function crearTransportador() {
     host: variableObligatoria('SMTP_HOST'),
     port: Number(variableObligatoria('SMTP_PORT')),
     secure: false,
+    // STARTTLS obligatorio: sin él, nodemailer seguiría en claro si un
+    // intermediario quita el anuncio de STARTTLS del servidor, y enviaría
+    // la contraseña de SMTP y los enlaces de invitación y restablecimiento.
+    requireTLS: true,
     auth: {
       user: variableObligatoria('SMTP_USER'),
       pass: variableObligatoria('SMTP_PASSWORD'),

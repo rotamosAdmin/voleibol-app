@@ -1,4 +1,5 @@
 import { Pool, types } from 'pg'
+import { opcionesConexion } from './conexionSegura'
 
 // pg parsea date/timestamp/timestamptz como objetos Date de JS por
 // defecto — PostgREST (Supabase SDK) siempre los serializaba como texto
@@ -35,7 +36,10 @@ types.setTypeParser(types.builtins.TIMESTAMPTZ, (valor) => valor)
 // seguiría funcionando como dueño en silencio, sin ninguna política activa.
 // La comprobación va al conectar (conTransaccion), no al importar: importar
 // este módulo sin base de datos (build, tests de componentes) no debe fallar.
+// TLS con la CA de Supabase fuera de local (lib/db/conexionSegura.ts): sin
+// el certificado, una URL remota sí falla al importar, a propósito, para que
+// el build de Vercel no publique una app sin base de datos.
 export const pool = new Pool({
-  connectionString: process.env.DATABASE_URL_APP,
+  ...opcionesConexion(process.env.DATABASE_URL_APP),
   max: 5,
 })
