@@ -37,6 +37,7 @@ describe('crearTransportador', () => {
       host: 'smtp-relay.brevo.com',
       port: 587,
       secure: false,
+      requireTLS: true,
       auth: { user: 'login@smtp-brevo.com', pass: 'clave' },
     })
   })

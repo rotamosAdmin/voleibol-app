@@ -344,6 +344,99 @@ que lee todo y no escribe nada. Tras aplicarla (lo ejecuta el usuario):
 
 ---
 
+## Conexión TLS a Postgres (techdebt #1034)
+
+Toda conexión a la base de un club va cifrada y comprobando que al otro lado
+está Supabase: la app (`DATABASE_URL_APP`, Transaction pooler 6543), las
+migraciones y `esquema:club` (`DATABASE_URL`, Session pooler 5432),
+`club:instalar`, `web-publica:clubes`, `copias:clubes`, la regeneración de
+la web pública y la copia de seguridad (`pg_dump`/`psql`). La decisión vive
+en `lib/db/conexionSegura.ts` (`docs/ARCHITECTURE.md`, «Conexión a Postgres
+con TLS»):
+
+- **Local** (`127.0.0.1`, `localhost`, `::1`: Supabase CLI y CI), sin TLS.
+- **Cualquier otro host**, TLS con la CA de Supabase y comprobando el
+  nombre del servidor (`verify-full`). No hay variable para desactivarlo.
+- La CA está en el repositorio, `certificados/supabase-ca.crt` (es pública).
+  Sin ella, todo lo remoto falla al conectar, y el build de Vercel, al
+  arrancar. Si dos clubes tuvieran CA distintas, el fichero las lleva
+  concatenadas una detrás de otra.
+- Las URLs no llevan `sslmode` ni otros parámetros de SSL: `pg` los
+  aplicaría por encima de la configuración común, así que se rechazan.
+- El SMTP exige STARTTLS (`requireTLS`, `lib/email/transportador.ts`).
+
+Lo comprueban `tests/lib/conexionSegura.test.ts` y
+`tests/lib/conexionesPostgresConTls.test.ts` (todo `Pool`/`Client` con
+`opcionesConexion`, nada de `rejectUnauthorized: false`, la CA en el
+repositorio y en el build).
+
+### Descargar la CA (una vez, y con cada club nuevo)
+
+En el navegador, en cada proyecto de Supabase: **Database → Settings →
+SSL Configuration**. Anotar si «Enforce SSL on incoming connections» está
+desactivado y pulsar **«Download certificate»** (suele llamarse
+`prod-ca-2021.crt`). Guardar cada uno con el nombre del club
+(`collado.crt`, `dragons.crt`) en Descargas.
+
+Compararlos, en PowerShell, desde la carpeta de descargas:
+
+```powershell
+cd "$env:USERPROFILE\Downloads"
+Get-FileHash .\collado.crt, .\dragons.crt
+```
+
+Mismo `Hash` → se usa uno. Distinto → se concatenan los dos en el mismo
+fichero. Copiarlo a `certificados\supabase-ca.crt` del repositorio (desde
+la carpeta del proyecto, `voleibol-app`):
+
+```powershell
+New-Item -ItemType Directory -Force .\certificados
+Copy-Item "$env:USERPROFILE\Downloads\collado.crt" .\certificados\supabase-ca.crt
+npx vitest run tests/lib/conexionesPostgresConTls.test.ts
+```
+
+Salida esperada: `Tests  7 passed (7)`. Si falla «es un certificado de CA
+válido», el fichero no es el que se descarga de Supabase o ha caducado.
+
+### Comprobar los dos poolers (antes de desplegar)
+
+Desde `voleibol-app`, con los `.env.local.<club>` de siempre (no aplica
+nada):
+
+```powershell
+npm run migrate:clubes -- --dry-run   # Session pooler (5432), todos los clubes
+npm run copias:clubes                 # 5432 con copia_seguridad
+npm run web-publica:clubes            # 5432 con web_publica
+npm run dev:club -- dragons           # Transaction pooler (6543): abrir la app y entrar
+```
+
+Cada uno debe conectar como antes. Errores típicos:
+
+| Mensaje | Causa |
+|---|---|
+| `self-signed certificate in certificate chain` / `unable to get local issuer certificate` | La CA de `certificados/supabase-ca.crt` no es la que firma ese pooler: volver a descargarla de ese proyecto y concatenarla. |
+| `Hostname/IP does not match certificate's altnames` | La URL no usa el host del pooler que da «Connect» (`aws-1-<region>.pooler.supabase.com`). |
+| `Falta certificados/supabase-ca.crt` | El fichero no está en esa copia del repositorio. |
+| `lleva parámetros de SSL` | La URL tiene `?sslmode=…` o similar: quitarlo del `.env.local.<club>`, de Vercel o del secreto. |
+
+### Orden del despliegue
+
+1. La PR con el código y `certificados/supabase-ca.crt`, en verde.
+2. Fusionar y comprobar los dos clubes (`docs/WORKFLOW.md` §«Publicar una
+   versión»), y lanzar a mano «Copia de seguridad» y «Publicar la web
+   pública» desde Actions.
+3. **Después**, en cada proyecto: Database → Settings → SSL Configuration →
+   activar **«Enforce SSL on incoming connections»**. Hacerlo antes deja la
+   versión anterior de la app sin base de datos. Puede reiniciar la base
+   (unos segundos sin conexión): mejor fuera de horario de entrenamientos.
+4. Comprobar de nuevo la app de cada club y, al día siguiente, que las
+   copias y la web pública programadas han salido en verde.
+
+Un club nuevo la activa desde el principio (`docs/INSTALACION_CLUB.md`,
+paso 1).
+
+---
+
 ## Copias de seguridad (techdebt #903)
 
 El plan gratuito de Supabase no tiene copias descargables ni restaurables. La

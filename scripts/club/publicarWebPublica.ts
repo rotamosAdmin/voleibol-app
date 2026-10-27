@@ -18,6 +18,7 @@
 import { createInterface } from 'node:readline/promises'
 import { stdin, stdout } from 'node:process'
 import { Client } from 'pg'
+import { opcionesConexion } from '@/lib/db/conexionSegura'
 import { obtenerDatosWebPublica } from '@/lib/webPublica/obtenerDatosWebPublica'
 import { ejecutar, ErrorEntornoClub, errorDeConexion } from './entornoClub'
 import { confirmar, gh } from './github'
@@ -29,7 +30,7 @@ const WORKFLOW = 'publicar-web-publica.yml'
 
 /** Lo que el workflow publicaría del club, leído como lo leerá él. */
 async function resumirClub(web: ClubWebPublica): Promise<string> {
-  const cliente = new Client({ connectionString: web.databaseUrl })
+  const cliente = new Client(opcionesConexion(web.databaseUrl))
   try {
     await cliente.connect().catch((error: unknown) => {
       throw errorDeConexion(web.club, 'WEB_PUBLICA_DATABASE_URL', web.databaseUrl, error)

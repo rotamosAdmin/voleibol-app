@@ -89,6 +89,11 @@ residual es el que queda **cuando se cierre** la medida prevista.
   en Dragons) y funciones de la app también en la UE (Vercel `dub1`,
   `vercel.json`).
 - HTTPS en todas las conexiones.
+- Conexión con la base de datos cifrada (TLS) y verificando el certificado
+  del servidor desde la app, los scripts, la web pública y las copias, y
+  STARTTLS obligatorio con el servidor de correo (#1034). Supabase rechaza
+  las conexiones sin cifrar («Enforce SSL») en cuanto se activa tras el
+  despliegue (`docs/CI.md` §«Conexión TLS a Postgres»).
 - Copia de seguridad diaria, cifrada y fuera de Supabase, en la UE, con 30
   días de retención (#903).
 - Cabeceras de seguridad en todas las respuestas (#891): HSTS, la app no se

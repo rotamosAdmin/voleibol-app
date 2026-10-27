@@ -18,7 +18,7 @@ import {
   cargarClub,
   describirClub,
   ejecutar,
-  entornoProceso,
+  entornoMigraciones,
   ErrorEntornoClub,
   lanzarNode,
   listarClubes,
@@ -35,7 +35,7 @@ function migrar(club: EntornoClub, direccion: 'up' | 'down', dryRun: boolean): P
   return lanzarNode(
     BIN_NODE_PG_MIGRATE,
     [direccion, '--envPath', club.ruta, ...(dryRun ? ['--dry-run'] : [])],
-    entornoProceso(club),
+    entornoMigraciones(club),
   )
 }
 

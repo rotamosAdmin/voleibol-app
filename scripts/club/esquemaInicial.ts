@@ -18,13 +18,14 @@
  */
 import path from 'node:path'
 import { Client } from 'pg'
+import { opcionesConexion } from '@/lib/db/conexionSegura'
 import {
   BIN_NODE_PG_MIGRATE,
   cargarClub,
   codificarCredenciales,
   describirClub,
   ejecutar,
-  entornoProceso,
+  entornoMigraciones,
   ErrorEntornoClub,
   errorDeConexion,
   lanzarNode,
@@ -35,7 +36,7 @@ const BASELINE = '1788816471901_baseline-esquema-actual'
 const BIN_SUPABASE = path.join('supabase', 'dist', 'supabase.js')
 
 async function tablasEnPublic(club: string, databaseUrl: string): Promise<string[]> {
-  const cliente = new Client({ connectionString: databaseUrl })
+  const cliente = new Client(opcionesConexion(databaseUrl))
   await cliente.connect().catch((error: unknown) => {
     throw errorDeConexion(club, 'DATABASE_URL', databaseUrl, error)
   })
@@ -61,7 +62,7 @@ ejecutar(async () => {
 
   const club = cargarClub(nombre, { requerirApp: false })
   const databaseUrl = club.variables.DATABASE_URL
-  const env = entornoProceso(club)
+  const env = entornoMigraciones(club)
   console.log(describirClub(club))
   console.log(`  DATABASE_URL: ${ocultarContrasena(databaseUrl)}`)
 
@@ -78,7 +79,7 @@ ejecutar(async () => {
   paso(`supabase db push${dryRun ? ' --dry-run' : ''} (supabase/migrations/*)`)
   const push = await lanzarNode(
     BIN_SUPABASE,
-    ['db', 'push', '--db-url', codificarCredenciales(databaseUrl), ...(dryRun ? ['--dry-run'] : [])],
+    ['db', 'push', '--db-url', codificarCredenciales(env.DATABASE_URL!), ...(dryRun ? ['--dry-run'] : [])],
     env,
   )
   if (push !== 0) return push

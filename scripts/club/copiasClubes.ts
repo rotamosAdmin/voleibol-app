@@ -19,6 +19,7 @@
 import { createInterface } from 'node:readline/promises'
 import { stdin, stdout } from 'node:process'
 import { Client } from 'pg'
+import { opcionesConexion } from '@/lib/db/conexionSegura'
 import { ejecutar, ErrorEntornoClub, errorDeConexion } from './entornoClub'
 import { leerClubesCopia, secretoCopias, type ClubCopia } from './copiaSeguridad'
 import { confirmar, gh } from './github'
@@ -29,7 +30,7 @@ const WORKFLOW = 'copia-seguridad.yml'
 
 /** Lo que el workflow podría copiar del club, leído como lo leerá él. */
 async function resumirClub(copia: ClubCopia): Promise<string> {
-  const cliente = new Client({ connectionString: copia.databaseUrl })
+  const cliente = new Client(opcionesConexion(copia.databaseUrl))
   try {
     await cliente.connect().catch((error: unknown) => {
       throw errorDeConexion(copia.club, 'COPIA_DATABASE_URL', copia.databaseUrl, error)

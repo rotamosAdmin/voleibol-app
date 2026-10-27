@@ -30,6 +30,12 @@ const nextConfig: NextConfig = {
     // volvía el 404. Solo afecta a desarrollo; `next build` no cambia.
     turbopackFileSystemCacheForDev: false,
   },
+  // La CA de Supabase se lee con `fs` al crear el pool (lib/db/conexionSegura.ts):
+  // el trazado de ficheros no la ve sola y sin ella no hay conexión a Postgres.
+  // `**` y no `/*`: este último no casa con `/` ni con el proxy.
+  outputFileTracingIncludes: {
+    "**": ["./certificados/supabase-ca.crt"],
+  },
   // Sin `X-Powered-By: Next.js`: no se anuncia el framework.
   poweredByHeader: false,
   // Cabeceras de seguridad (techdebt #891, lib/cabecerasSeguridad.ts). La CSP
