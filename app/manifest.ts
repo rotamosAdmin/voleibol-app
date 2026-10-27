@@ -17,14 +17,14 @@ export const dynamic = 'force-dynamic'
  * Sin service worker: no hay modo sin conexión.
  */
 export default async function manifest(): Promise<MetadataRoute.Manifest> {
-  const { club, paleta } = await obtenerClubYPaleta()
+  const { club, nombreApp, paleta } = await obtenerClubYPaleta()
   const version = club.escudoUrl ? versionIconoClub(club.escudoUrl) : null
   const lados = [LADO_ICONO_MANIFIESTO_PEQUENO, LADO_ICONO_MANIFIESTO]
 
   return {
     id: '/',
     name: club.nombre,
-    short_name: club.nombreCorto,
+    short_name: nombreApp,
     description: `Equipos, entrenamientos, partidos e incidencias del ${club.nombre}, con ${NOMBRE_PRODUCTO}`,
     lang: 'es',
     start_url: '/',

@@ -18,6 +18,7 @@ describe('validarIdentidadClub', () => {
       ok: true,
       datos: {
         ...MINIMO,
+        nombreApp: null,
         subtitulo: null,
         ciudad: null,
         emailContacto: null,
@@ -102,6 +103,18 @@ describe('validarIdentidadClub', () => {
     const resultado = validarIdentidadClub({ ...MINIMO, nombreCorto: 'x'.repeat(41) }, HOY_CLUB)
 
     expect(resultado).toEqual({ ok: false, errores: { nombreCorto: 'Máximo 40 caracteres.' } })
+  })
+
+  // Feature #1020: el nombre con el que se instala la app es opcional.
+  it('el nombre de la aplicación es opcional, se recorta y admite hasta 30 caracteres', () => {
+    const con = validarIdentidadClub({ ...MINIMO, nombreApp: '  Voleibol   CVillalba ' }, HOY_CLUB)
+    expect(con.ok && con.datos.nombreApp).toBe('Voleibol CVillalba')
+
+    const vacio = validarIdentidadClub({ ...MINIMO, nombreApp: '   ' }, HOY_CLUB)
+    expect(vacio.ok && vacio.datos.nombreApp).toBeNull()
+
+    const largo = validarIdentidadClub({ ...MINIMO, nombreApp: 'x'.repeat(31) }, HOY_CLUB)
+    expect(largo).toEqual({ ok: false, errores: { nombreApp: 'Máximo 30 caracteres.' } })
   })
 
   it('ignora cualquier campo que no sea de Identidad (payload manipulado)', () => {

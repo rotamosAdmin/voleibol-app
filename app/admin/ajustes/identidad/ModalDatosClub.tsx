@@ -36,6 +36,10 @@ const SECCIONES: { titulo: string; campos: Definicion[] }[] = [
         campo: 'nombreCorto',
         ayuda: 'Se muestra en grande en la cabecera y en el login; el resto del nombre oficial, encima en pequeño.',
       },
+      {
+        campo: 'nombreApp',
+        ayuda: 'Cómo se llama la app al instalarla en el móvil. Si lo dejas vacío, se usa el nombre corto.',
+      },
       { campo: 'subtitulo', ayuda: 'Por ejemplo, "Club de Voleibol".' },
     ],
   },

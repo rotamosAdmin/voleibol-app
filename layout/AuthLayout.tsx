@@ -3,6 +3,7 @@ import { partirNombreClub } from '@/lib/partirNombreClub'
 import type { Club } from '@/lib/club'
 import EscudoClub from '@/components/ui/EscudoClub'
 import EnlacePrivacidad from '@/components/ui/EnlacePrivacidad'
+import AvisoInstalarApp from '@/components/ui/AvisoInstalarApp'
 import { NOMBRE_PRODUCTO } from '@/lib/producto'
 
 type AuthLayoutProps = {
@@ -49,6 +50,8 @@ export default function AuthLayout({ club, titulo, subtitulo, children }: AuthLa
       </div>
 
       <div className="flex w-full md:w-1/2 flex-col items-center justify-center gap-8 bg-marfil px-4 py-12">
+        <AvisoInstalarApp className="w-full max-w-sm" />
+
         <div className="flex flex-col items-center gap-2 md:hidden">
           <span className="w-16 h-16 rounded-full bg-white border border-line flex items-center justify-center overflow-hidden">
             <EscudoClub url={club.escudoUrl} tamano={54} />

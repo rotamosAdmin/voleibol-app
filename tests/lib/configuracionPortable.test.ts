@@ -14,6 +14,7 @@ import { PALETA_POR_DEFECTO } from '@/lib/paletaClub'
 const IDENTIDAD: DatosIdentidadClub = {
   nombre: 'Club Voleibol Collado Villalba',
   nombreCorto: 'Collado Villalba',
+  nombreApp: null,
   subtitulo: null,
   ciudad: 'Collado Villalba, Madrid',
   emailContacto: 'club@cvillalba.es',

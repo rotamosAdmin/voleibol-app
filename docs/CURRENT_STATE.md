@@ -3166,6 +3166,16 @@ con permiso `gestionarDeportivo` (admin y director técnico; el entrenador no).
   192 y 512 px de `/api/club/icono`, y `appleWebApp` en la metadata abre en
   iOS a pantalla completa. Sin escudo no hay iconos y no se ofrece instalarla.
   Sin service worker: no hay modo sin conexión ni notificaciones push.
+- **Aviso para instalar la app y nombre de la app (feature #1020):** en el
+  móvil (`md:hidden`), `AvisoInstalarApp` (login y pantallas con sesión)
+  invita a instalarla: en Android/Chrome, botón «Instalar» que lanza el aviso
+  nativo (`beforeinstallprompt`); en Safari de iOS, la guía «Compartir ›
+  Añadir a pantalla de inicio». No sale si ya está instalada
+  (`display-mode: standalone`), y «Ahora no» lo oculta 30 días
+  (localStorage). El nombre con el que queda instalada es el campo
+  «Nombre de la aplicación» de Ajustes › Identidad (opcional, máx. 30
+  caracteres; vacío = nombre corto): `short_name` del manifiesto y título de
+  iOS. Entra en la exportación e importación de configuración.
 - **Exportar configuración (feature #677):** botón "Exportar
   configuración" en el pie de Identidad (franja sobre "Guardar cambios",
   como en el mockup). Descarga

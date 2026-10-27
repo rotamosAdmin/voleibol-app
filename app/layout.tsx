@@ -1,6 +1,6 @@
 import type { Metadata } from 'next'
 import { Oswald, Inter } from 'next/font/google'
-import { obtenerClubActual, obtenerPaletaClub } from '@/lib/club'
+import { obtenerClubActual, obtenerNombreAppClub, obtenerPaletaClub } from '@/lib/club'
 import { cssPaleta } from '@/lib/paletaClub'
 import { versionIconoClub } from '@/lib/imagenesClub'
 import { NOMBRE_PRODUCTO } from '@/lib/producto'
@@ -31,7 +31,7 @@ const inter = Inter({
 // Feature #733: el club primero y el nombre de la aplicación detrás (antes
 // "Gestión Club · {club}").
 export async function generateMetadata(): Promise<Metadata> {
-  const club = await obtenerClubActual()
+  const [club, nombreApp] = await Promise.all([obtenerClubActual(), obtenerNombreAppClub()])
   return {
     title: `${club.nombre} · ${NOMBRE_PRODUCTO}`,
     description: `Equipos, entrenamientos, partidos e incidencias del ${club.nombre}, con ${NOMBRE_PRODUCTO}`,
@@ -44,8 +44,9 @@ export async function generateMetadata(): Promise<Metadata> {
         }
       : undefined,
     // Feature #1015: ya añadida a la pantalla de inicio de iOS, abre a pantalla
-    // completa. Android lo toma de app/manifest.ts.
-    appleWebApp: { capable: true, title: club.nombreCorto, statusBarStyle: 'default' },
+    // completa. Android lo toma de app/manifest.ts. El
+    // nombre es el de Ajustes › Identidad › «Nombre de la aplicación» (#1020).
+    appleWebApp: { capable: true, title: nombreApp, statusBarStyle: 'default' },
   }
 }
 
