@@ -3,16 +3,9 @@ import { hashContrasena } from './contrasena'
 import { generarContrasenaTemporal } from './contrasenaTemporal'
 
 /**
- * Email de una cuenta nueva, opcional (issue #502): recortado o null. Desde
- * la feature #144 ya no hay método de acceso que elegir — toda cuenta lleva
- * nombre de usuario nominal y el email solo decide si hay invitación.
- */
-export function validarEmailCuenta(email: unknown): string | null {
-  return typeof email === 'string' ? email.trim() || null : null
-}
-
-/**
- * Inserta la cuenta de una persona ya creada. El nombre de usuario lo
+ * Inserta la cuenta de una persona ya creada. El email, opcional, llega ya
+ * validado (`validarEmailOpcional`, lib/validacionEmail.ts): toda cuenta lleva
+ * nombre de usuario nominal y el email solo decide si hay invitación. El nombre de usuario lo
  * asigna la base de datos (trigger `asignar_username_nominal`, feature
  * #144): nombre.apellidos, con número si ya existe. Con email, se mantiene
  * el flujo de invitación existente (issue #180): `password_hash` queda NULL

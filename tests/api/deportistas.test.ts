@@ -10,6 +10,7 @@ import { admin, crearPerfilDePrueba } from '../setup/seedUsuarios'
 import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
 import { relacionUna } from '../setup/relacionUna'
 import { verificarContrasena } from '@/lib/auth/contrasena'
+import { EMAILS_HOSTILES } from '../setup/emailsHostiles'
 
 const limpieza = registroDeLimpieza()
 afterAll(() => limpieza.limpiar())
@@ -77,6 +78,21 @@ describe('POST /api/deportistas', () => {
     expect(sendMail).toHaveBeenCalledTimes(1)
     expect(sendMail.mock.calls[0][0].to).toBe(email)
     expect(sendMail.mock.calls[0][0].text).toMatch(/deportista/i)
+  })
+
+  // Techdebt #1037: una dirección «doble» no se guarda ni recibe invitación.
+  it.each(EMAILS_HOSTILES)('rechaza el email %j sin crear al deportista ni enviar nada', async (email) => {
+    const nombre = `Deportista hostil ${randomUUID()}`
+    const response = await peticionComo('admin', POST, {
+      method: 'POST',
+      body: { ...CON_CUENTA, nombre, primerApellido: 'Prueba', email },
+    })
+
+    expect(response.status).toBe(400)
+    expect((await response.json()).error).toMatch(/correo electrónico válido/i)
+    const { data } = await admin.from('personas').select('id').eq('nombre_pila', nombre)
+    expect(data).toEqual([])
+    expect(sendMail).not.toHaveBeenCalled()
   })
 
   it('no se puede invitar con un email ya existente', async () => {

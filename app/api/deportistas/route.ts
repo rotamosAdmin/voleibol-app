@@ -3,7 +3,8 @@ import { conTransaccion } from '@/lib/db/conTransaccion'
 import { comprobarPermiso } from '@/lib/auth/permisos'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 import { enviarInvitacion } from '@/lib/auth/invitacion'
-import { crearUsuario, existeCuentaConEmail, validarEmailCuenta } from '@/lib/auth/altaUsuario'
+import { crearUsuario, existeCuentaConEmail } from '@/lib/auth/altaUsuario'
+import { validarEmailOpcional } from '@/lib/validacionEmail'
 import { nombreCompleto } from '@/lib/personas/nombrePersona'
 import { puedeTenerCuentaPropia } from '@/lib/fechaNacimiento'
 import { buscarPersonasNombreParecido, type PersonaNombreParecido } from '@/lib/personas/posiblesDuplicados'
@@ -95,7 +96,9 @@ export async function POST(peticion: Request) {
     alta = validacion.datos
     emailTrim = alta.emailTrim
   } else {
-    emailTrim = validarEmailCuenta(email)
+    const validacionEmail = validarEmailOpcional(email)
+    if (!validacionEmail.ok) return NextResponse.json({ error: validacionEmail.error }, { status: 400 })
+    emailTrim = validacionEmail.email
   }
 
   try {

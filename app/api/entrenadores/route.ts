@@ -3,7 +3,8 @@ import { conTransaccion } from '@/lib/db/conTransaccion'
 import { comprobarPermiso, ROLES_DE_ADMINISTRACION } from '@/lib/auth/permisos'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 import { enviarInvitacion } from '@/lib/auth/invitacion'
-import { crearUsuario, existeCuentaConEmail, insertarPersona, validarEmailCuenta } from '@/lib/auth/altaUsuario'
+import { crearUsuario, existeCuentaConEmail, insertarPersona } from '@/lib/auth/altaUsuario'
+import { validarEmailOpcional } from '@/lib/validacionEmail'
 import { nombreCompleto, validarNombrePersona } from '@/lib/personas/nombrePersona'
 import { datosSeguros } from '@/lib/actions/erroresBD'
 
@@ -43,7 +44,11 @@ export async function POST(peticion: Request) {
     return NextResponse.json({ error: 'Rol no válido' }, { status: 400 })
   }
 
-  const emailTrim = validarEmailCuenta(email)
+  const validacionEmail = validarEmailOpcional(email)
+  if (!validacionEmail.ok) {
+    return NextResponse.json({ error: validacionEmail.error }, { status: 400 })
+  }
+  const emailTrim = validacionEmail.email
   const nombreTrim = nombreCompleto(validacionNombre.nombre)
 
   // 3-4. En la misma transacción: comprobar que quien llama es admin y crear

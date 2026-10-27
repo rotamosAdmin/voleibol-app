@@ -7,6 +7,7 @@ import { obtenerDatosExportablesPersona } from '@/lib/compliance/exportarDatosPe
 import { fechaHoyEnZonaClub } from '@/lib/zonaHoraria'
 import { interpretarFechaNacimiento, type FechaNacimiento } from '@/lib/fechaNacimiento'
 import { validarNombrePersona } from '@/lib/personas/nombrePersona'
+import { validarEmailOpcional } from '@/lib/validacionEmail'
 import { obtenerZonaClub, zonaClubDe } from '@/lib/club'
 import { ERROR_NO_ADMIN, type ResultadoPersonas, esLaPersonaActual } from './personasComun'
 import { errorDeAccion, mensajeDeAccion } from '@/lib/actions/erroresBD'
@@ -50,6 +51,10 @@ export async function actualizarDatosPersona(
   const validacionNombre = validarNombrePersona(datos)
   if (validacionNombre.error !== null) return { ok: false, error: validacionNombre.error }
   const nombre = validacionNombre.nombre
+  const validacionEmailContacto = validarEmailOpcional(datos.emailContacto)
+  if (!validacionEmailContacto.ok) return { ok: false, error: validacionEmailContacto.error }
+  const validacionEmailLogin = datos.email === undefined ? null : validarEmailOpcional(datos.email)
+  if (validacionEmailLogin && !validacionEmailLogin.ok) return { ok: false, error: validacionEmailLogin.error }
 
   const resultado = await accionConPermiso<ResultadoPersonas>(
     (client) => comprobarPermisoSobrePersonas(client, [personaId]),
@@ -71,7 +76,7 @@ export async function actualizarDatosPersona(
           nombre.primerApellido,
           nombre.segundoApellido,
           datos.telefono.trim() || null,
-          datos.emailContacto.trim() || null,
+          validacionEmailContacto.email,
           datos.direccion.trim() || null,
           personaId,
         ]
@@ -90,8 +95,8 @@ export async function actualizarDatosPersona(
           [fecha?.fechaISO ?? null, fecha?.soloAnio ?? false, !fecha && datos.mayorDe14SinFecha === true, personaId]
         )
       }
-      if (datos.email !== undefined) {
-        await client.query("update usuarios set email = nullif($1, '') where persona_id = $2", [datos.email.trim(), personaId])
+      if (validacionEmailLogin?.ok) {
+        await client.query('update usuarios set email = $1 where persona_id = $2', [validacionEmailLogin.email, personaId])
       }
       return { ok: true }
     },

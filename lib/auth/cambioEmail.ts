@@ -4,12 +4,11 @@ import { crearTransportador, remitente } from '@/lib/email/transportador'
 import { obtenerClubActual } from '@/lib/club'
 import { obtenerColoresEmail } from '@/lib/email/coloresEmail'
 import { componerEmail, enlaceEmail, notaEmail, parrafoEmail } from '@/lib/email/plantilla'
+import { ERROR_EMAIL_NO_VALIDO, esEmailValido } from '@/lib/validacionEmail'
 import { hashToken } from './tokenHash'
 import { consumirTokenCambioEmail, crearTokenCambioEmail } from './tokens'
 
 export type ResultadoCambioEmail = { ok: true } | { ok: false; error: string }
-
-const FORMATO_EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
 export const ERROR_ENLACE_CAMBIO_EMAIL =
   'No se ha podido confirmar el correo. El enlace puede haber caducado o haberse usado ya — vuelve a pedir el cambio desde Ajustes.'
@@ -24,7 +23,7 @@ export const ERROR_ENLACE_CAMBIO_EMAIL =
  */
 export async function solicitarCambioEmail(usuarioId: string, emailEscrito: string): Promise<ResultadoCambioEmail> {
   const emailNuevo = emailEscrito.trim()
-  if (!FORMATO_EMAIL.test(emailNuevo)) return { ok: false, error: 'Escribe un correo electrónico válido.' }
+  if (!esEmailValido(emailNuevo)) return { ok: false, error: ERROR_EMAIL_NO_VALIDO }
 
   const { emailActual, enUso } = await conTransaccion(async (client) => {
     const { rows } = await client.query<{ email: string | null }>('select email from usuarios where id = $1', [usuarioId])
@@ -64,7 +63,8 @@ export async function solicitarCambioEmail(usuarioId: string, emailEscrito: stri
     ...confirmacion,
   })
 
-  if (emailActual) {
+  // Un email guardado antes del validador único no se usa como destinatario.
+  if (emailActual && esEmailValido(emailActual)) {
     const aviso = componerEmail({
       colores,
       titulo: 'Se ha pedido cambiar tu correo',

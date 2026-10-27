@@ -1,3 +1,5 @@
+import { direccionesValidas } from '@/lib/validacionEmail'
+
 export type ResultadoNotificacion =
   | { ok: true; aviso?: string }
   | { ok: false; status: number; error: string }
@@ -6,9 +8,13 @@ export type ResultadoNotificacion =
 // los demás — todas van en CCO y "Para" queda vacío (correo válido, mismo
 // comportamiento que permite Gmail al enviar solo con copia oculta). Con 1
 // solo destinatario se mantiene el comportamiento anterior (va en "Para").
+//
+// Solo salen a direcciones válidas (`direccionesValidas`): una guardada antes
+// del validador único, con `,` o `;`, no se cuela en la lista de CCO.
 export function destinatariosParaEnvio(direcciones: string[]): { to?: string; bcc?: string } {
-  if (direcciones.length <= 1) {
-    return { to: direcciones[0] }
+  const validas = direccionesValidas(direcciones)
+  if (validas.length <= 1) {
+    return { to: validas[0] }
   }
-  return { bcc: direcciones.join(',') }
+  return { bcc: validas.join(',') }
 }

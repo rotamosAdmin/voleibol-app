@@ -7,6 +7,7 @@ import { admin, crearPerfilDePrueba } from '../setup/seedUsuarios'
 import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
 import { relacionUna } from '../setup/relacionUna'
 import { verificarContrasena } from '@/lib/auth/contrasena'
+import { EMAILS_HOSTILES } from '../setup/emailsHostiles'
 
 const limpieza = registroDeLimpieza()
 afterAll(() => limpieza.limpiar())
@@ -30,6 +31,18 @@ beforeEach(() => {
 })
 
 describe('POST /api/entrenadores', () => {
+  // Techdebt #1037: una dirección «doble» no se guarda ni recibe invitación.
+  it.each(EMAILS_HOSTILES)('rechaza el email %j sin crear la cuenta ni enviar nada', async (email) => {
+    const nombre = `Entrenador hostil ${randomUUID()}`
+    const response = await peticionComo('admin', POST, { method: 'POST', body: { nombre, primerApellido: 'Prueba', email } })
+
+    expect(response.status).toBe(400)
+    expect((await response.json()).error).toMatch(/correo electrónico válido/i)
+    const { data } = await admin.from('personas').select('id').eq('nombre_pila', nombre)
+    expect(data).toEqual([])
+    expect(sendMail).not.toHaveBeenCalled()
+  })
+
   it('un admin puede invitar a un entrenador', async () => {
     const email = `nuevo-${randomUUID()}@test.local`
     const response = await peticionComo('admin', POST, {

@@ -57,9 +57,8 @@ describe('remitente', () => {
   it('usa SMTP_FROM, no SMTP_USER, con el nombre del club', () => {
     process.env.SMTP_USER = 'login@smtp-brevo.com'
     process.env.SMTP_FROM = 'avisos@club.es'
-    expect(remitente('Club de prueba')).toBe('"Club de prueba" <avisos@club.es>')
+    expect(remitente('Club de prueba')).toEqual({ name: 'Club de prueba', address: 'avisos@club.es' })
   })
-
   it('falla con un error claro si falta SMTP_FROM', () => {
     delete process.env.SMTP_FROM
     expect(() => remitente('Club de prueba')).toThrow('SMTP_FROM')

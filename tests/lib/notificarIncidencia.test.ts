@@ -136,7 +136,7 @@ describe('notificarIncidencia', () => {
     const colores = await obtenerColoresEmail()
     expect(enviado.html).toContain(`color:${colores.primario};`)
     expect(enviado.html).toContain(`color: ${colores.texto};`)
-    expect(enviado.from).toContain((await obtenerClubActual()).nombre)
+    expect(enviado.from.name).toBe((await obtenerClubActual()).nombre)
     await esperarPieRotamos(enviado)
     // Sin foto: ni descarga ni adjunto.
     expect(storageDownload).not.toHaveBeenCalled()
@@ -203,7 +203,7 @@ describe('notificarConflictoResuelto', () => {
     expect(enviado.subject).toContain('Conflicto de horario resuelto')
     expect(enviado.html).toContain('Detalle del conflicto')
     expect(enviado.text).toContain(`${perfilAdmin.nombre} (admin)`)
-    expect(enviado.from).toContain((await obtenerClubActual()).nombre)
+    expect(enviado.from.name).toBe((await obtenerClubActual()).nombre)
     await esperarPieRotamos(enviado)
   })
 })
@@ -225,7 +225,7 @@ describe('notificarCambioEntrenadorSesion', () => {
     expect(destinatariosDelUltimoEnvio()).toContain('principal@test.local')
     const enviado = sendMail.mock.calls[0][0]
     expect(enviado.html).toContain('Otro Entrenador')
-    expect(enviado.from).toContain((await obtenerClubActual()).nombre)
+    expect(enviado.from.name).toBe((await obtenerClubActual()).nombre)
     await esperarPieRotamos(enviado)
   })
 
@@ -267,7 +267,7 @@ describe('notificarHuecoLiberado', () => {
     expect(destinatarios).toEqual(
       expect.arrayContaining(['secundario@test.local', 'ajeno@test.local'])
     )
-    expect(sendMail.mock.calls[0][0].from).toContain((await obtenerClubActual()).nombre)
+    expect(sendMail.mock.calls[0][0].from.name).toBe((await obtenerClubActual()).nombre)
     await esperarPieRotamos(sendMail.mock.calls[0][0])
   })
 })
@@ -292,7 +292,7 @@ describe('notificarHuecoOcupado', () => {
     expect(destinatarios).toEqual(
       expect.arrayContaining(['secundario@test.local', 'ajeno@test.local'])
     )
-    expect(sendMail.mock.calls[0][0].from).toContain((await obtenerClubActual()).nombre)
+    expect(sendMail.mock.calls[0][0].from.name).toBe((await obtenerClubActual()).nombre)
     await esperarPieRotamos(sendMail.mock.calls[0][0])
   })
 })

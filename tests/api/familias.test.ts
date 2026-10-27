@@ -11,6 +11,7 @@ import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
 import { conTransaccionPropietario } from '../setup/conTransaccionPropietario'
 import { relacionUna } from '../setup/relacionUna'
 import { verificarContrasena } from '@/lib/auth/contrasena'
+import { EMAILS_HOSTILES } from '../setup/emailsHostiles'
 
 // Las familias que crea la API y las personas sin usuario se registran justo
 // tras crearlas/detectarlas, antes de cualquier `expect()` que pueda
@@ -44,6 +45,21 @@ beforeEach(() => {
 })
 
 describe('POST /api/familias', () => {
+  // Techdebt #1037: una dirección «doble» no se guarda ni recibe invitación.
+  it.each(EMAILS_HOSTILES)('rechaza el email %j del tutor sin crear nada ni enviar nada', async (email) => {
+    const nombre = `Familia hostil ${randomUUID()}`
+    const response = await peticionComo('admin', POST, {
+      method: 'POST',
+      body: { nombre, primerApellido: 'Prueba', email, deportistaIds: [randomUUID()] },
+    })
+
+    expect(response.status).toBe(400)
+    expect((await response.json()).error).toMatch(/correo electrónico válido/i)
+    const { data } = await admin.from('personas').select('id').eq('nombre_pila', nombre)
+    expect(data).toEqual([])
+    expect(sendMail).not.toHaveBeenCalled()
+  })
+
   it('un admin puede invitar a una familia vinculando a dos deportistas existentes', async () => {
     const deportistaAId = limpieza.usuario(await crearPerfilDePrueba(`hijo-a-${randomUUID()}@test.local`, { rol: 'deportista' }))
     const deportistaBId = limpieza.usuario(await crearPerfilDePrueba(`hijo-b-${randomUUID()}@test.local`, { rol: 'deportista' }))
