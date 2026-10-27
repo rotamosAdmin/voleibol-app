@@ -586,6 +586,55 @@ WEB_PUBLICA_CLUBES='[{"slug":"cv-collado-villalba","databaseUrl":"postgresql://p
 npx serve dist-web-publica
 ```
 
+### CSP de la web pública y ajustes de GitHub (techdebt #1036)
+
+**CSP.** GitHub Pages no permite cabeceras, así que `empaquetar.mjs` pone en
+cada HTML (`404.html` y los de cada club) un
+`<meta http-equiv="Content-Security-Policy">` con `scripts/web-publica/csp.mjs`:
+`default-src 'self'`, scripts solo `'self'` y por hash los pocos en línea de
+la exportación estática de Next (calculados sobre el HTML generado, sin
+`'unsafe-inline'` ni `eval`), `object-src 'none'`, `img-src 'self' data:` y
+`connect-src` el propio origen más las `appUrl` de `WEB_PUBLICA_CLUBES`
+(el aviso del contador de visitas). Como esas `appUrl` se leen al compilar la
+estructura, un club nuevo o una `appUrl` distinta pide recompilarla;
+`npm run web-publica:clubes -- --subir` ya ofrece lanzar el workflow con
+`estructura=true`. Una pantalla que necesite otro origen (otra fuente, otra
+imagen remota) lo añade en `csp.mjs`; `tests/lib/cspWebPublica.test.ts` fija
+la forma de la política. Para probarla en local:
+
+```
+WEB_PUBLICA_SLUGS=cv-collado-villalba WEB_PUBLICA_CLUBES='[{"slug":"cv-collado-villalba","appUrl":"http://localhost:3000"}]' npm run build:web-publica
+```
+
+y abrir la web servida con la consola del navegador: no debe haber avisos
+de CSP. `tests/lib/datosWebPublicaSinPersonas.test.ts` comprueba que
+`datos.json` no lleva entrenador, convocatoria ni respuesta de nadie.
+
+**Ajustes de `Rotamos/rotamos.github.io` y de la organización** (los aplica la
+usuaria en GitHub; el repo es público y lo ven familias y menores):
+
+| Dónde | Ajuste |
+|-------|--------|
+| Repo › General › Pull requests | Creación limitada a colaboradores («Collaborators only») |
+| Repo › General › Features | Issues y Projects desactivados (Wiki y Discussions ya lo están) |
+| Repo › Rules › Rulesets | Ruleset sobre `main`: restringir borrado, actualizaciones y *force push*, con la *deploy key* y la usuaria en la lista de *bypass* (el workflow hace `git push --force`) |
+| Repo › Code security | Secret scanning y push protection activados |
+| Repo › Actions › General | Actions desactivadas (el repo no tiene workflows) |
+| Repo › Deploy keys | `publicar-web-publica` con escritura; anotar su fecha de alta y rotarla una vez al año: clave nueva, actualizar `WEB_PUBLICA_DEPLOY_KEY`, borrar la vieja |
+| Org › Authentication security | 2FA obligatoria |
+| Org › Member privileges | Sin permiso para cambiar la visibilidad; permiso base «Read». «Sin repos públicos» no se puede aplicar: en el plan Free de la organización la casilla *Public* de «Repository creation» no se deja desmarcar. Es aceptable mientras `oianer` sea la única miembro; si entra alguien más, hay que volver a decidirlo |
+
+Tras tocar el ruleset, lanzar el workflow a mano y comprobar que publica.
+Verificación:
+
+```
+gh api repos/Rotamos/rotamos.github.io --jq '{pull_request_creation_policy, has_issues, has_projects, has_wiki, has_discussions, security_and_analysis}'
+gh api repos/Rotamos/rotamos.github.io/rulesets
+gh api repos/Rotamos/rotamos.github.io/actions/permissions --jq .enabled
+gh api repos/Rotamos/rotamos.github.io/keys --jq '.[] | {title, read_only, created_at}'
+gh api orgs/Rotamos --jq '{two_factor_requirement_enabled, members_can_create_public_repositories, default_repository_permission}'
+```
+
 ### Disparador externo de la web pública (feature #1012)
 
 GitHub no garantiza las ejecuciones `schedule` y descarta parte de ellas, aun

@@ -9,9 +9,15 @@
  * Uso: `node scripts/web-publica/empaquetar.mjs [salida]` (por defecto
  * `dist-web-publica`). No toca `datos.json` ni los escudos que ya haya en
  * la salida: los escribe `generarDatos.ts`.
+ *
+ * A cada HTML le pone su CSP en un `<meta>` (techdebt #1036, `csp.mjs`);
+ * `connect-src` admite las `appUrl` de `WEB_PUBLICA_CLUBES` (contador de
+ * visitas), así que un club nuevo o una `appUrl` distinta pide recompilar la
+ * estructura (workflow con «estructura»).
  */
-import { copyFile, cp, mkdir, readdir, rm, stat, writeFile } from 'node:fs/promises'
+import { copyFile, cp, mkdir, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import path from 'node:path'
+import { conCspEnHtml, origenesDeApps } from './csp.mjs'
 
 const ORIGEN = '.next-web-publica'
 const salida = path.resolve(process.argv[2] ?? 'dist-web-publica')
@@ -84,5 +90,14 @@ async function listarFicheros(carpeta) {
 }
 
 for (const slug of slugs) await aplanarPrecargas(path.join(salida, slug))
+
+const origenesApps = origenesDeApps(process.env.WEB_PUBLICA_CLUBES)
+const paginasHtml = [path.join(salida, '404.html')]
+for (const slug of slugs) {
+  paginasHtml.push(...(await listarFicheros(path.join(salida, slug))).filter((ruta) => ruta.endsWith('.html')))
+}
+for (const ruta of paginasHtml) {
+  await writeFile(ruta, conCspEnHtml(await readFile(ruta, 'utf8'), origenesApps))
+}
 
 console.log(`Estructura de la web pública en ${salida} (${slugs.join(', ')}).`)
