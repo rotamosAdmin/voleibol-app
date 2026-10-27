@@ -9,8 +9,10 @@ despliegue (el origen público del club, p. ej.
 `https://dragons.rotamos.es`): sin ella la app no arranca, porque con ella se
 construyen los enlaces de los emails y el acceso con Google (ver
 `.env.club.example` y `docs/ARCHITECTURE.md` §«Cabeceras de seguridad»).
-Las tareas programadas (crons) de un club nuevo están en el §13; las
-login con Google (un solo cliente OAuth para todos los clubes) está en el §14.
+Las tareas programadas (crons) de un club nuevo están en el §13; el
+login con Google (un solo cliente OAuth para todos los clubes) está en el §14;
+la revisión de las cuentas y plataformas (2FA, tope de gasto, claves) está en
+el §15.
 
 Los detalles técnicos de cada comando están en `docs/CI.md`
 §"Sincronización con cada club"; esta guía dice qué hacer y en qué orden.
@@ -481,6 +483,87 @@ Google es un responsable independiente del tratamiento
 
 ---
 
+## 15. Cuentas y seguridad
+
+La seguridad de Rotamos depende tanto del código como de las cuentas que lo
+publican y guardan los datos: quien entre en una de ellas se lleva todo. Un
+merge a `main` despliega todos los clubes (y el plan gratuito de GitHub no
+permite proteger la rama), Supabase da la base completa, Vercel las variables
+de entorno con todas las claves y B2 las copias. Son tareas manuales, en cada
+panel; ninguna se puede comprobar desde el repositorio.
+
+**Para cada servicio**: 2FA con app de autenticación o llave (no SMS), códigos
+de recuperación guardados **fuera del ordenador** (sin ellos, activar el 2FA
+puede dejar fuera de la propia cuenta) y solo las personas que hagan falta.
+
+**Una sola vez para toda la plataforma** (un club nuevo no las repite):
+
+*GitHub*
+- [ ] 2FA en la cuenta personal y en la organización `Rotamos` (Settings ›
+      Authentication security › «Require two-factor authentication»).
+- [ ] Settings › Developer settings: sin tokens personales ni OAuth Apps que no
+      se usen. El token de cron-job.org es *fine-grained*, solo con «Actions:
+      Read and write» en los repos que lanza, y con caducidad.
+- [ ] Repo `voleibol-app` › Settings › Code security: «Dependabot alerts»
+      activadas (gratis en repos privados).
+
+*Brevo*
+- [ ] 2FA y clave SMTP solo para el envío. La restricción de IP se revisa
+      sabiendo que Vercel no tiene IP fija.
+
+*Google Cloud* (§14)
+- [ ] 2FA; el cliente OAuth solo con URI de redirección de `*.rotamos.es`, sin
+      `localhost` en Producción.
+
+*Backblaze B2* (§10)
+- [ ] 2FA; la clave de aplicación limitada al bucket de copias y, si el ciclo
+      de vida lo permite, sin permiso de borrado; la clave privada de `age`
+      guardada fuera del ordenador (es la única forma de descifrar las copias).
+
+*cron-job.org*
+- [ ] 2FA si lo admite y contraseña única: guarda los `CRON_SECRET` y el token
+      de GitHub.
+
+*DonDominio* (`rotamos.es`)
+- [ ] 2FA y bloqueo de transferencia del dominio: quien controla el DNS
+      controla los emails y puede emitir certificados para `*.rotamos.es`.
+
+*Gestor de contraseñas*
+- [ ] Todas las credenciales anteriores en un gestor. Los
+      `.env.local.<club>` solo en el ordenador de trabajo (con cifrado de
+      disco) y en el gestor.
+
+**Para cada club** (se repiten en cada club nuevo):
+
+*Vercel* (el proyecto del club; 2FA y miembros del equipo se revisan una vez)
+- [ ] **Spend Management**: tope de gasto con aviso y pausa. En Pro el uso por
+      encima del incluido se cobra: un ataque de peticiones se convierte en
+      factura.
+- [ ] Deployment Protection: las URLs `*.vercel.app` de los despliegues piden
+      autenticación de Vercel; solo responde el dominio `<club>.rotamos.es`.
+- [ ] Variables sensibles (`DATABASE_URL_APP`, `SUPABASE_SERVICE_ROLE_KEY`,
+      `SMTP_PASSWORD`, `CRON_SECRET`, `GOOGLE_CLIENT_SECRET`) marcadas como
+      «Sensitive».
+- [ ] Tokens de acceso de la cuenta: borrar los que no se usen.
+
+*Supabase* (el proyecto del club, en su organización; 2FA de la cuenta y
+organizaciones sin miembros de más)
+- [ ] «Enforce SSL» (solo **después** de desplegar el código que conecta con
+      TLS, #1034; antes, la app dejaría de conectar).
+- [ ] Data API desactivada o sin `public` en los esquemas expuestos (§5): la
+      app solo usa `pg` y Storage. Tras tocarlo, subir y ver una foto de
+      incidencia para comprobar que Storage sigue funcionando.
+- [ ] Authentication: alta de usuarios (*signups*) de Supabase Auth
+      desactivada, que la app no usa.
+- [ ] Claves: la `service_role` heredada (JWT sin caducidad) sustituida por una
+      clave `sb_secret_…`, revocable por separado, y la antigua revocada.
+- [ ] Contraseñas de `postgres`, `app_voleibol`, `web_publica` y
+      `copia_seguridad` largas y aleatorias (≥ 32 caracteres) y **distintas
+      por club**.
+- [ ] Security Advisor revisado (#312).
+
+---
+
 ## Restaurar una copia de seguridad
 
 Hay dos casos, con los mismos primeros pasos:
@@ -754,6 +837,8 @@ no queda nada; si sigue bloqueada, reiniciar y borrarla después.
 - [ ] Data API desactivada.
 - [ ] «Enforce SSL on incoming connections» activado y la CA del proyecto
       en `certificados/supabase-ca.crt`.
+- [ ] Cuentas y seguridad (§15): lista «Para cada club» revisada (Spend
+      Management de Vercel, claves y contraseñas de Supabase).
 - [ ] Temporada activa con los organizadores del club marcados y sin
       «Faltan datos».
 - [ ] Si tiene web pública: `npm run web-publica:clubes` en verde para
