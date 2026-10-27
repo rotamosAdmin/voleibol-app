@@ -23,6 +23,7 @@ function pulsarX() {
 const DATOS_CLUB: DatosIdentidadClub = {
   nombre: 'Club Voleibol',
   nombreCorto: 'CV',
+  nombreApp: null,
   subtitulo: null,
   ciudad: null,
   emailContacto: null,

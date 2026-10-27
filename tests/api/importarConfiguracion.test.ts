@@ -92,6 +92,7 @@ async function leerClub() {
 const IDENTIDAD: DatosIdentidadClub = {
   nombre: 'Club Voleibol Importado',
   nombreCorto: 'Importado',
+  nombreApp: null,
   subtitulo: 'Club de Voleibol',
   ciudad: 'Galapagar, Madrid',
   emailContacto: 'club@importado.es',
