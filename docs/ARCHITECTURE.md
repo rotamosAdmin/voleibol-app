@@ -185,6 +185,14 @@ público `Rotamos/rotamos.github.io`). Convive con la app; no la sustituye.
   Ajustes › KPI lo muestra con `obtenerResumenVisitas()`; la purga diaria
   borra los recuentos de más de 12 meses. El recuento es orientativo (la
   ruta es pública y no limita por IP).
+- **CSP** (techdebt #1036). GitHub Pages no admite cabeceras: `empaquetar.mjs`
+  inserta en cada HTML un `<meta http-equiv="Content-Security-Policy">`
+  (`scripts/web-publica/csp.mjs`) con los scripts en línea admitidos por hash
+  y `connect-src` limitado al propio origen y a las `appUrl` de
+  `WEB_PUBLICA_CLUBES`. Ver `docs/CI.md` §«CSP de la web pública». `datos.json`
+  nunca lleva datos de personas (`entrenadorId`, `entrenadorNombre`,
+  `convocatoria`, `respuestaActual` van a `null`; lo comprueba
+  `tests/lib/datosWebPublicaSinPersonas.test.ts`).
 - **Publicación.** `.github/workflows/publicar-web-publica.yml` (ver
   `docs/CI.md` §"Web pública de partidos").
 
