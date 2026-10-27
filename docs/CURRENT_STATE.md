@@ -1531,7 +1531,8 @@ Partidos" en docs/pantallas/partidos.md), con todos los equipos del club. Tiene
 pestañas Partidos / Clasificación. La pestaña Clasificación
 (`/admin/partidos/clasificacion`) muestra las clasificaciones completas de
 los equipos de la temporada activa, y se pueden marcar varios equipos a la
-vez.
+vez. De cada equipo salen todas sus competiciones de la temporada: primero
+las que no han terminado y después las terminadas (bugfix #1030).
 
 - Todos los partidos del club, en cualquier estado:
   - de una jornada (feature #807, ver "Jornada, partidos jugados y
@@ -2050,7 +2051,16 @@ enlazadas a una lista de `equipoIds` y su clasificación (mismas dos
 consultas que hacía `/admin/temporadas/[id]` para `ModalCompeticion` hasta
 la #754, que la pide por competición con `obtenerFilasClasificacion`) —
 compartida por los tres roles, mismo patrón que
-`lib/calendario/obtenerSemanaEntrenamientos.ts`.
+`lib/calendario/obtenerSemanaEntrenamientos.ts`. Las competiciones de cada
+equipo salen en `sqlOrdenCompeticiones` (`lib/competiciones/reglasCompeticion.ts`,
+bugfix #1030): la que termina más tarde primero (sin `fecha_fin`, antes que
+todas) y, a igualdad, la más reciente, así que las vigentes van siempre
+delante de las terminadas. `obtenerResultados` y la web pública
+(`SQL_ORDEN_COMPETICIONES_WEB_PUBLICA` sobre `web_publica_clasificaciones`)
+siguen el mismo orden. Las
+vistas de un solo equipo (inicio de Deportista/Familia, clasificación del
+entrenador, panel de la pestaña Partidos) muestran la primera, así que una
+competición terminada nunca tapa la que está en curso.
 
 Dos vistas de la misma tabla (`TablaClasificacionCompacta`, feature #742):
 **compacta** (Pos · Equipo · Pts · PJ · PG · PP) en las tarjetas

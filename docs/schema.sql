@@ -4752,7 +4752,9 @@ CREATE OR REPLACE VIEW "public"."web_publica_clasificaciones" AS
     "cf"."sets_favor",
     "cf"."sets_contra",
     "cf"."puntos_favor",
-    "cf"."puntos_contra"
+    "cf"."puntos_contra",
+    "c"."fecha_fin" AS "competicion_fecha_fin",
+    "c"."created_at" AS "competicion_creada_en"
    FROM (((("public"."competiciones" "c"
      JOIN "public"."proveedores_competicion" "pc" ON (("pc"."id" = "c"."proveedor_id")))
      JOIN "public"."equipos" "eq" ON (("eq"."id" = "c"."equipo_id")))

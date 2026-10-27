@@ -157,7 +157,10 @@ el club. De arriba abajo:
     casa, reasignar, aplazar, incidencia);
   * pendiente en Admin → `DetalleProximoPartidoModal` sin "¿Asistirás?".
 * Pestaña Clasificación de Admin (`ListaClasificaciones`), a dos columnas
-  desde `lg` (18rem + resto). Sin píldoras, decisión de la usuaria:
+  desde `lg` (18rem + resto). De cada equipo marcado salen todas sus
+  competiciones de la temporada, la que no ha terminado primero y las
+  terminadas después (bugfix #1030); el panel de la pestaña Partidos
+  muestra solo la primera. Sin píldoras, decisión de la usuaria:
   * a la izquierda, la tarjeta "Equipos (n de m)" con "Todos · Ninguno"
     en la cabecera. Debajo, una fila por equipo con clasificación:
     casilla nativa `accent-club`, nombre y competición, separadas por

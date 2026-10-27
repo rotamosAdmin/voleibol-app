@@ -71,6 +71,26 @@ export function sqlCompeticionVigente(alias: string): string {
   return `(${alias}.fecha_fin is null or ${alias}.fecha_fin >= fecha_hoy_club())`
 }
 
+/**
+ * Orden SQL de las competiciones de un equipo (bugfix #1030): la que
+ * termina más tarde primero (sin fecha de fin, antes que todas) y, a
+ * igualdad, la más reciente. Así las vigentes (sin fecha de fin o con ella
+ * sin pasar) van siempre delante de las terminadas, sin depender del día.
+ * Las vistas de un solo equipo muestran la primera, así que nunca es una
+ * terminada si hay otra en curso.
+ */
+function ordenCompeticiones(fechaFin: string, creadaEn: string, id: string): string {
+  return `${fechaFin} desc nulls first, ${creadaEn} desc, ${id}`
+}
+
+/** `ordenCompeticiones` sobre el alias de `competiciones` indicado. */
+export function sqlOrdenCompeticiones(alias: string): string {
+  return ordenCompeticiones(`${alias}.fecha_fin`, `${alias}.created_at`, `${alias}.id`)
+}
+
+/** `ordenCompeticiones` sobre las columnas de la vista `web_publica_clasificaciones`. */
+export const SQL_ORDEN_COMPETICIONES_WEB_PUBLICA = ordenCompeticiones('competicion_fecha_fin', 'competicion_creada_en', 'competicion_id')
+
 export function errorCompeticionTerminada(fechaFin: string): string {
   return `La competición terminó el ${fechaCortaDeDia(fechaFin)}: ya no se sincroniza. Quita o retrasa la fecha de fin para volver a sincronizarla.`
 }

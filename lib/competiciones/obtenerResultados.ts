@@ -1,5 +1,6 @@
 import { conTransaccion } from '@/lib/db/conTransaccion'
 import { etiquetaCompeticion } from './etiquetaCompeticion'
+import { sqlOrdenCompeticiones } from './reglasCompeticion'
 
 export type PartidoResultado = {
   id: string
@@ -47,9 +48,10 @@ export async function obtenerResultados(equipoIds: string[], usuarioId: string):
       grupo: string | null
       tipo_competicion: string | null
     }>(
-      `select id, equipo_id, nombre, categoria, genero, division, grupo, tipo_competicion
-         from competiciones
-        where equipo_id = any($1::uuid[])`,
+      `select c.id, c.equipo_id, c.nombre, c.categoria, c.genero, c.division, c.grupo, c.tipo_competicion
+         from competiciones c
+        where c.equipo_id = any($1::uuid[])
+        order by ${sqlOrdenCompeticiones('c')}`,
       [equipoIds]
     )
     if (competiciones.length === 0) return []

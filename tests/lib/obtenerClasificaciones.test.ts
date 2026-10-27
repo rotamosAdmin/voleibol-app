@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { describe, it, expect, afterAll, beforeAll } from 'vitest'
 import { obtenerClasificaciones, obtenerFilasClasificacion } from '@/lib/competiciones/obtenerClasificaciones'
+import { obtenerResultados } from '@/lib/competiciones/obtenerResultados'
 import { conTransaccion } from '@/lib/db/conTransaccion'
 import { admin, idDeUsuarioDePrueba } from '../setup/seedUsuarios'
 import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
@@ -29,7 +30,7 @@ async function obtenerProveedorManualId(): Promise<string> {
 
 async function crearCompeticionDePrueba(
   equipoId: string,
-  opciones: { nombre?: string; tipoCompeticion?: string } = {}
+  opciones: { nombre?: string; tipoCompeticion?: string; fechaFin?: string } = {}
 ): Promise<string> {
   const proveedorId = await obtenerProveedorManualId()
   const { data, error } = await admin
@@ -109,6 +110,51 @@ describe('obtenerClasificaciones', () => {
     expect(marcadas(clasificacion.filas)).toEqual(['Nosotros', 'CV Leganés'])
     const filas = await conTransaccion((client) => obtenerFilasClasificacion(client, competicionId), usuarioPruebaId)
     expect(marcadas(filas)).toEqual(['Nosotros', 'CV Leganés'])
+  })
+
+  // Bugfix #1030: un equipo con una competición terminada (dada de alta
+  // antes) y otra en curso mostraba la terminada — las vistas de un equipo
+  // pintan la primera y las competiciones salían sin orden. Ahora van las
+  // vigentes primero y, detrás, las terminadas (la que acabó más tarde antes).
+  it('ordena las competiciones del equipo: la vigente primero y las terminadas después', async () => {
+    const equipoId = await crearEquipoDePrueba()
+    const terminadaAntes = await crearCompeticionDePrueba(equipoId, { nombre: 'Fase 1', fechaFin: '2020-01-31' })
+    const terminadaDespues = await crearCompeticionDePrueba(equipoId, { nombre: 'Fase 2', fechaFin: '2020-03-31' })
+    const vigente = await crearCompeticionDePrueba(equipoId, { nombre: 'Fase final' })
+    for (const competicionId of [terminadaAntes, terminadaDespues, vigente]) {
+      await insertarFilaClasificacion(competicionId, { equipoNombre: 'Nosotros', equipoId, posicion: 1, puntos: 10 })
+    }
+
+    const resultado = await obtenerClasificaciones([equipoId], usuarioPruebaId)
+
+    expect(resultado.map((c) => c.competicionId)).toEqual([vigente, terminadaDespues, terminadaAntes])
+  })
+
+  it('bugfix #1030: los resultados siguen el mismo orden de competiciones', async () => {
+    const equipoId = await crearEquipoDePrueba()
+    const terminada = await crearCompeticionDePrueba(equipoId, { nombre: 'Fase 1', fechaFin: '2020-01-31' })
+    const vigente = await crearCompeticionDePrueba(equipoId, { nombre: 'Fase final' })
+    for (const competicionId of [terminada, vigente]) {
+      const { data: evento, error } = await admin
+        .from('eventos')
+        .insert({ tipo: 'partido', equipo_id: equipoId, fecha_hora: '2026-10-11T18:00:00+02:00', estado: 'pendiente' })
+        .select('id')
+        .single()
+      if (error || !evento) throw new Error(`No se pudo crear el evento de prueba: ${error?.message}`)
+      await admin.from('partidos').insert({
+        evento_id: evento.id,
+        rival: 'CV Leganés',
+        es_local: true,
+        competicion_id: competicionId,
+        origen: 'sincronizado',
+        external_id: `m-${randomUUID()}`,
+        estado: 'finalizado',
+      })
+    }
+
+    const resultado = await obtenerResultados([equipoId], usuarioPruebaId)
+
+    expect(resultado.map((r) => r.competicionId)).toEqual([vigente, terminada])
   })
 
   it('devuelve las filas ordenadas por posición, con la etiqueta de la competición', async () => {

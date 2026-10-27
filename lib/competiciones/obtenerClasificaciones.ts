@@ -4,6 +4,7 @@ import { etiquetaCompeticion } from './etiquetaCompeticion'
 import type { DesgloseClasificacion } from './proveedores/CompetitionProvider'
 import { COLUMNAS_DESGLOSE_CLASIFICACION, desgloseDeFilaBD, type DesgloseClasificacionBD } from './desgloseClasificacion'
 import { marcarResultadosManuales } from './filaRivalClasificacion'
+import { sqlOrdenCompeticiones } from './reglasCompeticion'
 
 export type FilaClasificacion = DesgloseClasificacion & {
   equipoNombre: string
@@ -36,7 +37,9 @@ export type ClasificacionDeEquipo = {
  * `competiciones` por equipo y `clasificaciones` por competición, ordenada
  * por posición. Un equipo sin competición enlazada, o una competición sin
  * clasificación sincronizada todavía, simplemente no genera entrada — el
- * llamante decide qué `EmptyState` mostrar.
+ * llamante decide qué `EmptyState` mostrar. Las de cada equipo van en
+ * `sqlOrdenCompeticiones` (vigentes primero): las vistas de un equipo
+ * muestran la primera y la pestaña Clasificación de Partidos, todas.
  */
 export async function obtenerClasificaciones(equipoIds: string[], usuarioId: string): Promise<ClasificacionDeEquipo[]> {
   if (equipoIds.length === 0) return []
@@ -56,7 +59,8 @@ export async function obtenerClasificaciones(equipoIds: string[], usuarioId: str
       `select c.id, c.equipo_id, c.nombre, c.categoria, c.genero, c.division, c.grupo, c.tipo_competicion, pc.code as proveedor_code
          from competiciones c
          join proveedores_competicion pc on pc.id = c.proveedor_id
-        where c.equipo_id = any($1::uuid[])`,
+        where c.equipo_id = any($1::uuid[])
+        order by ${sqlOrdenCompeticiones('c')}`,
       [equipoIds]
     )
     if (competiciones.length === 0) return []

@@ -8,6 +8,7 @@ import type { ClasificacionDeEquipo } from '@/lib/competiciones/obtenerClasifica
 import { desgloseDeFilaBD, type DesgloseClasificacionBD } from '@/lib/competiciones/desgloseClasificacion'
 import { VERSION_FORMATO_WEB_PUBLICA, type DatosWebPublica } from './formato'
 import { marcarResultadosManuales } from '@/lib/competiciones/filaRivalClasificacion'
+import { SQL_ORDEN_COMPETICIONES_WEB_PUBLICA } from '@/lib/competiciones/reglasCompeticion'
 import { jornadaTerminada } from '@/lib/partidos/descanso'
 import { mapearPartidoCompeticion, type FilaPartidoCompeticion } from '@/lib/competiciones/obtenerPartidosCompeticion'
 
@@ -97,7 +98,8 @@ export async function obtenerDatosWebPublica(
     [club.id]
   )
   const { rows: filasClasificacion } = await client.query<FilaClasificacionPublica>(
-    'select * from web_publica_clasificaciones where club_id = $1 order by competicion_id, posicion',
+    // Bugfix #1030: las competiciones de cada equipo, la vigente primero (el `Map` de abajo conserva el orden).
+    `select * from web_publica_clasificaciones where club_id = $1 order by ${SQL_ORDEN_COMPETICIONES_WEB_PUBLICA}, posicion`,
     [club.id]
   )
   const { rows: filasPartidosCompeticion } = await client.query<FilaPartidoCompeticion>(
