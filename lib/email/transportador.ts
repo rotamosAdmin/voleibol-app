@@ -35,7 +35,8 @@ export function crearTransportador() {
 // usuario de acceso (SMTP_USER) no es la dirección remitente: SMTP_FROM es
 // la dirección verificada en el proveedor. El nombre visible es solo el del
 // club (feature #733: antes "Gestión {club}"); Rotamos va en el pie
-// (plantilla.ts).
-export function remitente(nombreClub: string): string {
-  return `"${nombreClub}" <${variableObligatoria('SMTP_FROM')}>`
+// (plantilla.ts). Va como objeto, no como texto con comillas: nodemailer
+// escapa el nombre, y un club llamado con `"` o `<` no rompe la cabecera.
+export function remitente(nombreClub: string): { name: string; address: string } {
+  return { name: nombreClub, address: variableObligatoria('SMTP_FROM') }
 }

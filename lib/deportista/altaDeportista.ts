@@ -1,5 +1,6 @@
 import type { PoolClient } from 'pg'
-import { crearUsuario, existeCuentaConEmail, validarEmailCuenta } from '@/lib/auth/altaUsuario'
+import { crearUsuario, existeCuentaConEmail } from '@/lib/auth/altaUsuario'
+import { validarEmailOpcional } from '@/lib/validacionEmail'
 import { validarNombrePersona, type NombrePersona } from '@/lib/personas/nombrePersona'
 import { interpretarFechaNacimiento, puedeTenerCuentaPropia, type FechaNacimiento } from '@/lib/fechaNacimiento'
 
@@ -49,9 +50,10 @@ export function validarAltaDeportista(
     return { error: ERROR_MENOR_DE_14, datos: null }
   }
 
-  const emailTrim = conCuenta ? validarEmailCuenta(datos.email) : null
+  const validacionEmail = conCuenta ? validarEmailOpcional(datos.email) : { ok: true as const, email: null }
+  if (!validacionEmail.ok) return { error: validacionEmail.error, datos: null }
 
-  return { error: null, datos: { nombre, fecha, mayorDe14, conCuenta, emailTrim } }
+  return { error: null, datos: { nombre, fecha, mayorDe14, conCuenta, emailTrim: validacionEmail.email } }
 }
 
 /**

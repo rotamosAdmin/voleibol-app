@@ -13,7 +13,9 @@ import { join, relative } from 'node:path'
 // - el estilo del campo de formulario vive en `components/ui/Campo.tsx`
 //   (`CampoTexto`, `CampoSelect`, `CampoAreaTexto`, `claseCampo()`);
 // - `aMinutos`, `minutosAHora`, `duracionEnMinutos` y `seSolapanHorarios`
-//   viven en `lib/minutosHorario.ts` y no se reescriben en cada pantalla.
+//   viven en `lib/minutosHorario.ts` y no se reescriben en cada pantalla;
+// - el formato de un email (`esEmailValido`, `validarEmailOpcional`) vive en
+//   `lib/validacionEmail.ts` (techdebt #1037).
 
 const RAICES = ['app', 'lib', 'components', 'layout']
 
@@ -60,6 +62,18 @@ describe('utilidades comunes sin copias', () => {
         .filter((ruta) => /<input(?![^>]*type="checkbox")/.test(readFileSync(join(process.cwd(), ruta), 'utf-8')))
     )
     expect(infractoresPantallas).toEqual([])
+  })
+
+  it('el formato de un email solo se decide en lib/validacionEmail.ts (techdebt #1037)', () => {
+    // Ni una expresión regular propia (`[^\s@]+@…`) ni una función que valide emails con otro nombre.
+    expect(infractores(/\[\^\\s@\]/, ['lib/validacionEmail.ts'])).toEqual([])
+    expect(infractores(/\.includes\(['"]@['"]\)/)).toEqual([])
+    expect(infractores(/(?:function|const)\s+(?:esEmailValido|validarEmailOpcional|validarEmailCuenta|FORMATO_EMAIL|RE_EMAIL)\b/, ['lib/validacionEmail.ts'])).toEqual([])
+  })
+
+  it('un nombre visible en `from` no se concatena con comillas: `remitente()` devuelve un objeto', () => {
+    expect(infractores(/from:\s*`"/)).toEqual([])
+    expect(infractores(/`"\$\{[^}]*\}"\s*</)).toEqual([])
   })
 
   it('la aritmética de minutos y el solapamiento de horarios solo se definen en lib/minutosHorario.ts', () => {

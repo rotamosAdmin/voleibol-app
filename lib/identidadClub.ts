@@ -5,6 +5,7 @@
 // puede llamarla saltándose el formulario (mismo criterio que el bugfix
 // #652). Sin dependencias de servidor: acaba en el bundle del navegador.
 
+import { esEmailValido } from './validacionEmail'
 
 export type DatosIdentidadClub = {
   nombre: string
@@ -122,12 +123,6 @@ export function urlPerfilRed(red: RedSocial, usuario: string): string {
   return URL_PERFIL[red](usuario)
 }
 
-const RE_EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
-
-/** Misma comprobación que el email de contacto; la usa también el instalador de club (feature #786). */
-export function esEmailValido(email: string): boolean {
-  return RE_EMAIL.test(email)
-}
 const RE_USUARIO_RED = /^[A-Za-z0-9._-]+$/
 // Dígitos, espacios, guiones, puntos, paréntesis y un `+` inicial: el
 // teléfono se guarda tal cual lo escribe el admin (solo se compactan los

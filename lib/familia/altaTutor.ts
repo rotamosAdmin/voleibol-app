@@ -1,7 +1,8 @@
 import { NextResponse } from 'next/server'
 import type { PoolClient } from 'pg'
 import { enviarInvitacion } from '@/lib/auth/invitacion'
-import { crearUsuario, existeCuentaConEmail, insertarPersona, validarEmailCuenta } from '@/lib/auth/altaUsuario'
+import { crearUsuario, existeCuentaConEmail, insertarPersona } from '@/lib/auth/altaUsuario'
+import { validarEmailOpcional } from '@/lib/validacionEmail'
 import { nombreCompleto, validarNombrePersona, type NombrePersona } from '@/lib/personas/nombrePersona'
 import { datosSeguros } from '@/lib/actions/erroresBD'
 
@@ -53,12 +54,17 @@ export function leerDatosTutor(cuerpo: {
     nombreTutor = validacionNombre.nombre
   }
 
+  const validacionEmail = personaId ? { ok: true as const, email: null } : validarEmailOpcional(cuerpo.email)
+  if (!validacionEmail.ok) {
+    return { ok: false, respuesta: NextResponse.json({ error: validacionEmail.error }, { status: 400 }) }
+  }
+
   return {
     ok: true,
     datos: {
       personaId,
       nombreTutor,
-      emailTrim: personaId ? null : validarEmailCuenta(cuerpo.email),
+      emailTrim: validacionEmail.email,
       nombreTrim: nombreTutor ? nombreCompleto(nombreTutor) : '',
     },
   }

@@ -9,6 +9,7 @@ import {
   MARCADOR_SOLICITUD_RESTABLECIMIENTO,
   condicionSolicitudRestablecimiento,
 } from '@/lib/operaciones/solicitudRestablecimiento'
+import { direccionesValidas, esEmailValido } from '@/lib/validacionEmail'
 import { crearToken } from './tokens'
 
 type CuentaRecuperable = {
@@ -30,10 +31,13 @@ type CuentaRecuperable = {
  */
 export type DestinoRecuperacion = { tipo: 'propio' | 'tutores'; emails: string[] }
 
+// Solo cuentan las direcciones válidas (lib/validacionEmail.ts): una guardada
+// antes del validador único no recibe el enlace, y se pasa a la siguiente vía.
 function destinoDe(cuenta: CuentaRecuperable): DestinoRecuperacion | null {
-  if (cuenta.emailLogin) return { tipo: 'propio', emails: [cuenta.emailLogin] }
-  if (cuenta.emailContacto) return { tipo: 'propio', emails: [cuenta.emailContacto] }
-  if (cuenta.emailsTutores.length > 0) return { tipo: 'tutores', emails: cuenta.emailsTutores }
+  const propio = [cuenta.emailLogin, cuenta.emailContacto].find((email) => email && esEmailValido(email))
+  if (propio) return { tipo: 'propio', emails: [propio] }
+  const tutores = direccionesValidas(cuenta.emailsTutores)
+  if (tutores.length > 0) return { tipo: 'tutores', emails: tutores }
   return null
 }
 

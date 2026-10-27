@@ -13,13 +13,14 @@
 import { readdirSync } from 'node:fs'
 import path from 'node:path'
 import type { PoolClient } from 'pg'
-import { crearUsuario, existeCuentaConEmail, insertarPersona, validarEmailCuenta } from '@/lib/auth/altaUsuario'
+import { crearUsuario, existeCuentaConEmail, insertarPersona } from '@/lib/auth/altaUsuario'
 import {
   leerPlantillaPoliticaPrivacidad,
   rellenarPlantillaPoliticaPrivacidad,
   type DatosPoliticaPrivacidad,
 } from '@/lib/compliance/plantillaPoliticaPrivacidad'
-import { esEmailValido, validarIdentidadClub } from '@/lib/identidadClub'
+import { validarIdentidadClub } from '@/lib/identidadClub'
+import { esEmailValido, validarEmailOpcional } from '@/lib/validacionEmail'
 import { fechaHoyEnZonaClub, ZONA_HORARIA_POR_DEFECTO } from '@/lib/zonaHoraria'
 import { validarNombrePersona, type NombrePersona } from '@/lib/personas/nombrePersona'
 
@@ -73,7 +74,7 @@ export type ResultadoValidacionInstalacion =
  * Valida y normaliza los datos del instalador con las mismas reglas que la
  * app: nombre, nombre corto y CIF como en Ajustes › Identidad
  * (`validarIdentidadClub`), el administrador como en las altas
- * (`validarNombrePersona`, `validarEmailCuenta`).
+ * (`validarNombrePersona`, `validarEmailOpcional`).
  */
 export function validarDatosInstalacion(entrada: EntradaInstalacion): ResultadoValidacionInstalacion {
   const errores: Partial<Record<CampoInstalacion, string>> = {}
@@ -118,8 +119,9 @@ export function validarDatosInstalacion(entrada: EntradaInstalacion): ResultadoV
     else errores.adminPrimerApellido = nombreAdmin.error
   }
 
-  const emailAdmin = validarEmailCuenta(entrada.adminEmail)?.toLowerCase() ?? null
-  if (emailAdmin !== null && !esEmailValido(emailAdmin)) errores.adminEmail = 'Email no válido.'
+  const validacionEmailAdmin = validarEmailOpcional(entrada.adminEmail)
+  if (!validacionEmailAdmin.ok) errores.adminEmail = 'Email no válido.'
+  const emailAdmin = validacionEmailAdmin.ok ? (validacionEmailAdmin.email?.toLowerCase() ?? null) : null
 
   if (Object.keys(errores).length > 0 || !identidad.ok || nombreAdmin.nombre === null) {
     return { ok: false, errores }

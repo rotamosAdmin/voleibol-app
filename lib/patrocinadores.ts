@@ -5,7 +5,8 @@
 // cuenta (mismo criterio que lib/identidadClub.ts). Sin dependencias de
 // servidor: acaba en el bundle del navegador.
 
-import { esEmailValido, esTelefonoValido, esUrlWeb, normalizarWeb } from './identidadClub'
+import { esTelefonoValido, esUrlWeb, normalizarWeb } from './identidadClub'
+import { esEmailValido } from './validacionEmail'
 
 /** Adónde lleva pulsar el logotipo. */
 export type DestinoLogo = 'web' | 'ninguno'

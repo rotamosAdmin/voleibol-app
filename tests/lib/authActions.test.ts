@@ -573,7 +573,7 @@ describe('solicitarRecuperacion', () => {
 
     expect(sendMail).toHaveBeenCalledTimes(1)
     expect(sendMail.mock.calls[0][0].to).toBe(email)
-    expect(sendMail.mock.calls[0][0].from).toContain((await obtenerClubActual()).nombre)
+    expect(sendMail.mock.calls[0][0].from.name).toBe((await obtenerClubActual()).nombre)
     expect(tokenDelUltimoEmail()).toMatch(/^[0-9a-f]{64}$/)
     // Feature #715: colores de la paleta del club, no fijos.
     expect(sendMail.mock.calls[0][0].html).toContain(`color:${(await obtenerColoresEmail()).primario};`)
@@ -840,7 +840,7 @@ describe('aceptarInvitacion', () => {
     const { id, email } = await crearPerfilDePrueba(null)
     await enviarInvitacion(id, email, 'Entrenador de prueba')
     const token = tokenDelUltimoEmail()
-    expect(sendMail.mock.calls[0][0].from).toContain((await obtenerClubActual()).nombre)
+    expect(sendMail.mock.calls[0][0].from.name).toBe((await obtenerClubActual()).nombre)
     expect(sendMail.mock.calls[0][0].html).toContain(`color:${(await obtenerColoresEmail()).primario};`)
 
     const resultado = await almacenCookiePeticion.run('', () => aceptarInvitacion(token, 'NuevaClave1234!'))

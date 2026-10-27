@@ -7,6 +7,7 @@ import { admin } from '../setup/seedUsuarios'
 import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
 import { verificarContrasena } from '@/lib/auth/contrasena'
 import { COLUMNAS_IMPORTAR_DEPORTISTAS } from '@/lib/deportista/importarDeportistas'
+import { EMAILS_HOSTILES } from '../setup/emailsHostiles'
 
 const limpieza = registroDeLimpieza()
 afterAll(() => limpieza.limpiar())
@@ -283,6 +284,22 @@ describe('POST /api/importar-deportistas', () => {
     expect(mensajes[8]).toMatch(/nombre es obligatorio/)
     expect(mensajes[9]).toMatch(/primer apellido es obligatorio/)
     for (const nombre of nombres) expect(await personaCreada(nombre)).toBeNull()
+  })
+
+  // Techdebt #1037: una dirección «doble» en el CSV da error en su fila, sin
+  // cuenta ni invitación, y no bloquea el resto.
+  it('un email con forma de dirección doble da error en su fila, sin crear nada ni enviar la invitación', async () => {
+    const buenos = nombreUnico()
+    const hostiles = EMAILS_HOSTILES.filter((email) => !/[;"\n\r]/.test(email)).map((email) => ({ nombre: nombreUnico('Hostil CSV'), email, mayor_de_14: 'sí' }))
+    const { datos } = await importarComo('admin', csv({ nombre: buenos }, ...hostiles))
+
+    expect(datos).toMatchObject({ total: hostiles.length + 1, ok: 1, errores: hostiles.length })
+    for (const resultado of datos.resultados.slice(1)) {
+      expect(resultado).toMatchObject({ estado: 'error', mensaje: expect.stringMatching(/correo electrónico válido/i) })
+    }
+    expect(await personaCreada(buenos)).not.toBeNull()
+    for (const { nombre } of hostiles) expect(await personaCreada(nombre)).toBeNull()
+    expect(sendMail).not.toHaveBeenCalled()
   })
 
   // Feature #144: el nombre ya puede repetirse; el email de login, no.

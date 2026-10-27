@@ -4,6 +4,7 @@ import { obtenerClubActual } from '@/lib/club'
 import { obtenerColoresEmail, type ColoresEmail } from '@/lib/email/coloresEmail'
 import { componerEmail, enlaceEmail, notaEmail, parrafoEmail } from '@/lib/email/plantilla'
 import { extraerPrimeraCapa, obtenerTextoLegalVigente } from '@/lib/textosLegales'
+import { esEmailValido } from '@/lib/validacionEmail'
 import { crearToken } from './tokens'
 
 /**
@@ -33,6 +34,9 @@ export async function enviarInvitacion(
   nombre: string,
   rol: RolInvitacion = 'entrenador'
 ): Promise<void> {
+  // Defensa en profundidad: las altas ya validan el email, pero lo que llega
+  // aquí va directo al destinatario de nodemailer.
+  if (!esEmailValido(email)) throw new Error('Email de invitación no válido')
   const token = await crearToken(perfilId, 'invitacion')
   const enlace = `${await origenActual()}/aceptar-invitacion?token=${token}`
   const rolTexto = ROL_TEXTO[rol]
