@@ -62,34 +62,44 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
 
-    env:
-      WEB_PUBLICA_CLUBES: ${{ secrets.WEB_PUBLICA_CLUBES }}
-
+    # Sin `env` de job (techdebt #1038): cada secreto va solo en el paso que
+    # lo usa, y nunca en el de `npm ci`, que ejecuta código de las
+    # dependencias.
     steps:
       - name: Descargar el código
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Instalar Node
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: '24.22.1'
           cache: 'npm'
 
       - name: Instalar dependencias
-        run: npm ci
+        # Sin scripts de instalación: ni `sharp` (binarios en paquetes
+        # `@img/*`) ni `tsx`/`next` los necesitan.
+        run: npm ci --ignore-scripts
 
-      - name: Slugs de los clubes
+      - name: Slugs y apps de los clubes
+        # `WEB_PUBLICA_APPS` es `WEB_PUBLICA_CLUBES` sin las URLs de las
+        # bases: lo único que necesita la compilación (los orígenes de la
+        # CSP) y, a diferencia del secreto, puede ir en `GITHUB_ENV`.
+        env:
+          WEB_PUBLICA_CLUBES: ${{ secrets.WEB_PUBLICA_CLUBES }}
         run: |
           slugs=$(jq -r 'map(.slug) | join(",")' <<< "$WEB_PUBLICA_CLUBES")
           [ -n "$slugs" ] || { echo "::error::WEB_PUBLICA_CLUBES vacío o sin slugs."; exit 1; }
           echo "WEB_PUBLICA_SLUGS=$slugs" >> "$GITHUB_ENV"
+          echo "WEB_PUBLICA_APPS=$(jq -c 'map({slug, appUrl})' <<< "$WEB_PUBLICA_CLUBES")" >> "$GITHUB_ENV"
 
       - name: Descargar la web publicada
-        uses: actions/checkout@v7
+        # El repo es público: se clona sin la clave. La deploy key solo se
+        # carga en el paso «Publicar» y no queda en `publicada/.git`.
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: Rotamos/rotamos.github.io
-          ssh-key: ${{ secrets.WEB_PUBLICA_DEPLOY_KEY }}
           path: publicada
+          persist-credentials: false
 
       - name: ¿Ha cambiado la estructura?
         # Compara el commit con el que se compiló la estructura publicada con
@@ -132,11 +142,15 @@ jobs:
 
       - name: Compilar la estructura
         if: env.CON_ESTRUCTURA == 'true'
+        env:
+          WEB_PUBLICA_CLUBES: ${{ env.WEB_PUBLICA_APPS }}
         run: |
           npm run build:web-publica -- publicada
           echo "$GITHUB_SHA" > publicada/.estructura-commit
 
       - name: Generar los datos
+        env:
+          WEB_PUBLICA_CLUBES: ${{ secrets.WEB_PUBLICA_CLUBES }}
         run: npm run datos:web-publica -- publicada
 
       - name: Publicar
@@ -144,6 +158,8 @@ jobs:
         # versiones anteriores, y así el repo no crece con cada regeneración
         # (`datos.json` cambia siempre, aunque sea solo "Actualizado el").
         working-directory: publicada
+        env:
+          WEB_PUBLICA_DEPLOY_KEY: ${{ secrets.WEB_PUBLICA_DEPLOY_KEY }}
         run: |
           [ -f .nojekyll ] && [ -d _next ] || { echo "::error::Falta la estructura: lanza el workflow a mano con 'estructura'."; exit 1; }
           git config user.name "github-actions[bot]"
@@ -151,4 +167,14 @@ jobs:
           git checkout --orphan publicacion
           git add -A
           git commit --quiet -m "Web pública actualizada ($(date -u +%Y-%m-%dT%H:%MZ))"
-          git push --force origin publicacion:main
+          # La clave solo existe durante el push. Las claves del servidor son
+          # las que publica GitHub (`/meta`), no las del primer contacto.
+          clave="$RUNNER_TEMP/deploy_key"
+          conocidos="$RUNNER_TEMP/known_hosts"
+          trap 'rm -f "$clave" "$conocidos"' EXIT
+          (umask 077; printf '%s\n' "$WEB_PUBLICA_DEPLOY_KEY" > "$clave")
+          curl --fail --silent --show-error --max-time 30 https://api.github.com/meta \
+            | jq -r '.ssh_keys[] | "github.com " + .' > "$conocidos"
+          [ -s "$conocidos" ] || { echo "::error::No se obtuvieron las claves SSH de GitHub."; exit 1; }
+          GIT_SSH_COMMAND="ssh -i $clave -o IdentitiesOnly=yes -o BatchMode=yes -o UserKnownHostsFile=$conocidos -o StrictHostKeyChecking=yes" \
+            git push --force git@github.com:Rotamos/rotamos.github.io.git publicacion:main

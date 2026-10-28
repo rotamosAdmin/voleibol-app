@@ -48,7 +48,7 @@ jobs:
 
     steps:
       - name: Descargar el código
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Instalar pg_dump 17 y age
         # El cliente de Postgres del runner es más antiguo que el servidor de

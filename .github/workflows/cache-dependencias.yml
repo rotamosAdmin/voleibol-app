@@ -33,12 +33,12 @@ jobs:
 
     steps:
       - name: Descargar el código
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Instalar Node
         # Misma versión que tests.yml: los binarios nativos de node_modules
         # dependen de ella (y la clave también).
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: '24.22.1'
 
@@ -46,7 +46,7 @@ jobs:
         # `lookup-only` no descarga nada: solo mira si la clave existe.
         # Misma clave que en tests.yml: mantener ambas iguales.
         id: cache-modulos
-        uses: actions/cache/restore@v6
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: node_modules
           key: node-modules-${{ runner.os }}-node24-${{ hashFiles('package-lock.json') }}
@@ -58,7 +58,7 @@ jobs:
 
       - name: Guardar la caché
         if: steps.cache-modulos.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v6
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: node_modules
           key: node-modules-${{ runner.os }}-node24-${{ hashFiles('package-lock.json') }}

@@ -506,6 +506,9 @@ puede dejar fuera de la propia cuenta) y solo las personas que hagan falta.
       Read and write» en los repos que lanza, y con caducidad.
 - [ ] Repo `voleibol-app` › Settings › Code security: «Dependabot alerts»
       activadas (gratis en repos privados).
+- [ ] Repo `voleibol-app` › Settings › Actions › General: solo acciones de
+      GitHub y «Require actions to be pinned to a full-length commit SHA»
+      (`docs/CI.md` §«Cadena de suministro de GitHub Actions»).
 
 *Brevo*
 - [ ] 2FA y clave SMTP solo para el envío. La restricción de IP se revisa
