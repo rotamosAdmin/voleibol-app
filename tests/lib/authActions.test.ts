@@ -20,6 +20,7 @@ import { obtenerTextoLegalVigente } from '@/lib/textosLegales'
 import { almacenCookiePeticion } from '../setup/mockNextHeaders'
 import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
 import { conTransaccionPropietario } from '../setup/conTransaccionPropietario'
+import { hashDeContrasenaDe, sembrarHashDePrueba } from '../setup/credencialesDePrueba'
 
 const limpieza = registroDeLimpieza()
 afterAll(() => limpieza.limpiar())
@@ -78,9 +79,10 @@ async function crearPerfilDePrueba(
       [email]
     )
     const { rows } = await client.query<{ id: string }>(
-      'insert into usuarios (persona_id, email, password_hash, activo) values ($1, $2, $3, $4) returning id',
-      [personaRows[0].id, email, passwordHash, activo]
+      'insert into usuarios (persona_id, email, activo) values ($1, $2, $3) returning id',
+      [personaRows[0].id, email, activo]
     )
+    if (passwordHash !== null) await sembrarHashDePrueba(client, rows[0].id, passwordHash)
     return rows[0].id
   })
   return { id: limpieza.usuario(id), email }
@@ -105,10 +107,11 @@ async function crearPerfilConUsername(username: string, debeCambiarContrasena = 
       [username]
     )
     const { rows } = await client.query<{ id: string }>(
-      `insert into usuarios (persona_id, username, password_hash, debe_cambiar_contrasena)
-       values ($1, $2, $3, $4) returning id`,
-      [personaRows[0].id, username, await hashContrasena(CONTRASENA_TEMPORAL), debeCambiarContrasena]
+      `insert into usuarios (persona_id, username, debe_cambiar_contrasena)
+       values ($1, $2, $3) returning id`,
+      [personaRows[0].id, username, debeCambiarContrasena]
     )
+    await sembrarHashDePrueba(client, rows[0].id, await hashContrasena(CONTRASENA_TEMPORAL))
     return rows[0].id
   })
   return { id: limpieza.usuario(id) }
@@ -190,7 +193,7 @@ describe('iniciarSesion', () => {
     const username = `usuario-${randomUUID()}`
     const { id } = await crearPerfilConUsername(username, false)
     await conTransaccionPropietario(async (client) => {
-      await client.query('update usuarios set password_hash = $1 where id = $2', [await hashContrasena(PASSWORD_CORRECTA), id])
+      await sembrarHashDePrueba(client, id, await hashContrasena(PASSWORD_CORRECTA))
     })
 
     const resultado = await almacenCookiePeticion.run('', () => iniciarSesion(username, PASSWORD_CORRECTA))
@@ -523,7 +526,7 @@ describe('cambiarContrasenaInicial', () => {
   it('igual a la contraseña actual: la rechaza', async () => {
     const { id } = await crearPerfilConUsername(`usuario-${randomUUID()}`)
     await conTransaccionPropietario(async (client) =>
-      client.query('update usuarios set password_hash = $1 where id = $2', [await hashContrasena('Temporal1234'), id])
+      sembrarHashDePrueba(client, id, await hashContrasena('Temporal1234'))
     )
     const cookie = await sesionComo(id)
 
@@ -542,10 +545,7 @@ describe('cambiarContrasenaInicial', () => {
     expect(resultado).toEqual({ ok: true })
     expect(await debeCambiarContrasenaDe(id)).toBe(false)
 
-    const passwordHash = await conTransaccionPropietario(async (client) => {
-      const { rows } = await client.query<{ password_hash: string }>('select password_hash from usuarios where id = $1', [id])
-      return rows[0].password_hash
-    })
+    const passwordHash = (await hashDeContrasenaDe(id))!
     expect(await verificarContrasena('NuevaClave1234!', passwordHash)).toBe(true)
   })
 
@@ -626,9 +626,10 @@ describe('solicitarRecuperacion sin email de login', () => {
         [`Deportista ${username}`, emailContacto]
       )
       const { rows } = await client.query<{ id: string }>(
-        'insert into usuarios (persona_id, username, password_hash) values ($1, $2, $3) returning id',
-        [personaRows[0].id, username, await hashContrasena(PASSWORD_CORRECTA)]
+        'insert into usuarios (persona_id, username) values ($1, $2) returning id',
+        [personaRows[0].id, username]
       )
+      await sembrarHashDePrueba(client, rows[0].id, await hashContrasena(PASSWORD_CORRECTA))
       return { usuarioId: rows[0].id, personaId: personaRows[0].id }
     })
     limpieza.usuario(usuarioId)
@@ -757,13 +758,7 @@ describe('restablecerContrasena', () => {
     expect(resultado).toEqual({ ok: true })
     expect(await contarSesiones(id)).toBe(1)
 
-    const passwordHash = await conTransaccionPropietario(async (client) => {
-      const { rows } = await client.query<{ password_hash: string }>(
-        'select password_hash from usuarios where id = $1',
-        [id]
-      )
-      return rows[0].password_hash
-    })
+    const passwordHash = (await hashDeContrasenaDe(id))!
     expect(await verificarContrasena('NuevaClave1234!', passwordHash)).toBe(true)
   })
 
@@ -848,13 +843,7 @@ describe('aceptarInvitacion', () => {
     expect(resultado).toEqual({ ok: true })
     expect(await contarSesiones(id)).toBe(1)
 
-    const passwordHash = await conTransaccionPropietario(async (client) => {
-      const { rows } = await client.query<{ password_hash: string }>(
-        'select password_hash from usuarios where id = $1',
-        [id]
-      )
-      return rows[0].password_hash
-    })
+    const passwordHash = (await hashDeContrasenaDe(id))!
     expect(await verificarContrasena('NuevaClave1234!', passwordHash)).toBe(true)
   })
 

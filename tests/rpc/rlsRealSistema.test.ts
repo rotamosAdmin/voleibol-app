@@ -28,6 +28,11 @@ const TABLAS: Record<string, { columna: string; alta: string }> = {
     columna: 'identificador_hash',
     alta: `insert into intentos_acceso (identificador_hash, tipo) select $1, 'fallo_login' where $2::uuid is not null`,
   },
+  // Techdebt #1041: la contraseña y la cuenta de Google de cada usuario.
+  credenciales_usuario: {
+    columna: 'google_id',
+    alta: `insert into credenciales_usuario (google_id, usuario_id) values ($1, $2)`,
+  },
   historial_intentos_acceso_bloqueado: {
     columna: 'email',
     alta: `insert into historial_intentos_acceso_bloqueado (email, usuario_id, tipo) values ($1, $2, 'login')`,
@@ -65,6 +70,7 @@ beforeAll(async () => {
       `insert into tokens_credencial (token_hash, usuario_id, tipo, expira_en) values ($1, $2, 'invitacion', now() + interval '7 days')`,
       [marca, entrenador]
     )
+    await client.query(`insert into credenciales_usuario (usuario_id, google_id) values ($1, $2)`, [entrenador, marca])
     await client.query(`insert into intentos_acceso (identificador_hash, tipo) values ($1, 'fallo_login')`, [marca])
     await client.query(`insert into historial_intentos_acceso_bloqueado (email, usuario_id, tipo) values ($1, $2, 'login')`, [
       marca,

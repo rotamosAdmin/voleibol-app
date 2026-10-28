@@ -112,9 +112,9 @@ export async function obtenerDeportistaFicha(client: PoolClient, personaId: stri
     `select p.id as persona_id, u.id as usuario_id, p.nombre, p.nombre_pila, p.primer_apellido, p.segundo_apellido, p.telefono, dfp.dni, p.email as email_contacto,
             p.direccion, p.fecha_nacimiento, p.fecha_nacimiento_solo_anio, p.mayor_de_14_sin_fecha, p.fecha_baja,
             u.email, u.username, coalesce(u.activo, true) as activo, u.ultimo_login_en
-       from personas p
+       from personas_completas p
        join persona_roles pr on pr.persona_id = p.id and pr.rol = 'deportista'
-       left join usuarios u on u.persona_id = p.id
+       left join usuarios_completos u on u.persona_id = p.id
        left join datos_federativos_persona dfp on dfp.persona_id = p.id
       where p.id = $1`,
     [personaId]
@@ -158,7 +158,7 @@ export async function obtenerTutoresDeDeportista(client: PoolClient, personaId: 
     `select p2.nombre, p2.telefono, p2.email
        from familiares_deportista fj
        join familia_tutores ft on ft.familia_id = fj.familia_id
-       join personas p2 on p2.id = ft.persona_id
+       join personas_completas p2 on p2.id = ft.persona_id
       where fj.persona_deportista_id = $1
       order by p2.nombre`,
     [personaId]
@@ -200,8 +200,8 @@ export async function obtenerEntrenadorFicha(client: PoolClient, usuarioId: stri
     `select u.id, p.id as persona_id, p.nombre, p.nombre_pila, p.primer_apellido, p.segundo_apellido, p.telefono, dfp.dni, p.email as email_contacto, p.direccion,
             u.email, u.username, u.activo, u.ultimo_login_en, p.fecha_baja,
             coalesce(inc.total, 0)::int as incidencias
-       from usuarios u
-       join personas p on p.id = u.persona_id
+       from usuarios_completos u
+       join personas_completas p on p.id = u.persona_id
        join persona_roles pr on pr.persona_id = p.id and pr.rol = 'entrenador'
        left join datos_federativos_persona dfp on dfp.persona_id = p.id
        left join lateral (
@@ -251,8 +251,8 @@ export async function obtenerArbitroFicha(client: PoolClient, usuarioId: string)
   const { rows } = await client.query<FilaFichaArbitro>(
     `select u.id, p.id as persona_id, p.nombre, p.nombre_pila, p.primer_apellido, p.segundo_apellido, p.telefono, dfp.dni, p.email as email_contacto, p.direccion,
             u.email, u.username, u.activo, u.ultimo_login_en, p.fecha_baja
-       from usuarios u
-       join personas p on p.id = u.persona_id
+       from usuarios_completos u
+       join personas_completas p on p.id = u.persona_id
        join persona_roles pr on pr.persona_id = p.id and pr.rol = 'arbitro'
        left join datos_federativos_persona dfp on dfp.persona_id = p.id
       where u.id = $1`,
@@ -277,8 +277,8 @@ export async function obtenerTutoresDeFamilia(client: PoolClient, familiaId: str
               select 1 from persona_roles pr where pr.persona_id = p.id and pr.rol = 'deportista'
             ) as es_deportista
        from familia_tutores ft
-       join personas p on p.id = ft.persona_id
-       join usuarios u on u.persona_id = p.id
+       join personas_completas p on p.id = ft.persona_id
+       join usuarios_completos u on u.persona_id = p.id
       where ft.familia_id = $1
       order by ft.es_contacto_principal desc, p.nombre`,
     [familiaId]

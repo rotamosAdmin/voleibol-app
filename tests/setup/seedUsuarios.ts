@@ -1,6 +1,7 @@
 import { hashContrasena, verificarContrasena } from '@/lib/auth/contrasena'
 import type { PoolClient } from 'pg'
 import { conTransaccionPropietario } from './conTransaccionPropietario'
+import { sembrarHashDePrueba } from './credencialesDePrueba'
 import { tablasPropietario } from './tablasPropietario'
 
 // Siembra y comprobación de datos con la forma de supabase-js, sobre `pg` con
@@ -29,6 +30,21 @@ export async function idDeUsuarioDePrueba(usuario: keyof typeof USUARIOS_PRUEBA)
   const { data, error } = await admin.from('usuarios').select('id').eq('email', USUARIOS_PRUEBA[usuario].email).single()
   if (error || !data) throw new Error(`No se pudo resolver el id de "${usuario}": ${error?.message}`)
   return data.id as string
+}
+
+/**
+ * Da una cuenta a una persona de prueba y devuelve el id del usuario: con la RLS de
+ * mínimo privilegio (techdebt #1041) una cuenta solo lee el contacto de su persona y
+ * la de quien está a su cargo. Se borra con la persona (`ON DELETE CASCADE`).
+ */
+export async function usuarioDePersonaDePrueba(personaId: string): Promise<string> {
+  return conTransaccionPropietario(async (client) => {
+    const { rows } = await client.query<{ id: string }>('insert into usuarios (persona_id, email) values ($1, $2) returning id', [
+      personaId,
+      `cuenta-${personaId}@test.local`,
+    ])
+    return rows[0].id
+  })
 }
 
 /** `personas.id` de un usuario de prueba (feature #579: la asistencia cuelga de la persona). */
@@ -174,7 +190,7 @@ export async function crearPerfilDePrueba(
   })
 }
 
-// Inserta los usuarios de prueba directamente (password_hash = hashContrasena(...))
+// Inserta los usuarios de prueba directamente (contraseña = hashContrasena(...) en `credenciales_usuario`)
 // en vez de crearlos vía Supabase Auth (admin.auth.admin.createUser()) —
 // mecanismo de identidad propia, issue #177/#178. Idempotente frente a una
 // base local persistida entre ejecuciones (actualiza si el email ya existe,
@@ -194,7 +210,10 @@ export async function crearUsuariosDePrueba() {
       const passwordHash = await hashContrasena(datos.password)
 
       const { rows } = await client.query<{ id: string; persona_id: string; password_hash: string | null; activo: boolean }>(
-        'select id, persona_id, password_hash, activo from usuarios where email = $1',
+        `select u.id, u.persona_id, c.password_hash, u.activo
+           from usuarios u
+           left join credenciales_usuario c on c.usuario_id = u.id
+          where u.email = $1`,
         [datos.email]
       )
       if (rows[0]) {
@@ -203,12 +222,8 @@ export async function crearUsuariosDePrueba() {
         // fichero de test — y cada uno dejaba una fila por usuario base en
         // `auditoria_datos_personales` (trigger de la feature #584).
         const hashVigente = rows[0].password_hash !== null && (await verificarContrasena(datos.password, rows[0].password_hash))
-        if (!hashVigente || !rows[0].activo) {
-          await client.query('update usuarios set password_hash = $1, activo = true where id = $2', [
-            hashVigente ? rows[0].password_hash : passwordHash,
-            rows[0].id,
-          ])
-        }
+        if (!hashVigente) await sembrarHashDePrueba(client, rows[0].id, passwordHash)
+        if (!rows[0].activo) await client.query('update usuarios set activo = true where id = $1', [rows[0].id])
         await client.query(
           `insert into persona_roles (persona_id, rol, club_id)
            values ($1, $2, club_unico_id())
@@ -220,11 +235,11 @@ export async function crearUsuariosDePrueba() {
           `insert into personas (nombre_pila, primer_apellido, club_id) values ($1, '', club_unico_id()) returning id`,
           [datos.email]
         )
-        await client.query('insert into usuarios (persona_id, email, password_hash) values ($1, $2, $3)', [
-          personaRows[0].id,
-          datos.email,
-          passwordHash,
-        ])
+        const { rows: usuarioRows } = await client.query<{ id: string }>(
+          'insert into usuarios (persona_id, email) values ($1, $2) returning id',
+          [personaRows[0].id, datos.email]
+        )
+        await sembrarHashDePrueba(client, usuarioRows[0].id, passwordHash)
         await client.query('insert into persona_roles (persona_id, rol, club_id) values ($1, $2, club_unico_id())', [
           personaRows[0].id,
           rol,

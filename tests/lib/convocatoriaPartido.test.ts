@@ -8,10 +8,10 @@ import { obtenerMiSemanaDeportista, lunesDeLaSemana } from '@/lib/deportista/obt
 import { obtenerAsistenciaEventoEntrenador } from '@/lib/entrenador/obtenerAsistenciaEventoEntrenador'
 import { obtenerResumenAsistenciaEntrenador } from '@/lib/entrenador/obtenerResumenAsistenciaEntrenador'
 import { obtenerDatosExportablesPersona } from '@/lib/compliance/exportarDatosPersona'
+import { conTransaccionSistema } from '@/lib/db/conTransaccion'
 import { fechaHoyEnZonaClub, construirFechaHora, sumarDias, ZONA_HORARIA_POR_DEFECTO } from '@/lib/zonaHoraria'
 import { admin, crearPerfilDePrueba } from '../setup/seedUsuarios'
 import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
-import { conTransaccionPropietario } from '../setup/conTransaccionPropietario'
 
 // Zona del club de prueba (la que tiene `clubes.zona_horaria` por defecto).
 const zona = ZONA_HORARIA_POR_DEFECTO
@@ -252,7 +252,7 @@ describe('exportación de datos (feature #585)', () => {
     const { entrenadorId, partidoId, ana } = await escenario()
     await guardarConvocatoriaPartido(entrenadorId, partidoId, [ana.personaId])
 
-    const datos = await conTransaccionPropietario((client) => obtenerDatosExportablesPersona(client, ana.personaId))
+    const datos = await conTransaccionSistema((client) => obtenerDatosExportablesPersona(client, ana.personaId))
 
     expect(datos?.convocatorias).toHaveLength(1)
   })

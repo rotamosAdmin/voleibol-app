@@ -7,6 +7,7 @@ import { obtenerIdentidad, tieneRol } from '@/lib/auth/roles'
 import { peticionComo, peticionSinSesion } from '../setup/peticionComo'
 import { almacenCookiePeticion } from '../setup/mockNextHeaders'
 import { admin, crearPerfilDePrueba } from '../setup/seedUsuarios'
+import { hashDeContrasenaDe } from '../setup/credencialesDePrueba'
 import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
 import { relacionUna } from '../setup/relacionUna'
 import { verificarContrasena } from '@/lib/auth/contrasena'
@@ -65,13 +66,13 @@ describe('POST /api/deportistas', () => {
 
     const { data: perfil } = await admin
       .from('usuarios')
-      .select('id, activo, password_hash, personas(club_id, persona_roles(rol))')
+      .select('id, activo, personas(club_id, persona_roles(rol))')
       .eq('email', email)
       .maybeSingle()
     if (perfil?.id) limpieza.usuario(perfil.id)
     expect(perfil).not.toBeNull()
     expect(perfil?.activo).toBe(true)
-    expect(perfil?.password_hash).toBeNull()
+    expect(await hashDeContrasenaDe(perfil!.id)).toBeNull()
     expect(relacionUna<{ club_id: string | null }>(perfil?.personas)?.club_id).toBeTruthy()
     expect(relacionUna<{ persona_roles: { rol: string }[] }>(perfil?.personas)?.persona_roles?.map((r) => r.rol)).toEqual(['deportista'])
 
@@ -274,7 +275,7 @@ describe('POST /api/deportistas', () => {
     expect(username).toMatch(/^deportistadeprueba[a-z]*\.penfue\d*$/)
     const { data: perfil } = await admin
       .from('usuarios')
-      .select('id, password_hash, debe_cambiar_contrasena')
+      .select('id, debe_cambiar_contrasena')
       .eq('username', username)
       .maybeSingle()
     if (perfil?.id) limpieza.usuario(perfil.id)
@@ -283,7 +284,7 @@ describe('POST /api/deportistas', () => {
     const { contrasenaTemporal } = await response.json()
     expect(contrasenaTemporal).toMatch(/^[A-Za-z0-9]{12}$/)
     expect(perfil?.debe_cambiar_contrasena).toBe(true)
-    expect(await verificarContrasena(contrasenaTemporal, perfil!.password_hash!)).toBe(true)
+    expect(await verificarContrasena(contrasenaTemporal, (await hashDeContrasenaDe(perfil!.id))!)).toBe(true)
     expect(sendMail).not.toHaveBeenCalled()
   })
 
@@ -295,7 +296,7 @@ describe('POST /api/deportistas', () => {
     })
     const { data: cuenta } = await admin
       .from('usuarios')
-      .select('id, username, password_hash')
+      .select('id, username')
       .eq('persona_id', personaId)
       .maybeSingle()
     if (cuenta?.id) limpieza.usuario(cuenta.id)
@@ -303,7 +304,7 @@ describe('POST /api/deportistas', () => {
     expect(response.status).toBe(200)
     const { contrasenaTemporal, username } = await response.json()
     expect(username).toBe(cuenta!.username)
-    expect(await verificarContrasena(contrasenaTemporal, cuenta!.password_hash!)).toBe(true)
+    expect(await verificarContrasena(contrasenaTemporal, (await hashDeContrasenaDe(cuenta!.id))!)).toBe(true)
   })
 
   it('no crea una segunda cuenta a un deportista que ya la tiene', async () => {

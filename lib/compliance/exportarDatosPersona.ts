@@ -15,7 +15,7 @@ export async function obtenerDatosExportablesPersona(client: PoolClient, persona
   const { rows: personaRows } = await client.query(
     `select p.id, p.nombre, p.fecha_nacimiento, p.fecha_nacimiento_solo_anio, p.mayor_de_14_sin_fecha, p.telefono, p.email,
             p.direccion, p.created_at, p.fecha_baja, p.suprimida_en, dfp.dni
-       from personas p
+       from personas_completas p
        left join datos_federativos_persona dfp on dfp.persona_id = p.id
       where p.id = $1`,
     [personaId]
@@ -24,9 +24,10 @@ export async function obtenerDatosExportablesPersona(client: PoolClient, persona
   if (!persona) return null
 
   const { rows: cuentas } = await client.query(
-    `select email, username, activo, created_at, ultimo_login_en, google_id is not null as acceso_con_google
-       from usuarios
-      where persona_id = $1`,
+    `select u.email, u.username, u.activo, u.created_at, u.ultimo_login_en,
+            coalesce((select cr.tiene_google from estado_credenciales_usuario(u.id) cr), false) as acceso_con_google
+       from usuarios_completos u
+      where u.persona_id = $1`,
     [personaId]
   )
 

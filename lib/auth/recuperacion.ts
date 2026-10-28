@@ -58,14 +58,14 @@ async function cuentasRecuperables(client: PoolClient, personaIds: string[]): Pr
                 from familiares_deportista fd
                 join familias f on f.id = fd.familia_id and f.activo
                 join familia_tutores ft on ft.familia_id = fd.familia_id and ft.persona_id <> p.id
-                join personas tp on tp.id = ft.persona_id and tp.fecha_baja is null
-                left join usuarios tu on tu.persona_id = tp.id
+                join personas_completas tp on tp.id = ft.persona_id and tp.fecha_baja is null
+                left join usuarios_completos tu on tu.persona_id = tp.id
                where fd.persona_deportista_id = p.id
                  and coalesce(tu.email, tp.email) is not null
                  and (tu.id is null or tu.activo)
             ), '{}') as emails_tutores
-       from personas p
-       join usuarios u on u.persona_id = p.id
+       from personas_completas p
+       join usuarios_completos u on u.persona_id = p.id
       where p.id = any($1::uuid[])`,
     [personaIds]
   )

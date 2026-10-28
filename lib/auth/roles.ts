@@ -51,7 +51,7 @@ export const obtenerIdentidad = cache(async (usuarioId: string): Promise<Identid
       rol: Rol | null
     }>(
       `select p.id as persona_id, p.nombre, p.nombre_pila, p.primer_apellido, u.email, u.username, pr.rol
-         from usuarios u
+         from usuarios_completos u
          join personas p on p.id = u.persona_id
          left join persona_roles pr on pr.persona_id = p.id
         where u.id = $1`,

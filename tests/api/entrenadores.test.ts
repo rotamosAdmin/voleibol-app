@@ -4,6 +4,7 @@ import nodemailer from 'nodemailer'
 import { POST } from '@/app/api/entrenadores/route'
 import { peticionComo, peticionSinSesion } from '../setup/peticionComo'
 import { admin, crearPerfilDePrueba } from '../setup/seedUsuarios'
+import { hashDeContrasenaDe } from '../setup/credencialesDePrueba'
 import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
 import { relacionUna } from '../setup/relacionUna'
 import { verificarContrasena } from '@/lib/auth/contrasena'
@@ -54,13 +55,13 @@ describe('POST /api/entrenadores', () => {
 
     const { data: perfil } = await admin
       .from('usuarios')
-      .select('id, activo, password_hash, username, personas(club_id)')
+      .select('id, activo, username, personas(club_id)')
       .eq('email', email)
       .maybeSingle()
     if (perfil?.id) limpieza.usuario(perfil.id)
     expect(perfil).not.toBeNull()
     expect(perfil?.activo).toBe(true)
-    expect(perfil?.password_hash).toBeNull()
+    expect(await hashDeContrasenaDe(perfil!.id)).toBeNull()
     expect(relacionUna<{ club_id: string | null }>(perfil?.personas)?.club_id).toBeTruthy()
     // Feature #144: también con email lleva usuario nominal.
     expect(perfil?.username).toMatch(/\.pru\d*$/)
@@ -82,7 +83,7 @@ describe('POST /api/entrenadores', () => {
     const { contrasenaTemporal, username } = await response.json()
     const { data: perfil } = await admin
       .from('usuarios')
-      .select('id, email, password_hash, debe_cambiar_contrasena')
+      .select('id, email, debe_cambiar_contrasena')
       .eq('username', username)
       .maybeSingle()
     if (perfil?.id) limpieza.usuario(perfil.id)
@@ -91,8 +92,8 @@ describe('POST /api/entrenadores', () => {
     expect(username).toMatch(/^entrenadordeprueba[a-z]*\.pergom\d*$/)
     expect(contrasenaTemporal).toMatch(/^[A-Za-z0-9]{12}$/)
     expect(perfil).toMatchObject({ email: null, debe_cambiar_contrasena: true })
-    expect(await verificarContrasena(contrasenaTemporal, perfil!.password_hash!)).toBe(true)
-    expect(await verificarContrasena('PASSWORD', perfil!.password_hash!)).toBe(false)
+    expect(await verificarContrasena(contrasenaTemporal, (await hashDeContrasenaDe(perfil!.id))!)).toBe(true)
+    expect(await verificarContrasena('PASSWORD', (await hashDeContrasenaDe(perfil!.id))!)).toBe(false)
     expect(sendMail).not.toHaveBeenCalled()
   })
 

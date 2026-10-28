@@ -49,7 +49,7 @@ export async function guardarDatosCuentaPropia(entrada: {
       if (!(await comprobarCuentaPropia(client, usuarioId))) return { ok: false, error: ERROR_SESION_CADUCADA }
 
       await client.query('select actualizar_nombre_cuenta_propia($1, $2, $3)', [nombrePila, primerApellido, segundoApellido])
-      const { rows } = await client.query<{ email: string | null }>('select email from usuarios where id = $1', [usuarioId])
+      const { rows } = await client.query<{ email: string | null }>('select email from usuarios_completos where id = $1', [usuarioId])
       return { ok: true, usuarioId, emailActual: rows[0]?.email ?? null }
     },
     { contexto: 'guardarDatosCuentaPropia:' }
@@ -90,7 +90,7 @@ export async function enviarEnlaceCambioContrasena(): Promise<{ ok: true } | { o
       const personaId = await comprobarCuentaPropia(client, usuarioId)
       if (!personaId) return { ok: false, error: ERROR_SESION_CADUCADA }
 
-      const { rows } = await client.query('select 1 from usuarios where id = $1 and password_hash is not null', [usuarioId])
+      const { rows } = await client.query('select 1 from estado_credenciales_usuario($1) where tiene_contrasena', [usuarioId])
       if (rows.length === 0) return { ok: false, error: 'Tu cuenta no usa contraseña: accedes con Google.' }
       return { ok: true, personaId }
     },

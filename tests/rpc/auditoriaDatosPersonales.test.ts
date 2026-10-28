@@ -180,23 +180,22 @@ describe('auditoría de datos personales: triggers', () => {
     await conTransaccionPropietario((client) => client.query('delete from usuarios where id = $1', [usuarioId]))
   })
 
+  // Techdebt #1041: la contraseña vive en `credenciales_usuario`, que no se audita.
   it('nunca guarda el hash de la contraseña', async () => {
     const personaId = await crearPersonaComoAdmin()
     const usuarioId = await conTransaccionSistema(async (client) => {
       const { rows } = await client.query<{ id: string }>(
-        `insert into usuarios (persona_id, email, password_hash) values ($1, $2, 'hash-inicial') returning id`,
+        'insert into usuarios (persona_id, email) values ($1, $2) returning id',
         [personaId, `auditoria-hash-${randomUUID()}@test.local`]
       )
-      await client.query(`update usuarios set password_hash = 'hash-nuevo' where id = $1`, [rows[0].id])
+      await client.query(`insert into credenciales_usuario (usuario_id, password_hash) values ($1, 'hash-inicial')`, [rows[0].id])
+      await client.query(`update credenciales_usuario set password_hash = 'hash-nuevo' where usuario_id = $1`, [rows[0].id])
       return rows[0].id
     })
 
-    const filas = (await auditoriaDe(personaId)).filter((f) => f.tabla === 'usuarios')
-    expect(filas.map((f) => [f.operacion, f.valores_anteriores?.password_hash, f.valores_nuevos?.password_hash])).toEqual([
-      ['INSERT', undefined, '[oculto]'],
-      ['UPDATE', '[oculto]', '[oculto]'],
-    ])
-    expect(JSON.stringify(filas)).not.toMatch(/hash-inicial|hash-nuevo/)
+    const filas = await auditoriaDe(personaId)
+    expect(filas.map((f) => f.tabla)).not.toContain('credenciales_usuario')
+    expect(JSON.stringify(filas)).not.toMatch(/password_hash|hash-inicial|hash-nuevo/)
 
     await conTransaccionPropietario((client) => client.query('delete from usuarios where id = $1', [usuarioId]))
   })

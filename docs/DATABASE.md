@@ -43,12 +43,13 @@ Ningún cambio en este documento puede introducir tablas, columnas, funciones o 
 | temporadas | Curso deportivo (p. ej. "2026/2027") que agrupa a los equipos; un equipo con el mismo nombre en dos temporadas distintas es un equipo distinto (issue #248) |
 | personas | Datos propios de alguien relacionado con el club (nombre, fecha de nacimiento, teléfono); no toda persona tiene por qué tener usuario (issue #247) — en particular un deportista menor de 14 (feature #579). Desde la feature #144, el nombre va en tres columnas: `nombre_pila` y `primer_apellido` (`NOT NULL`) y `segundo_apellido` (nullable); `nombre` es la columna **generada** (`STORED`) con el nombre completo — todas las lecturas siguen usando `nombre`, pero nunca se escribe. Ya **no es único** (se retiró `personas_nombre_unico`: puede haber homónimos). La migración partió los nombres existentes (con una función auxiliar que retiró la techdebt #898): segundo apellido = última palabra, primer apellido = penúltima, "de"/"del"/"de la"/"de las"/"de los" con el apellido que les sigue, el resto = nombre. `fecha_nacimiento_solo_anio` (feature #579): si solo se conoce el año, `fecha_nacimiento` guarda el 31/12 y se muestra "2012" en vez de la fecha completa. `mayor_de_14_sin_fecha` (feature #622): sin fecha de nacimiento, el admin ha declarado que ya ha cumplido 14 (permite la cuenta propia y quita el acuse del tutor en su nombre); `CHECK personas_mayor_de_14_sin_fecha_chk`: solo sin fecha — si hay fecha, manda la fecha. `fecha_baja` (`date`, feature #585): baja lógica — la persona deja de estar activa (cuenta desactivada, altas de equipo cerradas) y la fecha arranca los plazos de conservación de `compliance/09`. `suprimida_en` (feature #585): la persona se ha suprimido con `suprimir_persona()` — la fila sigue, anonimizada ("Persona suprimida · " + los 8 primeros caracteres del id — `nombre_pila` "Persona suprimida", `primer_apellido` "·" y `segundo_apellido` el fragmento del id desde la feature #144; el sufijo venía de cuando `nombre` era único; sin contacto ni fecha de nacimiento, ni `mayor_de_14_sin_fecha`), para no romper el histórico; sin roles, no aparece en Admin › Personas. `CHECK personas_suprimida_con_baja_chk`: suprimida implica `fecha_baja` |
 | datos_federativos_persona | Datos federativos de una persona, 1:1 con `personas` (feature #582, épica #572): `persona_id` (PK, FK `personas`, `ON DELETE CASCADE`), `dni` (`text`, `NULL`) y `created_at`. Separados de `personas` para poder aplicar permisos y RLS por categoría de dato; las licencias (número y estado) irán aquí cuando exista ese módulo. Sin fila = sin datos: `actualizarDatosPersona()` hace upsert al editar. La fecha de nacimiento se queda en `personas` (de ella salen la categoría y la edad). RLS con las mismas policies que `personas` (`puede_gestionar_personas()`, o la propia persona para leer) |
-| usuarios | Credenciales de acceso (email y/o nombre de usuario, contraseña) de una persona — no toda persona tiene una. Desde la issue #502, `email` es nullable. Desde la feature #144, `username` es `NOT NULL`, único case-insensitive y siempre en minúsculas (`CHECK usuarios_username_minusculas_chk`), y **nominal**: lo asigna la base de datos (trigger `asignar_username_nominal`, `BEFORE INSERT`, si llega NULL — la app nunca lo envía) como nombre.AAABBB (`username_nominal_base()`: nombre de pila sin espacios + "." + tres primeras letras de cada apellido sin contar partículas, sin tildes, solo letras — María Pérez Gómez → `maria.pergom`, José Luis García Rodríguez → `joseluis.garrod`) seguido del primer número libre si ya existe (`maria.pergom1`…, `generar_username_nominal()`); al cambiar el nombre o los apellidos de la persona lo recalcula el trigger `recalcular_username_nominal` (se conserva si sigue correspondiendo a la nueva base). La migración regeneró el de todas las cuentas existentes, también las que solo tenían email, por orden de creación. `CHECK usuarios_email_o_username_chk` sigue, ya redundante. `google_id` (nullable, único) vincula opcionalmente una cuenta de Google — se asocia solo por coincidencia de email en el primer login con Google, nunca crea una cuenta nueva. `debe_cambiar_contrasena` fuerza el cambio de contraseña en el primer login de una cuenta dada de alta solo con usuario (creada con una contraseña temporal aleatoria desde la feature #647 — antes, la fija `PASSWORD` — proxy.ts bloquea cualquier pantalla hasta que la cambie) |
+| usuarios | Cuenta de acceso (email y/o nombre de usuario) de una persona — no toda persona tiene una. Desde la issue #502, `email` es nullable. Desde la feature #144, `username` es `NOT NULL`, único case-insensitive y siempre en minúsculas (`CHECK usuarios_username_minusculas_chk`), y **nominal**: lo asigna la base de datos (trigger `asignar_username_nominal`, `BEFORE INSERT`, si llega NULL — la app nunca lo envía) como nombre.AAABBB (`username_nominal_base()`: nombre de pila sin espacios + "." + tres primeras letras de cada apellido sin contar partículas, sin tildes, solo letras — María Pérez Gómez → `maria.pergom`, José Luis García Rodríguez → `joseluis.garrod`) seguido del primer número libre si ya existe (`maria.pergom1`…, `generar_username_nominal()`); al cambiar el nombre o los apellidos de la persona lo recalcula el trigger `recalcular_username_nominal` (se conserva si sigue correspondiendo a la nueva base). La migración regeneró el de todas las cuentas existentes, también las que solo tenían email, por orden de creación. `CHECK usuarios_email_o_username_chk` sigue, ya redundante. La contraseña y la cuenta de Google vinculada (que se asocia solo por coincidencia de email en el primer login con Google, nunca crea una cuenta nueva) no están aquí: viven en `credenciales_usuario` (techdebt #1041). `email` no lo lee `app_voleibol` de la tabla: se lee por la vista `usuarios_completos` (ver «Datos personales de mínimo privilegio»). `debe_cambiar_contrasena` fuerza el cambio de contraseña en el primer login de una cuenta dada de alta solo con usuario (creada con una contraseña temporal aleatoria desde la feature #647 — antes, la fija `PASSWORD` — proxy.ts bloquea cualquier pantalla hasta que la cambie) |
 | persona_roles | Relación de una persona con el club, catalogada; una misma persona puede acumular varios roles simultáneos. Roles: `admin`, `secretaria`, `director_tecnico`, `tesorero`, `responsable_material`, `arbitro` (feature #831), `entrenador`, `tutor`, `deportista` |
 | equipos | Equipos del club. `categoria` (`equipos_categoria_check`, ampliado en la feature #630 con `benjamin`, `primera_nacional` y `superliga1`): `benjamin`, `alevin`, `infantil`, `cadete`, `juvenil`, `junior`, `senior`, `primera_nacional`, `superliga2`, `superliga1` — en ese orden de jerarquía, que es el de `CATEGORIAS` en `lib/clasificacionEquipos.ts` |
 | equipo_deportistas | Pertenencia de un deportista a un equipo, con histórico de alta/baja (issue #249); incluye `dorsal_camiseta` (issue #281) y `capitania` (feature #640) |
 | equipo_deportista_posiciones | Posiciones de juego de una asignación a equipo — varias filas por asignación, un deportista puede ser polivalente (issue #281) |
 | familias | Unidad familiar (issue #302), separada del rol de sus tutores |
+| credenciales_usuario | Credenciales de una cuenta (techdebt #1041): `usuario_id` (PK, FK `usuarios` `ON DELETE CASCADE`), `password_hash` (NULL: invitación sin aceptar o cuenta solo de Google) y `google_id` (NULL, único: cuenta de Google vinculada). Solo la toca el camino de sistema (política `"Solo el camino de sistema"`): ninguna cuenta con sesión, ni la de un admin, las lee ni las escribe. Quien gestiona personas solo puede *fijar* una contraseña con `fijar_contrasena_usuario()`; nadie salvo el sistema las lee. `estado_credenciales_usuario()` dice si la cuenta tiene contraseña o Google, sin devolver la credencial |
 | familia_tutores | Vínculo entre una familia y sus tutores (personas con rol `tutor`), con contacto principal (issue #302) |
 | familiares_deportista | Vínculo entre una familia y sus hijos deportistas (issue #251, reapuntado a `familias` en la #302) |
 | pabellones | Instalaciones. Feature #843 (migración `1792220000000_843-pabellones-tipo-imagen-descripcion`, aditiva): `tipo` (`text` NOT NULL, `'pabellon'` por defecto, `CHECK` `pabellones_tipo_valido`: `pabellon` o `exterior`), `descripcion` (`text`, opcional, `CHECK` `pabellones_descripcion_longitud` ≤ 500 caracteres) e `imagen_url` (`text`, opcional: URL pública del bucket `club`, tipo de imagen `pabellon`; la sustituye/borra `cambiarImagenPabellon`/`borrarPabellon` de `app/admin/pabellones/actions.ts`). Los existentes quedan como `pabellon`, sin descripción ni imagen. Sin RLS nueva (las policies y los `GRANT` son de la tabla) |
@@ -89,7 +90,7 @@ Ningún cambio en este documento puede introducir tablas, columnas, funciones o 
 | aceptaciones_textos_legales | Evidencia del acuse de la información de privacidad (feature #578, épica #572; art. 5.2 RGPD): `usuario_id` (FK `usuarios`, `ON DELETE CASCADE`), `texto_legal_id` (FK `textos_legales`, `RESTRICT` — la versión exacta que se le mostró), `tipo` (`CHECK`: hoy solo `acuse_informacion`, `DEFAULT`; admite consentimientos opcionales futuros), `en_nombre_de_persona_id` (FK `personas`, `ON DELETE CASCADE`, nullable: NULL = el propio usuario; si no, el hijo menor de 14 en cuyo nombre acusa el tutor), `aceptado_en` (`DEFAULT now()`), `ip` y `user_agent` (`text`, nullables) y `club_id` (`DEFAULT club_unico_id()`). Único `(usuario_id, texto_legal_id, tipo, coalesce(en_nombre_de_persona_id, uuid cero))`. Es un **acuse**, no un consentimiento. El trigger `aceptaciones_textos_legales_inmutable` (`BEFORE UPDATE`) rechaza modificarla; el `DELETE` sí se permite: lo usan la purga por plazo (`purgar_datos_vencidos()`, 3 años tras la baja) y la supresión (`suprimir_persona()`, #585: borra la cuenta, así que los acuses propios caen en cascada y los hechos en nombre de la persona se borran aparte; antes, todos se copian a `datos_bloqueados_persona`), además de la limpieza de tests. Quién está pendiente (el usuario y cada hijo menor de 14 de su familia —o sin `fecha_nacimiento`— sin fila para la versión vigente) lo calcula `consultarAcusePendiente()` (`lib/acuseTextosLegales.ts`), que usa `proxy.ts` para bloquear la app. RLS activo con deny-all para PostgREST |
 | incidencias | Detalle de una operación de `tipo = 'incidencia'` (techdebt #996): `id` y `operacion_id` (`UNIQUE`, `NOT NULL`, FK `ON DELETE CASCADE`) tienen el mismo valor; solo guarda lo propio de la incidencia — `tipo`, `foto_ruta`/`foto_error` y los campos de balones —, y todo lo demás (estado, descripción, ubicación, fechas, quién la reporta y la resuelve) vive en su operación (ver «Operaciones e incidencias»). `foto_ruta` (antes `foto_url`, techdebt #590) guarda la ruta del objeto en el bucket privado `incidencias`, no una URL: la URL firmada se genera bajo demanda (ver "Supabase SDK"). `incidencias.tipo` (red/poste/material/otra/conflicto_horario/cierre_recurso) NO se sincroniza ni se lee de `operaciones.tipo` — son conceptos distintos aunque compartan nombre de columna: `operaciones.tipo` es solo el discriminador grueso de la bandeja central (`incidencia`/`tarea`/`alerta`/`solicitud`, siempre `'incidencia'` para toda fila colgada de aquí). Se da de alta con `crear_incidencia()` y se borra borrando su operación | Feature #267 (migración `1793000000000_267-incidencia-balones-faltantes`): `tipo_balon`, `balones_faltantes` y `origen_balones` (`inicio`/`fin`/`partido`), los tres a la vez o ninguno (`CHECK incidencias_balones_coherentes`: solo `tipo = 'material'`) — incidencia de material por balones que faltan. Una por sesión y momento y una por partido, siempre con cancha: lo garantiza `sincronizar_incidencia_balones()`, la única que las escribe (bloquea la sesión o el partido). Mientras `inicio` esté abierta, esos balones no cuentan como disponibles; `fin` (perdidos al terminar) y `partido` (no devueltos al cerrar el material) ya se restan por `sesiones`/`partidos` y se devuelven al resolverse. La de `inicio` se sincroniza al cerrar el entrenamiento con el recuento final, no en cada cambio del contador (bugfix #887); el cierre automático (#32) solo abre esa, si el entrenador llegó a contar (`balones_recibidos_confirmado`) — no verifica los perdidos |
 | auditoria_datos_personales | Auditoría de datos personales (feature #584, épica #572): `club_id`, `usuario_id` (`app_current_user_id()`, NULL sin usuario), `contexto` (`usuario`/`sistema`/`directo` — este último, conexión como dueño: migraciones, scripts, siembra de tests), `tabla`, `registro_id`, `persona_id` (la persona afectada; NULL en `familias`), `operacion` (`INSERT`/`UPDATE`/`DELETE`/`VER_DNI`/`EXPORTAR`/`SUPRIMIR` — las dos últimas, feature #585), `valores_anteriores`/`valores_nuevos` (`jsonb`) y `creado_en` (`clock_timestamp()`, ordena también dentro de una transacción). La escribe el trigger `auditar_datos_personales()` (`AFTER INSERT OR UPDATE OR DELETE`, por fila) en `personas`, `usuarios`, `persona_roles`, `datos_federativos_persona`, `familias`, `familia_tutores` y `familiares_deportista` — no en `aceptaciones_textos_legales`, ya inmutable. En un `UPDATE` solo las columnas que cambian; sin cambios reales, o solo `usuarios.ultimo_login_en` (ignorada siempre), no registra nada. El DNI se guarda enmascarado (`enmascarar_dni()`, igual que `lib/dni.ts`) y `password_hash` como `[oculto]` (`auditoria_ocultar_valores()`). `club_id` sale de la fila, de su persona o de su familia; en un borrado en cascada, de `app_club_id()`/`club_unico_id()`. `VER_DNI` lo escribe `registrar_lectura_dni(p_persona_id)` desde `obtenerDniPersona()` (`app/admin/personas/actions.ts`), solo si hay DNI y sin el valor visto. `EXPORTAR` lo escribe `registrar_exportacion_datos(p_persona_id)` desde `exportarDatosPersona()`; `SUPRIMIR`, `suprimir_persona()`. Durante una supresión (`app.supresion_persona_id`), los `valores_anteriores` de las filas de esa persona se guardan como `[suprimido]`, para no copiar a la auditoría lo que se suprime. Sin claves foráneas: sobrevive a la persona y al club. **Inmutable para la app**: `app_voleibol` solo tiene `SELECT` (política: admin de su club); solo escriben las funciones `SECURITY DEFINER`. Conservación: 3 años (`compliance/09`), los borra `purgar_datos_vencidos()` |
-| datos_bloqueados_persona | Copia bloqueada de una persona suprimida (feature #585, art. 32 LOPDGDD): `persona_id` (PK, FK `personas` `ON DELETE CASCADE`), `club_id`, `datos` (`jsonb`: la fila de `personas`, DNI, cuentas sin `password_hash`, roles, vínculos familiares, acuses y motivos de asistencia, tal como estaban), `bloqueado_en`, `purgar_acuses_desde` (baja + 3 años) y `purgar_desde` (baja + 5 años). La escribe `suprimir_persona()` y la purga `purgar_datos_vencidos()`. **Fuera del alcance de la app**: `app_voleibol` no tiene ningún privilegio (ni `SELECT`) y no hay políticas; solo a disposición de jueces, tribunales y la autoridad de control, consultada a mano como dueño |
+| datos_bloqueados_persona | Copia bloqueada de una persona suprimida (feature #585, art. 32 LOPDGDD): `persona_id` (PK, FK `personas` `ON DELETE CASCADE`), `club_id`, `datos` (`jsonb`: la fila de `personas`, DNI, cuentas (sin credenciales), roles, vínculos familiares, acuses y motivos de asistencia, tal como estaban), `bloqueado_en`, `purgar_acuses_desde` (baja + 3 años) y `purgar_desde` (baja + 5 años). La escribe `suprimir_persona()` y la purga `purgar_datos_vencidos()`. **Fuera del alcance de la app**: `app_voleibol` no tiene ningún privilegio (ni `SELECT`) y no hay políticas; solo a disposición de jueces, tribunales y la autoridad de control, consultada a mano como dueño |
 | historial_balones | Auditoría de balones. `cambiado_por` (FK `usuarios`, `ON DELETE SET NULL`). La purga la borra a las 2 temporadas (`compliance/09`) |
 | historial_operaciones_responsable | Auditoría de cambios de responsable/área de una operación (issue #331); escrita desde `reasignarOperacion()` (`app/admin/operaciones/actions.ts`, issue #333) — sin función SQL propia, `UPDATE`+`INSERT` en la misma transacción de `lib/db/`, admin-only vía `es_admin()` en código |
 | historial_reasignaciones | Auditoría de cambios de entrenador — de sesiones (`sesion_id`) y, desde la feature #587, de partidos (`partido_id`, FK `partidos` `ON DELETE CASCADE`; `CHECK historial_reasignaciones_max_un_origen`: nunca los dos a la vez) |
@@ -428,8 +429,9 @@ completo solo viaja al abrir el modal de edición. El entrenador (feature
 #605) solo ve, de los deportistas con alta activa en sus equipos, la edad
 (calculada en servidor; la fecha de nacimiento no sale de
 `lib/entrenador/obtenerMisEquiposEntrenador.ts`) y el teléfono de los
-tutores activos de familias activas. Es un filtro de código: el RLS de
-`personas`/`familia_tutores` deja leer el propio club a cualquier usuario.
+tutores activos de familias activas. Lo da la base, no un filtro de código:
+`contacto_deportistas_equipo()` solo responde al entrenador del equipo (ver
+«Datos personales de mínimo privilegio»).
 
 En SQL, las mismas reglas para RLS: `es_admin()` (`gestionarClub`) y
 `puede_gestionar_personas()` (admin o secretaria) en las policies de
@@ -616,11 +618,14 @@ Reglas por tabla (todas aceptan además `app_es_sistema()`):
 
 | Tabla | Ver | Escribir |
 |-------|-----|----------|
-| `personas` | Cualquier usuario, las de su club | Admin/secretaría de su club |
-| `usuarios` | Cualquier usuario, los de su club (y la propia fila) | Admin/secretaría de su club; cada uno, su propia fila (`UPDATE`) |
+| `personas` | Cualquier usuario, las de su club, **sin las columnas de contacto** (`telefono`, `email`, `direccion`, `fecha_nacimiento`, `fecha_nacimiento_solo_anio`, `mayor_de_14_sin_fecha`); el contacto, por `personas_completas` | Admin/secretaría de su club |
+| `personas_completas` (vista) | Admin/secretaría de su club, la propia persona y quien está a su cargo (`persona_propia_o_a_cargo()`) | Nadie (solo lectura) |
+| `usuarios` | Cualquier usuario, los de su club, **sin `email`**; el email, por `usuarios_completos` | Admin/secretaría de su club. Una cuenta no actualiza su propia fila |
+| `usuarios_completos` (vista) | Admin/secretaría de su club y la propia cuenta | Nadie (solo lectura) |
+| `credenciales_usuario` | Solo el camino de sistema | Solo el camino de sistema; las contraseñas, además, con `fijar_contrasena_usuario()` |
 | `persona_roles` | Cualquier usuario, los de su club | Admin de su club; secretaría, salvo filas `admin`/`secretaria` |
 | `datos_federativos_persona` | La propia persona; admin/secretaría de su club | Admin/secretaría de su club |
-| `familias`, `familia_tutores`, `familiares_deportista` | Cualquier usuario, las de su club | Admin/secretaría de su club |
+| `familias`, `familia_tutores`, `familiares_deportista` | Admin/secretaría de su club y, de las demás cuentas, solo su propia familia (`familia_propia()`: tutora o hija) | Admin/secretaría de su club |
 | `aceptaciones_textos_legales` | Los propios; admin/secretaría, los de su club | Cada uno, los suyos (`INSERT`); sin `UPDATE`/`DELETE` |
 | `auditoria_datos_personales` | Admin de su club | Nadie (sin privilegio `INSERT`/`UPDATE`/`DELETE`); solo los triggers, `registrar_lectura_dni()`, `registrar_exportacion_datos()` y `suprimir_persona()` |
 | `datos_bloqueados_persona` | Nadie (sin ningún privilegio) | Nadie; solo `suprimir_persona()` y `purgar_datos_vencidos()` |
@@ -652,7 +657,7 @@ Reglas por tabla (todas aceptan además `app_es_sistema()`):
 | `sesiones_autenticacion`, `tokens_credencial`, `intentos_acceso`, `historial_intentos_acceso_bloqueado`, `visitas_web_publica` | Solo el camino de sistema (política `"Solo el camino de sistema"`); la fecha de la última invitación, admin/secretaría de su club con `fecha_ultima_invitacion()` | Solo el camino de sistema |
 
 El club del usuario sale de su persona: `app_club_id()`; `app_persona_id()`,
-`persona_es_de_mi_club()` y `familia_es_de_mi_club()` completan las
+`persona_es_de_mi_club()` y `familia_es_de_mi_club()` y `familia_propia()` completan las
 funciones de apoyo, y para las tablas de los equipos (techdebt #982)
 `equipo_es_de_mi_club()`, `entrena_equipo()`/`entrena_evento()`/`entrena_partido()`
 (entrenador principal o secundario del equipo), `persona_propia_o_a_cargo()`
@@ -662,11 +667,57 @@ activa propia o de un hijo) y `puede_editar_plantilla()`; para operación
 material, como el permiso `accederOperaciones`) y `es_personal_del_club()`;
 para las ligas (techdebt #984) `arbitra_partido_liga()` (mismo criterio que
 `usuarioArbitraPartido`). Son `SECURITY DEFINER` para que una política no vuelva a
-pasar por las políticas de `usuarios`/`personas`. La lectura es por club y
-no por rol porque las pantallas de todos los roles muestran nombres de
-compañeros, entrenadores y tutores; lo que el rol no debe ver (DNI, datos de
-contacto) lo limitan la tabla aparte (#582) y la matriz de permisos del
-código (#581).
+pasar por las políticas de `usuarios`/`personas`. La lectura de
+`personas` y `usuarios` es por club porque las pantallas de todos los roles
+muestran nombres de compañeros, entrenadores y tutores; lo que el rol no debe
+ver lo limitan las columnas de contacto (abajo), la tabla aparte del DNI (#582)
+y la matriz de permisos del código (#581).
+
+### Datos personales de mínimo privilegio (techdebt #1041)
+
+La RLS es la segunda barrera: si una consulta nueva olvida un filtro (o hay
+una inyección), una cuenta sin permiso de gestión no puede leer a nivel de
+base el contacto de las personas ajenas, ni sus familias, ni las credenciales.
+
+- **Contacto de `personas`** (`telefono`, `email`, `direccion`,
+  `fecha_nacimiento`, `fecha_nacimiento_solo_anio`, `mayor_de_14_sin_fecha`) y
+  `usuarios.email`: `app_voleibol` no tiene `SELECT` en esas columnas
+  (privilegio por columna; sí `INSERT`/`UPDATE`). Se leen por
+  `personas_completas` y `usuarios_completos`, vistas del dueño (sin
+  `security_invoker`: es lo que les deja leer lo que la tabla niega) que
+  filtran por rol dentro de la propia vista y son de solo lectura (sin
+  `INSERT`/`UPDATE`/`DELETE` para `app_voleibol`: una vista simple se
+  actualizaría como dueña, saltándose la RLS). Una consulta que necesita el
+  contacto usa la vista en lugar de la tabla (`from personas_completas p`,
+  `join usuarios_completos u`); la que solo necesita el nombre sigue leyendo
+  `personas`. Una vista no tiene clave primaria: si la consulta agrupa, el
+  contacto se lee con una subconsulta (`SELECT_PERSONA_CUENTA`).
+- **Quién ve la fila de la vista:** el camino de sistema; quien gestiona
+  personas (`puede_gestionar_personas()`), las de su club; la propia persona y
+  quien está a su cargo (`persona_propia_o_a_cargo()`); y, en
+  `usuarios_completos`, la propia cuenta. Las demás, nada.
+- **Una columna nueva** de `personas` o `usuarios` nace sin `SELECT` para
+  `app_voleibol`: si no es de contacto, la migración la concede
+  (`GRANT SELECT ("columna")`); si lo es, entra en la vista.
+  `tests/rpc/rlsRealDatosPersonales.test.ts` lista las columnas ocultas.
+- **Credenciales** (`password_hash`, `google_id`): en `credenciales_usuario`,
+  solo del camino de sistema. `lib/auth/credenciales.ts` las lee y las fija;
+  una alta con contraseña temporal o un restablecimiento (los hace quien
+  gestiona personas, dentro de su transacción) pasan por
+  `fijar_contrasena_usuario(usuario, hash, debe_cambiar)`, que solo admite al
+  sistema o a quien gestiona personas en su club, y no a una secretaría sobre
+  una cuenta de dirección (`admin`, `secretaria`, `director_tecnico`,
+  `responsable_material`).
+- **Una cuenta no actualiza su propia fila de `usuarios`:** `activo`,
+  `debe_cambiar_contrasena` y `email` solo los cambia quien gestiona personas o
+  el camino de sistema (último acceso, cambio de contraseña inicial y cambio de
+  email confirmado con el enlace; la sesión o el token ya se han comprobado).
+- **Familias:** `familias`, `familia_tutores` y `familiares_deportista` solo
+  las ve quien gestiona personas y, de las demás cuentas, su propia familia.
+- **Entrenador (feature #605):** edad de las deportistas de su equipo y
+  teléfono de sus tutores, con `contacto_deportistas_equipo(equipo)`
+  (`SECURITY DEFINER`: solo responde al entrenador principal o secundario del
+  equipo con el rol `entrenador`, y solo de las altas activas).
 
 **Data API (PostgREST):** la app no la usa. En Producción se desactiva en el
 panel de Supabase; en local se mantiene activa solo porque los tests
@@ -1347,7 +1398,10 @@ partir de ahora:
 - **Vistas** con `WITH (security_invoker = true)`: sin esa opción, una vista
   corre con los permisos de su dueño y se salta el RLS. Las `web_publica_*`
   son la excepción a propósito (las lee el rol `web_publica`, sin sesión, y
-  ya filtran lo publicable).
+  ya filtran lo publicable), igual que `personas_completas` y
+  `usuarios_completos` (dan las columnas de contacto que `app_voleibol` no lee
+  de la tabla y filtran por rol; solo `SELECT`, ver «Datos personales de
+  mínimo privilegio»).
 - **Regla de conservación** (techdebt #914): toda tabla nueva, y todo bucket
   de Storage, se nombra en `compliance/09-politica-conservacion.md` con su
   regla: borrar a un plazo, resumir y borrar, anonimizar a las personas,

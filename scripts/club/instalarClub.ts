@@ -200,6 +200,9 @@ export type ResultadoInstalacion = { username: string; contrasenaTemporal: strin
  * precondiciones dentro de ella.
  */
 export async function instalarClub(client: PoolClient, datos: DatosInstalacion): Promise<ResultadoInstalacion> {
+  // El instalador es el camino de sistema: la contraseña del primer admin va a
+  // `credenciales_usuario` con `fijar_contrasena_usuario()` (techdebt #1041).
+  await client.query(`select set_config('app.contexto', 'sistema', true)`)
   const problemas = await comprobarPrecondiciones(client)
   if (problemas.length > 0) throw new Error(problemas.join('\n'))
   if (await existeCuentaConEmail(client, datos.admin.email)) {

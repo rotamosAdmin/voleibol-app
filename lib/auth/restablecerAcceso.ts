@@ -1,5 +1,6 @@
 import type { PoolClient } from 'pg'
 import { hashContrasena } from './contrasena'
+import { fijarContrasenaUsuario } from './credenciales'
 import { generarContrasenaTemporal } from './contrasenaTemporal'
 import { condicionSolicitudRestablecimiento } from '@/lib/operaciones/solicitudRestablecimiento'
 
@@ -23,13 +24,11 @@ export async function fijarContrasenaTemporal(
   resueltaPor: string
 ): Promise<{ usuarioId: string; contrasena: string } | null> {
   const contrasena = generarContrasenaTemporal()
-  const { rows } = await client.query<{ id: string }>(
-    `update usuarios set password_hash = $1, debe_cambiar_contrasena = true
-      where persona_id = $2 and activo
-      returning id`,
-    [await hashContrasena(contrasena), personaId]
-  )
+  const { rows } = await client.query<{ id: string }>('select id from usuarios where persona_id = $1 and activo', [personaId])
   if (!rows[0]) return null
+  // `fijar_contrasena_usuario()` comprueba el permiso sobre la cuenta: una
+  // secretaría no restablece la de dirección (techdebt #1041).
+  await fijarContrasenaUsuario(client, rows[0].id, await hashContrasena(contrasena), true)
 
   await client.query(
     `update operaciones o set estado = 'resuelta', resuelta_en = now(), resuelta_por = $2

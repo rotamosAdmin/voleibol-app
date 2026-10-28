@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from 'next/server'
-import { conTransaccion, conTransaccionSistema } from '@/lib/db/conTransaccion'
+import { conTransaccionSistema } from '@/lib/db/conTransaccion'
 import { intercambiarCodigoPorPerfilGoogle } from '@/lib/auth/google'
 import { crearSesion } from '@/lib/auth/sesion'
 import { registrarIntentoBloqueado } from '@/lib/auth/accesoBloqueado'
@@ -33,7 +33,10 @@ export async function GET(request: NextRequest) {
 
   const usuario = await conTransaccionSistema(async (client) => {
     const { rows: porGoogleId } = await client.query<{ id: string; activo: boolean }>(
-      'select id, activo from usuarios where google_id = $1',
+      `select u.id, u.activo
+         from credenciales_usuario c
+         join usuarios u on u.id = c.usuario_id
+        where c.google_id = $1`,
       [perfil.sub]
     )
     let encontrado = porGoogleId[0] ?? null
@@ -42,7 +45,14 @@ export async function GET(request: NextRequest) {
       // Igualdad exacta sin mayúsculas, nunca `ilike` (bugfix #651): con
       // comodines, una cuenta de Google `ana_perez@…` se vincularía a `ana.perez@…`.
       const { rows: vinculado } = await client.query<{ id: string; activo: boolean }>(
-        'update usuarios set google_id = $1 where google_id is null and lower(email) = lower($2) returning id, activo',
+        `with vinculada as (
+           insert into credenciales_usuario (usuario_id, google_id)
+           select uc.id, $1 from usuarios_completos uc where lower(uc.email) = lower($2)
+           on conflict (usuario_id) do update set google_id = excluded.google_id
+             where credenciales_usuario.google_id is null
+           returning usuario_id
+         )
+         select u.id, u.activo from vinculada v join usuarios u on u.id = v.usuario_id`,
         [perfil.sub, emailGoogle]
       )
       encontrado = vinculado[0] ?? null
@@ -61,9 +71,9 @@ export async function GET(request: NextRequest) {
   }
 
   await crearSesion(usuario.id)
-  await conTransaccion(async (client) => {
+  await conTransaccionSistema(async (client) => {
     await client.query('update usuarios set ultimo_login_en = now() where id = $1', [usuario.id])
-  }, usuario.id)
+  })
 
   const respuesta = NextResponse.redirect(new URL('/', origen))
   respuesta.cookies.set(NOMBRE_COOKIE_ESTADO_GOOGLE, '', { path: '/', maxAge: 0 })

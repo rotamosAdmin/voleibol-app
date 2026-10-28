@@ -47,7 +47,7 @@ export async function consultarAcusePendiente(client: PoolClient, usuarioId: str
          from usuarios u
          join familia_tutores ft on ft.persona_id = u.persona_id
          join familiares_deportista fd on fd.familia_id = ft.familia_id
-         join personas p on p.id = fd.persona_deportista_id
+         join personas_completas p on p.id = fd.persona_deportista_id
         where u.id = $1
           and p.id <> u.persona_id
           and ((p.fecha_nacimiento is null and not p.mayor_de_14_sin_fecha)

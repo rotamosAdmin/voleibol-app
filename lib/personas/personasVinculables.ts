@@ -14,7 +14,7 @@ export async function obtenerPersonasVinculables(client: PoolClient, familiaId: 
   const { rows } = await client.query<PersonaVinculable>(
     `select p.id, p.nombre, u.email, u.username
        from personas p
-       join usuarios u on u.persona_id = p.id
+       join usuarios_completos u on u.persona_id = p.id
       where not exists (
         select 1 from familia_tutores ft where ft.familia_id = $1 and ft.persona_id = p.id
       )

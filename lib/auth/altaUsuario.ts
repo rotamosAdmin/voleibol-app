@@ -1,5 +1,6 @@
 import type { PoolClient } from 'pg'
 import { hashContrasena } from './contrasena'
+import { fijarContrasenaUsuario } from './credenciales'
 import { generarContrasenaTemporal } from './contrasenaTemporal'
 
 /**
@@ -29,11 +30,15 @@ export async function crearUsuario(
   const passwordHash = contrasenaTemporal === null ? null : await hashContrasena(contrasenaTemporal)
 
   const { rows } = await client.query<{ id: string; username: string }>(
-    `insert into usuarios (persona_id, email, password_hash, debe_cambiar_contrasena)
-     values ($1, $2, $3, $4)
+    `insert into usuarios (persona_id, email, debe_cambiar_contrasena)
+     values ($1, $2, $3)
      returning id, username`,
-    [personaId, emailTrim, passwordHash, !requiereInvitacion]
+    [personaId, emailTrim, !requiereInvitacion]
   )
+  // La contraseña va a `credenciales_usuario`, que no escribe una transacción
+  // de usuario: `fijar_contrasena_usuario()` comprueba que quien da el alta
+  // gestiona personas (techdebt #1041).
+  if (passwordHash !== null) await fijarContrasenaUsuario(client, rows[0].id, passwordHash, null)
 
   return { id: rows[0].id, username: rows[0].username, requiereInvitacion, contrasenaTemporal }
 }
@@ -53,6 +58,6 @@ export async function insertarPersona(
 
 export async function existeCuentaConEmail(client: PoolClient, emailTrim: string | null): Promise<boolean> {
   if (!emailTrim) return false
-  const { rows } = await client.query('select 1 from usuarios where lower(email) = lower($1) limit 1', [emailTrim])
+  const { rows } = await client.query('select 1 from usuarios_completos where lower(email) = lower($1) limit 1', [emailTrim])
   return rows.length > 0
 }

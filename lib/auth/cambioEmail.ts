@@ -37,15 +37,19 @@ export async function solicitarCambioEmail(usuarioId: string, emailEscrito: stri
   const emailNuevo = emailEscrito.trim()
   if (!esEmailValido(emailNuevo)) return { ok: false, error: ERROR_EMAIL_NO_VALIDO }
 
-  const { emailActual, enUso } = await conTransaccion(async (client) => {
-    const { rows } = await client.query<{ email: string | null }>('select email from usuarios where id = $1', [usuarioId])
-    // Igualdad exacta sin mayúsculas, nunca `ilike` (bugfix #651).
-    const { rows: otras } = await client.query('select 1 from usuarios where lower(email) = lower($1) and id <> $2', [
+  const emailActual = await conTransaccion(async (client) => {
+    const { rows } = await client.query<{ email: string | null }>('select email from usuarios_completos where id = $1', [usuarioId])
+    return rows[0]?.email ?? null
+  }, usuarioId)
+  // Como sistema: una cuenta solo ve su propio email (techdebt #1041). Igualdad
+  // exacta sin mayúsculas, nunca `ilike` (bugfix #651).
+  const enUso = await conTransaccionSistema(async (client) => {
+    const { rows } = await client.query('select 1 from usuarios_completos where lower(email) = lower($1) and id <> $2', [
       emailNuevo,
       usuarioId,
     ])
-    return { emailActual: rows[0]?.email ?? null, enUso: otras.length > 0 }
-  }, usuarioId)
+    return rows.length > 0
+  })
 
   if (emailActual && emailActual.toLowerCase() === emailNuevo.toLowerCase()) {
     return { ok: false, error: 'Ese ya es tu correo electrónico.' }
@@ -101,12 +105,12 @@ export async function solicitarCambioEmail(usuarioId: string, emailEscrito: stri
 /**
  * Aplica un cambio de email pedido con `solicitarCambioEmail` (feature
  * #675), desde el enlace de `/confirmar-email` — sin sesión: basta el token,
- * que solo ha podido llegar a la dirección nueva. El email se escribe como el
- * propio usuario (policy "Cada usuario actualiza su propia fila", y la
- * auditoría lo atribuye a él); el token, que solo toca el camino de sistema
- * (techdebt #892), se gasta después: si el email lo ha cogido otra cuenta
- * entretanto, no se aplica nada y el enlace sigue sin usar. Una cuenta
- * desactivada no cambia de email.
+ * que solo ha podido llegar a la dirección nueva. El email se escribe como
+ * sistema (una cuenta no actualiza su propia fila de `usuarios`, techdebt
+ * #1041); el token, que también solo toca el camino de sistema (techdebt
+ * #892), se gasta después: si el email lo ha cogido otra cuenta entretanto, no
+ * se aplica nada y el enlace sigue sin usar. Una cuenta desactivada no cambia
+ * de email.
  */
 export async function confirmarCambioEmail(token: string): Promise<ResultadoCambioEmail> {
   if (!token) return { ok: false, error: ERROR_ENLACE_CAMBIO_EMAIL }
@@ -125,9 +129,9 @@ export async function confirmarCambioEmail(token: string): Promise<ResultadoCamb
   const usuarioId = pendiente.usuario_id
 
   try {
-    await conTransaccion(async (client) => {
+    await conTransaccionSistema(async (client) => {
       await client.query('update usuarios set email = $1 where id = $2', [pendiente.email_nuevo, usuarioId])
-    }, usuarioId)
+    })
   } catch (error) {
     if ((error as { constraint?: string }).constraint === 'usuarios_email_unico') {
       return { ok: false, error: 'Ese correo ya lo usa otra cuenta. Vuelve a pedir el cambio con otro distinto.' }

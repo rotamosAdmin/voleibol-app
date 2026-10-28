@@ -16,6 +16,7 @@ import { construirCookieSesion } from '../setup/peticionComo'
 import { crearPerfilDePrueba } from '../setup/seedUsuarios'
 import { marcaDeTiempoBD, registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
 import { conTransaccionPropietario } from '../setup/conTransaccionPropietario'
+import { googleIdDe, sembrarGoogleIdDePrueba, sembrarHashDePrueba } from '../setup/credencialesDePrueba'
 
 // Cuenta propia — Ajustes › Administrador (feature #675) y "Mi cuenta" de
 // cualquier rol (feature #723) — contra la BD local real: datos de la cuenta
@@ -61,14 +62,11 @@ async function crearCuenta(
   )
   const personaId = await conTransaccionPropietario(async (client) => {
     const { rows } = await client.query<{ persona_id: string }>(
-      `update usuarios set email = $2, password_hash = $3, google_id = $4 where id = $1 returning persona_id`,
-      [
-        usuarioId,
-        email,
-        opciones.contrasena === false ? null : await hashContrasena('Correcta1234!'),
-        opciones.google ? `google-${randomUUID()}` : null,
-      ]
+      `update usuarios set email = $2 where id = $1 returning persona_id`,
+      [usuarioId, email]
     )
+    if (opciones.contrasena !== false) await sembrarHashDePrueba(client, usuarioId, await hashContrasena('Correcta1234!'))
+    if (opciones.google) await sembrarGoogleIdDePrueba(client, usuarioId, `google-${randomUUID()}`)
     await client.query(`update personas set nombre_pila = 'Ana', primer_apellido = $2 where id = $1`, [
       rows[0].persona_id,
       `Prueba${randomUUID().slice(0, 8)}`,
@@ -343,12 +341,12 @@ describe('confirmarCambioEmail', () => {
   it('aplica el correo nuevo, mantiene la cuenta de Google y el enlace no vuelve a servir', async () => {
     const cuenta = await crearCuenta({ google: true })
     const { nuevo, token } = await pedirCambio(cuenta.usuarioId)
-    const googleAntes = await conTransaccionPropietario(async (c) => (await c.query('select google_id from usuarios where id = $1', [cuenta.usuarioId])).rows[0].google_id)
+    const googleAntes = await googleIdDe(cuenta.usuarioId)
 
     expect(await confirmarCambioEmail(token)).toEqual({ ok: true })
 
     expect((await leerCuenta(cuenta.usuarioId)).email).toBe(nuevo)
-    const googleDespues = await conTransaccionPropietario(async (c) => (await c.query('select google_id from usuarios where id = $1', [cuenta.usuarioId])).rows[0].google_id)
+    const googleDespues = await googleIdDe(cuenta.usuarioId)
     expect(googleDespues).toBe(googleAntes)
     expect(await confirmarCambioEmail(token)).toEqual({ ok: false, error: ERROR_ENLACE_CAMBIO_EMAIL })
     const datos = await como(cuenta.usuarioId, () => obtenerDatosAjustesAdministrador(cuenta.usuarioId))

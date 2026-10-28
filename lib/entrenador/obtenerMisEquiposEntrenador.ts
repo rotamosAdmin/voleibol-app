@@ -113,10 +113,7 @@ export async function obtenerDetalleEquipoEntrenador(usuarioId: string, equipoId
   if (!acceso) return null
   const equipo = await obtenerMiEquipoDeportista([equipoId], null, usuarioId)
   if (!equipo || !acceso.verContacto) return equipo
-  const contactos = await obtenerContactoDeportistas(
-    equipo.jugadores.map((j) => j.personaId),
-    usuarioId
-  )
+  const contactos = await obtenerContactoDeportistas(equipoId, usuarioId)
   return {
     ...equipo,
     jugadores: equipo.jugadores.map((j) => ({
@@ -131,28 +128,22 @@ export async function obtenerDetalleEquipoEntrenador(usuarioId: string, equipoId
  * #581): lo único que ve el entrenador de los deportistas de sus equipos.
  * Solo se leen `fecha_nacimiento` (para la edad; la fecha nunca sale de
  * aquí) y `telefono` de los tutores con familia activa y sin baja — ni DNI,
- * ni dirección, ni email, ni el nombre del tutor. Quien llama ya ha
- * comprobado que los deportistas son de un equipo suyo.
+ * ni dirección, ni email, ni el nombre del tutor. Lo da
+ * `contacto_deportistas_equipo()` (techdebt #1041), que solo responde al
+ * entrenador del equipo: la RLS no deja a una cuenta así leer ni el contacto
+ * de las personas ni las familias.
  */
-async function obtenerContactoDeportistas(personaIds: string[], usuarioId: string): Promise<Map<string, ContactoDeportista>> {
-  if (personaIds.length === 0) return new Map()
+async function obtenerContactoDeportistas(equipoId: string, usuarioId: string): Promise<Map<string, ContactoDeportista>> {
   return conTransaccion(async (client) => {
-    const { rows } = await client.query<{ id: string; fecha_nacimiento: string | null; telefonos: string[] }>(
-      `select p.id, to_char(p.fecha_nacimiento, 'YYYY-MM-DD') as fecha_nacimiento,
-              coalesce(array_agg(distinct t.telefono) filter (where t.telefono is not null), '{}') as telefonos
-         from personas p
-         left join familiares_deportista fd on fd.persona_deportista_id = p.id
-         left join familias f on f.id = fd.familia_id and f.activo
-         left join familia_tutores ft on ft.familia_id = f.id
-         left join personas t on t.id = ft.persona_id and t.fecha_baja is null and btrim(t.telefono) <> ''
-        where p.id = any($1::uuid[])
-        group by p.id`,
-      [personaIds]
+    const { rows } = await client.query<{ persona_id: string; fecha_nacimiento: string | null; telefonos: string[] }>(
+      `select persona_id, to_char(fecha_nacimiento, 'YYYY-MM-DD') as fecha_nacimiento, telefonos
+         from contacto_deportistas_equipo($1)`,
+      [equipoId]
     )
     const hoy = fechaHoyEnZonaClub(await zonaClubDe(client)).fechaISO
     return new Map(
       rows.map((r) => [
-        r.id,
+        r.persona_id,
         {
           // Con solo el año se guarda el 31/12 (feature #579): calcularEdad da la edad mínima.
           edad: r.fecha_nacimiento ? calcularEdad(r.fecha_nacimiento, hoy) : null,

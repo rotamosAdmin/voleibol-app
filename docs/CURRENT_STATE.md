@@ -3405,7 +3405,7 @@ con permiso `gestionarDeportivo` (admin y director técnico; el entrenador no).
 | Módulo | Tecnología |
 |---|---|
 | Acceso a datos (tablas, todas las lecturas y escrituras) | Driver `pg` |
-| Autenticación: login (email/usuario y Google), cierre de sesión, recuperación, restablecimiento e invitación | Identidad propia (`usuarios.password_hash`/`username`/`google_id`, `sesiones_autenticacion`, `tokens_credencial`) — Google vía OAuth 2.0 propio (`lib/auth/google.ts`), sin Supabase Auth |
+| Autenticación: login (email/usuario y Google), cierre de sesión, recuperación, restablecimiento e invitación | Identidad propia (`usuarios.username`, `credenciales_usuario` con la contraseña y el `google_id`, `sesiones_autenticacion`, `tokens_credencial`) — Google vía OAuth 2.0 propio (`lib/auth/google.ts`), sin Supabase Auth |
 | Fotos de incidencias | Supabase Storage, bucket privado, solo desde el servidor (service role): subida, URL firmada para verla, descarga para adjuntarla al email (techdebt #590). Se reducen en el navegador y el servidor las recodifica con `sharp` a JPEG de 1600 px como máximo y sin metadatos EXIF (techdebt #906) |
 
 La estrategia de migración completa se documenta en `docs/DATABASE.md`.

@@ -4,6 +4,7 @@ import nodemailer from 'nodemailer'
 import { POST } from '@/app/api/importar-deportistas/route'
 import { peticionComo, peticionSinSesion } from '../setup/peticionComo'
 import { admin } from '../setup/seedUsuarios'
+import { hashDeContrasenaDe } from '../setup/credencialesDePrueba'
 import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
 import { verificarContrasena } from '@/lib/auth/contrasena'
 import { COLUMNAS_IMPORTAR_DEPORTISTAS } from '@/lib/deportista/importarDeportistas'
@@ -201,8 +202,8 @@ describe('POST /api/importar-deportistas', () => {
     const [filaEmail, filaUsuario] = datos.resultados
     expect(filaEmail.contrasena).toBeUndefined()
     expect(filaUsuario.contrasena).toMatch(/^[A-Za-z0-9]{12}$/)
-    const { data: cuenta } = await admin.from('usuarios').select('password_hash').eq('username', username).single()
-    expect(await verificarContrasena(filaUsuario.contrasena, cuenta!.password_hash!)).toBe(true)
+    const { data: cuenta } = await admin.from('usuarios').select('id').eq('username', username).single()
+    expect(await verificarContrasena(filaUsuario.contrasena, (await hashDeContrasenaDe(cuenta!.id))!)).toBe(true)
     expect(sendMail).toHaveBeenCalledTimes(1)
     expect(sendMail.mock.calls[0][0].to).toBe(email)
   })

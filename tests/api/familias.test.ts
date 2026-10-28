@@ -7,6 +7,7 @@ import { obtenerIdentidad, tieneRol } from '@/lib/auth/roles'
 import { peticionComo, peticionSinSesion } from '../setup/peticionComo'
 import { almacenCookiePeticion } from '../setup/mockNextHeaders'
 import { admin, crearPerfilDePrueba } from '../setup/seedUsuarios'
+import { hashDeContrasenaDe } from '../setup/credencialesDePrueba'
 import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
 import { conTransaccionPropietario } from '../setup/conTransaccionPropietario'
 import { relacionUna } from '../setup/relacionUna'
@@ -80,13 +81,13 @@ describe('POST /api/familias', () => {
 
     const { data: perfil } = await admin
       .from('usuarios')
-      .select('id, persona_id, activo, password_hash, personas(club_id, persona_roles(rol))')
+      .select('id, persona_id, activo, personas(club_id, persona_roles(rol))')
       .eq('email', email)
       .maybeSingle()
     if (perfil?.id) limpieza.usuario(perfil.id)
     expect(perfil).not.toBeNull()
     expect(perfil?.activo).toBe(true)
-    expect(perfil?.password_hash).toBeNull()
+    expect(await hashDeContrasenaDe(perfil!.id)).toBeNull()
     expect(relacionUna<{ persona_roles: { rol: string }[] }>(perfil?.personas)?.persona_roles?.map((r) => r.rol)).toEqual(['tutor'])
 
     const { data: tutorLink } = await admin
@@ -123,7 +124,7 @@ describe('POST /api/familias', () => {
     expect(username).toMatch(/\.pru\d*$/)
     const { data: perfil } = await admin
       .from('usuarios')
-      .select('id, persona_id, password_hash, debe_cambiar_contrasena')
+      .select('id, persona_id, debe_cambiar_contrasena')
       .eq('username', username)
       .maybeSingle()
     if (perfil?.id) limpieza.usuario(perfil.id)
@@ -136,7 +137,7 @@ describe('POST /api/familias', () => {
     const { contrasenaTemporal } = await response.json()
     expect(contrasenaTemporal).toMatch(/^[A-Za-z0-9]{12}$/)
     expect(perfil?.debe_cambiar_contrasena).toBe(true)
-    expect(await verificarContrasena(contrasenaTemporal, perfil!.password_hash!)).toBe(true)
+    expect(await verificarContrasena(contrasenaTemporal, (await hashDeContrasenaDe(perfil!.id))!)).toBe(true)
     expect(sendMail).not.toHaveBeenCalled()
   })
 

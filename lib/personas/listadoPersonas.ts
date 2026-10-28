@@ -104,8 +104,8 @@ export async function obtenerEntrenadoresListado(client: PoolClient): Promise<En
             coalesce(eq.equipos, '{}') as equipos,
             coalesce(eq.temporadas, '{}') as temporadas,
             coalesce(inc.total, 0)::int as incidencias
-       from usuarios u
-       join personas p on p.id = u.persona_id
+       from usuarios_completos u
+       join personas_completas p on p.id = u.persona_id
        join persona_roles pr on pr.persona_id = p.id and pr.rol = 'entrenador'
        left join lateral (
          select array_agg(distinct e.nombre order by e.nombre) as equipos,
@@ -129,8 +129,8 @@ export async function obtenerArbitrosListado(client: PoolClient): Promise<Arbitr
             u.email, u.username, u.activo, u.ultimo_login_en, p.fecha_baja,
             coalesce(asg.total, 0)::int as asignaciones,
             coalesce(asg.competiciones, '{}') as competiciones
-       from usuarios u
-       join personas p on p.id = u.persona_id
+       from usuarios_completos u
+       join personas_completas p on p.id = u.persona_id
        join persona_roles pr on pr.persona_id = p.id and pr.rol = 'arbitro'
        left join lateral (
          select count(*) as total,
@@ -153,9 +153,9 @@ export async function obtenerDeportistasListado(client: PoolClient): Promise<Dep
             coalesce(eq.equipos, '{}') as equipos,
             coalesce(eq.categorias, '{}') as categorias,
             coalesce(eq.temporadas, '{}') as temporadas
-       from personas p
+       from personas_completas p
        join persona_roles pr on pr.persona_id = p.id and pr.rol = 'deportista'
-       left join usuarios u on u.persona_id = p.id
+       left join usuarios_completos u on u.persona_id = p.id
        left join lateral (
          select array_agg(distinct e.nombre order by e.nombre) as equipos,
                 array_agg(distinct e.categoria) as categorias,
@@ -216,8 +216,8 @@ export async function obtenerFamiliasListado(client: PoolClient): Promise<Famili
   }>(
     `select ft.familia_id, p.nombre, p.primer_apellido, p.telefono, u.email, u.username, ft.es_contacto_principal
        from familia_tutores ft
-       join personas p on p.id = ft.persona_id
-       join usuarios u on u.persona_id = p.id
+       join personas_completas p on p.id = ft.persona_id
+       join usuarios_completos u on u.persona_id = p.id
       order by ft.es_contacto_principal desc, p.nombre`
   )
 

@@ -87,6 +87,11 @@ de cabecera; los componentes, en `docs/COMPONENTES.md`.
   - Una acción que **envía un email a una dirección que elige quien la pide** pasa antes por un límite de `lib/auth/limiteIntentos.ts` (recuperación de contraseña, cambio de email) y su respuesta no revela si esa dirección ya tiene cuenta. Un email nuevo de este tipo entra en `EMAILS_A_DIRECCION_ELEGIDA` de `tests/lib/emailsConLimite.test.ts`.
   - Una ruta que **crea filas con un id que elige el cliente** comprueba antes que el id existe en los datos que ya trajo otra vía (los escudos: solo de clubes que aparecen en una competición del proveedor), para que la tabla no crezca con ids inventados.
 - **Conexión a Postgres con TLS (techdebt #1034):** todo `Pool`/`Client` de `pg` (la app, los scripts de `scripts/`) se crea con `opcionesConexion(url)` de `lib/db/conexionSegura.ts` (`new Pool({ ...opcionesConexion(url), max })`, `new Client(opcionesConexion(url))`), y lo que solo acepta una URL (`node-pg-migrate`, `supabase db push`) recibe `urlConTls(url)` (en `scripts/club/`, `entornoMigraciones(club)`). En local (`127.0.0.1`, `localhost`, `::1`) va sin TLS; en cualquier otro host, con la CA de Supabase de `certificados/supabase-ca.crt` y comprobando el nombre del servidor, sin variable que lo desactive. Las URLs no llevan `sslmode`: `pg` lo pondría por encima de la opción `ssl`, así que se rechaza. La CA se lee con `fs` y `next.config.ts` la añade al build (`outputFileTracingIncludes`). La copia de seguridad (`pg_dump`/`psql`) exporta `PGSSLMODE=verify-full` y `PGSSLROOTCERT` con la misma CA, y el SMTP exige STARTTLS (`requireTLS`). Lo comprueba `tests/lib/conexionesPostgresConTls.test.ts`; certificado y despliegue en `docs/CI.md` §«Conexión TLS a Postgres».
+- **Datos personales de mínimo privilegio (techdebt #1041):** el contacto de las personas (`telefono`, `email`, `direccion`, fecha de nacimiento) y el email de una cuenta no se leen de las tablas `personas` y `usuarios` — `app_voleibol` no tiene `SELECT` en esas columnas —, sino de las vistas `personas_completas` y `usuarios_completos` (`from personas_completas p`), que solo devuelven la fila a quien gestiona personas, a la propia persona y a quien está a su cargo, y al camino de sistema. Una consulta que solo necesita el nombre sigue leyendo `personas`; una que agrupa lee el contacto con una subconsulta (las vistas no tienen clave primaria que justifique el `group by`).
+  - La contraseña y la cuenta de Google viven en `credenciales_usuario`, solo del camino de sistema: se leen y se fijan con `lib/auth/credenciales.ts` (`leerHashContrasena`, `fijarContrasenaUsuario`) dentro de `conTransaccionSistema`, salvo el alta con contraseña temporal y el restablecimiento, que los hace quien gestiona personas y fijan el hash con `fijar_contrasena_usuario()`. Qué métodos de acceso tiene una cuenta se pregunta con `estado_credenciales_usuario()`.
+  - Una cuenta no actualiza su propia fila de `usuarios`: lo que cambia en su nombre (último acceso, contraseña inicial, email confirmado) va por `conTransaccionSistema` después de comprobar la sesión o el token.
+  - La edad de las deportistas y el teléfono de sus tutores, para su entrenador, salen de `contacto_deportistas_equipo()`; ninguna política abre `personas` ni las familias a quien no las gestiona.
+  - Lo comprueban `tests/rpc/rlsRealDatosPersonales.test.ts` (una columna nueva sin ocultar ni conceder falla) y `tests/lib/contactoPorVistas.test.ts` (ningún fichero de `app/` ni `lib/` lee esas columnas de la tabla).
 - **Storage:** solo con `crearClienteSupabaseAdmin()` (service role) desde el servidor; buckets privados con URL firmada.
 - **Imágenes y fotos que sube una persona (techdebt #906):** nunca llegan a Storage tal cual. El contenido real lo decide `sharp` (`lib/recodificarImagen.ts`: `formatoRealDeImagen`, `aJpegSinMetadatos`), no el `type` que declara el navegador, y lo que se sube es lo recodificado: sin EXIF (GPS, fecha y modelo del teléfono), con la orientación aplicada, acotado de lado y sin contenido ajeno a la imagen. Las imágenes del club pasan por `procesarImagenClub` (`lib/imagenesClub.ts`); las fotos de incidencias y de la checklist de cierre, por `procesarFotoIncidencia` (`lib/fotoIncidenciaSubida.ts`: JPEG de como mucho 1600 px, siempre `.jpg`). En el navegador, `reducirImagen`/`reducirFoto` (`lib/reducirImagen.ts`) reducen la imagen antes de enviarla para caber en el límite de 1 MB de una Server Action (objetivo de 700 KB para las fotos, hasta 15 MB de original); decodifican en un lienzo, así que un HEIC del iPhone sale ya como JPEG en Safari, y en un navegador que no lo lee la reducción avisa en vez de subir un fichero que el administrador no vería. Las fotos antiguas (HEIC o con EXIF) no se reprocesan. Una subida nueva a Storage reutiliza un procesador o añade el suyo con `sharp`; lo comprueba `tests/lib/subidasDeImagenesProcesadas.test.ts`.
 - **Datos del club en el cliente:** cada página cliente se divide en `page.tsx` de servidor (resuelve el club) + componente cliente (`docs/DECISIONES.md`). La zona horaria es la excepción: llega por contexto (ver «Zona horaria del club»).
@@ -629,7 +634,7 @@ despliegue y lleva su propio `noindex` (`app/layout.publica.tsx`).
 
 Identidad propia sobre Postgres: la app no usa Supabase Auth (`auth.users`
 existe porque es de la plataforma, pero nada cuelga de ella). Las tablas de
-credenciales (`sesiones_autenticacion`, `tokens_credencial`,
+credenciales (`credenciales_usuario`, `sesiones_autenticacion`, `tokens_credencial`,
 `intentos_acceso`, `historial_intentos_acceso_bloqueado`) solo se tocan por el
 camino de sistema (`conTransaccionSistema`); ver `docs/DATABASE.md` §«Row
 Level Security».
@@ -672,8 +677,8 @@ se piden antes de cualquier permiso de rol.
 - **Login** (`iniciarSesion`): un solo campo acepta email o nombre de
   usuario. Con la cuenta o la IP bloqueadas, responde como a unas
   credenciales incorrectas sin mirar la contraseña. Sin cuenta o sin
-  contraseña (`password_hash` nulo: invitación sin aceptar o cuenta solo de
-  Google) verifica igualmente contra un hash ficticio, para tardar lo mismo.
+  contraseña (sin `password_hash` en `credenciales_usuario`: invitación sin
+  aceptar o cuenta solo de Google) verifica igualmente contra un hash ficticio, para tardar lo mismo.
   Una cuenta desactivada recibe el mismo mensaje y queda auditada. Al entrar
   olvida los fallos, crea la sesión y apunta `usuarios.ultimo_login_en`.
 - **Recuperación** (`solicitarRecuperacion`): mismo campo que el login y
@@ -702,7 +707,7 @@ se piden antes de cualquier permiso de rol.
   gastan). Solo vale el último enlace enviado.
 - **Google** (`/api/auth/google` → `/callback`): `state` de un solo uso en
   una cookie de 10 minutos; `redirect_uri` desde `APP_URL`. El callback
-  vincula `google_id` a la cuenta cuyo email coincide exactamente (sin
+  vincula el `google_id` (en `credenciales_usuario`) a la cuenta cuyo email coincide exactamente (sin
   mayúsculas, nunca `ilike`) y no da de alta cuentas: sin cuenta o con la
   cuenta desactivada, vuelve a `/login?error=google_sin_cuenta` (la
   desactivada queda auditada).
