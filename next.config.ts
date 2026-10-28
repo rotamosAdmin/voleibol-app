@@ -36,6 +36,10 @@ const nextConfig: NextConfig = {
   outputFileTracingIncludes: {
     "**": ["./certificados/supabase-ca.crt"],
   },
+  // Los tipos se comprueban en CI (job «Tipos y compilación»: `tsc --noEmit`),
+  // no en `next build`: repetirlos en el build de Vercel agotaba la memoria del
+  // contenedor (bugfix #1052). Lo vigila tests/lib/tiposSoloEnCi.test.ts.
+  typescript: { ignoreBuildErrors: true },
   // Sin `X-Powered-By: Next.js`: no se anuncia el framework.
   poweredByHeader: false,
   // Cabeceras de seguridad (techdebt #891, lib/cabecerasSeguridad.ts). La CSP
