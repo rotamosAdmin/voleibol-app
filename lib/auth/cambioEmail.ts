@@ -5,10 +5,14 @@ import { obtenerClubActual } from '@/lib/club'
 import { obtenerColoresEmail } from '@/lib/email/coloresEmail'
 import { componerEmail, enlaceEmail, notaEmail, parrafoEmail } from '@/lib/email/plantilla'
 import { ERROR_EMAIL_NO_VALIDO, esEmailValido } from '@/lib/validacionEmail'
+import { admitirSolicitudCambioEmail } from './limiteIntentos'
 import { hashToken } from './tokenHash'
 import { consumirTokenCambioEmail, crearTokenCambioEmail } from './tokens'
 
 export type ResultadoCambioEmail = { ok: true } | { ok: false; error: string }
+
+export const ERROR_DEMASIADOS_CAMBIOS_EMAIL =
+  'Se han pedido demasiados cambios de correo en poco tiempo. Inténtalo de nuevo dentro de una hora.'
 
 export const ERROR_ENLACE_CAMBIO_EMAIL =
   'No se ha podido confirmar el correo. El enlace puede haber caducado o haberse usado ya — vuelve a pedir el cambio desde Ajustes.'
@@ -20,6 +24,14 @@ export const ERROR_ENLACE_CAMBIO_EMAIL =
  * ha pedido el cambio. El cambio solo se aplica en `confirmarCambioEmail`.
  * La cuenta de Google vinculada (`google_id`) no depende del email: se
  * mantiene.
+ *
+ * Techdebt #1039: cada cuenta y cada dirección de destino admiten 3
+ * solicitudes por hora (`admitirSolicitudCambioEmail`), y la respuesta no
+ * distingue una dirección libre de una que ya tiene cuenta: en ese caso no
+ * se envía nada y se contesta como si se hubiera enviado, para que nadie
+ * pueda averiguar qué correos están registrados. Quien se equivoca de
+ * dirección y no recibe el enlace lo vuelve a pedir; si el correo era de
+ * otra cuenta, `confirmarCambioEmail` lo rechazaría igualmente.
  */
 export async function solicitarCambioEmail(usuarioId: string, emailEscrito: string): Promise<ResultadoCambioEmail> {
   const emailNuevo = emailEscrito.trim()
@@ -38,7 +50,8 @@ export async function solicitarCambioEmail(usuarioId: string, emailEscrito: stri
   if (emailActual && emailActual.toLowerCase() === emailNuevo.toLowerCase()) {
     return { ok: false, error: 'Ese ya es tu correo electrónico.' }
   }
-  if (enUso) return { ok: false, error: 'Ya existe otra cuenta con ese correo. Elige uno distinto.' }
+  if (!(await admitirSolicitudCambioEmail(usuarioId, emailNuevo))) return { ok: false, error: ERROR_DEMASIADOS_CAMBIOS_EMAIL }
+  if (enUso) return { ok: true }
 
   const token = await crearTokenCambioEmail(usuarioId, emailNuevo)
   const enlace = `${await origenActual()}/confirmar-email?token=${token}`

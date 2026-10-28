@@ -3257,7 +3257,11 @@ con permiso `gestionarDeportivo` (admin y director técnico; el entrenador no).
   uno nuevo se envía un enlace (24 h) a esa dirección y un aviso a la
   actual; queda "Pendiente de confirmar" hasta que se pulsa "Confirmar
   correo" en `/confirmar-email` (ruta pública; un enlace nuevo anula el
-  anterior; la cuenta de Google vinculada se mantiene). Métodos de acceso
+  anterior; la cuenta de Google vinculada se mantiene). Techdebt #1039: como
+  mucho 3 cambios por hora por cuenta y 3 por dirección de destino («Se han
+  pedido demasiados cambios de correo…»), y si el correo ya tiene otra cuenta
+  la respuesta es la misma que con uno libre (no se envía nada), para que no
+  se pueda averiguar qué correos están registrados. Métodos de acceso
   reales (Google y/o contraseña) solo informativos; "Cambiar contraseña"
   solo con contraseña local, y envía el enlace de recuperación de siempre
   — con solo Google no hay formulario de contraseña. Nunca se muestran

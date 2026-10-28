@@ -1,18 +1,20 @@
 import { randomUUID } from 'node:crypto'
 import { refresh } from 'next/cache'
-import { describe, it, expect, vi, beforeEach, afterAll } from 'vitest'
+import { describe, it, expect, vi, beforeAll, beforeEach, afterAll } from 'vitest'
 import nodemailer from 'nodemailer'
 import { guardarDatosCuentaPropia, enviarEnlaceCambioContrasena } from '@/lib/actions/cuentaPropia'
 import { obtenerCuentaPropia } from '@/lib/cuentaPropia'
 import { obtenerDatosAjustesAdministrador } from '@/app/admin/ajustes/administrador/datos'
-import { confirmarCambioEmail, ERROR_ENLACE_CAMBIO_EMAIL } from '@/lib/auth/cambioEmail'
+import { confirmarCambioEmail, ERROR_DEMASIADOS_CAMBIOS_EMAIL, ERROR_ENLACE_CAMBIO_EMAIL } from '@/lib/auth/cambioEmail'
+import { admitirSolicitudCambioEmail, CAMBIOS_EMAIL_POR_CUENTA, CAMBIOS_EMAIL_POR_DESTINO } from '@/lib/auth/limiteIntentos'
 import { crearToken } from '@/lib/auth/tokens'
+import { hashToken } from '@/lib/auth/tokenHash'
 import { hashContrasena } from '@/lib/auth/contrasena'
 import { crearSesion } from '@/lib/auth/sesion'
 import { almacenCookiePeticion } from '../setup/mockNextHeaders'
 import { construirCookieSesion } from '../setup/peticionComo'
 import { crearPerfilDePrueba } from '../setup/seedUsuarios'
-import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
+import { marcaDeTiempoBD, registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
 import { conTransaccionPropietario } from '../setup/conTransaccionPropietario'
 
 // Cuenta propia — Ajustes › Administrador (feature #675) y "Mi cuenta" de
@@ -32,7 +34,17 @@ const sendMail = vi.fn().mockResolvedValue(undefined)
 vi.mocked(nodemailer.createTransport).mockReturnValue({ sendMail } as unknown as ReturnType<typeof nodemailer.createTransport>)
 
 const limpieza = registroDeLimpieza()
-afterAll(() => limpieza.limpiar())
+let inicioFichero: string
+beforeAll(async () => {
+  inicioFichero = await marcaDeTiempoBD()
+})
+afterAll(async () => {
+  await limpieza.limpiar()
+  // Techdebt #1039: las solicitudes de cambio de email dejan filas en `intentos_acceso` (solo este fichero las escribe: `maxWorkers: 1`).
+  await conTransaccionPropietario((client) =>
+    client.query(`delete from intentos_acceso where tipo in ('cambio_email', 'cambio_email_destino') and creado_en >= $1`, [inicioFichero])
+  )
+})
 
 beforeEach(() => {
   sendMail.mockClear()
@@ -160,16 +172,63 @@ describe('guardarDatosCuentaPropia', () => {
     expect(sendMail).not.toHaveBeenCalled()
   })
 
-  it('rechaza un correo que ya usa otra cuenta (sin distinguir mayúsculas)', async () => {
+  // Techdebt #1039: la respuesta no revela si un correo ya tiene cuenta.
+  it('un correo que ya usa otra cuenta (sin distinguir mayúsculas) se contesta igual que uno libre, sin enviar nada ni dejar enlace', async () => {
     const cuenta = await crearCuenta()
     const otra = await crearCuenta()
 
     vi.mocked(refresh).mockClear()
     const resultado = await como(cuenta.usuarioId, () => guardarDatosCuentaPropia({ ...NOMBRE, email: otra.email!.toUpperCase() }))
 
-    expect(resultado).toMatchObject({ ok: false, errorEmail: 'Ya existe otra cuenta con ese correo. Elige uno distinto.' })
+    expect(resultado).toEqual({ ok: true, emailPendiente: otra.email!.toUpperCase() })
     expect(refresh).toHaveBeenCalled()
     expect(sendMail).not.toHaveBeenCalled()
+    expect((await leerCuenta(cuenta.usuarioId)).email).toBe(cuenta.email)
+    const { rows } = await conTransaccionPropietario((client) =>
+      client.query(`select 1 from tokens_credencial where usuario_id = $1 and tipo = 'cambio_email'`, [cuenta.usuarioId])
+    )
+    expect(rows).toHaveLength(0)
+  })
+
+  it('la misma cuenta solo puede pedir 3 cambios de correo por hora', async () => {
+    const cuenta = await crearCuenta()
+    const pedir = () => como(cuenta.usuarioId, () => guardarDatosCuentaPropia({ ...NOMBRE, email: `nuevo-1039-${randomUUID()}@test.local` }))
+
+    for (let i = 0; i < CAMBIOS_EMAIL_POR_CUENTA; i++) expect(await pedir()).toMatchObject({ ok: true })
+    sendMail.mockClear()
+    const rechazada = await pedir()
+
+    expect(rechazada).toEqual({
+      ok: false,
+      error: 'El nombre se ha guardado, pero el correo no.',
+      errorEmail: ERROR_DEMASIADOS_CAMBIOS_EMAIL,
+    })
+    expect(sendMail).not.toHaveBeenCalled()
+  })
+
+  it('un mismo buzón no recibe más de 3 solicitudes por hora, vengan de las cuentas que vengan', async () => {
+    const destino = `buzon-1039-${randomUUID()}@test.local`
+    const cuentas = await Promise.all(Array.from({ length: CAMBIOS_EMAIL_POR_DESTINO + 1 }, () => crearCuenta()))
+    const pedir = (usuarioId: string, email = destino) => como(usuarioId, () => guardarDatosCuentaPropia({ ...NOMBRE, email }))
+
+    for (const cuenta of cuentas.slice(0, CAMBIOS_EMAIL_POR_DESTINO)) expect(await pedir(cuenta.usuarioId)).toMatchObject({ ok: true })
+    sendMail.mockClear()
+
+    expect(await pedir(cuentas[CAMBIOS_EMAIL_POR_DESTINO].usuarioId, destino.toUpperCase())).toMatchObject({
+      ok: false,
+      errorEmail: ERROR_DEMASIADOS_CAMBIOS_EMAIL,
+    })
+    expect(sendMail).not.toHaveBeenCalled()
+  })
+
+  it('un correo que ya usa otra cuenta también cuenta para el límite, para que no se distinga de uno libre', async () => {
+    const cuenta = await crearCuenta()
+    const otra = await crearCuenta()
+    const pedir = (email: string) => como(cuenta.usuarioId, () => guardarDatosCuentaPropia({ ...NOMBRE, email }))
+
+    for (let i = 0; i < CAMBIOS_EMAIL_POR_CUENTA; i++) expect(await pedir(otra.email!)).toMatchObject({ ok: true })
+
+    expect(await pedir(`libre-1039-${randomUUID()}@test.local`)).toMatchObject({ ok: false, errorEmail: ERROR_DEMASIADOS_CAMBIOS_EMAIL })
   })
 
   it('el mismo correo con otras mayúsculas no es un cambio', async () => {
@@ -228,6 +287,35 @@ describe('guardarDatosCuentaPropia', () => {
       ok: false,
       error: 'Tu sesión ha caducado. Vuelve a iniciar sesión.',
     })
+  })
+})
+
+describe('admitirSolicitudCambioEmail (techdebt #1039)', () => {
+  it('registra solo lo admitido y vuelve a admitir pasada la hora', async () => {
+    const usuarioId = randomUUID()
+    const destino = `ventana-1039-${randomUUID()}@test.local`
+    const claves = [hashToken(`cambio_email:${usuarioId}`), hashToken(`cambio_email_destino:${destino}`)]
+    const filas = () =>
+      conTransaccionPropietario(async (client) => {
+        const { rows } = await client.query<{ total: number }>(
+          'select count(*)::int as total from intentos_acceso where identificador_hash = any($1::text[])',
+          [claves]
+        )
+        return rows[0].total
+      })
+
+    for (let i = 0; i < CAMBIOS_EMAIL_POR_CUENTA; i++) expect(await admitirSolicitudCambioEmail(usuarioId, destino)).toBe(true)
+    expect(await admitirSolicitudCambioEmail(usuarioId, destino)).toBe(false)
+    // Cada solicitud admitida deja una fila por cuenta y otra por destino; la rechazada, ninguna.
+    expect(await filas()).toBe(CAMBIOS_EMAIL_POR_CUENTA * 2)
+
+    await conTransaccionPropietario((client) =>
+      client.query(`update intentos_acceso set creado_en = now() - interval '61 minutes' where identificador_hash = any($1::text[])`, [claves])
+    )
+    expect(await admitirSolicitudCambioEmail(usuarioId, destino)).toBe(true)
+
+    // Pasada la hora, sus filas ya no cuentan; las borra el siguiente alta o la purga de 24 horas, y aquí también.
+    await conTransaccionPropietario((client) => client.query('delete from intentos_acceso where identificador_hash = any($1::text[])', [claves]))
   })
 })
 

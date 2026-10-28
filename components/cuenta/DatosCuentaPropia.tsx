@@ -59,8 +59,8 @@ export default function DatosCuentaPropia({ cuenta, estado, idPrefix }: DatosCue
           <p className="flex items-start gap-2 text-sm font-body text-text-secondary">
             <Mail size={16} strokeWidth={1.75} className="mt-0.5 shrink-0 text-club" aria-hidden="true" />
             <span>
-              Pendiente de confirmar: <span className="font-medium text-ink">{emailPendiente}</span>. Abre el enlace que te hemos
-              enviado a esa dirección.
+              Pendiente de confirmar: <span className="font-medium text-ink">{emailPendiente}</span>. Si esa dirección se puede
+              usar, te llegará un enlace de confirmación: ábrelo para terminar el cambio.
             </span>
           </p>
         )}

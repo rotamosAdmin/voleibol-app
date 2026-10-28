@@ -3930,7 +3930,7 @@ CREATE TABLE IF NOT EXISTS "public"."intentos_acceso" (
     "creado_en" timestamp with time zone DEFAULT "now"() NOT NULL,
     "bloqueado_hasta" timestamp with time zone,
     CONSTRAINT "intentos_acceso_bloqueado_hasta_check" CHECK ((("tipo" = 'bloqueo_login'::"text") = ("bloqueado_hasta" IS NOT NULL))),
-    CONSTRAINT "intentos_acceso_tipo_check" CHECK (("tipo" = ANY (ARRAY['fallo_login'::"text", 'bloqueo_login'::"text", 'recuperacion'::"text"])))
+    CONSTRAINT "intentos_acceso_tipo_check" CHECK (("tipo" = ANY (ARRAY['fallo_login'::"text", 'bloqueo_login'::"text", 'recuperacion'::"text", 'cambio_email'::"text", 'cambio_email_destino'::"text"])))
 );
 
 

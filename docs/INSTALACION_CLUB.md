@@ -542,6 +542,8 @@ puede dejar fuera de la propia cuenta) y solo las personas que hagan falta.
 - [ ] **Spend Management**: tope de gasto con aviso y pausa. En Pro el uso por
       encima del incluido se cobra: un ataque de peticiones se convierte en
       factura.
+- [ ] **Firewall: reglas de límite de peticiones** (tabla de abajo, techdebt
+      #1039) y saber activar «Attack Challenge Mode».
 - [ ] Deployment Protection: las URLs `*.vercel.app` de los despliegues piden
       autenticación de Vercel; solo responde el dominio `<club>.rotamos.es`.
 - [ ] Variables sensibles (`DATABASE_URL_APP`, `SUPABASE_SERVICE_ROLE_KEY`,
@@ -564,6 +566,42 @@ organizaciones sin miembros de más)
       `copia_seguridad` largas y aleatorias (≥ 32 caracteres) y **distintas
       por club**.
 - [ ] Security Advisor revisado (#312).
+
+### Firewall de Vercel: límite de peticiones (techdebt #1039)
+
+La app solo limita por sí misma el login, la recuperación de contraseña y el
+cambio de email (`intentos_acceso`). Todo lo demás que alguien puede pedir sin
+sesión, o con una cuenta cualquiera, lo frena el Firewall de Vercel, incluido
+en Pro y que se configura **en cada proyecto** (`rotamos-cv-villalba`,
+`rotamos-dragons`): en Vercel, proyecto › **Firewall** › *Configure* › *Add
+New… › Rule*. Una regla por fila: condición «Request Path» (y «Request
+Method» donde se indica), acción **Rate Limit** (ventana fija de 1 minuto,
+clave *IP*), y al pasar el límite, respuesta `429`.
+
+| Regla | Condición | Límite por IP y minuto | Por qué |
+|---|---|---|---|
+| `api-ligas` | Path *starts with* `/api/ligas/` | 120 | API pública de liga: cada petición puede llegar a la base |
+| `acta-liga` | Path *starts with* `/liga/acta/` | 60 | Página pública del acta, con un UUID distinto en cada petición |
+| `visitas-web-publica` | Path *equals* `/api/visitas-web-publica` y Method *equals* `POST` | 30 | Infla el contador y gasta invocaciones |
+| `icono-club` | Path *equals* `/api/club/icono` | 60 | Pública; el servidor guarda el icono, pero cada petición sigue siendo una invocación |
+| `login` | Path *equals* `/login` y Method *equals* `POST` | 20 | Complementa el límite por cuenta de la app: frena el relleno de credenciales desde una IP |
+
+Los umbrales son **generosos a propósito**: un pabellón, un colegio o una
+familia comparten IP y no deben quedarse fuera. Si una regla bloquea a quien no
+debe, se sube el número; no se quita la regla. Comprueba cada una con
+`curl.exe -s -o NUL -w "%{http_code}
+" <url>` en bucle hasta ver `429`
+(Vercel tarda unos segundos en aplicarla) y que, pasado el minuto, vuelve a
+responder `200`. Una regla bloqueada por error se desactiva desde el mismo
+panel, sin desplegar.
+
+**Si hay un ataque** (picos de invocaciones en el uso de Vercel, o el tope de
+gasto —*Spend Management*— a punto de saltar): Firewall › **Attack Challenge
+Mode**, activar. Todo visitante pasa un reto del navegador; puede bloquear
+llamadas que no vienen de un navegador (cron-job.org, la web pública en GitHub
+Pages que avisa de cada visita), así que se activa solo mientras dura el ataque
+y se desactiva después. Los dos proyectos son independientes: se activa en el
+que recibe el ataque.
 
 ---
 
@@ -841,7 +879,8 @@ no queda nada; si sigue bloqueada, reiniciar y borrarla después.
 - [ ] «Enforce SSL on incoming connections» activado y la CA del proyecto
       en `certificados/supabase-ca.crt`.
 - [ ] Cuentas y seguridad (§15): lista «Para cada club» revisada (Spend
-      Management de Vercel, claves y contraseñas de Supabase).
+      Management y reglas del Firewall de Vercel, claves y contraseñas de
+      Supabase).
 - [ ] Temporada activa con los organizadores del club marcados y sin
       «Faltan datos».
 - [ ] Si tiene web pública: `npm run web-publica:clubes` en verde para

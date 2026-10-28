@@ -37,6 +37,32 @@ function consultarEscudos(client: PoolClient, proveedorCode: string, clubIds: st
 }
 
 /**
+ * ¿Aparece este club en alguna competición de ese proveedor (partidos propios,
+ * partidos de la competición o clasificación)? Techdebt #1039: la carga
+ * perezosa solo pide a la federación, y solo guarda una fila en
+ * `escudos_clubes`, de un club que la sincronización ya ha traído; si no,
+ * cualquier cuenta podría inventar ids sin fin. Se comprueba con los permisos
+ * de quien pide el escudo: ve el escudo porque ve el partido o la fila de
+ * clasificación en la que sale.
+ */
+async function clubConocidoDelProveedor(client: PoolClient, proveedorCode: string, clubIdExterno: string): Promise<boolean> {
+  const { rows } = await client.query<{ conocido: boolean }>(
+    `select exists (
+       select 1
+         from competiciones c
+         join proveedores_competicion pc on pc.id = c.proveedor_id
+        where pc.code = $1
+          and (exists (select 1 from clasificaciones cf where cf.competicion_id = c.id and cf.club_id_externo = $2)
+            or exists (select 1 from partidos p where p.competicion_id = c.id and $2 in (p.club_id_externo, p.rival_club_id_externo))
+            or exists (select 1 from partidos_competicion pp
+                        where pp.competicion_id = c.id and $2 in (pp.local_club_id_externo, pp.visitante_club_id_externo)))
+     ) as conocido`,
+    [proveedorCode, clubIdExterno]
+  )
+  return rows[0].conocido
+}
+
+/**
  * Descarga el escudo de la federación, lo normaliza, lo sube al bucket y
  * registra el intento. Devuelve la URL pública o `null` si la federación no
  * tiene escudo. Un fallo de red o de Storage no se registra (lanza): se
@@ -88,7 +114,8 @@ async function descargarYGuardar(
  * URL pública del escudo guardado de un club, o `null` si la federación no
  * lo tiene. Carga perezosa: si no está guardado, lo descarga en ese momento
  * (una sola vez); un club sin escudo solo se reintenta pasado
- * `DIAS_REINTENTO_SIN_ESCUDO`. Usado por `/api/escudos/[proveedor]/[clubIdExterno]`.
+ * `DIAS_REINTENTO_SIN_ESCUDO`; un id que no sale en ninguna competición del
+ * proveedor se descarta sin pedirlo ni guardarlo (techdebt #1039). Usado por `/api/escudos/[proveedor]/[clubIdExterno]`.
  */
 export async function urlEscudoGuardado(
   enTransaccion: EjecutorTransaccion,
@@ -101,6 +128,7 @@ export async function urlEscudoGuardado(
   const fila = rows[0]
   if (fila?.url) return fila.url
   if (fila && !fila.pendiente) return null
+  if (!(await enTransaccion((client) => clubConocidoDelProveedor(client, proveedorCode, clubIdExterno)))) return null
   return descargarYGuardar(enTransaccion, proveedorCode, clubIdExterno)
 }
 

@@ -20,6 +20,10 @@ import { hashToken } from './tokenHash'
  *
  * Recuperación: 3 solicitudes por email y 10 por IP en una hora.
  *
+ * Cambio de email de una cuenta (techdebt #1039): 3 solicitudes por cuenta
+ * y 3 por dirección de destino en una hora, para que nadie use la app para
+ * llenar de correos un buzón ajeno ni para agotar el envío de Brevo.
+ *
  * Solo se guardan hashes (sha256) de la cuenta y de la IP, y 24 horas: la
  * propia inserción borra las filas más antiguas (compliance/09).
  */
@@ -34,6 +38,10 @@ export const BLOQUEOS_PARA_ALERTA = 3
 export const RECUPERACIONES_POR_EMAIL = 3
 export const RECUPERACIONES_POR_IP = 10
 const VENTANA_RECUPERACION_MIN = 60
+
+export const CAMBIOS_EMAIL_POR_CUENTA = 3
+export const CAMBIOS_EMAIL_POR_DESTINO = 3
+const VENTANA_CAMBIO_EMAIL_MIN = 60
 
 // Marcador fijo al principio de la descripción de la alerta, mismo criterio
 // que detectarAlertasInvitacionNoAceptada (no hay columna de subtipo).
@@ -193,6 +201,38 @@ export async function admitirSolicitudRecuperacion(email: string, ip: string | n
       clave,
       ipHash,
     ])
+    return true
+  })
+}
+
+/**
+ * Admite (y registra) una solicitud de cambio de email de `usuarioId` hacia
+ * `emailDestino`, o la rechaza si la cuenta o la dirección ya han llegado a
+ * su máximo en la última hora (techdebt #1039). Cuenta cada solicitud, la
+ * dirección esté libre o no, para que el límite no distinga unas de otras.
+ * Las rechazadas no se registran, igual que los logins bloqueados.
+ */
+export async function admitirSolicitudCambioEmail(usuarioId: string, emailDestino: string): Promise<boolean> {
+  const cuenta = hashToken(`cambio_email:${usuarioId}`)
+  const destino = hashToken(`cambio_email_destino:${normalizar(emailDestino)}`)
+
+  return conTransaccionSistema(async (client) => {
+    const { rows } = await client.query<{ por_cuenta: number; por_destino: number }>(
+      `select count(*) filter (where tipo = 'cambio_email')::int as por_cuenta,
+              count(*) filter (where tipo = 'cambio_email_destino')::int as por_destino
+         from intentos_acceso
+        where creado_en > now() - make_interval(mins => $3)
+          and ((tipo = 'cambio_email' and identificador_hash = $1)
+            or (tipo = 'cambio_email_destino' and identificador_hash = $2))`,
+      [cuenta, destino, VENTANA_CAMBIO_EMAIL_MIN]
+    )
+    if (rows[0].por_cuenta >= CAMBIOS_EMAIL_POR_CUENTA || rows[0].por_destino >= CAMBIOS_EMAIL_POR_DESTINO) return false
+
+    await borrarCaducados(client)
+    await client.query(
+      `insert into intentos_acceso (tipo, identificador_hash) values ('cambio_email', $1), ('cambio_email_destino', $2)`,
+      [cuenta, destino]
+    )
     return true
   })
 }
