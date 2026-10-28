@@ -865,7 +865,7 @@ aparecería después del merge.
   raíz es `force-dynamic` (docs/ARCHITECTURE.md, «Variables de entorno»), así
   que ni el build prerenderiza páginas con datos ni nada se conecta. Vitest
   transpila con esbuild y ESLint no hace un `tsc` completo: antes un error de
-  tipos o de compilación llegaba a `main` en verde. En local, un `tsc` justo
+  tipos o de compilación llegaba a `main` en verde. Los tipos se comprueban **solo aquí**: `next.config.ts` lleva `typescript.ignoreBuildErrors` porque repetirlos en el build de Vercel agotaba la memoria del contenedor (`Out of Memory`, bugfix #1052); un error de tipos ya no rompe el despliegue, rompe este job, y por eso `tests/lib/tiposSoloEnCi.test.ts` exige que siga ejecutando `tsc`. En local, un `tsc` justo
   después de alternar `next dev` y `next build` puede fallar por los tipos
   viejos de `.next/types` frente a `.next/dev/types`; en CI no ocurre.
 - **Tests de integración**: en paralelo, ver la sección siguiente.
