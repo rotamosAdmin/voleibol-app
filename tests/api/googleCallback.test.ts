@@ -7,6 +7,7 @@ import { intercambiarCodigoPorPerfilGoogle } from '@/lib/auth/google'
 import { crearPerfilDePrueba } from '../setup/seedUsuarios'
 import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
 import { conTransaccionPropietario } from '../setup/conTransaccionPropietario'
+import { googleIdDe } from '../setup/credencialesDePrueba'
 
 const limpieza = registroDeLimpieza()
 afterAll(() => limpieza.limpiar())
@@ -25,13 +26,6 @@ const ESTADO = 'estado-de-prueba'
 function peticionCallback(): NextRequest {
   return new NextRequest(`https://club.test/api/auth/google/callback?code=codigo&state=${ESTADO}`, {
     headers: { cookie: `${NOMBRE_COOKIE_ESTADO_GOOGLE}=${ESTADO}` },
-  })
-}
-
-async function googleIdDe(usuarioId: string): Promise<string | null> {
-  return conTransaccionPropietario(async (client) => {
-    const { rows } = await client.query<{ google_id: string | null }>('select google_id from usuarios where id = $1', [usuarioId])
-    return rows[0].google_id
   })
 }
 

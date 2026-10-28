@@ -45,7 +45,7 @@ function formatearFechaHoraCompleta(
 
 async function obtenerEmailPerfil(id: string): Promise<string | null> {
   const fila = await conTransaccionSistema(async (client) => {
-    const { rows } = await client.query('select email from usuarios where id = $1', [id])
+    const { rows } = await client.query('select email from usuarios_completos where id = $1', [id])
     return rows[0] ?? null
   })
   return fila?.email ?? null
@@ -123,7 +123,7 @@ async function obtenerDestinatariosEntrenadores(excluirId: string): Promise<stri
   const filas = await conTransaccionSistema(async (client) => {
     const { rows } = await client.query(
       `select u.email
-         from usuarios u
+         from usuarios_completos u
          join persona_roles pr on pr.persona_id = u.persona_id and pr.rol = 'entrenador'
         where u.activo = true and u.id != $1`,
       [excluirId]

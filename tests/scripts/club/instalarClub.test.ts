@@ -189,10 +189,11 @@ describe('instalarClub — BD local', () => {
         `select version, contenido from textos_legales where tipo = 'privacidad' order by version`,
       )
       const { rows: admin } = await client.query(
-        `select u.username, u.email, u.password_hash, u.debe_cambiar_contrasena, u.activo,
+        `select u.username, u.email, c.password_hash, u.debe_cambiar_contrasena, u.activo,
                 p.nombre_pila, p.primer_apellido, p.segundo_apellido,
                 array(select rol from persona_roles r where r.persona_id = p.id) as roles
            from usuarios u join personas p on p.id = u.persona_id
+           left join credenciales_usuario c on c.usuario_id = u.id
           where u.username = $1`,
         [resultado.username],
       )

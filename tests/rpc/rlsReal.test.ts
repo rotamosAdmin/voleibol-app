@@ -376,11 +376,13 @@ describe('RLS real: permisos por rol', () => {
     expect(await idsVisibles(usuarioAdminB, 'datos_federativos_persona', col, dnis)).toEqual([personaB])
   })
 
-  it('cada usuario actualiza su propia fila de usuarios, pero no la de otro', async () => {
+  // Techdebt #1041: una cuenta ya no actualiza su propia fila (lo hacen el
+  // sistema o quien gestiona personas); el detalle, en rlsRealDatosPersonales.
+  it('solo quien gestiona personas actualiza una fila de usuarios', async () => {
     const actualizar = (id: string) => (client: PoolClient) =>
       client.query('update usuarios set ultimo_login_en = ultimo_login_en where id = $1', [id]).then((r) => r.rowCount)
 
-    expect(await comoUsuarioSinConfirmar(usuarios.entrenador, actualizar(usuarios.entrenador))).toBe(1)
+    expect(await comoUsuarioSinConfirmar(usuarios.entrenador, actualizar(usuarios.entrenador))).toBe(0)
     expect(await comoUsuarioSinConfirmar(usuarios.entrenador, actualizar(usuarios.deportista))).toBe(0)
     expect(await comoUsuarioSinConfirmar(usuarios.admin, actualizar(usuarios.deportista))).toBe(1)
   })

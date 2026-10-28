@@ -267,7 +267,11 @@ clubes. No hay despliegue manual.
 1. **La versión se sube en la propia PR**, en `package.json` y en las dos
    entradas de `package-lock.json` (las compara
    `tests/lib/versionCoherente.test.ts`): minor para una `feature`, patch
-   para un `bugfix`. Una `techdebt` sin cambio visible no la sube. La
+   para un `bugfix`. Una `techdebt` que solo toca documentación, tests o
+   herramientas (nada que cambie en producción) no la sube; la que cambia el
+   comportamiento de lo publicado sin que se vea (RLS, credenciales, conexión,
+   cabeceras, migraciones) sube el patch, para poder comprobar y revertir el
+   despliegue por versión. La
    muestra Ajustes › Identidad › «Versión de la aplicación», con la fecha
    del build y el entorno (`VERCEL_ENV`).
 2. **Con migraciones**, antes de fusionar la usuaria las aplica club a club

@@ -6,6 +6,7 @@ import { clienteComo } from '../setup/clienteComo'
 import { construirCookieSesion, peticionSinSesion } from '../setup/peticionComo'
 import { almacenCookiePeticion } from '../setup/mockNextHeaders'
 import { admin, borrarUsuarioDePrueba, crearPerfilDePrueba } from '../setup/seedUsuarios'
+import { hashDeContrasenaDe } from '../setup/credencialesDePrueba'
 import { conTransaccionPropietario } from '../setup/conTransaccionPropietario'
 import { borrarFamiliaDePrueba as borrarFamiliaYAuditoria, registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
 import { relacionUna } from '../setup/relacionUna'
@@ -119,7 +120,7 @@ describe('POST /api/familias/[id]/tutores', () => {
     expect(username).toMatch(/\.pru\d*$/)
     const { data: perfil } = await admin
       .from('usuarios')
-      .select('id, password_hash, debe_cambiar_contrasena')
+      .select('id, debe_cambiar_contrasena')
       .eq('username', username)
       .maybeSingle()
     if (perfil?.id) limpieza.usuario(perfil.id)
@@ -128,7 +129,7 @@ describe('POST /api/familias/[id]/tutores', () => {
     const { contrasenaTemporal } = await response.json()
     expect(contrasenaTemporal).toMatch(/^[A-Za-z0-9]{12}$/)
     expect(perfil?.debe_cambiar_contrasena).toBe(true)
-    expect(await verificarContrasena(contrasenaTemporal, perfil!.password_hash!)).toBe(true)
+    expect(await verificarContrasena(contrasenaTemporal, (await hashDeContrasenaDe(perfil!.id))!)).toBe(true)
     expect(sendMail).not.toHaveBeenCalled()
   })
 

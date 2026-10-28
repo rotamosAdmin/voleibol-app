@@ -10,6 +10,8 @@ import {
 } from '@/lib/competiciones/escudosGuardados'
 import { obtenerEscudoDelProveedor } from '@/lib/competiciones/proveedores/construirAdaptador'
 import { conTransaccionPropietario } from '../setup/conTransaccionPropietario'
+import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
+import { sembrarClubesDeCompeticion, type OrigenClubDeCompeticion } from '../setup/clubesDeCompeticionDePrueba'
 
 // Techdebt #738: los escudos de las federaciones se descargan una sola vez
 // por club y se guardan en el bucket `escudos` + `escudos_clubes`. Nunca se
@@ -47,7 +49,16 @@ function idClub(proveedorCode = 'fmvb'): string {
   return clubIdExterno
 }
 
+// Techdebt #1039: la carga perezosa solo admite un club que la sincronización ya ha traído.
+const limpieza = registroDeLimpieza()
+async function idClubConocido(proveedorCode = 'fmvb', origen: OrigenClubDeCompeticion = 'clasificacion'): Promise<string> {
+  const id = idClub(proveedorCode)
+  await sembrarClubesDeCompeticion(limpieza, proveedorCode, [id], origen)
+  return id
+}
+
 afterAll(async () => {
+  await limpieza.limpiar()
   if (creados.length === 0) return
   await conTransaccionPropietario((client) =>
     client.query('delete from escudos_clubes where club_id_externo = any($1::text[])', [creados.map((c) => c.clubIdExterno)])
@@ -77,7 +88,7 @@ async function fila(proveedorCode: string, clubIdExterno: string) {
 
 describe('urlEscudoGuardado (techdebt #738)', () => {
   it('la primera vez lo descarga, lo guarda normalizado (PNG, 128 px) y después ya no vuelve a pedirlo', async () => {
-    const id = idClub()
+    const id = await idClubConocido()
     descargar.mockResolvedValue(await escudoPng(300))
 
     const url = await urlEscudoGuardado(conTransaccionSistema, 'fmvb', id)
@@ -96,7 +107,7 @@ describe('urlEscudoGuardado (techdebt #738)', () => {
   })
 
   it('un club sin escudo no se reintenta hasta pasados 7 días', async () => {
-    const id = idClub()
+    const id = await idClubConocido()
     descargar.mockResolvedValue(null)
 
     expect(await urlEscudoGuardado(conTransaccionSistema, 'fmvb', id)).toBeNull()
@@ -114,7 +125,7 @@ describe('urlEscudoGuardado (techdebt #738)', () => {
   })
 
   it('una respuesta que no es una imagen cuenta como "sin escudo"', async () => {
-    const id = idClub()
+    const id = await idClubConocido()
     descargar.mockResolvedValue({ cuerpo: new TextEncoder().encode('<html>').buffer as ArrayBuffer, contentType: 'text/html' })
 
     expect(await urlEscudoGuardado(conTransaccionSistema, 'fmvb', id)).toBeNull()
@@ -122,7 +133,7 @@ describe('urlEscudoGuardado (techdebt #738)', () => {
   })
 
   it('un fallo de red no se registra: se vuelve a intentar en la siguiente petición', async () => {
-    const id = idClub()
+    const id = await idClubConocido()
     descargar.mockRejectedValue(new Error('fetch failed'))
 
     await expect(urlEscudoGuardado(conTransaccionSistema, 'fmvb', id)).rejects.toThrow('fetch failed')
@@ -138,8 +149,28 @@ describe('urlEscudoGuardado (techdebt #738)', () => {
     expect(await fila('manual', id)).toBeUndefined()
   })
 
+  // Techdebt #1039: sin esto, cualquier cuenta crea filas sin fin pidiendo ids inventados.
+  it('un id que no sale en ninguna competición del proveedor no se pide a la federación ni deja fila', async () => {
+    const inventado = idClub()
+    const deOtroProveedor = await idClubConocido('rfevb')
+    descargar.mockResolvedValue(await escudoPng(64))
+
+    expect(await urlEscudoGuardado(conTransaccionSistema, 'fmvb', inventado)).toBeNull()
+    expect(await urlEscudoGuardado(conTransaccionSistema, 'fmvb', deOtroProveedor)).toBeNull()
+    expect(descargar).not.toHaveBeenCalled()
+    expect(await fila('fmvb', inventado)).toBeUndefined()
+    expect(await fila('fmvb', deOtroProveedor)).toBeUndefined()
+  })
+
+  it('admite el club de un partido de la competición, no solo el de una clasificación', async () => {
+    const id = await idClubConocido('fmvb', 'partido_competicion')
+    descargar.mockResolvedValue(await escudoPng(64))
+
+    expect(await urlEscudoGuardado(conTransaccionSistema, 'fmvb', id)).toContain(`/fmvb/${id}.png`)
+  })
+
   it('dos peticiones simultáneas del mismo club no fallan ni duplican la fila', async () => {
-    const id = idClub()
+    const id = await idClubConocido()
     descargar.mockResolvedValue(await escudoPng(100))
 
     const [a, b] = await Promise.all([

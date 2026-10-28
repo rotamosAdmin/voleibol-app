@@ -3257,7 +3257,11 @@ con permiso `gestionarDeportivo` (admin y director técnico; el entrenador no).
   uno nuevo se envía un enlace (24 h) a esa dirección y un aviso a la
   actual; queda "Pendiente de confirmar" hasta que se pulsa "Confirmar
   correo" en `/confirmar-email` (ruta pública; un enlace nuevo anula el
-  anterior; la cuenta de Google vinculada se mantiene). Métodos de acceso
+  anterior; la cuenta de Google vinculada se mantiene). Techdebt #1039: como
+  mucho 3 cambios por hora por cuenta y 3 por dirección de destino («Se han
+  pedido demasiados cambios de correo…»), y si el correo ya tiene otra cuenta
+  la respuesta es la misma que con uno libre (no se envía nada), para que no
+  se pueda averiguar qué correos están registrados. Métodos de acceso
   reales (Google y/o contraseña) solo informativos; "Cambiar contraseña"
   solo con contraseña local, y envía el enlace de recuperación de siempre
   — con solo Google no hay formulario de contraseña. Nunca se muestran
@@ -3401,7 +3405,7 @@ con permiso `gestionarDeportivo` (admin y director técnico; el entrenador no).
 | Módulo | Tecnología |
 |---|---|
 | Acceso a datos (tablas, todas las lecturas y escrituras) | Driver `pg` |
-| Autenticación: login (email/usuario y Google), cierre de sesión, recuperación, restablecimiento e invitación | Identidad propia (`usuarios.password_hash`/`username`/`google_id`, `sesiones_autenticacion`, `tokens_credencial`) — Google vía OAuth 2.0 propio (`lib/auth/google.ts`), sin Supabase Auth |
+| Autenticación: login (email/usuario y Google), cierre de sesión, recuperación, restablecimiento e invitación | Identidad propia (`usuarios.username`, `credenciales_usuario` con la contraseña y el `google_id`, `sesiones_autenticacion`, `tokens_credencial`) — Google vía OAuth 2.0 propio (`lib/auth/google.ts`), sin Supabase Auth |
 | Fotos de incidencias | Supabase Storage, bucket privado, solo desde el servidor (service role): subida, URL firmada para verla, descarga para adjuntarla al email (techdebt #590). Se reducen en el navegador y el servidor las recodifica con `sharp` a JPEG de 1600 px como máximo y sin metadatos EXIF (techdebt #906) |
 
 La estrategia de migración completa se documenta en `docs/DATABASE.md`.

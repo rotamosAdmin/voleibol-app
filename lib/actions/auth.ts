@@ -7,6 +7,7 @@
 import { randomBytes } from 'node:crypto'
 import { conTransaccion, conTransaccionSistema } from '@/lib/db/conTransaccion'
 import { hashContrasena, verificarContrasena } from '@/lib/auth/contrasena'
+import { fijarContrasenaUsuario, leerHashContrasena } from '@/lib/auth/credenciales'
 import {
   admitirSolicitudRecuperacion,
   claveLogin,
@@ -60,7 +61,11 @@ export async function iniciarSesion(
   // docs/mockups/Login/Login.png) — se prueban ambas columnas a la vez.
   const perfil = await conTransaccionSistema(async (client) => {
     const { rows } = await client.query<{ id: string; password_hash: string | null }>(
-      'select id, password_hash from usuarios where lower(email) = lower($1) or lower(username) = lower($1) limit 1',
+      `select u.id, c.password_hash
+         from usuarios_completos u
+         left join credenciales_usuario c on c.usuario_id = u.id
+        where lower(u.email) = lower($1) or lower(u.username) = lower($1)
+        limit 1`,
       [identificador.trim()]
     )
     return rows[0] ?? null
@@ -97,10 +102,11 @@ export async function iniciarSesion(
   await crearSesion(perfil.id, recordarme)
 
   // Issue #275: única fuente fiable de "última actividad" — sesiones_autenticacion
-  // no sirve porque destruirSesion() borra la fila al hacer logout.
-  await conTransaccion(async (client) => {
+  // no sirve porque destruirSesion() borra la fila al hacer logout. Como
+  // sistema: una cuenta no actualiza su propia fila de `usuarios` (techdebt #1041).
+  await conTransaccionSistema(async (client) => {
     await client.query('update usuarios set ultimo_login_en = now() where id = $1', [perfil.id])
-  }, perfil.id)
+  })
 
   return { ok: true }
 }
@@ -168,9 +174,7 @@ async function fijarContrasenaDesdeToken(
   }
 
   const passwordHash = await hashContrasena(nuevaContrasena)
-  await conTransaccion(async (client) => {
-    await client.query('update usuarios set password_hash = $1 where id = $2', [passwordHash, perfilId])
-  }, perfilId)
+  await conTransaccionSistema((client) => fijarContrasenaUsuario(client, perfilId, passwordHash, null))
   await revocarSesionesUsuario(perfilId)
 
   // Quien fija la contraseña con un enlace enviado al email de la cuenta es
@@ -214,22 +218,17 @@ export async function cambiarContrasenaInicial(nuevaContrasena: string): Promise
   // Se cierran las demás sesiones abiertas con la temporal; la actual sigue.
   const passwordHash = await hashContrasena(nuevaContrasena)
   const tokenHashActual = await tokenHashSesionActual()
-  const resultado = await conTransaccion(async (client) => {
-    const { rows } = await client.query<{ password_hash: string | null }>(
-      'select password_hash from usuarios where id = $1',
-      [usuarioId]
-    )
-    const actual = rows[0]?.password_hash
+  // Como sistema: las credenciales y la marca `debe_cambiar_contrasena` no
+  // las toca una cuenta (techdebt #1041); la sesión ya se ha comprobado arriba.
+  const resultado = await conTransaccionSistema(async (client) => {
+    const actual = await leerHashContrasena(client, usuarioId)
     if (actual && (await verificarContrasena(nuevaContrasena, actual))) {
       return { ok: false as const, error: 'La nueva contraseña debe ser distinta de la que te han dado.' }
     }
 
-    await client.query('update usuarios set password_hash = $1, debe_cambiar_contrasena = false where id = $2', [
-      passwordHash,
-      usuarioId,
-    ])
+    await fijarContrasenaUsuario(client, usuarioId, passwordHash, false)
     return { ok: true as const }
-  }, usuarioId)
+  })
   if (resultado.ok) await revocarSesionesUsuario(usuarioId, tokenHashActual)
   return resultado
 }

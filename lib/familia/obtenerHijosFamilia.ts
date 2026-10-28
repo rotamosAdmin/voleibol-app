@@ -38,7 +38,7 @@ export async function obtenerHijosFamilia(personaTutorId: string, usuarioId: str
       `select p.id, p.nombre, p.fecha_nacimiento
          from familia_tutores ft
          join familiares_deportista fj on fj.familia_id = ft.familia_id
-         join personas p on p.id = fj.persona_deportista_id
+         join personas_completas p on p.id = fj.persona_deportista_id
         where ft.persona_id = $1
         order by p.nombre`,
       [personaTutorId]

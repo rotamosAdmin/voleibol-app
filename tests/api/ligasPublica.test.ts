@@ -217,6 +217,14 @@ describe('API pública de liga', () => {
     }
   })
 
+  // Techdebt #1039: una edición inexistente pedida en bucle no llega a la base en cada petición.
+  it('el 404 se guarda un minuto en la CDN, sin servir lo viejo mientras se revalida', async () => {
+    const respuesta = await pedir(GET_JORNADAS, randomUUID(), e.temporadaId)
+
+    expect(respuesta.status).toBe(404)
+    expect(respuesta.headers.get('Cache-Control')).toBe('public, s-maxage=60')
+  })
+
   it('una edición sin partidos devuelve las listas vacías, no 404', async () => {
     const { rows } = await conTransaccionPropietario((client) =>
       client.query<{ id: string }>(

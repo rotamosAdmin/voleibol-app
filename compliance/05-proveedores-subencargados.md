@@ -56,8 +56,9 @@ Pasos manuales de la encargada (no se pueden hacer desde el código):
   el DPA solo cubre Pro y Enterprise). La región `dub1` ya está en
   `vercel.json`. Correo a `privacy@vercel.com` ya dado de alta para los
   avisos de subencargados.
-- [ ] Crear la cuenta de Brevo, verificar el remitente (`SMTP_FROM`) y
-  guardar su DPA. Configurar `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`,
+- [ ] Crear la cuenta de Brevo, verificar el remitente (`SMTP_FROM`),
+  autenticar su dominio (SPF, DKIM y DMARC, `docs/INSTALACION_CLUB.md`
+  §16) y guardar su DPA. Configurar `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`,
   `SMTP_PASSWORD` y `SMTP_FROM` en `.env.local` y en Vercel.
 - [ ] Probar los tres tipos de email (invitación, recuperación e
   incidencia) con Brevo.

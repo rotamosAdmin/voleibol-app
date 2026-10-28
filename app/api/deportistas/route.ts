@@ -141,7 +141,7 @@ export async function POST(peticion: Request) {
       }>(
         `select p.nombre, p.fecha_nacimiento, p.mayor_de_14_sin_fecha,
                 exists (select 1 from usuarios u where u.persona_id = p.id) as tiene_cuenta
-           from personas p
+           from personas_completas p
            join persona_roles pr on pr.persona_id = p.id and pr.rol = 'deportista'
           where p.id = $1`,
         [personaId]

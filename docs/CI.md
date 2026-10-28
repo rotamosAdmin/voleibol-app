@@ -820,7 +820,7 @@ Ahora:
   segundos. Si no coincide (entró otro PR entretanto), ejecuta la suite
   completa. Ante cualquier duda (commit sin PR, PR sin ejecución en
   verde, artefacto caducado —se guarda 5 días, el máximo de los ajustes
-  del repo— o borrado por `limpiar-actions.yml`, error de la API),
+  del repo—, error de la API),
   también ejecuta la suite completa.
 - **Solo documentación** (`docs/**`, `compliance/**`, `docs/mockups/**`,
   `**/*.md`): ni el PR ni `main` lanzan la suite. Ningún test ni la app
@@ -921,6 +921,70 @@ Sin base de datos ni tests: sirve el mismo `node_modules` del job.
 `.github/dependabot.yml` abre cada semana una PR por ecosistema (npm y
 GitHub Actions) con los parches y menores agrupados; las versiones mayores
 llegan una a una. Las PR pasan por la misma `tests.yml` que cualquier otra.
+En las acciones, Dependabot actualiza el SHA y el comentario de versión a la
+vez (ver la sección siguiente). Las alertas de vulnerabilidades (Settings ›
+Code security › «Dependabot alerts») están activadas.
+
+### Cadena de suministro de GitHub Actions (techdebt #1038)
+
+Los workflows manejan los secretos más valiosos: las bases con el rol
+`copia_seguridad`, las claves de B2, el `CRON_SECRET` de cada club y la deploy
+key de la web pública. Una acción o una dependencia comprometida correría con
+ellos, así que:
+
+- **Acciones fijadas por SHA completo**, con la versión en comentario:
+  `uses: actions/checkout@<sha de 40 caracteres> # v7.0.1`. Una etiqueta se
+  puede mover; un SHA no. Todas las acciones son de `actions/*` (de GitHub);
+  no se usan acciones de terceros: lo que antes hacía una (borrar ejecuciones
+  antiguas) es un paso con `gh api`. Para fijar una nueva:
+  `gh api repos/<dueño>/<acción>/git/ref/tags/<etiqueta> --jq .object.sha`
+  (si el objeto es una etiqueta anotada y no un `commit`, resolver también esa
+  etiqueta). Dependabot mantiene los SHA al día.
+- **Un secreto va solo en el paso que lo usa**, nunca en el `env` del job ni
+  en un paso que ejecute `npm ci` (lo vería el script de instalación de
+  cualquier dependencia). Un job con secretos instala con
+  `npm ci --ignore-scripts`; las dependencias de la web pública (`sharp`,
+  `tsx`, `next`) no necesitan scripts de instalación. Los jobs de
+  `tests.yml` y `cache-dependencias.yml` solo usan el `GITHUB_TOKEN` y
+  siguen con `npm ci`.
+- **Web pública** (`publicar-web-publica.yml`): `WEB_PUBLICA_CLUBES` está en
+  los pasos que lo necesitan (slugs y generación de datos); la compilación de
+  la estructura recibe `WEB_PUBLICA_APPS`, el mismo JSON reducido a `slug` y
+  `appUrl` (lo único que usa la CSP), sin URLs de bases de datos. La web
+  publicada se clona sin credenciales (`persist-credentials: false`; el repo
+  es público) y la deploy key se escribe en un fichero temporal solo dentro de
+  «Publicar», con las claves SSH del servidor que publica GitHub
+  (`api.github.com/meta`), y se borra al terminar.
+- **Retención**: `limpiar-actions.yml` borra las ejecuciones de más de 60
+  días (antes 7), para poder investigar un incidente de los workflows con
+  secretos.
+
+`tests/lib/workflowsCadenaDeSuministro.test.ts` falla si una acción no está
+fijada por SHA con su versión, si un job que ejecuta `npm ci` lleva un secreto
+en su `env` o en ese paso, si un job con secretos instala sin
+`--ignore-scripts` o si el checkout de otro repositorio deja credenciales.
+
+**Ajustes del repo** (los aplica la usuaria en GitHub, **después** de fusionar
+la PR: con `sha_pinning_required` un workflow con etiquetas dejaría de
+ejecutarse). Settings › Actions › General › «Actions permissions»: «Allow
+`oianer`, and select non-`oianer`, actions and reusable workflows» con solo
+«Allow actions created by GitHub» marcado y «Require actions to be pinned to a
+full-length commit SHA». Equivale a:
+
+```
+gh api -X PUT repos/oianer/voleibol-app/actions/permissions \
+  -F enabled=true -f allowed_actions=selected -F sha_pinning_required=true
+gh api -X PUT repos/oianer/voleibol-app/actions/permissions/selected-actions \
+  -F github_owned_allowed=true -F verified_allowed=false
+```
+
+Al añadir una acción de otro autor hay que permitirla en esa lista, además de
+fijarla por SHA.
+
+Tras tocar un workflow con secretos, lanzarlo a mano y comprobar que sigue
+funcionando: «Publicar web pública» con `estructura=true`, «Copia de
+seguridad», «Purgar datos vencidos», «Actualizar competiciones» y «Limpieza de
+Actions Antiguos».
 
 ### Tests de integración: solo Postgres (techdebt #912)
 

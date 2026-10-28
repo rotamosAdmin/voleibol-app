@@ -107,7 +107,7 @@ export async function prepararTutor(client: PoolClient, datos: DatosTutor, famil
   } else {
     if (datos.emailTrim) {
       const { rows: emailAdmin } = await client.query(
-        `select 1 from usuarios u
+        `select 1 from usuarios_completos u
            join persona_roles pr on pr.persona_id = u.persona_id and pr.rol = 'admin'
           where lower(u.email) = lower($1)`,
         [datos.emailTrim]

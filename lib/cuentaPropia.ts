@@ -54,16 +54,22 @@ export type FilaPersonaCuenta = {
 /**
  * Columnas y joins de `FilaPersonaCuenta` (alias `p` persona, `u` usuario,
  * `pr` roles); quien la usa añade su `where` y cierra con
- * `group by p.id, u.id`. Los métodos de acceso son los reales de la cuenta
- * (`password_hash`/`google_id`), solo si existen.
+ * `group by p.id, u.id`. El contacto sale de `personas_completas` y
+ * `usuarios_completos`, y los métodos de acceso reales de la cuenta
+ * (contraseña y Google, solo si existen) de `estado_credenciales_usuario()`:
+ * subconsultas, para no tener que agrupar por sus columnas.
  */
 export const SELECT_PERSONA_CUENTA = `
   select p.id as persona_id, p.nombre, p.nombre_pila, p.primer_apellido, p.segundo_apellido,
          array_agg(pr.rol) as roles,
-         u.id as usuario_id, u.email, u.username,
-         u.password_hash is not null as tiene_contrasena,
-         u.google_id is not null as tiene_google,
-         p.telefono, p.email as email_contacto, p.direccion
+         u.id as usuario_id,
+         (select uc.email from usuarios_completos uc where uc.id = u.id) as email,
+         u.username,
+         coalesce((select cr.tiene_contrasena from estado_credenciales_usuario(u.id) cr), false) as tiene_contrasena,
+         coalesce((select cr.tiene_google from estado_credenciales_usuario(u.id) cr), false) as tiene_google,
+         (select pc.telefono from personas_completas pc where pc.id = p.id) as telefono,
+         (select pc.email from personas_completas pc where pc.id = p.id) as email_contacto,
+         (select pc.direccion from personas_completas pc where pc.id = p.id) as direccion
     from personas p
     join persona_roles pr on pr.persona_id = p.id
     left join usuarios u on u.persona_id = p.id`

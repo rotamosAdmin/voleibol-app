@@ -44,7 +44,7 @@ async function obtenerDestinatariosAdmin(): Promise<string[]> {
   const filas = await conTransaccionSistema(async (client) => {
     const { rows } = await client.query(
       `select u.email
-         from usuarios u
+         from usuarios_completos u
          join persona_roles pr on pr.persona_id = u.persona_id and pr.rol = 'admin'`
     )
     return rows

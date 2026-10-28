@@ -91,12 +91,16 @@ describe('pabellón efectivo', () => {
 describe('vistas', () => {
   // Sin `security_invoker`, una vista corre con los permisos de su dueño y
   // se salta el RLS. Las de la web pública son la excepción a propósito: las
-  // lee el rol `web_publica`, sin sesión, y ya filtran lo publicable.
-  it('toda vista de public, salvo las web_publica_*, usa security_invoker', async () => {
+  // lee el rol `web_publica`, sin sesión, y ya filtran lo publicable. Las
+  // `*_completas` (techdebt #1041) también: dan las columnas de contacto que
+  // `app_voleibol` no puede leer de la tabla y filtran por rol en la propia
+  // vista (docs/DATABASE.md §«Row Level Security»).
+  it('toda vista de public, salvo las web_publica_* y las de contacto, usa security_invoker', async () => {
     const { rows } = await pool.query<{ vista: string; invoker: boolean }>(
       `select c.relname as vista, coalesce('security_invoker=true' = any(c.reloptions), false) as invoker
          from pg_class c join pg_namespace n on n.oid = c.relnamespace
         where n.nspname = 'public' and c.relkind = 'v' and c.relname not like 'web\\_publica\\_%'
+          and c.relname not in ('personas_completas', 'usuarios_completos')
         order by 1`
     )
     expect(rows.map((r) => r.vista)).toEqual(expect.arrayContaining(['partidos_detalle', 'sesiones_detalle']))

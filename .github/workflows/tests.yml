@@ -69,7 +69,7 @@ jobs:
 
     steps:
       - name: Descargar el código
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Comparar con el árbol probado en el PR
         id: comparar
@@ -131,7 +131,7 @@ jobs:
 
     steps:
       - name: Descargar el código
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Guardar el árbol probado (techdebt #734)
         # En un PR el checkout es refs/pull/<n>/merge: el código tal como
@@ -142,7 +142,7 @@ jobs:
 
       - name: Subir el árbol probado
         if: github.event_name == 'pull_request'
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: arbol-probado
           path: arbol.txt
@@ -152,7 +152,7 @@ jobs:
           retention-days: 5
 
       - name: Instalar Node
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: '24.22.1'
 
@@ -160,7 +160,7 @@ jobs:
         # Misma clave que cache-dependencias.yml, que la crea en `main`
         # (las cachés de un PR solo las lee ese PR). Solo restaura.
         id: cache-modulos
-        uses: actions/cache/restore@v6
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: node_modules
           key: node-modules-${{ runner.os }}-node24-${{ hashFiles('package-lock.json') }}
@@ -212,16 +212,16 @@ jobs:
 
     steps:
       - name: Descargar el código
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Instalar Node
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: '24.22.1'
 
       - name: Restaurar node_modules
         id: cache-modulos
-        uses: actions/cache/restore@v6
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: node_modules
           key: node-modules-${{ runner.os }}-node24-${{ hashFiles('package-lock.json') }}
@@ -285,7 +285,7 @@ jobs:
 
     steps:
       - name: Descargar el código
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Autenticar contra ghcr.io
         # Primer registro que prueba arrancarPostgres.sh: autenticado, con la
@@ -300,13 +300,13 @@ jobs:
             > "$RUNNER_TEMP/postgres.log" 2>&1 &
 
       - name: Instalar Node
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: '24.22.1'
 
       - name: Restaurar node_modules
         id: cache-modulos
-        uses: actions/cache/restore@v6
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: node_modules
           key: node-modules-${{ runner.os }}-node24-${{ hashFiles('package-lock.json') }}

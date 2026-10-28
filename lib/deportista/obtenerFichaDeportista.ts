@@ -26,7 +26,7 @@ export type FichaDeportista = {
 export async function obtenerFichaDeportista(personaId: string, usuarioId: string): Promise<FichaDeportista | null> {
   return conTransaccion(async (client) => {
     const { rows: personaRows } = await client.query<{ nombre: string; fecha_nacimiento: string | null }>(
-      'select nombre, fecha_nacimiento from personas where id = $1',
+      'select nombre, fecha_nacimiento from personas_completas where id = $1',
       [personaId]
     )
     if (personaRows.length === 0) return null

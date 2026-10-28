@@ -34,7 +34,7 @@ export async function comprobarBloqueoTrasLogin(userId: string): Promise<boolean
     // Una cuenta sin email (solo nombre de usuario) se audita por su usuario:
     // la columna del historial no admite NULL.
     const { rows } = await client.query<{ identificador: string; activo: boolean }>(
-      'select coalesce(email, username) as identificador, activo from usuarios where id = $1',
+      'select coalesce(email, username) as identificador, activo from usuarios_completos where id = $1',
       [userId]
     )
     const perfil = rows[0]
@@ -77,7 +77,7 @@ export async function buscarCuentaParaRecuperacion(
 
   return conTransaccionSistema(async (client) => {
     const { rows } = await client.query<{ id: string; persona_id: string; activo: boolean }>(
-      'select id, persona_id, activo from usuarios where lower(email) = lower($1) or lower(username) = lower($1) limit 1',
+      'select id, persona_id, activo from usuarios_completos where lower(email) = lower($1) or lower(username) = lower($1) limit 1',
       [trimmed]
     )
     const perfil = rows[0]

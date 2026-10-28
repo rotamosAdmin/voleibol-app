@@ -350,7 +350,9 @@ describe('generarContrasenaTemporalPersona', () => {
   async function cuentaDe(id: string) {
     return conTransaccionPropietario(async (client) => {
       const { rows } = await client.query<{ password_hash: string; debe_cambiar_contrasena: boolean }>(
-        'select password_hash, debe_cambiar_contrasena from usuarios where id = $1',
+        `select c.password_hash, u.debe_cambiar_contrasena
+           from usuarios u join credenciales_usuario c on c.usuario_id = u.id
+          where u.id = $1`,
         [id]
       )
       return rows[0]

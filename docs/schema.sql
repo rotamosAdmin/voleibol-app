@@ -1035,6 +1035,34 @@ $$;
 ALTER FUNCTION "public"."comprobar_reasignacion_sesion_planificada_hoy"("p_horario_id" "uuid", "p_nuevo_entrenador_habitual_id" "uuid") OWNER TO "postgres";
 
 
+CREATE OR REPLACE FUNCTION "public"."contacto_deportistas_equipo"("p_equipo_id" "uuid") RETURNS TABLE("persona_id" "uuid", "fecha_nacimiento" "date", "telefonos" "text"[])
+    LANGUAGE "sql" STABLE SECURITY DEFINER
+    SET "search_path" TO 'public'
+    AS $$
+  select ed.persona_id,
+         p.fecha_nacimiento,
+         coalesce(array_agg(distinct t.telefono) filter (where t.telefono is not null), '{}')::text[]
+    from equipo_deportistas ed
+    join personas p on p.id = ed.persona_id
+    left join familiares_deportista fd on fd.persona_deportista_id = p.id
+    left join familias f on f.id = fd.familia_id and f.activo
+    left join familia_tutores ft on ft.familia_id = f.id
+    left join personas t on t.id = ft.persona_id and t.fecha_baja is null and btrim(t.telefono) <> ''
+   where ed.equipo_id = p_equipo_id
+     and ed.fecha_baja is null
+     and entrena_equipo(p_equipo_id)
+     and exists (
+       select 1 from usuarios u
+         join persona_roles pr on pr.persona_id = u.persona_id
+        where u.id = app_current_user_id() and pr.rol = 'entrenador'
+     )
+   group by ed.persona_id, p.fecha_nacimiento
+$$;
+
+
+ALTER FUNCTION "public"."contacto_deportistas_equipo"("p_equipo_id" "uuid") OWNER TO "postgres";
+
+
 CREATE OR REPLACE FUNCTION "public"."crear_entrenamiento_puntual"("p_equipo_id" "uuid", "p_cancha_id" "uuid", "p_fecha_hora" timestamp with time zone, "p_balones_recibidos" integer, "p_duracion_minutos" integer DEFAULT 90, "p_tipo_balon" "text" DEFAULT 'v4000'::"text") RETURNS "uuid"
     LANGUAGE "plpgsql" SECURITY DEFINER
     SET "search_path" TO 'public'
@@ -1608,6 +1636,25 @@ $$;
 ALTER FUNCTION "public"."estadisticas_entrenadores"("p_desde" "date", "p_hasta" "date", "p_tipo_liga" "text") OWNER TO "postgres";
 
 
+CREATE OR REPLACE FUNCTION "public"."estado_credenciales_usuario"("p_usuario_id" "uuid") RETURNS TABLE("tiene_contrasena" boolean, "tiene_google" boolean)
+    LANGUAGE "sql" STABLE SECURITY DEFINER
+    SET "search_path" TO 'public'
+    AS $$
+  select c.password_hash is not null, c.google_id is not null
+    from usuarios u
+    left join credenciales_usuario c on c.usuario_id = u.id
+   where u.id = p_usuario_id
+     and (
+       app_es_sistema()
+       or u.id = app_current_user_id()
+       or (puede_gestionar_personas() and persona_es_de_mi_club(u.persona_id))
+     )
+$$;
+
+
+ALTER FUNCTION "public"."estado_credenciales_usuario"("p_usuario_id" "uuid") OWNER TO "postgres";
+
+
 CREATE OR REPLACE FUNCTION "public"."evento_ocupa_cancha"("p_evento_id" "uuid", "p_cancha_id" "uuid") RETURNS boolean
     LANGUAGE "sql" STABLE SECURITY DEFINER
     SET "search_path" TO 'public'
@@ -1783,6 +1830,23 @@ $$;
 ALTER FUNCTION "public"."familia_es_de_mi_club"("p_familia_id" "uuid") OWNER TO "postgres";
 
 
+CREATE OR REPLACE FUNCTION "public"."familia_propia"("p_familia_id" "uuid") RETURNS boolean
+    LANGUAGE "sql" STABLE SECURITY DEFINER
+    SET "search_path" TO 'public'
+    AS $$
+  select exists (
+    select 1 from familia_tutores ft
+     where ft.familia_id = p_familia_id and ft.persona_id = app_persona_id()
+  ) or exists (
+    select 1 from familiares_deportista fd
+     where fd.familia_id = p_familia_id and fd.persona_deportista_id = app_persona_id()
+  )
+$$;
+
+
+ALTER FUNCTION "public"."familia_propia"("p_familia_id" "uuid") OWNER TO "postgres";
+
+
 CREATE OR REPLACE FUNCTION "public"."fecha_hoy_club"() RETURNS "date"
     LANGUAGE "sql" STABLE
     SET "search_path" TO 'public'
@@ -1809,6 +1873,54 @@ $$;
 
 
 ALTER FUNCTION "public"."fecha_ultima_invitacion"("p_usuario_id" "uuid") OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."fijar_contrasena_usuario"("p_usuario_id" "uuid", "p_password_hash" "text", "p_debe_cambiar" boolean) RETURNS boolean
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO 'public'
+    AS $$
+DECLARE
+  v_persona_id uuid;
+BEGIN
+  SELECT persona_id INTO v_persona_id FROM usuarios WHERE id = p_usuario_id;
+  IF v_persona_id IS NULL THEN
+    RETURN false;
+  END IF;
+
+  -- El camino de sistema (login, enlaces de recuperación e invitación,
+  -- instalador) o quien gestiona personas en su club; una secretaría no toca
+  -- las cuentas de quien tiene un rol de dirección (igual que en
+  -- `persona_roles`).
+  IF NOT (
+    app_es_sistema()
+    OR (
+      puede_gestionar_personas()
+      AND persona_es_de_mi_club(v_persona_id)
+      AND (
+        es_admin()
+        OR NOT EXISTS (
+          SELECT 1 FROM persona_roles pr
+           WHERE pr.persona_id = v_persona_id
+             AND pr.rol IN ('admin', 'secretaria', 'director_tecnico', 'responsable_material')
+        )
+      )
+    )
+  ) THEN
+    RAISE EXCEPTION 'Sin permiso para fijar la contraseña de esta cuenta' USING ERRCODE = '42501';
+  END IF;
+
+  INSERT INTO credenciales_usuario (usuario_id, password_hash)
+  VALUES (p_usuario_id, p_password_hash)
+  ON CONFLICT (usuario_id) DO UPDATE SET password_hash = EXCLUDED.password_hash;
+
+  -- `p_debe_cambiar` NULL deja la marca como está.
+  UPDATE usuarios SET debe_cambiar_contrasena = coalesce(p_debe_cambiar, debe_cambiar_contrasena) WHERE id = p_usuario_id;
+  RETURN true;
+END
+$$;
+
+
+ALTER FUNCTION "public"."fijar_contrasena_usuario"("p_usuario_id" "uuid", "p_password_hash" "text", "p_debe_cambiar" boolean) OWNER TO "postgres";
 
 
 CREATE OR REPLACE FUNCTION "public"."fijar_updated_at"() RETURNS "trigger"
@@ -3608,6 +3720,16 @@ CREATE TABLE IF NOT EXISTS "public"."convocatorias_partido" (
 ALTER TABLE "public"."convocatorias_partido" OWNER TO "postgres";
 
 
+CREATE TABLE IF NOT EXISTS "public"."credenciales_usuario" (
+    "usuario_id" "uuid" NOT NULL,
+    "password_hash" "text",
+    "google_id" "text"
+);
+
+
+ALTER TABLE "public"."credenciales_usuario" OWNER TO "postgres";
+
+
 CREATE TABLE IF NOT EXISTS "public"."datos_bloqueados_persona" (
     "persona_id" "uuid" NOT NULL,
     "club_id" "uuid" NOT NULL,
@@ -3930,7 +4052,7 @@ CREATE TABLE IF NOT EXISTS "public"."intentos_acceso" (
     "creado_en" timestamp with time zone DEFAULT "now"() NOT NULL,
     "bloqueado_hasta" timestamp with time zone,
     CONSTRAINT "intentos_acceso_bloqueado_hasta_check" CHECK ((("tipo" = 'bloqueo_login'::"text") = ("bloqueado_hasta" IS NOT NULL))),
-    CONSTRAINT "intentos_acceso_tipo_check" CHECK (("tipo" = ANY (ARRAY['fallo_login'::"text", 'bloqueo_login'::"text", 'recuperacion'::"text"])))
+    CONSTRAINT "intentos_acceso_tipo_check" CHECK (("tipo" = ANY (ARRAY['fallo_login'::"text", 'bloqueo_login'::"text", 'recuperacion'::"text", 'cambio_email'::"text", 'cambio_email_destino'::"text"])))
 );
 
 
@@ -4436,11 +4558,9 @@ CREATE TABLE IF NOT EXISTS "public"."usuarios" (
     "email" "text",
     "activo" boolean DEFAULT true NOT NULL,
     "created_at" timestamp with time zone DEFAULT "now"() NOT NULL,
-    "password_hash" "text",
     "persona_id" "uuid" NOT NULL,
     "ultimo_login_en" timestamp with time zone,
     "username" "text" NOT NULL,
-    "google_id" "text",
     "debe_cambiar_contrasena" boolean DEFAULT false NOT NULL,
     CONSTRAINT "usuarios_email_o_username_chk" CHECK ((("email" IS NOT NULL) OR ("username" IS NOT NULL))),
     CONSTRAINT "usuarios_username_minusculas_chk" CHECK (("username" = "lower"("username")))
@@ -4526,6 +4646,29 @@ CREATE TABLE IF NOT EXISTS "public"."persona_roles" (
 
 
 ALTER TABLE "public"."persona_roles" OWNER TO "postgres";
+
+
+CREATE OR REPLACE VIEW "public"."personas_completas" AS
+ SELECT "id",
+    "club_id",
+    "created_at",
+    "nombre_pila",
+    "primer_apellido",
+    "segundo_apellido",
+    "nombre",
+    "fecha_baja",
+    "suprimida_en",
+    "fecha_nacimiento",
+    "fecha_nacimiento_solo_anio",
+    "mayor_de_14_sin_fecha",
+    "telefono",
+    "email",
+    "direccion"
+   FROM "public"."personas" "p"
+  WHERE (( SELECT "public"."app_es_sistema"() AS "app_es_sistema") OR (("club_id" = ( SELECT "public"."app_club_id"() AS "app_club_id")) AND (( SELECT "public"."puede_gestionar_personas"() AS "puede_gestionar_personas") OR "public"."persona_propia_o_a_cargo"("id"))));
+
+
+ALTER VIEW "public"."personas_completas" OWNER TO "postgres";
 
 
 CREATE TABLE IF NOT EXISTS "public"."pgmigrations" (
@@ -4712,6 +4855,22 @@ CREATE TABLE IF NOT EXISTS "public"."tokens_credencial" (
 
 
 ALTER TABLE "public"."tokens_credencial" OWNER TO "postgres";
+
+
+CREATE OR REPLACE VIEW "public"."usuarios_completos" AS
+ SELECT "id",
+    "email",
+    "activo",
+    "created_at",
+    "persona_id",
+    "ultimo_login_en",
+    "username",
+    "debe_cambiar_contrasena"
+   FROM "public"."usuarios" "u"
+  WHERE (( SELECT "public"."app_es_sistema"() AS "app_es_sistema") OR ("id" = ( SELECT "public"."app_current_user_id"() AS "app_current_user_id")) OR (( SELECT "public"."puede_gestionar_personas"() AS "puede_gestionar_personas") AND "public"."persona_es_de_mi_club"("persona_id")));
+
+
+ALTER VIEW "public"."usuarios_completos" OWNER TO "postgres";
 
 
 CREATE TABLE IF NOT EXISTS "public"."visitas_web_publica" (
@@ -5008,6 +5167,11 @@ ALTER TABLE ONLY "public"."configuracion_alertas"
 
 ALTER TABLE ONLY "public"."convocatorias_partido"
     ADD CONSTRAINT "convocatorias_partido_pkey" PRIMARY KEY ("partido_id", "deportista_id");
+
+
+
+ALTER TABLE ONLY "public"."credenciales_usuario"
+    ADD CONSTRAINT "credenciales_usuario_pkey" PRIMARY KEY ("usuario_id");
 
 
 
@@ -5398,6 +5562,10 @@ CREATE INDEX "cierres_pabellon_asignado_pendiente_idx" ON "public"."cierres_pabe
 
 
 CREATE INDEX "cierres_pabellon_items_cierre_id_idx" ON "public"."cierres_pabellon_items" USING "btree" ("cierre_id");
+
+
+
+CREATE UNIQUE INDEX "credenciales_usuario_google_id_unico" ON "public"."credenciales_usuario" USING "btree" ("google_id") WHERE ("google_id" IS NOT NULL);
 
 
 
@@ -5921,10 +6089,6 @@ CREATE UNIQUE INDEX "usuarios_email_unico" ON "public"."usuarios" USING "btree" 
 
 
 
-CREATE UNIQUE INDEX "usuarios_google_id_unico" ON "public"."usuarios" USING "btree" ("google_id") WHERE ("google_id" IS NOT NULL);
-
-
-
 CREATE UNIQUE INDEX "usuarios_username_unico" ON "public"."usuarios" USING "btree" ("lower"("username")) WHERE ("username" IS NOT NULL);
 
 
@@ -6199,6 +6363,11 @@ ALTER TABLE ONLY "public"."convocatorias_partido"
 
 ALTER TABLE ONLY "public"."convocatorias_partido"
     ADD CONSTRAINT "convocatorias_partido_partido_id_fkey" FOREIGN KEY ("partido_id") REFERENCES "public"."partidos"("id") ON DELETE CASCADE;
+
+
+
+ALTER TABLE ONLY "public"."credenciales_usuario"
+    ADD CONSTRAINT "credenciales_usuario_usuario_id_fkey" FOREIGN KEY ("usuario_id") REFERENCES "public"."usuarios"("id") ON DELETE CASCADE;
 
 
 
@@ -6898,10 +7067,6 @@ CREATE POLICY "Admin ve la auditoría de su club" ON "public"."auditoria_datos_p
 
 
 
-CREATE POLICY "Cada usuario actualiza su propia fila" ON "public"."usuarios" FOR UPDATE TO "app_voleibol" USING (("id" = ( SELECT "public"."app_current_user_id"() AS "app_current_user_id"))) WITH CHECK (("id" = ( SELECT "public"."app_current_user_id"() AS "app_current_user_id")));
-
-
-
 CREATE POLICY "Cada usuario marca sus lecturas" ON "public"."mensajes_equipo_lecturas" FOR INSERT TO "app_voleibol" WITH CHECK ((( SELECT "public"."app_es_sistema"() AS "app_es_sistema") OR ("usuario_id" = ( SELECT "public"."app_current_user_id"() AS "app_current_user_id"))));
 
 
@@ -7398,6 +7563,10 @@ CREATE POLICY "Sin acceso vía PostgREST" ON "public"."convocatorias_partido" TO
 
 
 
+CREATE POLICY "Sin acceso vía PostgREST" ON "public"."credenciales_usuario" TO "authenticated", "anon" USING (false);
+
+
+
 CREATE POLICY "Sin acceso vía PostgREST" ON "public"."escudos_clubes" TO "authenticated", "anon" USING (false);
 
 
@@ -7542,6 +7711,10 @@ CREATE POLICY "Solo admin ve el historial de cancelaciones" ON "public"."histori
 
 
 
+CREATE POLICY "Solo el camino de sistema" ON "public"."credenciales_usuario" TO "app_voleibol" USING (( SELECT "public"."app_es_sistema"() AS "app_es_sistema")) WITH CHECK (( SELECT "public"."app_es_sistema"() AS "app_es_sistema"));
+
+
+
 CREATE POLICY "Solo el camino de sistema" ON "public"."historial_intentos_acceso_bloqueado" TO "app_voleibol" USING (( SELECT "public"."app_es_sistema"() AS "app_es_sistema")) WITH CHECK (( SELECT "public"."app_es_sistema"() AS "app_es_sistema"));
 
 
@@ -7584,11 +7757,11 @@ CREATE POLICY "Ver asistencias propias, de su equipo o de su club" ON "public"."
 
 
 
+CREATE POLICY "Ver la propia familia" ON "public"."familias" FOR SELECT TO "app_voleibol" USING ((( SELECT "public"."app_es_sistema"() AS "app_es_sistema") OR (("club_id" = ( SELECT "public"."app_club_id"() AS "app_club_id")) AND ( SELECT "public"."familia_propia"("familias"."id") AS "familia_propia"))));
+
+
+
 CREATE POLICY "Ver las convocatorias del club" ON "public"."convocatorias_partido" FOR SELECT TO "app_voleibol" USING ((( SELECT "public"."app_es_sistema"() AS "app_es_sistema") OR ("club_id" = ( SELECT "public"."app_club_id"() AS "app_club_id"))));
-
-
-
-CREATE POLICY "Ver las familias del propio club" ON "public"."familias" FOR SELECT TO "app_voleibol" USING ((( SELECT "public"."app_es_sistema"() AS "app_es_sistema") OR ("club_id" = ( SELECT "public"."app_club_id"() AS "app_club_id"))));
 
 
 
@@ -7610,11 +7783,11 @@ CREATE POLICY "Ver los datos federativos propios o del club si gestiona" ON "pub
 
 
 
-CREATE POLICY "Ver los deportistas de las familias del propio club" ON "public"."familiares_deportista" FOR SELECT TO "app_voleibol" USING ((( SELECT "public"."app_es_sistema"() AS "app_es_sistema") OR ( SELECT "public"."familia_es_de_mi_club"("familiares_deportista"."familia_id") AS "familia_es_de_mi_club")));
-
-
-
 CREATE POLICY "Ver los destinatarios del club" ON "public"."mensajes_equipo_destinatarios" FOR SELECT TO "app_voleibol" USING ((( SELECT "public"."app_es_sistema"() AS "app_es_sistema") OR ( SELECT "public"."equipo_es_de_mi_club"("mensajes_equipo_destinatarios"."equipo_id") AS "equipo_es_de_mi_club")));
+
+
+
+CREATE POLICY "Ver los hijos de la propia familia" ON "public"."familiares_deportista" FOR SELECT TO "app_voleibol" USING ((( SELECT "public"."app_es_sistema"() AS "app_es_sistema") OR (( SELECT "public"."familia_es_de_mi_club"("familiares_deportista"."familia_id") AS "familia_es_de_mi_club") AND ( SELECT "public"."familia_propia"("familiares_deportista"."familia_id") AS "familia_propia"))));
 
 
 
@@ -7634,7 +7807,7 @@ CREATE POLICY "Ver los roles del propio club" ON "public"."persona_roles" FOR SE
 
 
 
-CREATE POLICY "Ver los tutores de las familias del propio club" ON "public"."familia_tutores" FOR SELECT TO "app_voleibol" USING ((( SELECT "public"."app_es_sistema"() AS "app_es_sistema") OR ( SELECT "public"."familia_es_de_mi_club"("familia_tutores"."familia_id") AS "familia_es_de_mi_club")));
+CREATE POLICY "Ver los tutores de la propia familia" ON "public"."familia_tutores" FOR SELECT TO "app_voleibol" USING ((( SELECT "public"."app_es_sistema"() AS "app_es_sistema") OR (( SELECT "public"."familia_es_de_mi_club"("familia_tutores"."familia_id") AS "familia_es_de_mi_club") AND ( SELECT "public"."familia_propia"("familia_tutores"."familia_id") AS "familia_propia"))));
 
 
 
@@ -7683,6 +7856,9 @@ ALTER TABLE "public"."configuracion_alertas" ENABLE ROW LEVEL SECURITY;
 
 
 ALTER TABLE "public"."convocatorias_partido" ENABLE ROW LEVEL SECURITY;
+
+
+ALTER TABLE "public"."credenciales_usuario" ENABLE ROW LEVEL SECURITY;
 
 
 ALTER TABLE "public"."datos_bloqueados_persona" ENABLE ROW LEVEL SECURITY;
@@ -8030,6 +8206,12 @@ GRANT ALL ON FUNCTION "public"."comprobar_reasignacion_sesion_planificada_hoy"("
 
 
 
+REVOKE ALL ON FUNCTION "public"."contacto_deportistas_equipo"("p_equipo_id" "uuid") FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."contacto_deportistas_equipo"("p_equipo_id" "uuid") TO "service_role";
+GRANT ALL ON FUNCTION "public"."contacto_deportistas_equipo"("p_equipo_id" "uuid") TO "app_voleibol";
+
+
+
 REVOKE ALL ON FUNCTION "public"."crear_entrenamiento_puntual"("p_equipo_id" "uuid", "p_cancha_id" "uuid", "p_fecha_hora" timestamp with time zone, "p_balones_recibidos" integer, "p_duracion_minutos" integer, "p_tipo_balon" "text") FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."crear_entrenamiento_puntual"("p_equipo_id" "uuid", "p_cancha_id" "uuid", "p_fecha_hora" timestamp with time zone, "p_balones_recibidos" integer, "p_duracion_minutos" integer, "p_tipo_balon" "text") TO "service_role";
 GRANT ALL ON FUNCTION "public"."crear_entrenamiento_puntual"("p_equipo_id" "uuid", "p_cancha_id" "uuid", "p_fecha_hora" timestamp with time zone, "p_balones_recibidos" integer, "p_duracion_minutos" integer, "p_tipo_balon" "text") TO "app_voleibol";
@@ -8126,6 +8308,12 @@ GRANT ALL ON FUNCTION "public"."estadisticas_entrenadores"("p_desde" "date", "p_
 
 
 
+REVOKE ALL ON FUNCTION "public"."estado_credenciales_usuario"("p_usuario_id" "uuid") FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."estado_credenciales_usuario"("p_usuario_id" "uuid") TO "service_role";
+GRANT ALL ON FUNCTION "public"."estado_credenciales_usuario"("p_usuario_id" "uuid") TO "app_voleibol";
+
+
+
 REVOKE ALL ON FUNCTION "public"."evento_ocupa_cancha"("p_evento_id" "uuid", "p_cancha_id" "uuid") FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."evento_ocupa_cancha"("p_evento_id" "uuid", "p_cancha_id" "uuid") TO "service_role";
 GRANT ALL ON FUNCTION "public"."evento_ocupa_cancha"("p_evento_id" "uuid", "p_cancha_id" "uuid") TO "app_voleibol";
@@ -8144,6 +8332,12 @@ GRANT ALL ON FUNCTION "public"."familia_es_de_mi_club"("p_familia_id" "uuid") TO
 
 
 
+REVOKE ALL ON FUNCTION "public"."familia_propia"("p_familia_id" "uuid") FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."familia_propia"("p_familia_id" "uuid") TO "service_role";
+GRANT ALL ON FUNCTION "public"."familia_propia"("p_familia_id" "uuid") TO "app_voleibol";
+
+
+
 REVOKE ALL ON FUNCTION "public"."fecha_hoy_club"() FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."fecha_hoy_club"() TO "service_role";
 GRANT ALL ON FUNCTION "public"."fecha_hoy_club"() TO "app_voleibol";
@@ -8153,6 +8347,12 @@ GRANT ALL ON FUNCTION "public"."fecha_hoy_club"() TO "app_voleibol";
 REVOKE ALL ON FUNCTION "public"."fecha_ultima_invitacion"("p_usuario_id" "uuid") FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."fecha_ultima_invitacion"("p_usuario_id" "uuid") TO "service_role";
 GRANT ALL ON FUNCTION "public"."fecha_ultima_invitacion"("p_usuario_id" "uuid") TO "app_voleibol";
+
+
+
+REVOKE ALL ON FUNCTION "public"."fijar_contrasena_usuario"("p_usuario_id" "uuid", "p_password_hash" "text", "p_debe_cambiar" boolean) FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."fijar_contrasena_usuario"("p_usuario_id" "uuid", "p_password_hash" "text", "p_debe_cambiar" boolean) TO "service_role";
+GRANT ALL ON FUNCTION "public"."fijar_contrasena_usuario"("p_usuario_id" "uuid", "p_password_hash" "text", "p_debe_cambiar" boolean) TO "app_voleibol";
 
 
 
@@ -8498,6 +8698,12 @@ GRANT SELECT ON TABLE "public"."convocatorias_partido" TO "copia_seguridad";
 
 
 
+GRANT ALL ON TABLE "public"."credenciales_usuario" TO "service_role";
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."credenciales_usuario" TO "app_voleibol";
+GRANT SELECT ON TABLE "public"."credenciales_usuario" TO "copia_seguridad";
+
+
+
 GRANT ALL ON TABLE "public"."datos_bloqueados_persona" TO "service_role";
 GRANT SELECT ON TABLE "public"."datos_bloqueados_persona" TO "copia_seguridad";
 
@@ -8774,14 +8980,78 @@ GRANT SELECT ON TABLE "public"."partidos_competicion" TO "copia_seguridad";
 
 
 GRANT ALL ON TABLE "public"."personas" TO "service_role";
-GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."personas" TO "app_voleibol";
+GRANT INSERT,DELETE,UPDATE ON TABLE "public"."personas" TO "app_voleibol";
 GRANT SELECT ON TABLE "public"."personas" TO "copia_seguridad";
 
 
 
+GRANT SELECT("id") ON TABLE "public"."personas" TO "app_voleibol";
+
+
+
+GRANT SELECT("club_id") ON TABLE "public"."personas" TO "app_voleibol";
+
+
+
+GRANT SELECT("created_at") ON TABLE "public"."personas" TO "app_voleibol";
+
+
+
+GRANT SELECT("fecha_baja") ON TABLE "public"."personas" TO "app_voleibol";
+
+
+
+GRANT SELECT("suprimida_en") ON TABLE "public"."personas" TO "app_voleibol";
+
+
+
+GRANT SELECT("nombre_pila") ON TABLE "public"."personas" TO "app_voleibol";
+
+
+
+GRANT SELECT("primer_apellido") ON TABLE "public"."personas" TO "app_voleibol";
+
+
+
+GRANT SELECT("segundo_apellido") ON TABLE "public"."personas" TO "app_voleibol";
+
+
+
+GRANT SELECT("nombre") ON TABLE "public"."personas" TO "app_voleibol";
+
+
+
 GRANT ALL ON TABLE "public"."usuarios" TO "service_role";
-GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."usuarios" TO "app_voleibol";
+GRANT INSERT,DELETE,UPDATE ON TABLE "public"."usuarios" TO "app_voleibol";
 GRANT SELECT ON TABLE "public"."usuarios" TO "copia_seguridad";
+
+
+
+GRANT SELECT("id") ON TABLE "public"."usuarios" TO "app_voleibol";
+
+
+
+GRANT SELECT("activo") ON TABLE "public"."usuarios" TO "app_voleibol";
+
+
+
+GRANT SELECT("created_at") ON TABLE "public"."usuarios" TO "app_voleibol";
+
+
+
+GRANT SELECT("persona_id") ON TABLE "public"."usuarios" TO "app_voleibol";
+
+
+
+GRANT SELECT("ultimo_login_en") ON TABLE "public"."usuarios" TO "app_voleibol";
+
+
+
+GRANT SELECT("username") ON TABLE "public"."usuarios" TO "app_voleibol";
+
+
+
+GRANT SELECT("debe_cambiar_contrasena") ON TABLE "public"."usuarios" TO "app_voleibol";
 
 
 
@@ -8800,6 +9070,12 @@ GRANT SELECT ON TABLE "public"."patrocinadores" TO "copia_seguridad";
 GRANT ALL ON TABLE "public"."persona_roles" TO "service_role";
 GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."persona_roles" TO "app_voleibol";
 GRANT SELECT ON TABLE "public"."persona_roles" TO "copia_seguridad";
+
+
+
+GRANT ALL ON TABLE "public"."personas_completas" TO "service_role";
+GRANT SELECT ON TABLE "public"."personas_completas" TO "copia_seguridad";
+GRANT SELECT ON TABLE "public"."personas_completas" TO "app_voleibol";
 
 
 
@@ -8858,6 +9134,12 @@ GRANT SELECT ON TABLE "public"."textos_legales" TO "copia_seguridad";
 GRANT ALL ON TABLE "public"."tokens_credencial" TO "service_role";
 GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."tokens_credencial" TO "app_voleibol";
 GRANT SELECT ON TABLE "public"."tokens_credencial" TO "copia_seguridad";
+
+
+
+GRANT ALL ON TABLE "public"."usuarios_completos" TO "service_role";
+GRANT SELECT ON TABLE "public"."usuarios_completos" TO "copia_seguridad";
+GRANT SELECT ON TABLE "public"."usuarios_completos" TO "app_voleibol";
 
 
 

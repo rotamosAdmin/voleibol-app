@@ -12,7 +12,8 @@ construyen los enlaces de los emails y el acceso con Google (ver
 Las tareas programadas (crons) de un club nuevo están en el §13; el
 login con Google (un solo cliente OAuth para todos los clubes) está en el §14;
 la revisión de las cuentas y plataformas (2FA, tope de gasto, claves) está en
-el §15.
+el §15; el DNS de `rotamos.es` contra la suplantación de emails (SPF, DKIM,
+DMARC y CAA), el §16.
 
 Los detalles técnicos de cada comando están en `docs/CI.md`
 §"Sincronización con cada club"; esta guía dice qué hacer y en qué orden.
@@ -71,6 +72,7 @@ plantilla explica cada variable. Este fichero nunca se versiona.
   no existe hasta aplicar las migraciones (paso 5).
 - SMTP: los datos del proveedor de email del club (hoy Brevo). Sin ellos
   la app arranca, pero no envía invitaciones ni enlaces de recuperación.
+  El dominio de `SMTP_FROM` necesita SPF, DKIM y DMARC (§16).
 - Google (`GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET`): opcional. Las
   credenciales de desarrollo solo cubren `localhost`; las de Producción,
   en el §14.
@@ -506,6 +508,9 @@ puede dejar fuera de la propia cuenta) y solo las personas que hagan falta.
       Read and write» en los repos que lanza, y con caducidad.
 - [ ] Repo `voleibol-app` › Settings › Code security: «Dependabot alerts»
       activadas (gratis en repos privados).
+- [ ] Repo `voleibol-app` › Settings › Actions › General: solo acciones de
+      GitHub y «Require actions to be pinned to a full-length commit SHA»
+      (`docs/CI.md` §«Cadena de suministro de GitHub Actions»).
 
 *Brevo*
 - [ ] 2FA y clave SMTP solo para el envío. La restricción de IP se revisa
@@ -527,6 +532,7 @@ puede dejar fuera de la propia cuenta) y solo las personas que hagan falta.
 *DonDominio* (`rotamos.es`)
 - [ ] 2FA y bloqueo de transferencia del dominio: quien controla el DNS
       controla los emails y puede emitir certificados para `*.rotamos.es`.
+- [ ] SPF, DKIM, DMARC y CAA publicados (§16).
 
 *Gestor de contraseñas*
 - [ ] Todas las credenciales anteriores en un gestor. Los
@@ -539,6 +545,8 @@ puede dejar fuera de la propia cuenta) y solo las personas que hagan falta.
 - [ ] **Spend Management**: tope de gasto con aviso y pausa. En Pro el uso por
       encima del incluido se cobra: un ataque de peticiones se convierte en
       factura.
+- [ ] **Firewall: reglas de límite de peticiones** (tabla de abajo, techdebt
+      #1039) y saber activar «Attack Challenge Mode».
 - [ ] Deployment Protection: las URLs `*.vercel.app` de los despliegues piden
       autenticación de Vercel; solo responde el dominio `<club>.rotamos.es`.
 - [ ] Variables sensibles (`DATABASE_URL_APP`, `SUPABASE_SERVICE_ROLE_KEY`,
@@ -561,6 +569,200 @@ organizaciones sin miembros de más)
       `copia_seguridad` largas y aleatorias (≥ 32 caracteres) y **distintas
       por club**.
 - [ ] Security Advisor revisado (#312).
+
+### Firewall de Vercel: límite de peticiones (techdebt #1039)
+
+La app solo limita por sí misma el login, la recuperación de contraseña y el
+cambio de email (`intentos_acceso`). Todo lo demás que alguien puede pedir sin
+sesión, o con una cuenta cualquiera, lo frena el Firewall de Vercel, incluido
+en Pro y que se configura **en cada proyecto** (`rotamos-cv-villalba`,
+`rotamos-dragons`): en Vercel, proyecto › **Firewall** › *Configure* › *Add
+New… › Rule*. Una regla por fila: condición «Request Path» (y «Request
+Method» donde se indica), acción **Rate Limit** (ventana fija de 1 minuto,
+clave *IP*), y al pasar el límite, respuesta `429`.
+
+| Regla | Condición | Límite por IP y minuto | Por qué |
+|---|---|---|---|
+| `api-ligas` | Path *starts with* `/api/ligas/` | 120 | API pública de liga: cada petición puede llegar a la base |
+| `acta-liga` | Path *starts with* `/liga/acta/` | 60 | Página pública del acta, con un UUID distinto en cada petición |
+| `visitas-web-publica` | Path *equals* `/api/visitas-web-publica` y Method *equals* `POST` | 30 | Infla el contador y gasta invocaciones |
+| `icono-club` | Path *equals* `/api/club/icono` | 60 | Pública; el servidor guarda el icono, pero cada petición sigue siendo una invocación |
+| `login` | Path *equals* `/login` y Method *equals* `POST` | 20 | Complementa el límite por cuenta de la app: frena el relleno de credenciales desde una IP |
+
+Los umbrales son **generosos a propósito**: un pabellón, un colegio o una
+familia comparten IP y no deben quedarse fuera. Si una regla bloquea a quien no
+debe, se sube el número; no se quita la regla. Comprueba cada una con
+`curl.exe -s -o NUL -w "%{http_code}
+" <url>` en bucle hasta ver `429`
+(Vercel tarda unos segundos en aplicarla) y que, pasado el minuto, vuelve a
+responder `200`. Una regla bloqueada por error se desactiva desde el mismo
+panel, sin desplegar.
+
+**Si hay un ataque** (picos de invocaciones en el uso de Vercel, o el tope de
+gasto —*Spend Management*— a punto de saltar): Firewall › **Attack Challenge
+Mode**, activar. Todo visitante pasa un reto del navegador; puede bloquear
+llamadas que no vienen de un navegador (cron-job.org, la web pública en GitHub
+Pages que avisa de cada visita), así que se activa solo mientras dura el ataque
+y se desactiva después. Los dos proyectos son independientes: se activa en el
+que recibe el ataque.
+
+---
+
+## 16. DNS de `rotamos.es`: SPF, DKIM, DMARC y CAA (techdebt #1040)
+
+Sin estos registros cualquiera puede enviar un email con remitente
+`…@rotamos.es` («Rotamos: restablece tu contraseña») y los buzones de las
+familias no tienen ninguna regla para rechazarlo. Se configuran **una vez**
+en el panel de DNS de DonDominio (la zona del dominio); la app no cambia.
+Cada club envía con su `SMTP_FROM`: si un club usa un dominio propio, ese
+dominio necesita los mismos SPF, DKIM y DMARC (se repite este apartado con
+ese dominio).
+
+Reglas que evitan los fallos típicos:
+
+- **Un solo registro SPF** por nombre. Dos TXT que empiecen por `v=spf1` lo
+  invalidan (`permerror`): se edita el existente, no se añade otro. Otros TXT
+  en el mismo nombre (el `brevo-code` del paso 3) no molestan.
+- **SPF admite 10 consultas DNS** (cada `include:` suma). Con DonDominio y
+  Brevo sobra.
+- **DMARC aprueba si pasa SPF *o* DKIM alineado con el dominio del `From`.**
+  Brevo envía con su propio dominio de rebote (`gw.d.sender-sib.com`): su SPF
+  pasa, pero para ese dominio, no para `rotamos.es`. Lo que alinea es el
+  **DKIM**: sin autenticar el dominio en Brevo, DMARC fallaría aunque el SPF
+  de `rotamos.es` sea correcto.
+- **Nunca se pasa directamente a `p=reject`/`-all`** si el dominio envía
+  email: primero `p=none` y `~all` unas semanas, leyendo los informes.
+
+### Paso 0 · Ver qué hay hoy
+
+PowerShell, en cualquier carpeta. Cada comando muestra lo que está publicado
+(el DNS puede tardar minutos en reflejar un cambio):
+
+```powershell
+nslookup -type=TXT rotamos.es
+nslookup -type=TXT _dmarc.rotamos.es
+(Invoke-RestMethod "https://dns.google/resolve?name=rotamos.es&type=CAA").Answer | Format-List name, type, data
+```
+
+- El primero debe mostrar la línea `v=spf1 …`. Si hay más de una, hay que
+  fundirlas en una.
+- El segundo, `Non-existent domain`, si aún no hay DMARC.
+- El tercero, sin resultado, si aún no hay CAA. Se consulta por la API de
+  Google porque `Resolve-DnsName -Type CAA` no existe en PowerShell 5.
+
+### Paso 1 · Averiguar desde qué dominio sale el email
+
+En Vercel, proyecto del club › Settings › Environment Variables, mira
+`SMTP_FROM` (o en `.env.local.<club>`). Ese es el remitente real. En
+Collado y Dragons es `equipo@rotamos.es`.
+
+| `SMTP_FROM` termina en… | Qué hacer |
+|---|---|
+| `@rotamos.es` | Pasos 2 a 4: SPF con Brevo, DKIM de Brevo y DMARC |
+| otro dominio (el del club, o el de Brevo) | Los pasos 2 a 4 en **ese** dominio, en su propio DNS (si es el de Brevo, no se puede: pide un remitente de un dominio del club, #921). `rotamos.es` pasa a la fila siguiente |
+| ninguno: `rotamos.es` no envía nunca email, solo recibe | SPF `v=spf1 include:spf.dondominio.com -all` y DMARC `v=DMARC1; p=reject` directamente; se saltan los pasos 2 a 4 (el CAA, paso 5, se hace igual) |
+
+### Paso 2 · SPF
+
+En el panel de DonDominio, en la gestión de DNS del dominio, editar el TXT de
+`rotamos.es` que ya existe (el que empieza por `v=spf1`; no crear otro):
+
+```
+v=spf1 include:spf.dondominio.com include:spf.brevo.com ~all
+```
+
+`~all` (softfail) y no `-all` hasta el paso 6. Si no se envía nada desde
+DonDominio (solo recibe), se mantiene su `include:` por si acaso.
+
+### Paso 3 · DKIM de Brevo
+
+1. Brevo › Remitentes, dominios y direcciones IP dedicadas › Dominios ›
+   *Autentica dominio* en la fila de `rotamos.es` (o *Añadir un nuevo
+   dominio* si no está).
+2. Brevo muestra cuatro registros. Los tres primeros son obligatorios;
+   créalos en la zona de DonDominio **tal como los muestra el panel**
+   (botón *Copiar*, porque el valor se corta en pantalla):
+
+   | Tipo | Nombre | Valor |
+   |---|---|---|
+   | TXT | `@` | `brevo-code:…` |
+   | CNAME | `brevo1._domainkey` | `b1.rotamos-es.dkim.brevo.com` |
+   | CNAME | `brevo2._domainkey` | `b2.rotamos-es.dkim.brevo.com` |
+   | TXT | `_dmarc` | el del paso 4 |
+
+   Si el nombre queda como `brevo1._domainkey.rotamos.es.rotamos.es`, sobra
+   la parte final.
+3. Esperar unos minutos y pulsar de nuevo la autenticación en Brevo: el
+   dominio pasa a «Autentificado». «Estado de marca: Sin marca» es el
+   subdominio opcional para los enlaces de seguimiento de Brevo y no
+   interviene.
+
+### Paso 4 · DMARC
+
+Crear el TXT en el nombre `_dmarc` (DonDominio añade `.rotamos.es`) con el
+valor que propone Brevo:
+
+```
+v=DMARC1; p=none; rua=mailto:rua@dmarc.brevo.com
+```
+
+Los informes agregados (IPs y dominios, sin datos de personas) los recibe y
+los muestra Brevo, así que no hace falta un buzón propio. Con un buzón
+propio, tiene que ser de `rotamos.es` (o un reenvío de DonDominio): los
+receptores solo envían informes a otro dominio si ese dominio lo autoriza.
+
+### Paso 5 · CAA
+
+Averigua antes qué autoridad emite los certificados de `*.rotamos.es` (si no
+coincide con la del registro, Vercel no podrá renovarlos):
+
+```powershell
+$tcp = New-Object Net.Sockets.TcpClient('dragons.rotamos.es', 443)
+$ssl = New-Object Net.Security.SslStream($tcp.GetStream())
+$ssl.AuthenticateAsClient('dragons.rotamos.es')
+$ssl.RemoteCertificate.Issuer
+$tcp.Close()
+```
+
+Debe salir `O=Let's Encrypt` (lo que usan Vercel y GitHub Pages; el `CN`, como
+`YR2`, es solo su intermedio). Si es otra autoridad, el CAA se escribe con
+esa. Después, en DonDominio, un registro CAA en `rotamos.es`: flag `0`, tag
+`issue`, valor `letsencrypt.org` (sin comillas si el panel separa los
+campos). Cubre también los subdominios. Se comprueba con la consulta del
+paso 0.
+
+### Paso 6 · Comprobar y endurecer
+
+1. **Cabeceras**: desde la app, enviar «recuperar contraseña» o una
+   invitación a una cuenta de Gmail propia › abrir el mensaje en Gmail web ›
+   ⋮ › *Mostrar original*. Deben aparecer `SPF: PASS`, `DKIM: PASS` con
+   `rotamos.es` y `DMARC: PASS`. El SPF sale para `gw.d.sender-sib.com`; lo
+   que sostiene a DMARC es el DKIM (`header.i=@rotamos.es`). Si DMARC falla
+   y SPF/DKIM pasan, es un problema de **alineación**: falta el paso 3.
+2. **Consultas**: `nslookup -type=TXT _dmarc.rotamos.es` muestra la política.
+3. **Certificados**: Vercel › proyecto › Settings › Domains: el dominio sigue
+   en «Valid Configuration» tras publicar el CAA.
+4. **Tras unas semanas** con informes limpios (todo lo legítimo en `pass`):
+   `p=quarantine`, y si no hay incidencias, `p=reject`. El SPF pasa a `-all`
+   solo cuando DMARC ya lo confirma; ese SPF solo decide sobre el correo cuyo
+   remitente de rebote sea `rotamos.es`, no sobre el de Brevo.
+
+**Si los emails de la app acaban en spam o no llegan** después de un
+cambio: vuelve al valor anterior (`p=none`, `~all`) y mira el informe DMARC
+o las cabeceras del mensaje; casi siempre falta un `include:` o el DKIM sin
+autenticar. Un CAA que no incluye a la autoridad correcta no rompe los
+certificados ya emitidos, pero sí su renovación: se corrige con el mismo
+panel.
+
+Estado de la zona (se actualiza al cambiarla):
+
+| Registro | Valor | Hecho |
+|---|---|---|
+| SPF | `v=spf1 include:spf.dondominio.com include:spf.brevo.com ~all` | [x] |
+| DKIM | Brevo: `brevo-code`, `brevo1`/`brevo2._domainkey`; dominio «Autentificado» | [x] |
+| DMARC | `v=DMARC1; p=none; rua=mailto:rua@dmarc.brevo.com` (luego `quarantine`, `reject`) | [x] |
+| CAA | `0 issue "letsencrypt.org"` | [x] |
+| Prueba con Gmail en Collado y en Dragons: SPF, DKIM y DMARC en `pass` | | [x] |
 
 ---
 
@@ -838,7 +1040,8 @@ no queda nada; si sigue bloqueada, reiniciar y borrarla después.
 - [ ] «Enforce SSL on incoming connections» activado y la CA del proyecto
       en `certificados/supabase-ca.crt`.
 - [ ] Cuentas y seguridad (§15): lista «Para cada club» revisada (Spend
-      Management de Vercel, claves y contraseñas de Supabase).
+      Management y reglas del Firewall de Vercel, claves y contraseñas de
+      Supabase).
 - [ ] Temporada activa con los organizadores del club marcados y sin
       «Faltan datos».
 - [ ] Si tiene web pública: `npm run web-publica:clubes` en verde para

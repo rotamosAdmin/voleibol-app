@@ -1,5 +1,9 @@
 name: Limpieza de Actions Antiguos
 
+# Techdebt #1038: sin acción de terceros (el workflow tiene `actions: write`).
+# Conserva 60 días de ejecuciones, para poder investigar un incidente de los
+# workflows con secretos. Ver docs/CI.md §«Cadena de suministro de Actions».
+
 on:
   schedule:
     # Se ejecuta de forma automática todos los domingos a la medianoche (00:00 UTC)
@@ -12,12 +16,19 @@ jobs:
     timeout-minutes: 10
     permissions:
       actions: write  # Concede permiso explícito para borrar ejecuciones
-    
+
     steps:
-      - name: Ejecutar borrado masivo
-        uses: Mattraks/delete-workflow-runs@v2
-        with:
-          token: ${{ github.token }}
-          repository: ${{ github.repository }}
-          retain_days: 7        # Elimina todo lo que tenga más de 7 días
-          keep_minimum_runs: 5   # Mantiene siempre las últimas 5 ejecuciones (por seguridad)
+      - name: Borrar las ejecuciones de más de 60 días
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          limite="$(date -u -d '60 days ago' +%F)"
+          ids="$(gh api --paginate "repos/$GH_REPO/actions/runs?created=%3C$limite&per_page=100" \
+            --jq '.workflow_runs[].id')"
+          total=0
+          for id in $ids; do
+            gh api -X DELETE "repos/$GH_REPO/actions/runs/$id" --silent
+            total=$((total + 1))
+          done
+          echo "Borradas $total ejecuciones anteriores a $limite."
