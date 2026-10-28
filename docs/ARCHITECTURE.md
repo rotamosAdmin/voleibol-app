@@ -769,7 +769,7 @@ Desde la feature #785 cada club tiene las suyas en `.env.local.<club>`
 - `SMTP_PORT` (techdebt #586 — `587`, STARTTLS obligatorio: `requireTLS`, techdebt #1034)
 - `SMTP_USER` (usuario de acceso SMTP; con Brevo es el login SMTP de la cuenta, no la dirección remitente)
 - `SMTP_PASSWORD` (clave SMTP del proveedor)
-- `SMTP_FROM` (techdebt #586 — dirección remitente verificada en el proveedor; la usa `remitente()` de `lib/email/transportador.ts`)
+- `SMTP_FROM` (techdebt #586 — dirección remitente verificada en el proveedor; la usa `remitente()` de `lib/email/transportador.ts`; el dominio de esa dirección lleva SPF, DKIM y DMARC, `docs/INSTALACION_CLUB.md` §16)
 - `DATABASE_URL` (techdebt #149 — conexión Postgres como dueño (`postgres`). Desde la feature #583 solo la usan las migraciones (`node-pg-migrate`) y la siembra/limpieza de tests; la app usa `DATABASE_URL_APP`). Sin `sslmode` ni otros parámetros de SSL: el TLS lo pone `lib/db/conexionSegura.ts` (techdebt #1034), igual en todas las URLs de Postgres de esta lista
 - `DATABASE_URL_APP` (feature #583 — conexión de `lib/db/pool.ts` con el rol `app_voleibol`, no propietario y sujeto a RLS; obligatoria, sin fallback a `DATABASE_URL`. En Producción, por el Transaction pooler (puerto 6543) con usuario `app_voleibol.<ref>`; ver docs/CI.md)
 - `FMVB_API_BASE_URL` (issue #360 — URL base de la API de intranet.fmvoley.com que consume `FMVBAdapter`, `lib/competiciones/proveedores/FMVBAdapter.ts`; API sin autenticación). Issue #460: también la usa `obtenerEscudoFMVB()` del mismo fichero (`GET /api/escudos/[proveedor]/[clubIdExterno]`).
