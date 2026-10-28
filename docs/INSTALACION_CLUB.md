@@ -621,38 +621,40 @@ ese dominio).
 Reglas que evitan los fallos típicos:
 
 - **Un solo registro SPF** por nombre. Dos TXT que empiecen por `v=spf1` lo
-  invalidan (`permerror`): se edita el existente, no se añade otro.
+  invalidan (`permerror`): se edita el existente, no se añade otro. Otros TXT
+  en el mismo nombre (el `brevo-code` del paso 3) no molestan.
 - **SPF admite 10 consultas DNS** (cada `include:` suma). Con DonDominio y
   Brevo sobra.
 - **DMARC aprueba si pasa SPF *o* DKIM alineado con el dominio del `From`.**
-  Brevo envía con su propio dominio de rebote, así que el que alinea es el
-  **DKIM**: sin autenticar el dominio en Brevo, DMARC fallará aunque el SPF
-  sea correcto.
+  Brevo envía con su propio dominio de rebote (`gw.d.sender-sib.com`): su SPF
+  pasa, pero para ese dominio, no para `rotamos.es`. Lo que alinea es el
+  **DKIM**: sin autenticar el dominio en Brevo, DMARC fallaría aunque el SPF
+  de `rotamos.es` sea correcto.
 - **Nunca se pasa directamente a `p=reject`/`-all`** si el dominio envía
   email: primero `p=none` y `~all` unas semanas, leyendo los informes.
 
 ### Paso 0 · Ver qué hay hoy
 
-PowerShell, en cualquier carpeta. Cada comando muestra lo que sigue publicado
+PowerShell, en cualquier carpeta. Cada comando muestra lo que está publicado
 (el DNS puede tardar minutos en reflejar un cambio):
 
 ```powershell
 nslookup -type=TXT rotamos.es
 nslookup -type=TXT _dmarc.rotamos.es
-Resolve-DnsName rotamos.es -Type CAA
+(Invoke-RestMethod "https://dns.google/resolve?name=rotamos.es&type=CAA").Answer | Format-List name, type, data
 ```
 
 - El primero debe mostrar la línea `v=spf1 …`. Si hay más de una, hay que
   fundirlas en una.
 - El segundo, `Non-existent domain`, si aún no hay DMARC.
-- El tercero, sin registros, si aún no hay CAA. Si `Resolve-DnsName` no
-  admite `-Type CAA` en tu Windows, consulta `rotamos.es` en una web de
-  consulta DNS (tipo CAA).
+- El tercero, sin resultado, si aún no hay CAA. Se consulta por la API de
+  Google porque `Resolve-DnsName -Type CAA` no existe en PowerShell 5.
 
 ### Paso 1 · Averiguar desde qué dominio sale el email
 
 En Vercel, proyecto del club › Settings › Environment Variables, mira
-`SMTP_FROM` (o en `.env.local.<club>`). Ese es el remitente real.
+`SMTP_FROM` (o en `.env.local.<club>`). Ese es el remitente real. En
+Collado y Dragons es `equipo@rotamos.es`.
 
 | `SMTP_FROM` termina en… | Qué hacer |
 |---|---|
@@ -662,7 +664,8 @@ En Vercel, proyecto del club › Settings › Environment Variables, mira
 
 ### Paso 2 · SPF
 
-Editar el TXT de `rotamos.es` que ya existe (Zona DNS › TXT › editar):
+En el panel de DonDominio, en la gestión de DNS del dominio, editar el TXT de
+`rotamos.es` que ya existe (el que empieza por `v=spf1`; no crear otro):
 
 ```
 v=spf1 include:spf.dondominio.com include:spf.brevo.com ~all
@@ -673,53 +676,76 @@ DonDominio (solo recibe), se mantiene su `include:` por si acaso.
 
 ### Paso 3 · DKIM de Brevo
 
-1. Brevo › *Senders, domains & dedicated IPs* › *Domains* › añadir
-   `rotamos.es`.
-2. Brevo muestra los registros que pide (un TXT de verificación y los CNAME
-   de DKIM): créalos **exactamente como los muestra el panel** en la zona de
-   DonDominio. Algunos paneles añaden solos el dominio al final del nombre:
-   si queda `brevo1._domainkey.rotamos.es.rotamos.es`, sobra la parte final.
-3. Pulsar *Authenticate* en Brevo. «Authenticated» confirma SPF y DKIM.
+1. Brevo › Remitentes, dominios y direcciones IP dedicadas › Dominios ›
+   *Autentica dominio* en la fila de `rotamos.es` (o *Añadir un nuevo
+   dominio* si no está).
+2. Brevo muestra cuatro registros. Los tres primeros son obligatorios;
+   créalos en la zona de DonDominio **tal como los muestra el panel**
+   (botón *Copiar*, porque el valor se corta en pantalla):
+
+   | Tipo | Nombre | Valor |
+   |---|---|---|
+   | TXT | `@` | `brevo-code:…` |
+   | CNAME | `brevo1._domainkey` | `b1.rotamos-es.dkim.brevo.com` |
+   | CNAME | `brevo2._domainkey` | `b2.rotamos-es.dkim.brevo.com` |
+   | TXT | `_dmarc` | el del paso 4 |
+
+   Si el nombre queda como `brevo1._domainkey.rotamos.es.rotamos.es`, sobra
+   la parte final.
+3. Esperar unos minutos y pulsar de nuevo la autenticación en Brevo: el
+   dominio pasa a «Autentificado». «Estado de marca: Sin marca» es el
+   subdominio opcional para los enlaces de seguimiento de Brevo y no
+   interviene.
 
 ### Paso 4 · DMARC
 
-Crear un TXT en el nombre `_dmarc` (DonDominio añade `.rotamos.es`):
+Crear el TXT en el nombre `_dmarc` (DonDominio añade `.rotamos.es`) con el
+valor que propone Brevo:
 
 ```
-v=DMARC1; p=none; rua=mailto:<buzón>
+v=DMARC1; p=none; rua=mailto:rua@dmarc.brevo.com
 ```
 
-`<buzón>` debe ser **una dirección de `rotamos.es`** (o un reenvío de
-DonDominio hacia tu correo): los receptores solo envían informes a otro
-dominio si ese dominio lo autoriza, y Gmail no puede. Los informes llegan
-como XML comprimido, uno por receptor y día.
+Los informes agregados (IPs y dominios, sin datos de personas) los recibe y
+los muestra Brevo, así que no hace falta un buzón propio. Con un buzón
+propio, tiene que ser de `rotamos.es` (o un reenvío de DonDominio): los
+receptores solo envían informes a otro dominio si ese dominio lo autoriza.
 
 ### Paso 5 · CAA
 
-Averigua antes qué autoridad emite los certificados de `*.rotamos.es` (si
-no coincide con la del registro, Vercel no podrá renovarlos):
+Averigua antes qué autoridad emite los certificados de `*.rotamos.es` (si no
+coincide con la del registro, Vercel no podrá renovarlos):
 
 ```powershell
-curl.exe -vI https://dragons.rotamos.es 2>&1 | Select-String "issuer"
+$tcp = New-Object Net.Sockets.TcpClient('dragons.rotamos.es', 443)
+$ssl = New-Object Net.Security.SslStream($tcp.GetStream())
+$ssl.AuthenticateAsClient('dragons.rotamos.es')
+$ssl.RemoteCertificate.Issuer
+$tcp.Close()
 ```
 
-Debe decir `Let's Encrypt` (lo que usan Vercel y GitHub Pages). Si es otra,
-el CAA se escribe con esa autoridad. Después, en DonDominio, un registro
-CAA en `rotamos.es`: flag `0`, tag `issue`, valor `letsencrypt.org`.
+Debe salir `O=Let's Encrypt` (lo que usan Vercel y GitHub Pages; el `CN`, como
+`YR2`, es solo su intermedio). Si es otra autoridad, el CAA se escribe con
+esa. Después, en DonDominio, un registro CAA en `rotamos.es`: flag `0`, tag
+`issue`, valor `letsencrypt.org` (sin comillas si el panel separa los
+campos). Cubre también los subdominios. Se comprueba con la consulta del
+paso 0.
 
 ### Paso 6 · Comprobar y endurecer
 
-1. **Cabeceras**: desde la app, enviar una invitación a una cuenta de Gmail
-   propia › abrir el mensaje › ⋮ › *Mostrar original*. Deben aparecer
-   `SPF: PASS`, `DKIM: PASS` con `rotamos.es` y `DMARC: PASS`. Si DMARC
-   falla y SPF/DKIM pasan, es un problema de **alineación**: el dominio que
-   firma (DKIM) o el del rebote (SPF) no es `rotamos.es`; falta el paso 3.
+1. **Cabeceras**: desde la app, enviar «recuperar contraseña» o una
+   invitación a una cuenta de Gmail propia › abrir el mensaje en Gmail web ›
+   ⋮ › *Mostrar original*. Deben aparecer `SPF: PASS`, `DKIM: PASS` con
+   `rotamos.es` y `DMARC: PASS`. El SPF sale para `gw.d.sender-sib.com`; lo
+   que sostiene a DMARC es el DKIM (`header.i=@rotamos.es`). Si DMARC falla
+   y SPF/DKIM pasan, es un problema de **alineación**: falta el paso 3.
 2. **Consultas**: `nslookup -type=TXT _dmarc.rotamos.es` muestra la política.
 3. **Certificados**: Vercel › proyecto › Settings › Domains: el dominio sigue
    en «Valid Configuration» tras publicar el CAA.
 4. **Tras unas semanas** con informes limpios (todo lo legítimo en `pass`):
    `p=quarantine`, y si no hay incidencias, `p=reject`. El SPF pasa a `-all`
-   solo cuando DMARC ya lo confirma.
+   solo cuando DMARC ya lo confirma; ese SPF solo decide sobre el correo cuyo
+   remitente de rebote sea `rotamos.es`, no sobre el de Brevo.
 
 **Si los emails de la app acaban en spam o no llegan** después de un
 cambio: vuelve al valor anterior (`p=none`, `~all`) y mira el informe DMARC
@@ -730,12 +756,13 @@ panel.
 
 Estado de la zona (se actualiza al cambiarla):
 
-| Registro | Valor esperado | Hecho |
+| Registro | Valor | Hecho |
 |---|---|---|
-| SPF | `v=spf1 include:spf.dondominio.com include:spf.brevo.com ~all` | [ ] |
-| DKIM | el de Brevo, dominio «Authenticated» | [ ] |
-| DMARC | `v=DMARC1; p=none; rua=mailto:<buzón>` (luego `quarantine`, `reject`) | [ ] |
-| CAA | `0 issue "letsencrypt.org"` | [ ] |
+| SPF | `v=spf1 include:spf.dondominio.com include:spf.brevo.com ~all` | [x] |
+| DKIM | Brevo: `brevo-code`, `brevo1`/`brevo2._domainkey`; dominio «Autentificado» | [x] |
+| DMARC | `v=DMARC1; p=none; rua=mailto:rua@dmarc.brevo.com` (luego `quarantine`, `reject`) | [x] |
+| CAA | `0 issue "letsencrypt.org"` | [x] |
+| Prueba con Gmail en Collado y en Dragons: SPF, DKIM y DMARC en `pass` | | [x] |
 
 ---
 
