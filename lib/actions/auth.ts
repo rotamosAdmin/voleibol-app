@@ -52,7 +52,7 @@ const ERROR_VERIFICACION_CADUCADA = 'Han pasado demasiados minutos. Vuelve a ini
 const ERROR_CODIGO = 'El código no es correcto o ya se ha usado.'
 
 /** `segundoFactor`: las credenciales valen, pero falta el código de la verificación en dos pasos (/verificar-codigo). */
-export type ResultadoAuth = { ok: true; segundoFactor?: boolean } | { ok: false; error: string }
+export type ResultadoAuth = { ok: true; segundoFactor?: true } | { ok: false; error: string }
 
 /**
  * «Cerrar sesión»: menú del avatar (`usuarioCabecera` en lib/cuentaPropia.ts,
@@ -121,7 +121,7 @@ export async function iniciarSesion(
   // códigos sin que nunca llegara el bloqueo.
   const paso = await abrirSesionTrasCredenciales(perfil.id, recordarme)
   if (paso === 'sesion') await olvidarFallosLogin(perfil.id, false)
-  return { ok: true, segundoFactor: paso === 'segundo_factor' }
+  return paso === 'segundo_factor' ? { ok: true, segundoFactor: true } : { ok: true }
 }
 
 /**
@@ -230,7 +230,7 @@ async function fijarContrasenaDesdeToken(
   // los bloqueos: falta el código (techdebt #1056).
   const paso = await abrirSesionTrasCredenciales(perfilId)
   if (paso === 'sesion') await olvidarFallosLogin(perfilId, true)
-  return { ok: true, segundoFactor: paso === 'segundo_factor' }
+  return paso === 'segundo_factor' ? { ok: true, segundoFactor: true } : { ok: true }
 }
 
 export async function restablecerContrasena(token: string, nuevaContrasena: string): Promise<ResultadoAuth> {

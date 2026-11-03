@@ -172,7 +172,7 @@ describe('alta y códigos', () => {
 describe('login en dos pasos', () => {
   it('sin la verificación, la contraseña abre la sesión', async () => {
     const { id, email } = await crearCuenta()
-    expect(await iniciarSesion(email, CONTRASENA)).toEqual({ ok: true, segundoFactor: false })
+    expect(await iniciarSesion(email, CONTRASENA)).toEqual({ ok: true })
     expect(await sesionesDe(id)).toBe(1)
   })
 
