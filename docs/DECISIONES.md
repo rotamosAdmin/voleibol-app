@@ -79,6 +79,13 @@ Plazos detallados en `compliance/09-politica-conservacion.md`. Decisiones de la 
 - **Al cambiar la zona, los eventos ya creados conservan su instante**: no se reanclan a la hora de pared; Ajustes avisa antes de cuántos hay. Los horarios planificados (hora de pared) siguen a la misma hora en la zona nueva. *(feature #720)*
 - **Las horas de las federaciones no usan la zona del club**: FMVB publica la hora de Madrid; RFEVB, la local del pabellón del club local, que se deduce del código postal de sus pabellones (35 y 38: Canarias; el resto, la península). *(feature #720)*
 
+## Organizadores de competición
+
+- **Clupik (ADS Sierra y cualquier otro organizador que lo use) se lee de su web pública**, no de su API, que es de pago. La web tiene un reto anti-bots (HTTP 429 «Comprobando tu navegador») que se activa con unas pocas peticiones y dura horas: **no se salta nunca**. El adaptador hace las mínimas peticiones (calendario y clasificación de cada grupo, una vez cada una por sincronización) y un bloqueo es un error de sincronización más, sin reintentos. *(análisis #564, 2026-11-03)*
+- **Las competiciones de Clupik se sincronizan una vez al día, a las 16:00 (Europe/Madrid)**, fuera de la diaria de las 03:15 y de la actualización tras cada partido (feature #601), que no generan alertas para ellas: ADS Sierra publica más despacio que las federaciones y se juega los sábados por la mañana. «Actualizar todo» de Temporadas sí las incluye. *(análisis #564, 2026-11-03)*
+- **En Clupik el equipo propio se elige a mano al enlazar la competición y se guarda su id de equipo** (`/team/<id>`): Clupik no asocia equipos a un club. El calendario solo trae nombres; la clasificación del grupo, que se lee en la misma sincronización, da la correspondencia nombre ↔ id, así que un cambio de nombre no rompe nada. Un grupo de Clupik es una competición de la app: la 2ª fase la enlaza el admin como otra competición. *(análisis #564, 2026-11-03)*
+- **La clasificación de Clupik se lee de su página, no del Excel exportado**: el `.xls` es binario y pediría una dependencia nueva (la habitual tiene vulnerabilidades conocidas), y la página trae lo mismo más el escudo. *(análisis #564, 2026-11-03)*
+
 ## Calidad y CI
 
 - **En local, solo los tests afectados** (`npm run test:cambios`) y la suite completa en los casos de `CLAUDE.md`; **la suite completa corre en la PR** y es la comprobación definitiva. *(techdebt #746)*
