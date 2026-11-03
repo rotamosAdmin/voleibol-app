@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server'
 import { conTransaccionSistema } from '@/lib/db/conTransaccion'
-import { NOMBRE_COOKIE_SESION } from '@/lib/auth/sesion'
+import { NOMBRE_COOKIE_SESION, opcionesCookieSesion, resolverSesion } from '@/lib/auth/sesion'
 import { hashToken } from '@/lib/auth/tokenHash'
 import { rutaExiste } from '@/lib/rutaExiste'
 import { consultarAcusePendiente, type AcusePendiente } from '@/lib/acuseTextosLegales'
@@ -58,7 +58,7 @@ const RUTA_CAMBIO_CONTRASENA_INICIAL = '/cambiar-contrasena-inicial'
 const RUTA_ACUSE_PRIVACIDAD = '/acuse-privacidad'
 
 function borrarCookieSesion(response: NextResponse) {
-  response.cookies.set(NOMBRE_COOKIE_SESION, '', { path: '/', maxAge: 0 })
+  response.cookies.set(NOMBRE_COOKIE_SESION, '', opcionesCookieSesion(0))
 }
 
 // Deja pasar la petición con la CSP de un nonce nuevo (techdebt #891): en la
@@ -83,38 +83,32 @@ type Perfil = { activo: boolean; debe_cambiar_contrasena: boolean; acusePendient
  * Arranca como sistema (aún no se sabe quién es) y, para el acuse, pasa a
  * correr en nombre del usuario, como cualquier consulta suya. `perfil` es
  * null en las rutas públicas, que no lo necesitan, y si el usuario ya no
- * existe. Un usuario desactivado pierde aquí mismo la sesión.
+ * existe. Un usuario desactivado pierde aquí mismo la sesión. Cada petición
+ * renueva la caducidad por inactividad (`resolverSesion`, techdebt #1042).
  */
-async function resolverSesion(
+async function resolverSesionYPerfil(
   tokenHash: string,
   conPerfil: boolean
 ): Promise<{ usuarioId: string | null; perfil: Perfil | null }> {
   return conTransaccionSistema(async (client) => {
-    const { rows } = await client.query<{ usuario_id: string; activo: boolean | null; debe_cambiar_contrasena: boolean | null }>(
-      `select s.usuario_id, u.activo, u.debe_cambiar_contrasena
-         from sesiones_autenticacion s
-         left join usuarios u on u.id = s.usuario_id
-        where s.token_hash = $1 and s.expira_en > now()`,
-      [tokenHash]
-    )
-    const fila = rows[0]
-    if (!fila) return { usuarioId: null, perfil: null }
-    if (!conPerfil || fila.activo === null || fila.debe_cambiar_contrasena === null) {
-      return { usuarioId: fila.usuario_id, perfil: null }
+    const sesion = await resolverSesion(client, tokenHash, true)
+    if (!sesion) return { usuarioId: null, perfil: null }
+    if (!conPerfil || sesion.activo === null || sesion.debeCambiarContrasena === null) {
+      return { usuarioId: sesion.usuarioId, perfil: null }
     }
 
-    if (!fila.activo) {
+    if (!sesion.activo) {
       await client.query('delete from sesiones_autenticacion where token_hash = $1', [tokenHash])
-      return { usuarioId: fila.usuario_id, perfil: { activo: false, debe_cambiar_contrasena: fila.debe_cambiar_contrasena, acusePendiente: null } }
+      return { usuarioId: sesion.usuarioId, perfil: { activo: false, debe_cambiar_contrasena: sesion.debeCambiarContrasena, acusePendiente: null } }
     }
 
     // Solo hace falta si va a poder navegar.
     let acusePendiente: AcusePendiente | null = null
-    if (!fila.debe_cambiar_contrasena) {
-      await client.query(`select set_config('app.contexto', '', true), set_config('app.current_user_id', $1, true)`, [fila.usuario_id])
-      acusePendiente = await consultarAcusePendiente(client, fila.usuario_id)
+    if (!sesion.debeCambiarContrasena) {
+      await client.query(`select set_config('app.contexto', '', true), set_config('app.current_user_id', $1, true)`, [sesion.usuarioId])
+      acusePendiente = await consultarAcusePendiente(client, sesion.usuarioId)
     }
-    return { usuarioId: fila.usuario_id, perfil: { activo: true, debe_cambiar_contrasena: fila.debe_cambiar_contrasena, acusePendiente } }
+    return { usuarioId: sesion.usuarioId, perfil: { activo: true, debe_cambiar_contrasena: sesion.debeCambiarContrasena, acusePendiente } }
   })
 }
 
@@ -124,12 +118,14 @@ export async function proxy(request: NextRequest) {
 
   // Un perfil desactivado a mitad de sesión pierde el acceso en su siguiente
   // petición a una ruta protegida, exactamente igual que un no autenticado y
-  // sin ningún indicio del motivo (issue #8). Las rutas públicas no entran
+  // sin ningún indicio del motivo (issue #8). Es la regla de la navegación:
+  // las acciones y las rutas de `app/api` la aplican también por su cuenta
+  // (`obtenerUsuarioActual`, techdebt #1042). Las rutas públicas no entran
   // aquí: /login, /recuperar-contrasena, /restablecer-contrasena y
   // /aceptar-invitacion ya hacen su propia comprobación de `activo` con su
   // mensaje genérico, y el enlace de restablecimiento o invitación tiene que
   // poder abrirse aunque el navegador tenga otra sesión abierta.
-  const { usuarioId, perfil } = token ? await resolverSesion(hashToken(token), !esRutaPublica) : { usuarioId: null, perfil: null }
+  const { usuarioId, perfil } = token ? await resolverSesionYPerfil(hashToken(token), !esRutaPublica) : { usuarioId: null, perfil: null }
 
   if (usuarioId && !esRutaPublica) {
     if (perfil && !perfil.activo) {

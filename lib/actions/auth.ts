@@ -6,7 +6,7 @@
 
 import { randomBytes } from 'node:crypto'
 import { conTransaccion, conTransaccionSistema } from '@/lib/db/conTransaccion'
-import { hashContrasena, verificarContrasena } from '@/lib/auth/contrasena'
+import { hashContrasena, necesitaRehash, verificarContrasena } from '@/lib/auth/contrasena'
 import { fijarContrasenaUsuario, leerHashContrasena } from '@/lib/auth/credenciales'
 import {
   admitirSolicitudRecuperacion,
@@ -18,12 +18,14 @@ import {
 import {
   crearSesion,
   destruirSesion,
+  obtenerSesionActual,
   obtenerUsuarioActual,
-  revocarSesionesUsuario,
+  revocarAccesosUsuario,
   tokenHashSesionActual,
 } from '@/lib/auth/sesion'
 import { validarContrasenaNueva } from '@/lib/auth/validarContrasena'
-import { consumirToken, type TipoTokenCredencial } from '@/lib/auth/tokens'
+import { comprobarContrasenaElegida } from '@/lib/auth/contrasenaFiltrada'
+import { consumirToken, tokenVigente, type TipoTokenCredencial } from '@/lib/auth/tokens'
 import { enviarEnlaceRecuperacion, registrarSolicitudRestablecimiento } from '@/lib/auth/recuperacion'
 import { registrarAcuse } from '@/lib/acuseTextosLegales'
 import { confirmarCambioEmail } from '@/lib/auth/cambioEmail'
@@ -101,11 +103,16 @@ export async function iniciarSesion(
   await olvidarFallosLogin(perfil.id, false)
   await crearSesion(perfil.id, recordarme)
 
+  // Un hash con parámetros de scrypt más débiles que los actuales se
+  // sustituye ahora, que se tiene la contraseña en claro (techdebt #1042).
+  const hashNuevo = necesitaRehash(perfil.password_hash) ? await hashContrasena(contrasena) : null
+
   // Issue #275: única fuente fiable de "última actividad" — sesiones_autenticacion
   // no sirve porque destruirSesion() borra la fila al hacer logout. Como
   // sistema: una cuenta no actualiza su propia fila de `usuarios` (techdebt #1041).
   await conTransaccionSistema(async (client) => {
     await client.query('update usuarios set ultimo_login_en = now() where id = $1', [perfil.id])
+    if (hashNuevo) await fijarContrasenaUsuario(client, perfil.id, hashNuevo, null)
   })
 
   return { ok: true }
@@ -150,8 +157,10 @@ export async function solicitarRecuperacion(identificador: string): Promise<void
 // aceptarInvitacion() (token 'invitacion') — ambas
 // consumen un token de un solo uso, comprueban que el perfil no esté
 // desactivado, fijan la contraseña, cierran cualquier otra sesión abierta y
-// abren una nueva directamente. La contraseña se valida antes de consumir el
-// token, para que un error de longitud no gaste el enlace.
+// enlace pendiente y abren una nueva sesión directamente. La contraseña se
+// valida antes de consumir el token, para que un error no gaste el enlace; la
+// consulta de contraseñas filtradas, solo con un enlace vigente, para que
+// nadie la pueda lanzar en bucle sin uno.
 async function fijarContrasenaDesdeToken(
   token: string,
   tipo: TipoTokenCredencial,
@@ -161,6 +170,14 @@ async function fijarContrasenaDesdeToken(
   const errorContrasena = validarContrasenaNueva(nuevaContrasena)
   if (errorContrasena) {
     return { ok: false, error: errorContrasena }
+  }
+
+  if (!(await tokenVigente(token, tipo))) {
+    return { ok: false, error: errorGenerico }
+  }
+  const errorFiltrada = await comprobarContrasenaElegida(nuevaContrasena)
+  if (errorFiltrada) {
+    return { ok: false, error: errorFiltrada }
   }
 
   const perfilId = await consumirToken(token, tipo)
@@ -175,7 +192,7 @@ async function fijarContrasenaDesdeToken(
 
   const passwordHash = await hashContrasena(nuevaContrasena)
   await conTransaccionSistema((client) => fijarContrasenaUsuario(client, perfilId, passwordHash, null))
-  await revocarSesionesUsuario(perfilId)
+  await revocarAccesosUsuario(perfilId)
 
   // Quien fija la contraseña con un enlace enviado al email de la cuenta es
   // su dueña: se le quitan los bloqueos del login (techdebt #654).
@@ -201,21 +218,25 @@ export async function confirmarEmailDesdeEnlace(token: string): Promise<Resultad
 
 // Pantalla obligatoria tras el primer login de una cuenta dada de alta solo
 // con usuario/contraseña (issue #502): fija la contraseña propia y quita la
-// marca que proxy.ts usa para bloquear cualquier otra pantalla.
+// marca que proxy.ts usa para bloquear cualquier otra pantalla. Solo con esa
+// marca (techdebt #1042): sin ella, cambiar la contraseña pide el enlace del
+// email, no basta con tener la sesión abierta.
 export async function cambiarContrasenaInicial(nuevaContrasena: string): Promise<ResultadoAuth> {
-  const usuarioId = await obtenerUsuarioActual()
-  if (!usuarioId) {
+  const sesion = await obtenerSesionActual()
+  if (!sesion?.activo || !sesion.debeCambiarContrasena) {
     return { ok: false, error: ERROR_SESION_CADUCADA }
   }
+  const { usuarioId } = sesion
 
-  const errorContrasena = validarContrasenaNueva(nuevaContrasena)
+  const errorContrasena = await comprobarContrasenaElegida(nuevaContrasena)
   if (errorContrasena) {
     return { ok: false, error: errorContrasena }
   }
 
   // Features #646/#647: la contraseña actual es una temporal generada por el
   // club (al darla de alta o al restablecerla) — no vale quedarse con ella.
-  // Se cierran las demás sesiones abiertas con la temporal; la actual sigue.
+  // Se cierran las demás sesiones abiertas con la temporal y los enlaces
+  // pendientes; la sesión actual sigue.
   const passwordHash = await hashContrasena(nuevaContrasena)
   const tokenHashActual = await tokenHashSesionActual()
   // Como sistema: las credenciales y la marca `debe_cambiar_contrasena` no
@@ -229,7 +250,7 @@ export async function cambiarContrasenaInicial(nuevaContrasena: string): Promise
     await fijarContrasenaUsuario(client, usuarioId, passwordHash, false)
     return { ok: true as const }
   })
-  if (resultado.ok) await revocarSesionesUsuario(usuarioId, tokenHashActual)
+  if (resultado.ok) await revocarAccesosUsuario(usuarioId, tokenHashActual)
   return resultado
 }
 

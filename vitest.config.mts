@@ -71,7 +71,7 @@ export default defineConfig({
           // "componentes", que es independiente.
           sequence: { groupOrder: 0 },
           globalSetup: ['tests/setup/globalSetup.ts'],
-          setupFiles: ['tests/setup/mockNextHeaders.ts', 'tests/setup/mockNextCache.ts'],
+          setupFiles: ['tests/setup/mockNextHeaders.ts', 'tests/setup/mockNextCache.ts', 'tests/setup/sinRedContrasenasFiltradas.ts'],
         },
       },
       {

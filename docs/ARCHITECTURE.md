@@ -547,10 +547,14 @@ en `app/` o `lib/` un `notificar*`/`avisar*`/`enviar*` queda sin `await` ni
 corre en todas las rutas salvo los estáticos (`matcher`: `_next/static`,
 `_next/image`, `favicon.ico` y los ficheros `.png`, `.jpg`, `.jpeg`, `.svg`,
 `.ico`, `.webp`, `.gif`), **también en las de `app/api`**. Hashea la cookie
-`sesion_token` con `hashToken()` (`lib/auth/tokenHash.ts`) y, en una sola
-transacción (`resolverSesion()`), lee la sesión, `usuarios.activo`,
-`usuarios.debe_cambiar_contrasena` y, si va a poder navegar, el acuse de
-privacidad pendiente (`consultarAcusePendiente()`, ya en nombre del usuario).
+de sesión con `hashToken()` (`lib/auth/tokenHash.ts`) y, en una sola
+transacción (`resolverSesionYPerfil()`), lee la sesión con
+`usuarios.activo` y `usuarios.debe_cambiar_contrasena` y renueva su
+caducidad (`resolverSesion()` de `lib/auth/sesion.ts`, ver §Autenticación)
+y, si va a poder navegar, el acuse de privacidad pendiente
+(`consultarAcusePendiente()`, ya en nombre del usuario). Lo que el `matcher`
+deja fuera no queda sin control: el estado de la cuenta lo comprueba también
+`obtenerUsuarioActual()`.
 
 **Rutas públicas** (`RUTAS_PUBLICAS`, por prefijo): `/login`,
 `/recuperar-contrasena`, `/restablecer-contrasena`, `/aceptar-invitacion`,
@@ -644,11 +648,12 @@ Level Security».
 
 | Módulo | Qué hace |
 |---|---|
-| `lib/auth/contrasena.ts` | `hashContrasena`/`verificarContrasena`: `scrypt` asíncrono (no bloquea el hilo) y `timingSafeEqual`; formato `salt:hash` en hex. |
+| `lib/auth/contrasena.ts` | `hashContrasena`/`verificarContrasena`: `scrypt` asíncrono (no bloquea el hilo) y `timingSafeEqual`. Formato `scrypt$N$r$p$salt$hash` en hex, con N = 2^17, r = 8, p = 1 (OWASP; unos 128 MB y medio segundo por hash). Verifica con los parámetros guardados en el hash, también el formato antiguo `salt:hash` (N = 2^14); `necesitaRehash()` dice si un hash es más débil que los actuales, y el login lo sustituye. |
 | `lib/auth/validarContrasena.ts` | `validarContrasenaNueva()`: entre 8 y 128 caracteres. Sin dependencias de servidor: la usan el formulario y la acción. |
+| `lib/auth/contrasenaFiltrada.ts` | `comprobarContrasenaElegida()`: la política de `validarContrasenaNueva` más la consulta de contraseñas filtradas en Have I Been Pwned (ver «Contraseñas filtradas»). Solo en el servidor. |
 | `lib/auth/tokenHash.ts` | `hashToken()` (sha256): ningún token se guarda en claro. |
-| `lib/auth/sesion.ts` | `crearSesion`/`destruirSesion`, `revocarSesionesUsuario`, `buscarSesionPorToken` (sin `next/headers`, la usa `proxy.ts`) y `obtenerUsuarioActual()` (con `cache()`). |
-| `lib/auth/tokens.ts` | Tokens de un solo uso en `tokens_credencial`: `recuperacion` (1 hora), `invitacion` (7 días) y `cambio_email` (24 horas, guarda el email nuevo). `consumirToken` marca `usado_en` en el propio `UPDATE … RETURNING`: dos consumos simultáneos no pasan los dos. |
+| `lib/auth/sesion.ts` | `crearSesion`/`destruirSesion`, `revocarAccesosUsuario`, `resolverSesion` (la sesión de un token con el estado de su cuenta; también la usa `proxy.ts`), `obtenerSesionActual()` (con `cache()`) y `obtenerUsuarioActual()`. |
+| `lib/auth/tokens.ts` | Tokens de un solo uso en `tokens_credencial`: `recuperacion` (1 hora), `invitacion` (7 días) y `cambio_email` (24 horas, guarda el email nuevo). Crear uno anula los pendientes del mismo tipo de la cuenta: solo vale el último enlace. `consumirToken` marca `usado_en` en el propio `UPDATE … RETURNING`: dos consumos simultáneos no pasan los dos; `tokenVigente` lo comprueba sin consumirlo. |
 | `lib/auth/limiteIntentos.ts` | Límite de intentos sobre `intentos_acceso` (ver abajo). |
 | `lib/auth/accesoBloqueado.ts` | Cuentas desactivadas: `comprobarBloqueoTrasLogin`, `perfilEstaBloqueado`, `buscarCuentaParaRecuperacion` y la auditoría en `historial_intentos_acceso_bloqueado`. |
 | `lib/auth/recuperacion.ts`, `invitacion.ts`, `cambioEmail.ts` | Emails con enlace (`origenActual()`, que sale de `APP_URL`) y su token. |
@@ -659,15 +664,34 @@ Level Security».
 
 ### Sesión
 
-Token aleatorio de 256 bits en la cookie `sesion_token` (`httpOnly`,
-`SameSite=Lax`, `secure` en Producción) y su hash en
-`sesiones_autenticacion`, que dura 30 días. «Recordarme» desmarcado deja la
-cookie sin `maxAge` (se borra al cerrar el navegador); la fila del servidor
-dura lo mismo. Cerrar sesión borra la fila y la cookie. Fijar una contraseña
-por cualquier vía cierra las sesiones abiertas de la cuenta
-(`revocarSesionesUsuario`): el enlace de recuperación o de invitación las
-cierra todas y abre una nueva; el cambio de la contraseña inicial conserva
-solo la actual; la contraseña temporal del club las cierra todas.
+Token aleatorio de 256 bits en una cookie `httpOnly` y `SameSite=Lax`, y su
+hash en `sesiones_autenticacion`. En Producción la cookie es
+`__Host-sesion`: el prefijo obliga al navegador a exigir `Secure`, `Path=/`
+y ningún `Domain` (también al borrarla: `opcionesCookieSesion()`); en local,
+sin HTTPS, es `sesion_token`.
+
+- **Caducidad**: 14 días sin usarla y 90 como mucho desde que se abrió.
+  `proxy.ts` renueva `expira_en` en cada petición (`resolverSesion` con
+  `renovar`) hasta 14 días desde ahora, sin pasar de los 90, y solo si
+  avanza más de un día: como mucho una escritura al día por sesión.
+  «Recordarme» deja la cookie con `maxAge` de 90 días; desmarcado, sin
+  `maxAge` (se borra al cerrar el navegador). La inactividad la vigila el
+  servidor. La purga diaria borra las filas caducadas.
+- **Estado de la cuenta**: `obtenerUsuarioActual()` solo devuelve el usuario
+  si la cuenta está activa y no tiene pendiente cambiar la contraseña
+  temporal. Así lo cumplen todas las Server Actions (`accion.ts`) y rutas de
+  `app/api`, también las que el `matcher` de `proxy.ts` no cubre (las que
+  acaban en `.png`, `.svg`…). `obtenerSesionActual()` da la sesión sin
+  filtrar, con `activo` y `debeCambiarContrasena`: solo la usa
+  `cambiarContrasenaInicial`. El acuse de privacidad pendiente lo bloquea
+  solo el proxy, al navegar: es un aviso, no un control de acceso.
+- **Cerrar sesión** borra la fila y la cookie. **Fijar una contraseña** por
+  cualquier vía cierra lo que daba acceso a la cuenta
+  (`revocarAccesosUsuario`): sus sesiones abiertas y sus enlaces pendientes
+  (recuperación, invitación y cambio de email). El enlace de recuperación o
+  de invitación cierra todas las sesiones y abre una nueva; el cambio de la
+  contraseña inicial conserva solo la actual; la contraseña temporal del club
+  las cierra todas. El rehash del login no cierra nada.
 
 ### Flujos (`lib/actions/auth.ts` y `app/api/auth/google/`)
 
@@ -681,7 +705,9 @@ se piden antes de cualquier permiso de rol.
   contraseña (sin `password_hash` en `credenciales_usuario`: invitación sin
   aceptar o cuenta solo de Google) verifica igualmente contra un hash ficticio, para tardar lo mismo.
   Una cuenta desactivada recibe el mismo mensaje y queda auditada. Al entrar
-  olvida los fallos, crea la sesión y apunta `usuarios.ultimo_login_en`.
+  olvida los fallos, crea la sesión, apunta `usuarios.ultimo_login_en` y,
+  si el hash es más débil que los parámetros actuales (`necesitaRehash`), lo
+  sustituye por uno nuevo de la misma contraseña.
 - **Recuperación** (`solicitarRecuperacion`): mismo campo que el login y
   siempre el mismo mensaje de éxito. Pasado el límite, o con la cuenta
   desactivada, no envía nada. El enlace va al email de login; si no hay, al
@@ -690,10 +716,13 @@ se piden antes de cualquier permiso de rol.
   Operaciones, para que el club genere una contraseña temporal.
 - **Restablecer e invitación** (`restablecerContrasena`, `aceptarInvitacion`,
   páginas `/restablecer-contrasena` y `/aceptar-invitacion`, que leen el
-  token de `searchParams`): validan la contraseña antes de consumir el token
-  (un error de longitud no gasta el enlace), comprueban que la cuenta no esté
-  desactivada, fijan la contraseña, revocan las sesiones, quitan los
-  bloqueos del login y abren sesión. Las invitaciones las envían
+  token de `searchParams`): validan la longitud de la contraseña y, con el
+  enlace vigente (`tokenVigente`, sin consumirlo), que no esté filtrada.
+  Solo entonces consumen el token: ningún error de la contraseña gasta el
+  enlace, y sin uno vigente nadie puede lanzar en bucle la consulta a Have I
+  Been Pwned. Después comprueban que la cuenta no esté desactivada, fijan la
+  contraseña, revocan sesiones y enlaces, quitan los bloqueos del login y
+  abren sesión. Las invitaciones las envían
   `POST /api/entrenadores`, `/api/deportistas`, `/api/familias`,
   `/api/familias/[id]/tutores` y la importación de deportistas, al dar de
   alta la cuenta sin contraseña.
@@ -701,7 +730,9 @@ se piden antes de cualquier permiso de rol.
   la solicitud de restablecimiento en Operaciones o al dar de alta una cuenta
   solo con usuario, y la ve una vez;
   `debe_cambiar_contrasena` obliga a pasar por `/cambiar-contrasena-inicial`
-  (`cambiarContrasenaInicial`, que no admite repetir la temporal).
+  (`cambiarContrasenaInicial`, que no admite repetir la temporal ni una
+  contraseña filtrada). Solo funciona con esa marca: sin ella, cambiar la
+  contraseña pide el enlace del email, no basta con una sesión abierta.
 - **Cambio de email** (Ajustes › Administrador): el email nuevo se guarda en
   un token `cambio_email` y solo se aplica al confirmarlo en
   `/confirmar-email`, con un botón (los escáneres de enlaces del correo no lo
@@ -714,6 +745,19 @@ se piden antes de cualquier permiso de rol.
   desactivada queda auditada).
 - **Acuse de privacidad** (`registrarAcusePrivacidad`): guarda la versión del
   texto que se mostró, con IP y user agent.
+
+### Contraseñas filtradas
+
+Una contraseña elegida por la persona (enlace de recuperación, invitación y
+cambio de la contraseña inicial) se comprueba con `comprobarContrasenaElegida`
+contra Have I Been Pwned (NIST SP 800-63B). Se usa *k-anonymity*: solo sale
+del servidor el principio (5 caracteres) del SHA-1 de la contraseña, nunca
+la contraseña ni un dato de la persona, y con `Add-Padding` todas las
+respuestas tienen un tamaño parecido. Si el servicio no responde en 3
+segundos o falla, la contraseña se acepta: no bloquea a nadie. Las
+contraseñas temporales que genera el club son aleatorias y no se consultan.
+En los tests, `tests/setup/sinRedContrasenasFiltradas.ts` responde por el
+servicio con un rango vacío.
 
 ### Límite de intentos
 

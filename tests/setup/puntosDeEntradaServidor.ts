@@ -22,6 +22,9 @@ const RAIZ = process.cwd()
 /** Comprobación → módulo del que tiene que venir (sin extensión). */
 const COMPROBACIONES: Record<string, string> = {
   obtenerUsuarioActual: 'lib/auth/sesion',
+  // La sesión con el estado de la cuenta sin filtrar (techdebt #1042): solo
+  // la usa cambiarContrasenaInicial, que exige la marca de contraseña temporal.
+  obtenerSesionActual: 'lib/auth/sesion',
   accionConSesion: 'lib/actions/accion',
   accionConPermiso: 'lib/actions/accion',
   lecturaConPermiso: 'lib/actions/accion',
