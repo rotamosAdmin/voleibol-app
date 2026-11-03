@@ -1,5 +1,6 @@
 import { connection } from 'next/server'
 import { obtenerPatrocinadoresAMostrar } from '@/lib/obtenerPatrocinadores'
+import { datosSeguros } from '@/lib/actions/erroresBD'
 import type { PatrocinadorVisible } from '@/lib/patrocinadores'
 import FranjaPatrocinadores from './FranjaPatrocinadores'
 
@@ -25,7 +26,7 @@ export default async function PatrocinadoresPie() {
       ({ id, nombre, logoUrl, web, destinoLogo }) => ({ id, nombre, logoUrl, web, destinoLogo })
     )
   } catch (error) {
-    console.error('No se pudieron cargar los patrocinadores del pie:', error)
+    console.error('No se pudieron cargar los patrocinadores del pie:', datosSeguros(error))
     return null
   }
   if (patrocinadores.length === 0) return null

@@ -3,7 +3,7 @@
 import { refresh } from 'next/cache'
 import { accionConPermiso, opcionesAccion } from '@/lib/actions/accion'
 import { comprobarPermisoSobrePersonas } from '@/lib/auth/permisos'
-import { revocarSesionesUsuario } from '@/lib/auth/sesion'
+import { revocarAccesosUsuario } from '@/lib/auth/sesion'
 import { enviarEnlaceRecuperacion } from '@/lib/auth/recuperacion'
 import { fijarContrasenaTemporal } from '@/lib/auth/restablecerAcceso'
 import { olvidarFallosLogin } from '@/lib/auth/limiteIntentos'
@@ -63,7 +63,7 @@ export async function generarContrasenaTemporalPersona(personaId: string): Promi
   if (!resultado.ok) return resultado
 
   try {
-    await revocarSesionesUsuario(resultado.usuarioId)
+    await revocarAccesosUsuario(resultado.usuarioId)
     await olvidarFallosLogin(resultado.usuarioId, true)
     refresh()
     return { ok: true, contrasena: resultado.contrasena }

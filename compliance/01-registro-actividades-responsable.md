@@ -126,7 +126,7 @@ Versión del registro: `{{fecha}}`.
 | Interesados | Usuarios de la app. |
 | Categorías de datos | Email o nombre de usuario; hash de la contraseña; identificador de Google si se usa el inicio de sesión con Google; último acceso; tokens de sesión, invitación, recuperación y cambio de email (solo su hash; el de cambio de email guarda también el email nuevo pendiente de confirmar, #675); intentos de acceso de cuentas bloqueadas; fallos de login y solicitudes de recuperación de las últimas 24 horas para limitar intentos, solo con hashes de la cuenta y de la IP (#654); registros técnicos del hosting (IP, user agent). Acuses de información con IP y user agent (#578). Auditoría de cambios en datos personales y de los accesos al DNI completo, con el DNI enmascarado y sin contraseñas (#584). |
 | Tablas | `usuarios`, `sesiones_autenticacion`, `tokens_credencial`, `historial_intentos_acceso_bloqueado`, `intentos_acceso`. |
-| Cookies | Solo técnicas: `sesion_token` (sesión, hasta 30 días con "recordarme") y la cookie de estado de Google OAuth (10 minutos). No hay analítica ni publicidad. |
+| Cookies | Solo técnicas: `__Host-sesion` (sesión: caduca a los 14 días sin usarla y a los 90 como mucho; la cookie dura esos 90 días con "recordarme") y la cookie de estado de Google OAuth (10 minutos). No hay analítica ni publicidad. |
 | Base legal | Art. 6.1.b RGPD para la autenticación; art. 6.1.f RGPD (interés legítimo en la seguridad del servicio) y art. 6.1.c en relación con el art. 32 RGPD para los registros de seguridad. |
 | Destinatarios | Google, como responsable independiente, solo si el usuario elige iniciar sesión con Google. |
 | Conservación | Ver [09](09-politica-conservacion.md), actividad A6. |

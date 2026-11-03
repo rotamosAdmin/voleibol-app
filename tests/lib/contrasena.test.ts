@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { randomBytes, scryptSync } from 'node:crypto'
-import { hashContrasena, verificarContrasena } from '@/lib/auth/contrasena'
+import { hashContrasena, necesitaRehash, verificarContrasena } from '@/lib/auth/contrasena'
 import { validarContrasenaNueva } from '@/lib/auth/validarContrasena'
 
 describe('hashContrasena / verificarContrasena', () => {
@@ -27,13 +27,46 @@ describe('hashContrasena / verificarContrasena', () => {
     expect(await verificarContrasena('Test1234!', 'salt:zzzz-no-es-hex')).toBe(false)
   })
 
-  // Las contraseñas ya guardadas se calcularon con scryptSync: el formato
-  // salt:hash y los parámetros no cambian.
-  it('un hash guardado con el formato salt:hash de scryptSync sigue verificándose', async () => {
+  // Techdebt #1042: los hashes de antes, "salt:hash" con los parámetros por
+  // defecto de Node, siguen valiendo hasta que el login los rehashea.
+  it('un hash guardado con el formato antiguo salt:hash sigue verificándose', async () => {
     const salt = randomBytes(16).toString('hex')
     const guardado = `${salt}:${scryptSync('Test1234!', salt, 64).toString('hex')}`
     expect(await verificarContrasena('Test1234!', guardado)).toBe(true)
     expect(await verificarContrasena('OtraCosa!', guardado)).toBe(false)
+  })
+
+  it('un hash nuevo lleva los parámetros de OWASP (N = 2^17) en el propio hash', async () => {
+    const hash = await hashContrasena('Test1234!')
+    expect(hash).toMatch(/^scrypt\$131072\$8\$1\$[0-9a-f]{32}\$[0-9a-f]{128}$/)
+  })
+
+  it('verifica con los parámetros guardados en el hash, no con los actuales', async () => {
+    const salt = randomBytes(16).toString('hex')
+    const guardado = `scrypt$1024$8$1$${salt}$${scryptSync('Test1234!', salt, 64, { N: 1024, r: 8, p: 1 }).toString('hex')}`
+    expect(await verificarContrasena('Test1234!', guardado)).toBe(true)
+    expect(await verificarContrasena('OtraCosa!', guardado)).toBe(false)
+  })
+
+  it('rechaza sin calcular un hash con parámetros imposibles o desmesurados', async () => {
+    const hash = 'ab'.repeat(64)
+    expect(await verificarContrasena('Test1234!', `scrypt$1000$8$1$salt$${hash}`)).toBe(false)
+    expect(await verificarContrasena('Test1234!', `scrypt$${2 ** 24}$8$1$salt$${hash}`)).toBe(false)
+    expect(await verificarContrasena('Test1234!', `scrypt$-2$8$1$salt$${hash}`)).toBe(false)
+    expect(await verificarContrasena('Test1234!', `scrypt$16384$8$1$salt`)).toBe(false)
+    expect(await verificarContrasena('Test1234!', `scrypt$16384$8$1$salt$zz`)).toBe(false)
+  })
+})
+
+describe('necesitaRehash', () => {
+  it('el formato antiguo y los parámetros más débiles que los actuales lo necesitan; un hash nuevo no', async () => {
+    expect(necesitaRehash(`${'ab'.repeat(16)}:${'cd'.repeat(64)}`)).toBe(true)
+    expect(necesitaRehash(`scrypt$16384$8$1$${'ab'.repeat(16)}$${'cd'.repeat(64)}`)).toBe(true)
+    expect(necesitaRehash(await hashContrasena('Test1234!'))).toBe(false)
+  })
+
+  it('un hash ilegible no se toca', () => {
+    expect(necesitaRehash('sin-separador')).toBe(false)
   })
 })
 

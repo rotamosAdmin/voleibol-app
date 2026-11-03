@@ -69,7 +69,7 @@ de cabecera; los componentes, en `docs/COMPONENTES.md`.
   - Varias acciones seguidas desde un bucle del cliente (`BloqueCompeticionesTemporada`, una sincronización por competición) recargan una vez cada una.
 - **Server Actions: autorización y errores (techdebt #894):** una acción que necesita un permiso se escribe con `accionConPermiso(autorizacion, async (client, usuarioId) => …, opciones)` de `lib/actions/accion.ts` (no es un fichero `'use server'`): obtiene la sesión (un único mensaje de sesión caducada), abre la transacción, comprueba la autorización, captura los errores y devuelve `{ ok: false, error }` en castellano. `autorizacion` es un `Permiso` (`'gestionarDeportivo'`) o, cuando depende de a quién afecta o de la pertenencia, una función `(client, usuarioId) => Promise<boolean>` (`(client) => comprobarPermisoSobrePersonas(client, [personaId])`, `puedeEditarSesion`). `opciones` se construye con `opcionesAccion('No se ha podido guardar', { errorSinPermiso?, duplicado?, traducirError? })` (el log es «<acción>:» y el genérico «<acción>. Inténtalo de nuevo.»). El contrato de retorno de cada acción no cambia. Reglas:
   - **Nunca `error.message` en una respuesta.** El mensaje de `pg` lleva tablas, restricciones y valores (`Key (email)=(…) already exists`). `traducirErrorBD` (`lib/actions/erroresBD.ts`) traduce `23505`, `23503`, `23514`, `23502`, `22P02`, `40001`…; para el resto devuelve el genérico de la acción. Pasan tal cual el mensaje de un `ErrorDeNegocio` (lo lanza la acción para abortar la transacción con un texto pensado para la persona: `throw new ErrorDeNegocio('Esa temporada está cerrada.')`; un `new Error(…)` suelto sale como genérico) y el de un `raise exception` propio (`P0001`, o `23514`/`42501` puestos con `using errcode` y sin nombre de restricción). Un borrado usa `traducirError: (e) => mensajeErrorBorrado(e, nombre)`.
-  - **Logs sin datos personales:** se registra `datosSeguros(error)` (tipo, código y restricción), nunca el error entero: `detail` y los parámetros van a los logs de Vercel, fuera de la app (`compliance/05`).
+  - **Logs sin datos personales:** se registra `datosSeguros(error)` (tipo, código y restricción), nunca el error entero: `detail` y los parámetros van a los logs de Vercel, fuera de la app (`compliance/05`). Vale para todo lo que corre en el servidor, no solo las acciones y las rutas: funciones de `lib/`, adaptadores de federación y componentes de servidor (techdebt #1043).
   - **Validaciones de entrada compartidas** en `lib/validacion.ts` (`esUuid`, `enteroNoNegativo`); no se copian expresiones regulares de UUID (lo comprueba `tests/lib/validacionSinCopias.test.ts`).
   - **Qué variante usar** (techdebt #989), de más a menos habitual:
     - `accionConPermiso`: toda la acción cabe en una transacción. La validación de entrada va **antes** (barata, sin abrir transacción); el `refresh()` / `revalidatePath` y el trabajo externo (federación, emails, Storage, `enSegundoPlano`) van **después**, solo si `resultado.ok`, nunca dentro de `fn`: la transacción aún no está confirmada y una recarga adelantada vería datos viejos. Si la transacción tiene que devolver datos para ese trabajo, `fn` devuelve `{ ok: true, …datos }` y el trabajo externo va en su propio `try/catch` con `errorDeAccion`.
@@ -80,7 +80,7 @@ de cabecera; los componentes, en `docs/COMPONENTES.md`.
   - **Una Server Action no importa `obtenerUsuarioActual` ni `comprobarPermiso`** ni define su propio `autorizar()`: todo pasa por `lib/actions/accion.ts`. Las únicas excepciones son las que no tienen sesión de usuario (login, solicitudes anónimas) o comprueban dos permisos alternativos dentro de `accionConSesion` (árbitro), y llevan su motivo en la lista `EXCEPCIONES` de `tests/lib/accionesConAutorizacionComun.test.ts`.
   - **Acciones que no necesitan el envoltorio** (sin permiso de rol, con varios `try/catch`, ficheros de `lib/`) usan `errorDeAccion(error, 'No se ha podido guardar', { duplicado? })`: registra `datosSeguros(error)` y devuelve `{ ok: false, error }`. Las rutas de `app/api/` hacen lo mismo con `datosSeguros` y `traducirErrorBD`. Un `new Error('texto para la persona')` dentro de una transacción o de una función de `lib/` llamada desde una acción es un `ErrorDeNegocio`; los fallos de la sincronización con una federación pasan por `mensajeDeSincronizacion` (enseña el error del proveedor, traduce el de la base).
   - La sesión caducada es siempre `ERROR_SESION_CADUCADA` (las rutas que responden 401 siguen con «No autenticado»).
-  - `tests/lib/erroresSinDetallesInternos.test.ts` falla si un fichero `'use server'` o una ruta de `app/api/` concatena `.message` en una respuesta o vuelca el error entero con `console.error(texto, error)`. `tests/lib/accionesConAutorizacionComun.test.ts` falla si un fichero `'use server'` fuera de la lista de excepciones importa `obtenerUsuarioActual` o `comprobarPermiso`, o define un `autorizar()` / `cuentaDeLaSesion()` propio.
+  - `tests/lib/erroresSinDetallesInternos.test.ts` falla si un fichero `'use server'` o una ruta de `app/api/` concatena `.message` en una respuesta, o si cualquier fichero de servidor de `app/`, `lib/`, `components/` o `layout/` (todo salvo los `'use client'`) vuelca el error entero con `console.error(texto, error)`. `tests/lib/accionesConAutorizacionComun.test.ts` falla si un fichero `'use server'` fuera de la lista de excepciones importa `obtenerUsuarioActual` o `comprobarPermiso`, o define un `autorizar()` / `cuentaDeLaSesion()` propio.
   - **Todo punto de entrada llega a una comprobación (techdebt #895).** Cada función exportada de un fichero `'use server'` y cada `GET`/`POST`/… de `app/api` llama —ella o una función de su mismo fichero— a `obtenerUsuarioActual`, a un envoltorio de `lib/actions/accion.ts`, a `comprobarPermiso`/`comprobarPermisoSobrePersonas`/`exigirPermiso` o a `autorizadoComoCron`; la puerta va en el punto de entrada, no en una función de `lib/`. Lo público a propósito (login, recuperación con token, API pública de liga, privacidad, icono) va en `PUBLICAS` de `tests/setup/puntosDeEntradaServidor.ts` con su motivo, y un envoltorio de módulo que agrupa el permiso de varias acciones (`escribirEnEdicion`), en `ENVOLTORIOS`. Sin sesión no se toca la base: lo que haya que leer antes de comprobar el permiso (la zona del club para validar una fecha) se lee dentro de la transacción (`zonaClubDe(client)`). Lo comprueban `tests/lib/autorizacionAcciones.test.ts` (estático) y `tests/lib/autorizacionAccionesAnonimo.test.ts` (llama a todas sin cookie: ninguna abre transacción).
 - **Límite de peticiones y abuso (techdebt #1039):** la app no limita nada por sí misma salvo lo que escribe en `intentos_acceso`; lo demás lo hace el **Firewall de Vercel** (`docs/INSTALACION_CLUB.md` §15: una regla de *rate limit* por IP en cada proyecto) y el tope de gasto. Lo que cualquiera puede pedir se escribe pensando en que se pedirá en bucle:
   - Una ruta o página pública (sin sesión) no hace trabajo caro sin guardar su resultado: lo costoso (`sharp`, descargas de Storage) se guarda en memoria (`iconoClubGuardado`) o en la CDN con `s-maxage`, y también las respuestas `404` (`respuestaApiLiga`), para que una URL inexistente pedida mil veces no llegue mil veces a la base.
@@ -93,7 +93,9 @@ de cabecera; los componentes, en `docs/COMPONENTES.md`.
   - La edad de las deportistas y el teléfono de sus tutores, para su entrenador, salen de `contacto_deportistas_equipo()`; ninguna política abre `personas` ni las familias a quien no las gestiona.
   - Lo comprueban `tests/rpc/rlsRealDatosPersonales.test.ts` (una columna nueva sin ocultar ni conceder falla) y `tests/lib/contactoPorVistas.test.ts` (ningún fichero de `app/` ni `lib/` lee esas columnas de la tabla).
 - **Storage:** solo con `crearClienteSupabaseAdmin()` (service role) desde el servidor; buckets privados con URL firmada.
-- **Imágenes y fotos que sube una persona (techdebt #906):** nunca llegan a Storage tal cual. El contenido real lo decide `sharp` (`lib/recodificarImagen.ts`: `formatoRealDeImagen`, `aJpegSinMetadatos`), no el `type` que declara el navegador, y lo que se sube es lo recodificado: sin EXIF (GPS, fecha y modelo del teléfono), con la orientación aplicada, acotado de lado y sin contenido ajeno a la imagen. Las imágenes del club pasan por `procesarImagenClub` (`lib/imagenesClub.ts`); las fotos de incidencias y de la checklist de cierre, por `procesarFotoIncidencia` (`lib/fotoIncidenciaSubida.ts`: JPEG de como mucho 1600 px, siempre `.jpg`). En el navegador, `reducirImagen`/`reducirFoto` (`lib/reducirImagen.ts`) reducen la imagen antes de enviarla para caber en el límite de 1 MB de una Server Action (objetivo de 700 KB para las fotos, hasta 15 MB de original); decodifican en un lienzo, así que un HEIC del iPhone sale ya como JPEG en Safari, y en un navegador que no lo lee la reducción avisa en vez de subir un fichero que el administrador no vería. Las fotos antiguas (HEIC o con EXIF) no se reprocesan. Una subida nueva a Storage reutiliza un procesador o añade el suyo con `sharp`; lo comprueba `tests/lib/subidasDeImagenesProcesadas.test.ts`.
+- **Módulos con secretos solo en el servidor (techdebt #1043):** `lib/db/pool.ts`, `lib/supabaseAdmin.ts`, `lib/auth/google.ts` y `lib/auth/secretoCron.ts` empiezan por `import 'server-only'`: si un componente `'use client'` los importa, aunque sea de forma indirecta, la compilación falla. Fuera de Next ese paquete lanza al importarse salvo con la condición `react-server`: los tests lo resuelven a su módulo vacío (`vitest.config.mts`) y los scripts de `tsx` de `package.json` se lanzan con `tsx --conditions=react-server` (`npm run datos:web-publica` y `web-publica:clubes` cargan `lib/db/` en ejecución). Un módulo nuevo que lea un secreto lo importa también; lo comprueba `tests/lib/modulosConSecretosServerOnly.test.ts`.
+- **CSV que genera la app (techdebt #1043):** cada celda se compone con `celdaCSV` (`lib/csv.ts`): entre comillas y con un `'` delante si empieza por `=`, `+`, `-`, `@`, tabulador o retorno, para que Excel no ejecute un nombre como fórmula. Lo comprueba `tests/lib/csv.test.ts` (toda ruta que responde `text/csv` usa `celdaCSV`).
+- **Imágenes y fotos que sube una persona (techdebt #906):** nunca llegan a Storage tal cual. El contenido real lo decide `sharp` (`lib/recodificarImagen.ts`: `formatoRealDeImagen`, `aJpegSinMetadatos`), no el `type` que declara el navegador, y lo que se sube es lo recodificado: sin EXIF (GPS, fecha y modelo del teléfono), con la orientación aplicada, acotado de lado y sin contenido ajeno a la imagen. Las imágenes del club pasan por `procesarImagenClub` (`lib/imagenesClub.ts`); las fotos de incidencias y de la checklist de cierre, por `procesarFotoIncidencia` (`lib/fotoIncidenciaSubida.ts`: JPEG de como mucho 1600 px, siempre `.jpg`). En el navegador, `reducirImagen`/`reducirFoto` (`lib/reducirImagen.ts`) reducen la imagen antes de enviarla para caber en el límite de 1 MB de una Server Action (objetivo de 700 KB para las fotos, hasta 15 MB de original); decodifican en un lienzo, así que un HEIC del iPhone sale ya como JPEG en Safari, y en un navegador que no lo lee la reducción avisa en vez de subir un fichero que el administrador no vería. Las fotos antiguas (HEIC o con EXIF) no se reprocesan. Una subida nueva a Storage reutiliza un procesador o añade el suyo con `sharp`; lo comprueba `tests/lib/subidasDeImagenesProcesadas.test.ts`. Toda imagen se abre con `abrirImagen` (`lib/recodificarImagen.ts`), que fija el tope de 100 Mpx (`limitInputPixels`) contra las «bombas de descompresión»: es el único fichero que importa `sharp`, también para escudos e iconos (techdebt #1043, mismo test).
 - **Datos del club en el cliente:** cada página cliente se divide en `page.tsx` de servidor (resuelve el club) + componente cliente (`docs/DECISIONES.md`). La zona horaria es la excepción: llega por contexto (ver «Zona horaria del club»).
 - **Errores y carga:** cada área (`admin`, `entrenador`, `deportista`, `familia`, `arbitro`) tiene `error.tsx` y `loading.tsx` propios; `app/error.tsx` cubre lo que queda fuera de un área y los fallos de los layouts de área (un `error.tsx` no captura el `layout.tsx` de su mismo nivel) y `app/global-error.tsx`, el layout raíz (lleva su propio `<html>`). Todos pintan `PantallaError` («Reintentar» llama al `retry` del límite de Next, que vuelve a pedir la pantalla; `reset` solo limpia el estado) y `EsqueletoCarga`. `redirect()` y `notFound()` no se capturan en `try/catch` propios. `app/admin/pabellones/loading.tsx` conserva el suyo con cabecera.
 - **Emails:** todo email HTML se compone con `componerEmail` de `lib/email/plantilla.ts`: contenedor, título, subtítulo, pie «Enviado con Rotamos» y bloques (`parrafoEmail`, `filaEmail`, `etiquetaEmail`, `notaEmail`, `avisoEmail`, `enlaceEmail`) que escapan su texto en un solo sitio (`escaparHtml`). Cada email solo aporta su texto plano y la lista de bloques; los colores vienen de `obtenerColoresEmail()`. Los 9 correos salientes (5 avisos de `lib/notificarIncidencia.ts`; invitación, recuperación y los dos de cambio de email en `lib/auth/`) la usan. Un email nuevo no escribe a mano `<h2>`, el contenedor ni el pie; `tests/lib/coloresEmail.test.ts` lo comprueba.
@@ -341,6 +343,7 @@ Las versiones exactas, en `package.json` (Dependabot propone las actualizaciones
 | `next` | Framework (App Router) |
 | `react` / `react-dom` | UI |
 | `@supabase/supabase-js` | Solo Storage, con service role (`lib/supabaseAdmin.ts`) |
+| `server-only` | Marca los módulos con secretos: la compilación falla si un componente cliente los importa (techdebt #1043) |
 | `sharp` | Procesar en el servidor las imágenes del club (escudo, logotipos, favicon) y las fotos de incidencias y cierres |
 | `nodemailer` | Email por SMTP (recuperación, invitaciones, cambio de email, avisos) |
 | `pg` | Driver Postgres: todo el acceso a datos (`lib/db/pool.ts`, `conTransaccion.ts`). `pool.ts` desactiva el parseo de `date`/`timestamp`/`timestamptz` a `Date` (`types.setTypeParser`): el código asume el texto ISO. Un `timestamptz` llega en UTC: su día de calendario se saca con `fechaHoyEnZonaClub(new Date(...))` (`lib/zonaHoraria.ts`), nunca con `slice(0, 10)` |
@@ -351,7 +354,7 @@ Las versiones exactas, en `package.json` (Dependabot propone las actualizaciones
 | `typescript`, `eslint`, `eslint-config-next` | Desarrollo |
 | `vitest` | Tests (dos proyectos, ver «Tests») |
 | `@testing-library/*`, `jsdom` | Tests de componentes |
-| `tsx` (dev) | Scripts TypeScript con los alias `@/` fuera de Next: `npm run datos:web-publica` y los scripts por club de `scripts/club/` |
+| `tsx` (dev) | Scripts TypeScript con los alias `@/` fuera de Next: `npm run datos:web-publica` y los scripts por club de `scripts/club/`, siempre con `--conditions=react-server` (`server-only`) |
 
 `sharp` procesa en el servidor las imágenes del club (`lib/imagenesClub.ts`, `lib/iconoClub.ts`) y las fotos (`lib/recodificarImagen.ts`). Las imágenes se pintan con `<img>` nativo, no con `next/image`: cada uso lleva su `eslint-disable` con el motivo (imagen ya guardada en Storage, URL firmada, vista previa `blob:`, web pública estática sin optimizador).
 
@@ -459,7 +462,7 @@ usan `crearClienteSupabaseAdmin()` (service role) para Storage.
 | `/api/familias/[id]/tutores` | POST | `gestionarPersonas` | Añade otro tutor a una familia (mismo `altaTutor`, nunca como contacto principal) |
 | `/api/deportistas/asistencia` | POST | sesión (el deportista, o el tutor por su hijo con `deportistaId`) | Respuesta de asistencia desde la tarjeta o el modal del próximo entrenamiento (`registrarRespuestaAsistenciaDeportista`) |
 | `/api/deportistas/mensaje-leido` | POST | sesión | Marca como leído el mensaje del entrenador que muestra la tarjeta del inicio |
-| `/api/exportar-horarios` | GET | admin | Genera un CSV (formato español, `;`, BOM UTF-8) con la plantilla semanal planificada vigente. |
+| `/api/exportar-horarios` | GET | admin | Genera un CSV (formato español, `;`, BOM UTF-8) con la plantilla semanal planificada vigente; celdas con `celdaCSV`. |
 | `/api/importar-horarios` | POST | admin | Parsea un CSV subido, resuelve nombres → IDs, valida conflictos de horario fila a fila, inserta `horarios_planificados` ( una `conTransaccion` por fila insertada). Pabellón/cancha no disponible (issue #260): rechaza la fila, comprobado antes que ningún solapamiento. Colisión de cancha con un horario existente o del propio CSV: rechaza la fila (`estado: 'error'`), salvo que coincida exactamente con un único horario de otro equipo, que se importa como entrenamiento compartido (feature #827, `estado: 'aviso'`, `parejaCompartible` + `actualizarComparticionHorario`). El propio equipo ya entrenando a la vez en otra cancha (issue #164): no rechaza, importa la fila igual marcada `estado: 'aviso'`. |
 | `/api/importar-deportistas` | POST | `gestionarPersonas` **y** `gestionarDeportivo` (en la práctica, admin — feature #637) | Alta masiva de deportistas desde CSV (`lib/csv.ts` + `lib/deportista/importarDeportistas.ts`): una `conTransaccion` por fila con `insertarDeportista()` y, si trae equipo, `darDeAltaEnEquipo()` — persona, cuenta y alta en equipo enteras o nada. Mismas reglas que `/api/deportistas` (lógica compartida en `lib/deportista/altaDeportista.ts`); equipo inexistente o de temporada cerrada, posición no válida/repetida, dorsal sin equipo, o nombre y apellidos iguales o casi iguales que una persona existente o que una fila anterior (bugfix #668) → `estado: 'error'`. La invitación por email va tras confirmar la fila; si falla, la fila queda en `estado: 'aviso'`. |
 | `/api/cerrar-sesiones-vencidas` | POST | secreto compartido (`CRON_SECRET`) | Cierra sesiones vencidas hace más de 60 minutos (issue #32, `lib/cerrarSesionesVencidas.ts`) y abre la incidencia de balones que faltaban al iniciar si el entrenador llegó a contar (bugfix #887). Sin sesión de usuario — es infraestructura de mantenimiento, pensada para un cron externo. |
@@ -547,17 +550,22 @@ en `app/` o `lib/` un `notificar*`/`avisar*`/`enviar*` queda sin `await` ni
 corre en todas las rutas salvo los estáticos (`matcher`: `_next/static`,
 `_next/image`, `favicon.ico` y los ficheros `.png`, `.jpg`, `.jpeg`, `.svg`,
 `.ico`, `.webp`, `.gif`), **también en las de `app/api`**. Hashea la cookie
-`sesion_token` con `hashToken()` (`lib/auth/tokenHash.ts`) y, en una sola
-transacción (`resolverSesion()`), lee la sesión, `usuarios.activo`,
-`usuarios.debe_cambiar_contrasena` y, si va a poder navegar, el acuse de
-privacidad pendiente (`consultarAcusePendiente()`, ya en nombre del usuario).
+de sesión con `hashToken()` (`lib/auth/tokenHash.ts`) y, en una sola
+transacción (`resolverSesionYPerfil()`), lee la sesión con
+`usuarios.activo` y `usuarios.debe_cambiar_contrasena` y renueva su
+caducidad (`resolverSesion()` de `lib/auth/sesion.ts`, ver §Autenticación)
+y, si va a poder navegar, el acuse de privacidad pendiente
+(`consultarAcusePendiente()`, ya en nombre del usuario). Lo que el `matcher`
+deja fuera no queda sin control: el estado de la cuenta lo comprueba también
+`obtenerUsuarioActual()`.
 
 **Rutas públicas** (`RUTAS_PUBLICAS`, por prefijo): `/login`,
 `/recuperar-contrasena`, `/restablecer-contrasena`, `/aceptar-invitacion`,
 `/confirmar-email`, `/api/auth/google`, `/privacidad`, `/api/privacidad`,
 los cuatro endpoints de cron (se protegen ellos mismos con `CRON_SECRET`),
 `/api/club/icono`, `/manifest.webmanifest` (aplicación instalable),
-`/api/ligas/` (API pública de liga) y `/robots.txt`.
+`/api/ligas/` (API pública de liga), `/robots.txt` y
+`/.well-known/security.txt`.
 
 Reglas, en este orden:
 
@@ -631,6 +639,13 @@ desarrollo y en los tests, sin ella, usa `Host` y `x-forwarded-proto`.
 (pública en `RUTAS_PUBLICAS` del proxy). La web pública de partidos es otro
 despliegue y lleva su propio `noindex` (`app/layout.publica.tsx`).
 
+**Contacto de seguridad (techdebt #1043):** `/.well-known/security.txt`
+(RFC 9116) lo sirve `app/.well-known/security.txt/route.ts`, público y sin
+base de datos, con el contenido de `lib/securityTxt.ts` (`Contact`,
+`Expires` a 180 días calculado en cada petición, `Preferred-Languages`). La
+web pública lleva el mismo fichero en su raíz: lo reescribe
+`npm run datos:web-publica` en cada regeneración.
+
 ## Autenticación
 
 Identidad propia sobre Postgres: la app no usa Supabase Auth (`auth.users`
@@ -644,11 +659,12 @@ Level Security».
 
 | Módulo | Qué hace |
 |---|---|
-| `lib/auth/contrasena.ts` | `hashContrasena`/`verificarContrasena`: `scrypt` asíncrono (no bloquea el hilo) y `timingSafeEqual`; formato `salt:hash` en hex. |
+| `lib/auth/contrasena.ts` | `hashContrasena`/`verificarContrasena`: `scrypt` asíncrono (no bloquea el hilo) y `timingSafeEqual`. Formato `scrypt$N$r$p$salt$hash` en hex, con N = 2^17, r = 8, p = 1 (OWASP; unos 128 MB y medio segundo por hash). Verifica con los parámetros guardados en el hash, también el formato antiguo `salt:hash` (N = 2^14); `necesitaRehash()` dice si un hash es más débil que los actuales, y el login lo sustituye. |
 | `lib/auth/validarContrasena.ts` | `validarContrasenaNueva()`: entre 8 y 128 caracteres. Sin dependencias de servidor: la usan el formulario y la acción. |
+| `lib/auth/contrasenaFiltrada.ts` | `comprobarContrasenaElegida()`: la política de `validarContrasenaNueva` más la consulta de contraseñas filtradas en Have I Been Pwned (ver «Contraseñas filtradas»). Solo en el servidor. |
 | `lib/auth/tokenHash.ts` | `hashToken()` (sha256): ningún token se guarda en claro. |
-| `lib/auth/sesion.ts` | `crearSesion`/`destruirSesion`, `revocarSesionesUsuario`, `buscarSesionPorToken` (sin `next/headers`, la usa `proxy.ts`) y `obtenerUsuarioActual()` (con `cache()`). |
-| `lib/auth/tokens.ts` | Tokens de un solo uso en `tokens_credencial`: `recuperacion` (1 hora), `invitacion` (7 días) y `cambio_email` (24 horas, guarda el email nuevo). `consumirToken` marca `usado_en` en el propio `UPDATE … RETURNING`: dos consumos simultáneos no pasan los dos. |
+| `lib/auth/sesion.ts` | `crearSesion`/`destruirSesion`, `revocarAccesosUsuario`, `resolverSesion` (la sesión de un token con el estado de su cuenta; también la usa `proxy.ts`), `obtenerSesionActual()` (con `cache()`) y `obtenerUsuarioActual()`. |
+| `lib/auth/tokens.ts` | Tokens de un solo uso en `tokens_credencial`: `recuperacion` (1 hora), `invitacion` (7 días) y `cambio_email` (24 horas, guarda el email nuevo). Crear uno anula los pendientes del mismo tipo de la cuenta: solo vale el último enlace. `consumirToken` marca `usado_en` en el propio `UPDATE … RETURNING`: dos consumos simultáneos no pasan los dos; `tokenVigente` lo comprueba sin consumirlo. |
 | `lib/auth/limiteIntentos.ts` | Límite de intentos sobre `intentos_acceso` (ver abajo). |
 | `lib/auth/accesoBloqueado.ts` | Cuentas desactivadas: `comprobarBloqueoTrasLogin`, `perfilEstaBloqueado`, `buscarCuentaParaRecuperacion` y la auditoría en `historial_intentos_acceso_bloqueado`. |
 | `lib/auth/recuperacion.ts`, `invitacion.ts`, `cambioEmail.ts` | Emails con enlace (`origenActual()`, que sale de `APP_URL`) y su token. |
@@ -659,15 +675,34 @@ Level Security».
 
 ### Sesión
 
-Token aleatorio de 256 bits en la cookie `sesion_token` (`httpOnly`,
-`SameSite=Lax`, `secure` en Producción) y su hash en
-`sesiones_autenticacion`, que dura 30 días. «Recordarme» desmarcado deja la
-cookie sin `maxAge` (se borra al cerrar el navegador); la fila del servidor
-dura lo mismo. Cerrar sesión borra la fila y la cookie. Fijar una contraseña
-por cualquier vía cierra las sesiones abiertas de la cuenta
-(`revocarSesionesUsuario`): el enlace de recuperación o de invitación las
-cierra todas y abre una nueva; el cambio de la contraseña inicial conserva
-solo la actual; la contraseña temporal del club las cierra todas.
+Token aleatorio de 256 bits en una cookie `httpOnly` y `SameSite=Lax`, y su
+hash en `sesiones_autenticacion`. En Producción la cookie es
+`__Host-sesion`: el prefijo obliga al navegador a exigir `Secure`, `Path=/`
+y ningún `Domain` (también al borrarla: `opcionesCookieSesion()`); en local,
+sin HTTPS, es `sesion_token`.
+
+- **Caducidad**: 14 días sin usarla y 90 como mucho desde que se abrió.
+  `proxy.ts` renueva `expira_en` en cada petición (`resolverSesion` con
+  `renovar`) hasta 14 días desde ahora, sin pasar de los 90, y solo si
+  avanza más de un día: como mucho una escritura al día por sesión.
+  «Recordarme» deja la cookie con `maxAge` de 90 días; desmarcado, sin
+  `maxAge` (se borra al cerrar el navegador). La inactividad la vigila el
+  servidor. La purga diaria borra las filas caducadas.
+- **Estado de la cuenta**: `obtenerUsuarioActual()` solo devuelve el usuario
+  si la cuenta está activa y no tiene pendiente cambiar la contraseña
+  temporal. Así lo cumplen todas las Server Actions (`accion.ts`) y rutas de
+  `app/api`, también las que el `matcher` de `proxy.ts` no cubre (las que
+  acaban en `.png`, `.svg`…). `obtenerSesionActual()` da la sesión sin
+  filtrar, con `activo` y `debeCambiarContrasena`: solo la usa
+  `cambiarContrasenaInicial`. El acuse de privacidad pendiente lo bloquea
+  solo el proxy, al navegar: es un aviso, no un control de acceso.
+- **Cerrar sesión** borra la fila y la cookie. **Fijar una contraseña** por
+  cualquier vía cierra lo que daba acceso a la cuenta
+  (`revocarAccesosUsuario`): sus sesiones abiertas y sus enlaces pendientes
+  (recuperación, invitación y cambio de email). El enlace de recuperación o
+  de invitación cierra todas las sesiones y abre una nueva; el cambio de la
+  contraseña inicial conserva solo la actual; la contraseña temporal del club
+  las cierra todas. El rehash del login no cierra nada.
 
 ### Flujos (`lib/actions/auth.ts` y `app/api/auth/google/`)
 
@@ -681,7 +716,9 @@ se piden antes de cualquier permiso de rol.
   contraseña (sin `password_hash` en `credenciales_usuario`: invitación sin
   aceptar o cuenta solo de Google) verifica igualmente contra un hash ficticio, para tardar lo mismo.
   Una cuenta desactivada recibe el mismo mensaje y queda auditada. Al entrar
-  olvida los fallos, crea la sesión y apunta `usuarios.ultimo_login_en`.
+  olvida los fallos, crea la sesión, apunta `usuarios.ultimo_login_en` y,
+  si el hash es más débil que los parámetros actuales (`necesitaRehash`), lo
+  sustituye por uno nuevo de la misma contraseña.
 - **Recuperación** (`solicitarRecuperacion`): mismo campo que el login y
   siempre el mismo mensaje de éxito. Pasado el límite, o con la cuenta
   desactivada, no envía nada. El enlace va al email de login; si no hay, al
@@ -690,10 +727,13 @@ se piden antes de cualquier permiso de rol.
   Operaciones, para que el club genere una contraseña temporal.
 - **Restablecer e invitación** (`restablecerContrasena`, `aceptarInvitacion`,
   páginas `/restablecer-contrasena` y `/aceptar-invitacion`, que leen el
-  token de `searchParams`): validan la contraseña antes de consumir el token
-  (un error de longitud no gasta el enlace), comprueban que la cuenta no esté
-  desactivada, fijan la contraseña, revocan las sesiones, quitan los
-  bloqueos del login y abren sesión. Las invitaciones las envían
+  token de `searchParams`): validan la longitud de la contraseña y, con el
+  enlace vigente (`tokenVigente`, sin consumirlo), que no esté filtrada.
+  Solo entonces consumen el token: ningún error de la contraseña gasta el
+  enlace, y sin uno vigente nadie puede lanzar en bucle la consulta a Have I
+  Been Pwned. Después comprueban que la cuenta no esté desactivada, fijan la
+  contraseña, revocan sesiones y enlaces, quitan los bloqueos del login y
+  abren sesión. Las invitaciones las envían
   `POST /api/entrenadores`, `/api/deportistas`, `/api/familias`,
   `/api/familias/[id]/tutores` y la importación de deportistas, al dar de
   alta la cuenta sin contraseña.
@@ -701,7 +741,9 @@ se piden antes de cualquier permiso de rol.
   la solicitud de restablecimiento en Operaciones o al dar de alta una cuenta
   solo con usuario, y la ve una vez;
   `debe_cambiar_contrasena` obliga a pasar por `/cambiar-contrasena-inicial`
-  (`cambiarContrasenaInicial`, que no admite repetir la temporal).
+  (`cambiarContrasenaInicial`, que no admite repetir la temporal ni una
+  contraseña filtrada). Solo funciona con esa marca: sin ella, cambiar la
+  contraseña pide el enlace del email, no basta con una sesión abierta.
 - **Cambio de email** (Ajustes › Administrador): el email nuevo se guarda en
   un token `cambio_email` y solo se aplica al confirmarlo en
   `/confirmar-email`, con un botón (los escáneres de enlaces del correo no lo
@@ -714,6 +756,19 @@ se piden antes de cualquier permiso de rol.
   desactivada queda auditada).
 - **Acuse de privacidad** (`registrarAcusePrivacidad`): guarda la versión del
   texto que se mostró, con IP y user agent.
+
+### Contraseñas filtradas
+
+Una contraseña elegida por la persona (enlace de recuperación, invitación y
+cambio de la contraseña inicial) se comprueba con `comprobarContrasenaElegida`
+contra Have I Been Pwned (NIST SP 800-63B). Se usa *k-anonymity*: solo sale
+del servidor el principio (5 caracteres) del SHA-1 de la contraseña, nunca
+la contraseña ni un dato de la persona, y con `Add-Padding` todas las
+respuestas tienen un tamaño parecido. Si el servicio no responde en 3
+segundos o falla, la contraseña se acepta: no bloquea a nadie. Las
+contraseñas temporales que genera el club son aleatorias y no se consultan.
+En los tests, `tests/setup/sinRedContrasenasFiltradas.ts` responde por el
+servicio con un rango vacío.
 
 ### Límite de intentos
 

@@ -101,6 +101,28 @@ consulta que reutiliza la conexión de `conLecturasAgrupadas` no cuenta.
 - Los datos de prueba base pueden dejar sin ejecutar ramas de una página (p. ej.
   canceladas con hueco libre): el límite cubre lo que la página abre con ellos.
 
+### Contraseñas filtradas sin red (Have I Been Pwned)
+
+Fijar una contraseña elegida por la persona consulta Have I Been Pwned
+(`comprobarContrasenaElegida`, techdebt #1042). `tests/setup/sinRedContrasenasFiltradas.ts`
+(setupFile del proyecto `integracion`) envuelve `fetch` y responde a esa URL
+con un rango vacío, así que ningún test depende del servicio. Para probar una
+contraseña filtrada, el test da su propia respuesta con
+`vi.stubGlobal('fetch', …)` y la quita con `vi.unstubAllGlobals()`.
+
+Con los parámetros de scrypt de #1042, cada hash o login cuesta medio segundo:
+un fichero que cree muchas cuentas reutiliza un mismo hash
+(`hashPasswordCorrecta()` en `tests/lib/authActions.test.ts`), y un bloque con
+muchos logins seguidos sube su límite (`describe(…, { timeout: 60_000 }, …)`).
+
+### `server-only` en los tests
+
+`lib/db/pool.ts`, `lib/supabaseAdmin.ts` y los demás módulos con secretos
+importan `server-only` (techdebt #1043), que fuera del entorno `react-server`
+de Next lanza al importarse. `vitest.config.mts` lo resuelve, en los dos
+proyectos, a su módulo vacío (`node_modules/server-only/empty.js`): un test
+no necesita mockearlo.
+
 ### Recarga de la pantalla desde las acciones (`refresh()`)
 
 `refresh()` y `revalidatePath()` de `next/cache` lanzan fuera de una petición

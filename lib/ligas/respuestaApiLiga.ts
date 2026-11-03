@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { obtenerDatosPublicosLiga, type TipoDatosLiga } from './apiPublicaDb'
 import { origenActual } from '@/lib/origenPeticion'
+import { datosSeguros } from '@/lib/actions/erroresBD'
 
 /**
  * Cuerpo común de las tres rutas públicas de liga (feature #834): 404 si la
@@ -26,7 +27,7 @@ export async function respuestaApiLiga(
     }
     return NextResponse.json(datos, { headers: { 'Cache-Control': CACHE } })
   } catch (error) {
-    console.error(`Error en la API pública de liga (${tipo}):`, error)
+    console.error(`Error en la API pública de liga (${tipo}):`, datosSeguros(error))
     return NextResponse.json({ error: 'No se han podido obtener los datos' }, { status: 500 })
   }
 }

@@ -1,4 +1,4 @@
-import sharp from 'sharp'
+import { abrirImagen } from '@/lib/recodificarImagen'
 
 /** Lado máximo de un escudo guardado (se pinta a 20-64 px; el doble para pantallas de alta densidad). */
 export const LADO_ESCUDO = 128
@@ -11,7 +11,7 @@ export const LADO_ESCUDO = 128
  * imagen.
  */
 export async function normalizarEscudo(entrada: Buffer | ArrayBuffer): Promise<Buffer> {
-  return sharp(Buffer.from(entrada as ArrayBuffer))
+  return abrirImagen(Buffer.from(entrada as ArrayBuffer))
     .resize(LADO_ESCUDO, LADO_ESCUDO, { fit: 'inside', withoutEnlargement: true })
     .png()
     .toBuffer()

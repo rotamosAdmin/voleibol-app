@@ -1,4 +1,4 @@
-import { hashContrasena, verificarContrasena } from '@/lib/auth/contrasena'
+import { hashContrasena, necesitaRehash, verificarContrasena } from '@/lib/auth/contrasena'
 import type { PoolClient } from 'pg'
 import { conTransaccionPropietario } from './conTransaccionPropietario'
 import { sembrarHashDePrueba } from './credencialesDePrueba'
@@ -207,8 +207,6 @@ export async function crearUsuariosDePrueba() {
             : clave === 'responsableMaterial'
               ? 'responsable_material'
               : 'entrenador'
-      const passwordHash = await hashContrasena(datos.password)
-
       const { rows } = await client.query<{ id: string; persona_id: string; password_hash: string | null; activo: boolean }>(
         `select u.id, u.persona_id, c.password_hash, u.activo
            from usuarios u
@@ -221,8 +219,13 @@ export async function crearUsuariosDePrueba() {
         // aleatoria, así que reescribirlo siempre era un UPDATE real en cada
         // fichero de test — y cada uno dejaba una fila por usuario base en
         // `auditoria_datos_personales` (trigger de la feature #584).
-        const hashVigente = rows[0].password_hash !== null && (await verificarContrasena(datos.password, rows[0].password_hash))
-        if (!hashVigente) await sembrarHashDePrueba(client, rows[0].id, passwordHash)
+        // Tampoco se calcula si no hace falta: con los parámetros de scrypt de
+        // #1042 cada hash cuesta medio segundo.
+        const hashVigente =
+          rows[0].password_hash !== null &&
+          !necesitaRehash(rows[0].password_hash) &&
+          (await verificarContrasena(datos.password, rows[0].password_hash))
+        if (!hashVigente) await sembrarHashDePrueba(client, rows[0].id, await hashContrasena(datos.password))
         if (!rows[0].activo) await client.query('update usuarios set activo = true where id = $1', [rows[0].id])
         await client.query(
           `insert into persona_roles (persona_id, rol, club_id)
@@ -239,7 +242,7 @@ export async function crearUsuariosDePrueba() {
           'insert into usuarios (persona_id, email) values ($1, $2) returning id',
           [personaRows[0].id, datos.email]
         )
-        await sembrarHashDePrueba(client, usuarioRows[0].id, passwordHash)
+        await sembrarHashDePrueba(client, usuarioRows[0].id, await hashContrasena(datos.password))
         await client.query('insert into persona_roles (persona_id, rol, club_id) values ($1, $2, club_unico_id())', [
           personaRows[0].id,
           rol,

@@ -1,12 +1,12 @@
 {
   "name": "voleibol-app",
-  "version": "1.5.2",
+  "version": "1.5.3",
   "private": true,
   "scripts": {
     "dev": "next dev",
     "build": "next build",
     "build:web-publica": "node scripts/web-publica/compilar.mjs",
-    "datos:web-publica": "tsx scripts/web-publica/generarDatos.ts",
+    "datos:web-publica": "tsx --conditions=react-server scripts/web-publica/generarDatos.ts",
     "start": "next start",
     "lint": "eslint",
     "test": "vitest run",
@@ -15,17 +15,17 @@
     "test:ui": "vitest run --project componentes",
     "test:cambios": "vitest run --changed origin/main",
     "duplicacion": "npx --yes jscpd@4.3.0 app components lib layout --min-tokens 60 --min-lines 8 --ignore \"**/design-system/**\" --threshold 1.5 --reporters console --silent",
-    "limpiar:restos-prueba": "tsx scripts/tests/limpiarRestosDePrueba.ts",
+    "limpiar:restos-prueba": "tsx --conditions=react-server scripts/tests/limpiarRestosDePrueba.ts",
     "db:sync": "supabase db pull && supabase db reset",
-    "dev:club": "tsx scripts/club/dev.ts",
+    "dev:club": "tsx --conditions=react-server scripts/club/dev.ts",
     "migrate": "node -e \"console.error('npm run migrate ya no existe: usa npm run migrate:club -- <club> [--dry-run] (docs/CI.md)'); process.exit(1)\"",
     "migrate:down": "node -e \"console.error('npm run migrate:down ya no existe: usa npm run migrate:club -- <club> down (docs/CI.md)'); process.exit(1)\"",
-    "migrate:club": "tsx scripts/club/migrar.ts",
-    "migrate:clubes": "tsx scripts/club/migrar.ts --todos",
-    "esquema:club": "tsx scripts/club/esquemaInicial.ts",
-    "club:instalar": "tsx scripts/club/instalar.ts",
-    "web-publica:clubes": "tsx scripts/club/publicarWebPublica.ts",
-    "copias:clubes": "tsx scripts/club/copiasClubes.ts"
+    "migrate:club": "tsx --conditions=react-server scripts/club/migrar.ts",
+    "migrate:clubes": "tsx --conditions=react-server scripts/club/migrar.ts --todos",
+    "esquema:club": "tsx --conditions=react-server scripts/club/esquemaInicial.ts",
+    "club:instalar": "tsx --conditions=react-server scripts/club/instalar.ts",
+    "web-publica:clubes": "tsx --conditions=react-server scripts/club/publicarWebPublica.ts",
+    "copias:clubes": "tsx --conditions=react-server scripts/club/copiasClubes.ts"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.118.0",
@@ -37,6 +37,7 @@
     "react-dom": "19.3.1",
     "react-markdown": "^10.1.0",
     "remark-gfm": "^4.0.1",
+    "server-only": "^0.0.1",
     "sharp": "^0.35.5"
   },
   "devDependencies": {

@@ -12,12 +12,17 @@ const DURACION_MS: Record<TipoTokenCredencial | 'cambio_email', number> = {
 
 // Genera un token de un solo uso (recuperación de contraseña o invitación),
 // lo guarda hasheado en tokens_credencial y devuelve el token en claro, para
-// el enlace del email.
+// el enlace del email. Anula antes los pendientes del mismo tipo de la cuenta
+// (techdebt #1042): solo vale el último enlace enviado.
 export async function crearToken(perfilId: string, tipo: TipoTokenCredencial): Promise<string> {
   const token = randomBytes(32).toString('hex')
   const expiraEn = new Date(Date.now() + DURACION_MS[tipo])
 
   await conTransaccionSistema(async (client) => {
+    await client.query(
+      'update tokens_credencial set usado_en = now() where usuario_id = $1 and tipo = $2 and usado_en is null',
+      [perfilId, tipo]
+    )
     await client.query(
       'insert into tokens_credencial (usuario_id, tipo, token_hash, expira_en) values ($1, $2, $3, $4)',
       [perfilId, tipo, hashToken(token), expiraEn]
@@ -25,6 +30,21 @@ export async function crearToken(perfilId: string, tipo: TipoTokenCredencial): P
   })
 
   return token
+}
+
+/**
+ * Si `token` es del `tipo` esperado, no ha caducado y no se ha usado, sin
+ * consumirlo: para comprobar el enlace antes de trabajo que no debe hacer
+ * cualquiera sin uno (la consulta de contraseñas filtradas).
+ */
+export async function tokenVigente(token: string, tipo: TipoTokenCredencial): Promise<boolean> {
+  return conTransaccionSistema(async (client) => {
+    const { rows } = await client.query(
+      'select 1 from tokens_credencial where token_hash = $1 and tipo = $2 and usado_en is null and expira_en > now()',
+      [hashToken(token), tipo]
+    )
+    return rows.length > 0
+  })
 }
 
 // Consume `token` si existe, es del `tipo` esperado, no ha expirado y no se

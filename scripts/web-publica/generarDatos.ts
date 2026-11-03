@@ -16,6 +16,10 @@
  *     (bugfix #823), copiados del bucket `club` en cada generación (un
  *     logotipo editado conserva el id) y sin los que ya no salen.
  *
+ * Y en la raíz de `<salida>`, `.well-known/security.txt` (techdebt #1043,
+ * lib/securityTxt.ts): se reescribe en cada regeneración para que su
+ * `Expires` no caduque.
+ *
  * Uso: `npm run datos:web-publica -- <salida>` (por defecto
  * `dist-web-publica`). Sin compilar la app: es lo que ejecuta cada
  * regeneración programada (docs/CI.md).
@@ -36,6 +40,7 @@ import { opcionesConexion } from '@/lib/db/conexionSegura'
 import { normalizarEscudo } from '@/lib/competiciones/normalizarEscudo'
 import { nombreFicheroEscudo } from '@/lib/competiciones/urlEscudo'
 import { iconoClub, LADO_FAVICON, LADO_ICONO_APPLE } from '@/lib/iconoClub'
+import { contenidoSecurityTxt, RUTA_SECURITY_TXT } from '@/lib/securityTxt'
 import {
   CARPETA_PATROCINADORES_WEB_PUBLICA,
   FICHERO_DATOS_WEB_PUBLICA,
@@ -179,6 +184,9 @@ async function generarClub(club: ClubWebPublica, salida: string): Promise<void> 
 async function main() {
   const salida = path.resolve(process.argv[2] ?? 'dist-web-publica')
   for (const club of leerClubes()) await generarClub(club, salida)
+  const securityTxt = path.join(salida, RUTA_SECURITY_TXT)
+  await mkdir(path.dirname(securityTxt), { recursive: true })
+  await writeFile(securityTxt, contenidoSecurityTxt())
 }
 
 main().catch((error) => {

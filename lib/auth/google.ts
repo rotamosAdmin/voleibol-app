@@ -1,3 +1,5 @@
+import 'server-only'
+
 const URL_AUTORIZACION = 'https://accounts.google.com/o/oauth2/v2/auth'
 const URL_TOKEN = 'https://oauth2.googleapis.com/token'
 const URL_USERINFO = 'https://openidconnect.googleapis.com/v1/userinfo'

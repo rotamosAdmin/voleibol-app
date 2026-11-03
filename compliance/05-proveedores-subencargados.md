@@ -42,6 +42,14 @@ Cuando se incorpora o se sustituye un subencargado, hay que:
 - **Proveedor de competiciones (federación)**: la app solo **lee** los
   calendarios, resultados y clasificaciones de equipos
   (`lib/competiciones/`). No se le envían datos personales.
+- **Have I Been Pwned** (servicio de contraseñas filtradas, techdebt
+  #1042): al fijar una contraseña elegida por la persona, el servidor
+  consulta `api.pwnedpasswords.com` con *k-anonymity*. Solo envía los 5
+  primeros caracteres del SHA-1 de la contraseña, que comparten cientos de
+  contraseñas distintas, sin la contraseña, sin la cuenta ni ningún dato de
+  la persona; la comparación se hace en la app. La petición sale del
+  servidor (Vercel), no del navegador. Si el servicio no responde, la
+  contraseña se acepta.
 - **Google Fonts**: `next/font/google` descarga las fuentes al compilar y
   las sirve desde la propia app, así que el navegador del usuario no llama
   a Google.

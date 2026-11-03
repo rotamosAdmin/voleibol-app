@@ -194,7 +194,7 @@ irán incorporando con la épica #572.
 |--------|--------|
 | Ubicación | Base de datos en la UE (Supabase, `eu-west-1`, Irlanda, o `eu-central-1`, Fráncfort, según el club). |
 | Cifrado | HTTPS/TLS en todas las conexiones; cifrado en reposo del proveedor de la base de datos. |
-| Autenticación | Contraseñas con hash irreversible; inicio de sesión opcional con Google; tokens de sesión, invitación, recuperación y cambio de email guardados solo como hash y con caducidad (sesión hasta 30 días, invitación 7 días, recuperación 1 hora, cambio de email 24 horas); el email de una cuenta solo cambia tras confirmarlo desde la dirección nueva; las cuentas desactivadas por el club no pueden entrar y sus intentos de acceso quedan registrados. |
+| Autenticación | Contraseñas con hash irreversible, y rechazo de las que aparecen en filtraciones conocidas; inicio de sesión opcional con Google; tokens de sesión, invitación, recuperación y cambio de email guardados solo como hash y con caducidad (sesión 14 días sin uso y 90 como mucho, invitación 7 días, recuperación 1 hora, cambio de email 24 horas); fijar la contraseña cierra las demás sesiones y anula los enlaces pendientes; el email de una cuenta solo cambia tras confirmarlo desde la dirección nueva; las cuentas desactivadas por el club no pueden entrar y sus intentos de acceso quedan registrados. |
 | Cookies | Solo técnicas, `httpOnly`. |
 | Navegador | Cabeceras de seguridad HTTP: HSTS, prohibición de incrustar la aplicación en otras webs, política de contenido y sin Referer en los enlaces con token; los enlaces de los emails apuntan siempre al dominio configurado del club. |
 | Separación | Datos de cada club identificados por `club_id`. |

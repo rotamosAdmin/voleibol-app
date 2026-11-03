@@ -14,8 +14,8 @@ import { condicionSolicitudRestablecimiento } from '@/lib/operaciones/solicitudR
  *
  * Dentro de la transacción de quien llama, que ya ha comprobado el permiso
  * (`comprobarPermisoSobrePersonas`). Tras el commit, quien llama debe cerrar
- * las sesiones abiertas de la cuenta (`revocarSesionesUsuario`: con la
- * contraseña anterior pudo abrirse sesión en otro dispositivo) y olvidar sus
+ * las sesiones y enlaces abiertos de la cuenta (`revocarAccesosUsuario`: con
+ * la contraseña anterior pudo abrirse sesión en otro dispositivo) y olvidar sus
  * bloqueos de login (`olvidarFallosLogin`).
  */
 export async function fijarContrasenaTemporal(

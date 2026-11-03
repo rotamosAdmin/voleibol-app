@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url'
 import { defineConfig } from 'vitest/config'
 
 // Dos proyectos con entornos distintos, en vez de una única configuración
@@ -15,11 +16,18 @@ import { defineConfig } from 'vitest/config'
 // Se fija al cargar la config, antes de que arranquen los workers.
 process.env.TZ = 'UTC'
 
+// Techdebt #1043: `lib/db/pool.ts`, `lib/supabaseAdmin.ts` y los módulos con
+// secretos importan `server-only`, que fuera del entorno `react-server` de
+// Next lanza al importarse. Los tests son código de servidor: se resuelve a
+// su módulo vacío, como hace Next en los componentes de servidor.
+const serverOnlyVacio = fileURLToPath(new URL('./node_modules/server-only/empty.js', import.meta.url))
+const resolve = { tsconfigPaths: true, alias: { 'server-only': serverOnlyVacio } }
+
 export default defineConfig({
   test: {
     projects: [
       {
-        resolve: { tsconfigPaths: true },
+        resolve,
         test: {
           name: 'integracion',
           environment: 'node',
@@ -71,11 +79,11 @@ export default defineConfig({
           // "componentes", que es independiente.
           sequence: { groupOrder: 0 },
           globalSetup: ['tests/setup/globalSetup.ts'],
-          setupFiles: ['tests/setup/mockNextHeaders.ts', 'tests/setup/mockNextCache.ts'],
+          setupFiles: ['tests/setup/mockNextHeaders.ts', 'tests/setup/mockNextCache.ts', 'tests/setup/sinRedContrasenasFiltradas.ts'],
         },
       },
       {
-        resolve: { tsconfigPaths: true },
+        resolve,
         test: {
           name: 'componentes',
           environment: 'jsdom',

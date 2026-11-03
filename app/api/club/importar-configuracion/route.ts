@@ -15,6 +15,7 @@ import {
   type RespuestaImportarConfiguracion,
 } from '@/lib/importarConfiguracion'
 import { fechaHoyEnZonaClub } from '@/lib/zonaHoraria'
+import { datosSeguros } from '@/lib/actions/erroresBD'
 
 const ERROR_GENERICO = 'No se ha podido importar la configuración. Inténtalo de nuevo.'
 
@@ -80,7 +81,7 @@ export async function POST(peticion: Request) {
       const actual = await obtenerConfiguracionGuardadaClub()
       return responder({ ok: true, cambios: resumirCambiosConfiguracion(actual, configuracion), avisos })
     } catch (error) {
-      console.error('importar-configuracion (previsualizar):', error)
+      console.error('importar-configuracion (previsualizar):', datosSeguros(error))
       return responder({ ok: false, error: ERROR_GENERICO }, 500)
     }
   }
@@ -143,7 +144,7 @@ export async function POST(peticion: Request) {
       return actual
     }, usuarioId)
   } catch (error) {
-    console.error('importar-configuracion (aplicar):', error)
+    console.error('importar-configuracion (aplicar):', datosSeguros(error))
     await borrarImagenesClub(Object.values(subidas))
     return responder({ ok: false, error: ERROR_GENERICO }, 500)
   }

@@ -138,8 +138,17 @@ Los nombres técnicos (paquete, Supabase, formato de configuración portable y r
   comprobada en el servidor al restablecerla, al aceptar una invitación y al
   cambiar la inicial. Fijar una contraseña nueva por cualquier vía
   (restablecimiento, cambio de la inicial, contraseña temporal del club)
-  cierra la sesión en los demás dispositivos; las pantallas de restablecer y
-  de cambio inicial lo avisan
+  cierra la sesión en los demás dispositivos y anula los enlaces pendientes
+  de la cuenta (techdebt #1042); las pantallas de restablecer y de cambio
+  inicial avisan de lo primero. Una contraseña elegida que aparece en
+  filtraciones conocidas (Have I Been Pwned) se rechaza; si el servicio no
+  responde, se acepta
+- Endurecimiento de la sesión (techdebt #1042): la sesión caduca a los 14
+  días sin usarla y a los 90 como mucho; cookie `__Host-sesion` en
+  Producción; una cuenta desactivada o con la contraseña temporal pendiente
+  no ejecuta ninguna acción ni ruta API; pedir otro enlace de recuperación
+  anula el anterior; las contraseñas se guardan con scrypt N = 2^17 y las
+  antiguas se rehashean en el siguiente login
 - Patrocinadores en el login (feature #813): bajo el formulario, los
   logotipos de los patrocinadores activos de Ajustes › Patrocinadores, en
   su orden, cada uno enlazado a su web en una pestaña nueva (salvo «Al

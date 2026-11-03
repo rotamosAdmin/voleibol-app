@@ -102,14 +102,19 @@ residual es el que queda **cuando se cierre** la medida prevista.
   política de contenido (CSP) con nonce, efectiva tras validarla en
   Producción (#571). Los enlaces de los emails salen siempre de la URL
   configurada del club (`APP_URL`), nunca del dominio de la petición.
-- Contraseñas con hash irreversible.
+- Contraseñas con hash irreversible (scrypt con los parámetros de OWASP,
+  #1042) y, al elegirlas, rechazo de las que aparecen en filtraciones
+  conocidas (Have I Been Pwned por *k-anonymity*, sin enviar la contraseña).
 - Sesiones propias con token aleatorio, del que solo se guarda el hash
   (`sesiones_autenticacion`):
-  - cookie `httpOnly`, `secure` en Producción y `sameSite=lax`;
-  - caducidad de 30 días.
+  - cookie `__Host-` en Producción, `httpOnly`, `secure` y `sameSite=lax`;
+  - caducidad a los 14 días sin uso y a los 90 como mucho (#1042);
+  - una cuenta desactivada o con la contraseña temporal pendiente no puede
+    ejecutar ninguna acción, también fuera de la navegación (#1042).
 - Tokens de invitación (7 días), de recuperación (1 hora) y de cambio de
   email (24 horas, #675) guardados como hash y de un solo uso
-  (`tokens_credencial`).
+  (`tokens_credencial`). Solo vale el último enlace de cada tipo, y fijar la
+  contraseña anula los pendientes y cierra las sesiones abiertas (#1042).
 - El email de acceso de la cuenta propia solo cambia tras confirmarlo desde
   la dirección nueva, y se avisa a la anterior (#675): quien tenga una
   sesión abierta ajena no puede desviar la recuperación de contraseña a su
