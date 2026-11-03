@@ -238,9 +238,10 @@ Generación de issues:
    commit: son dos órdenes distintas.
 4. **PR** con `gh pr create` (ruta completa del ejecutable si `gh` no se
    resuelve). El cuerpo lleva un resumen, una línea `Closes #<id>` por cada
-   issue que cierra (la de la rama y, si nació de un análisis, también la
-   del análisis), qué se ha probado y si hay migraciones pendientes de
-   aplicar por la usuaria.
+   issue que cierra (la de la rama y, si nació de un análisis y es la última
+   de sus sub-issues pendientes, también la del análisis: un análisis no se
+   cierra mientras quede alguna sub-issue sin implementar), qué se ha
+   probado y si hay migraciones pendientes de aplicar por la usuaria.
 5. **Tras el merge** (la usuaria hace *squash merge* en GitHub y avisa):
    `git checkout main && git pull`, borrar la rama local y limpiar las
    referencias remotas (`git fetch --prune`), sin pedir confirmación paso a

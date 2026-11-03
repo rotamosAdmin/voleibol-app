@@ -1981,7 +1981,8 @@ organizador que no se puede deshabilitar (`?organizador=`):
   `lib/competiciones/actualizarPartidosJugados.ts`, `POST
   /api/actualizar-partidos-jugados` con `CRON_SECRET`): tras cada partido
   sincronizado (de proveedor real y activo, temporada abierta, competición
-  vigente, con hora programada y ni finalizado, ni cancelado ni aplazado),
+  vigente, con hora programada y ni finalizado, ni cancelado ni aplazado;
+  no las de Clupik, que se sincronizan una vez al día),
   sincroniza su competición a los 120, 150 y 180 minutos de empezar mientras
   siga sin finalizar. Cada intento cuenta como hecho si la competición ya
   se sincronizó después por cualquier vía (también «Actualizar resultado»);
@@ -2055,9 +2056,29 @@ organizador que no se puede deshabilitar (`?organizador=`):
   temporada está cerrada, mismo criterio que el resto de escrituras
 - `lib/competiciones/proveedores/construirAdaptador.ts` resuelve el
   `CompetitionProvider` a partir de `proveedores_competicion.adaptador`
-  (`manual`→`ManualAdapter`, `fmvb`→`FMVBAdapter`); `csv`/`rfevb` lanzan
-  error explícito — sin proveedor `csv` sembrado ni flujo de subida desde
-  esta pantalla todavía
+  (`manual`, `fmvb`, `rfevb`, `liga`, `clupik`); `csv` lanza error
+  explícito — sin proveedor `csv` sembrado ni flujo de subida desde esta
+  pantalla todavía
+- **ADS Sierra (Clupik)** (feature #1062, análisis #564): primer
+  organizador que no es una federación. ADS Sierra publica en clupik.pro,
+  sin API gratuita, así que `ClupikAdapter` lee su web: el calendario de
+  todas las jornadas y la clasificación de un grupo, una vez cada página por
+  sincronización. Un grupo de Clupik es una competición
+  (`external_id = <torneo>-<grupo>`, a 3 sets) y el equipo propio es el id
+  de equipo de Clupik guardado al enlazarla (`competiciones.equipo_externo`):
+  la clasificación da su nombre de ese momento y con él se encuentran
+  nuestros partidos. Trae partidos (hora UTC del atributo `data-sort`; el
+  texto «GMT+1» no vale), resultados con sets y puntos por set, todos los
+  partidos del grupo, la clasificación (puntos tal cual; sin desglose
+  3-0/3-1/3-2 ni puntos en contra) y los escudos (la clave de su imagen en
+  `cdn.leverade.com`, común a los equipos de un club). Sin actas ni
+  pabellones del club. Las filas de «descansa» se descartan. Si el equipo
+  no está en la clasificación, o Clupik responde con su reto anti-bots
+  («Comprobando tu navegador», 429), la sincronización falla con un mensaje
+  claro, sin reintentos. Se sincroniza cada día a las 16:00 (y con
+  «Actualizar todo» o «Sincronizar ahora»), no en la diaria de las 03:15 ni
+  tras cada partido. Enlazar una competición eligiendo el grupo y el equipo
+  es #1063; hasta entonces solo se puede enlazar en la base
 - Las 5 tablas del modelo de datos de Competiciones siguen en deny-all
   explícito para PostgREST (decisión confirmada al abordar esta issue): la
   única barrera real es el chequeo `es_admin()` en código

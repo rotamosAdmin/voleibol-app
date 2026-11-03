@@ -100,7 +100,7 @@ dentro: `docs/CI.md` §"La migración baseline en una base nueva".
 Al terminar, la base tiene un club genérico ("Club nuevo", sin
 responsable del tratamiento ni política: techdebt #784), la temporada
 `2026/2027` activa (sin organizadores marcados), los organizadores
-disponibles (FMVB, RFEVB y Manual) y los buckets de Storage que usa la app
+disponibles (FMVB, RFEVB, ADS Sierra y Manual) y los buckets de Storage que usa la app
 (`club`, `escudos`, `incidencias`). También crea `personas`, vacío y sin
 uso desde la feature #574: se puede borrar desde el dashboard.
 
@@ -198,8 +198,10 @@ Todo desde la cuenta del administrador.
    que toque y activarla.
 5. **Organizadores** (misma pantalla, «Editar»): marcar los que use el club
    y meter sus datos al marcarlos: FMVB, el id del club; RFEVB, el id del
-   club y los ids de grupo (feature #750). Sin organizador marcado no se
-   pueden dar de alta competiciones de esa federación.
+   club y los ids de grupo (feature #750); ADS Sierra (Clupik), los ids del
+   organizador (`208979`) y de la temporada en Clupik (`9398` es la
+   2026-2027) y, si no es voleibol, el del deporte (feature #1062). Sin
+   organizador marcado no se pueden dar de alta competiciones suyas.
 6. **Pabellones**: alta de los pabellones y canchas del club (la dirección
    se puede importar desde la federación).
 7. **Equipos** de la temporada, competiciones, horarios y personas (alta
@@ -428,7 +430,9 @@ las funciones de Vercel salen de IPs que cambian, así que se desactiva
      mayúsculas), y el club añadido a la `matrix` de
      `actualizar-competiciones.yml` y `purgar-datos-vencidos.yml`. Probar
      cada uno con *Run workflow*. Los trabajos de cron-job.org que los
-     lanzan son uno por workflow, no por club: no se tocan.
+     lanzan son por workflow, no por club (también el de las 16:00 de las
+     competiciones de Clupik, `docs/CI.md` §«Tareas programadas»): no se
+     tocan.
 
 Cada versión nueva se publica fusionando en `main`
 (`docs/WORKFLOW.md` §«Publicar una versión»).

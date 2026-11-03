@@ -189,6 +189,20 @@ describe('actualizarPartidosJugados — intentos (feature #601)', () => {
   })
 })
 
+// Feature #1062: las competiciones de Clupik se sincronizan una vez al día, a las 16:00.
+describe('actualizarPartidosJugados — competiciones de Clupik', () => {
+  it('ni las sincroniza tras cada partido ni crea su alerta', async () => {
+    const competicion = await crearCompeticion('clupik-ads-sierra')
+    const partido = await crearPartido(competicion, 185)
+    await registrarSincronizacion(competicion.competicionId, 185, 181)
+
+    await ejecutar()
+
+    expect(competicionesSincronizadas()).not.toContain(competicion.competicionId)
+    expect(await alertasDelPartido(partido)).toHaveLength(0)
+  })
+})
+
 describe('actualizarPartidosJugados — alerta «Partido sin resultado» (feature #601)', () => {
   it('tras el intento de los 180 minutos sin resultado, crea una alerta para Administración, una sola vez', async () => {
     const competicion = await crearCompeticion()

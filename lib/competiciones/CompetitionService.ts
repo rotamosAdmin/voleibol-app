@@ -49,10 +49,12 @@ type FilaCompeticion = {
   /** Feature #764. */
   sets_por_partido: SetsPorPartido
   fecha_fin: string | null
+  /** Feature #1062: equipo propio en el organizador (Clupik). */
+  equipo_externo: string | null
 }
 
 const SELECT_COMPETICION =
-  'select id, equipo_id, proveedor_id, external_id, temporada_externa, sets_por_partido, fecha_fin from competiciones where id = $1'
+  'select id, equipo_id, proveedor_id, external_id, temporada_externa, sets_por_partido, fecha_fin, equipo_externo from competiciones where id = $1'
 
 /**
  * Única capa de integración con proveedores de competición (issue #358,
@@ -211,6 +213,7 @@ export class CompetitionService {
     const ref: CompetitionRef = {
       externalId: competicion.external_id,
       temporadaExterna: competicion.temporada_externa ?? '',
+      equipoExterno: competicion.equipo_externo,
     }
 
     try {

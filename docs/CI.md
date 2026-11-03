@@ -543,6 +543,7 @@ disparador llama a los dos. Se reparten por frecuencia:
 | Cierre de sesiones vencidas | `/api/cerrar-sesiones-vencidas` | cada 15 min | cron-job.org |
 | Partidos jugados | `/api/actualizar-partidos-jugados` | cada 10 min, sábados y domingos de 10:00 a 23:00 (Europe/Madrid) | cron-job.org |
 | Competiciones | `/api/actualizar-competiciones` | cada día, 03:15 | cron-job.org → `actualizar-competiciones.yml` |
+| Competiciones de Clupik | `/api/actualizar-competiciones?grupo=clupik` | cada día, 16:00 | cron-job.org → `actualizar-competiciones.yml` (`grupo: clupik`) |
 | Purga de datos vencidos | `/api/purgar-datos-vencidos` | cada día, 03:45 | cron-job.org → `purgar-datos-vencidos.yml` |
 
 **Frecuentes, directos**: un repositorio privado tiene 2.000 min/mes de
@@ -566,7 +567,7 @@ falla, el otro se ejecuta igualmente. Leen, por club:
 
 (Settings › Secrets and variables › Actions.)
 
-Los dos trabajos de cron-job.org (uno por workflow, no por club) son:
+Los trabajos de cron-job.org (por workflow, no por club) son:
 
 ```
 POST https://api.github.com/repos/oianer/voleibol-app/actions/workflows/actualizar-competiciones.yml/dispatches
@@ -575,15 +576,45 @@ POST https://api.github.com/repos/oianer/voleibol-app/actions/workflows/purgar-d
 
 con las mismas cabeceras, cuerpo `{"ref":"main"}` y token que el de la web
 pública (§"Disparador externo de la web pública": el de *Actions: Read and
-write* sobre este repositorio sirve para los tres), a las 03:15 y a las 03:45
+write* sobre este repositorio sirve para todos), a las 03:15 y a las 03:45
 (zona `Europe/Madrid`), todos los días, con aviso por email tras fallos
-seguidos. Responden `2xx` al crearse la ejecución; si el workflow falla, abre
+seguidos. El primero sincroniza todas las competiciones salvo las de Clupik
+(`grupo` por defecto, `general`).
+
+**Competiciones de Clupik, a las 16:00** (feature #1062,
+`docs/DECISIONES.md` §«Organizadores de competición»): un tercer trabajo
+lanza el mismo workflow con `grupo: clupik`. Configuración, una vez:
+
+1. En cron-job.org, *Cronjobs* → el de «Actualizar competiciones» → menú
+   `⋮` → *Clone* (copia URL, cabeceras y token).
+2. En la copia:
+   - *Title*: `Actualizar competiciones de Clupik`.
+   - *Schedule* → *Every day at* `16:00` (la zona de la cuenta es
+     `Europe/Madrid`; si no, *User-defined* con horas `16`, minutos `0`).
+   - *Advanced* → *Request body*:
+     `{"ref":"main","inputs":{"grupo":"clupik"}}`. El resto (método
+     `POST`, las cuatro cabeceras) queda como en el original.
+   - *Notifications*: avisar por email tras fallos seguidos.
+3. **Probar** con *Test run*: debe dar `200`, como el original. En
+   GitHub, *Actions* → «Actualizar competiciones» muestra una ejecución nueva
+   en pocos segundos; en su paso de cada club, la URL termina en
+   `?grupo=clupik` y la respuesta es
+   `{"ok":true,"sincronizadas":<n>,"errores":<m>}` (`0` y `0` mientras no
+   haya competiciones de Clupik enlazadas).
+
+Errores típicos: `422` en el *Test run* es un cuerpo mal escrito (comillas
+sin escapar o `inputs` con otro nombre); `401`, el token caducado (se
+renueva como el de la web pública); `400` del endpoint, un `grupo` que no es
+`general` ni `clupik`. Si Clupik bloquea (su reto anti-bots), la ejecución
+acaba bien y la competición queda con «Clupik no ha respondido; se
+reintentará en la próxima sincronización» en su estado: no se reintenta en
+el día. Responden `2xx` al crearse la ejecución; si el workflow falla, abre
 la issue de aviso (§"Avisos de fallos"); si no llega a lanzarse (token
 caducado), cron-job.org avisa por email.
 
 Un club nuevo se añade a la matriz de los dos workflows
 (`docs/INSTALACION_CLUB.md` §13). Los dos aceptan también *Run workflow* a
-mano.
+mano (en «Actualizar competiciones», eligiendo el `grupo`).
 
 ---
 
