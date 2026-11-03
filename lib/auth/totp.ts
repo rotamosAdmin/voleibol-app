@@ -100,11 +100,13 @@ export function esCodigoTotp(codigo: string): boolean {
 /**
  * Enlace `otpauth://` que lee la app del móvil desde el QR: el nombre del
  * club como emisor y la cuenta (email o usuario) para distinguirla en la app.
+ * Sin `algorithm`, `digits` ni `period`: los nuestros son los valores por
+ * defecto, y cada carácter de más hace el QR más denso y más difícil de leer
+ * en una pantalla. Espacios como `%20` (con `+`, algunas apps los enseñan).
  */
 export function uriOtpauth(secreto: string, emisor: string, cuenta: string): string {
   const etiqueta = `${encodeURIComponent(emisor)}:${encodeURIComponent(cuenta)}`
-  const params = new URLSearchParams({ secret: secreto, issuer: emisor, algorithm: 'SHA1', digits: String(DIGITOS), period: String(PASO_SEGUNDOS) })
-  return `otpauth://totp/${etiqueta}?${params.toString()}`
+  return `otpauth://totp/${etiqueta}?secret=${secreto}&issuer=${encodeURIComponent(emisor)}`
 }
 
 /**

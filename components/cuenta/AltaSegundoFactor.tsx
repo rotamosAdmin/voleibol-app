@@ -109,7 +109,7 @@ export default function AltaSegundoFactor({ destinoAlTerminar, textoTerminar, on
         aria-label="Código QR para la app de autenticación"
         viewBox={`0 0 ${lado} ${lado}`}
         shapeRendering="crispEdges"
-        className="h-48 w-48 self-center rounded-lg border border-line"
+        className="h-64 w-64 max-w-full self-center rounded-lg border border-line"
       >
         <rect width={lado} height={lado} className="fill-surface" />
         <path d={alta.qr.path} transform={`translate(${margen} ${margen})`} className="fill-ink" />
