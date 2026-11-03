@@ -545,8 +545,8 @@ puede dejar fuera de la propia cuenta) y solo las personas que hagan falta.
 - [ ] **Spend Management**: tope de gasto con aviso y pausa. En Pro el uso por
       encima del incluido se cobra: un ataque de peticiones se convierte en
       factura.
-- [ ] **Firewall: reglas de límite de peticiones** (tabla de abajo, techdebt
-      #1039) y saber activar «Attack Challenge Mode».
+- [ ] **Firewall: regla de límite de peticiones** (`limite-publico`, abajo,
+      techdebt #1039) y saber activar «Attack Challenge Mode».
 - [ ] Deployment Protection: las URLs `*.vercel.app` de los despliegues piden
       autenticación de Vercel; solo responde el dominio `<club>.rotamos.es`.
 - [ ] Variables sensibles (`DATABASE_URL_APP`, `SUPABASE_SERVICE_ROLE_KEY`,
@@ -574,29 +574,49 @@ organizaciones sin miembros de más)
 
 La app solo limita por sí misma el login, la recuperación de contraseña y el
 cambio de email (`intentos_acceso`). Todo lo demás que alguien puede pedir sin
-sesión, o con una cuenta cualquiera, lo frena el Firewall de Vercel, incluido
-en Pro y que se configura **en cada proyecto** (`rotamos-cv-villalba`,
-`rotamos-dragons`): en Vercel, proyecto › **Firewall** › *Configure* › *Add
-New… › Rule*. Una regla por fila: condición «Request Path» (y «Request
-Method» donde se indica), acción **Rate Limit** (ventana fija de 1 minuto,
-clave *IP*), y al pasar el límite, respuesta `429`.
+sesión, o con una cuenta cualquiera, lo frena el Firewall de Vercel, que se
+configura **en cada proyecto** (`rotamos-cv-villalba`, `rotamos-dragons`): en
+Vercel, proyecto › **Firewall** › *Configure* › *Add New… › Rule*.
 
-| Regla | Condición | Límite por IP y minuto | Por qué |
-|---|---|---|---|
-| `api-ligas` | Path *starts with* `/api/ligas/` | 120 | API pública de liga: cada petición puede llegar a la base |
-| `acta-liga` | Path *starts with* `/liga/acta/` | 60 | Página pública del acta, con un UUID distinto en cada petición |
-| `visitas-web-publica` | Path *equals* `/api/visitas-web-publica` y Method *equals* `POST` | 30 | Infla el contador y gasta invocaciones |
-| `icono-club` | Path *equals* `/api/club/icono` | 60 | Pública; el servidor guarda el icono, pero cada petición sigue siendo una invocación |
-| `login` | Path *equals* `/login` y Method *equals* `POST` | 20 | Complementa el límite por cuenta de la app: frena el relleno de credenciales desde una IP |
+El plan solo admite **una regla de *rate limit* por proyecto**, y cada bloque
+«If» solo lleva una condición (no se puede añadir un `AND` dentro del bloque).
+Por eso es una única regla, `limite-publico`, con cinco bloques «If» unidos con
+**OR** y un contador compartido por IP:
 
-Los umbrales son **generosos a propósito**: un pabellón, un colegio o una
-familia comparten IP y no deben quedarse fuera. Si una regla bloquea a quien no
-debe, se sube el número; no se quita la regla. Comprueba cada una con
-`curl.exe -s -o NUL -w "%{http_code}
-" <url>` en bucle hasta ver `429`
-(Vercel tarda unos segundos en aplicarla) y que, pasado el minuto, vuelve a
-responder `200`. Una regla bloqueada por error se desactiva desde el mismo
-panel, sin desplegar.
+| Bloque «If» (todos con OR) | Qué frena |
+|---|---|
+| Request Path *starts with* `/api/ligas/` | API pública de liga: cada petición puede llegar a la base |
+| Request Path *starts with* `/liga/acta/` | Página pública del acta, con un UUID distinto en cada petición |
+| Request Path *equals* `/api/club/icono` | Pública; el servidor guarda el icono, pero cada petición sigue siendo una invocación |
+| Request Path *equals* `/api/visitas-web-publica` | Infla el contador y gasta invocaciones |
+| Request Path *equals* `/login` | Complementa el límite por cuenta de la app: frena el relleno de credenciales desde una IP |
+
+Debajo de los bloques: **Rate Limit › Fixed Window**, **60** segundos, **120**
+peticiones, clave **IP Address**, y *Then* **Too Many Requests (429)**.
+
+Como el contador es uno solo, las peticiones a las cinco rutas se suman: ya no
+hay un umbral por ruta. Se ha escogido 120 porque un pabellón, un colegio o
+una familia comparten IP y no deben quedarse fuera; en `/login` y en la ruta
+de visitas no se distingue el método (`POST`), que no cambia el resultado en
+la práctica. Si la regla bloquea a quien no
+debe, se sube el número; no se quita la regla. Una regla bloqueada por error
+se desactiva desde el mismo panel, sin desplegar. Si el plan permitiera más
+reglas, convendría separarla por ruta, con un umbral por cada una.
+
+**Probarla.** Un `curl` en ráfaga no sirve: Vercel reta por sí mismo a los
+clientes que no son un navegador a partir de unas 20 peticiones seguidas desde
+una IP (`403` con `X-Vercel-Mitigated: challenge` y `Retry-After`), sin ninguna
+regla propia y antes de que la regla llegue a su umbral; con este plan no se
+ha encontrado forma de desactivarlo. El resultado de una regla que actúa se ve
+en Firewall › Traffic, serie *Rate Limited*. Con `curl.exe -s -D - -o NUL <url>`
+se ven las cabeceras de una respuesta bloqueada.
+
+El reto no debería afectar a las tareas programadas: los workflows «Actualizar
+competiciones» y «Purgar datos vencidos» llaman a la app con `curl` una vez al
+día desde GitHub Actions, muy por debajo del umbral. Tras crear la regla, se
+miran sus ejecuciones en GitHub (pestaña Actions) y se comprueba que siguen en
+verde; un `403` ahí sería este reto y se abre un caso con el soporte de Vercel
+como falso positivo.
 
 **Si hay un ataque** (picos de invocaciones en el uso de Vercel, o el tope de
 gasto —*Spend Management*— a punto de saltar): Firewall › **Attack Challenge
@@ -1040,7 +1060,7 @@ no queda nada; si sigue bloqueada, reiniciar y borrarla después.
 - [ ] «Enforce SSL on incoming connections» activado y la CA del proyecto
       en `certificados/supabase-ca.crt`.
 - [ ] Cuentas y seguridad (§15): lista «Para cada club» revisada (Spend
-      Management y reglas del Firewall de Vercel, claves y contraseñas de
+      Management y regla del Firewall de Vercel, claves y contraseñas de
       Supabase).
 - [ ] Temporada activa con los organizadores del club marcados y sin
       «Faltan datos».
