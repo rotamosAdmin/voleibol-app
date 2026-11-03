@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { refresh } from 'next/cache'
 import { describe, it, expect, vi, beforeAll, beforeEach, afterAll } from 'vitest'
 import nodemailer from 'nodemailer'
-import { guardarDatosCuentaPropia, enviarEnlaceCambioContrasena } from '@/lib/actions/cuentaPropia'
+import { guardarDatosCuentaPropia, enviarEnlaceCambioContrasena, cerrarOtrasSesionesCuentaPropia } from '@/lib/actions/cuentaPropia'
 import { obtenerCuentaPropia } from '@/lib/cuentaPropia'
 import { obtenerDatosAjustesAdministrador } from '@/app/admin/ajustes/administrador/datos'
 import { confirmarCambioEmail, ERROR_DEMASIADOS_CAMBIOS_EMAIL, ERROR_ENLACE_CAMBIO_EMAIL } from '@/lib/auth/cambioEmail'
@@ -10,7 +10,7 @@ import { admitirSolicitudCambioEmail, CAMBIOS_EMAIL_POR_CUENTA, CAMBIOS_EMAIL_PO
 import { crearToken } from '@/lib/auth/tokens'
 import { hashToken } from '@/lib/auth/tokenHash'
 import { hashContrasena } from '@/lib/auth/contrasena'
-import { crearSesion } from '@/lib/auth/sesion'
+import { buscarSesionPorToken, crearSesion } from '@/lib/auth/sesion'
 import { almacenCookiePeticion } from '../setup/mockNextHeaders'
 import { construirCookieSesion } from '../setup/peticionComo'
 import { crearPerfilDePrueba } from '../setup/seedUsuarios'
@@ -450,6 +450,108 @@ describe('enviarEnlaceCambioContrasena', () => {
 
     expect(await como(cuenta.usuarioId, () => enviarEnlaceCambioContrasena())).toEqual({ ok: true })
     expect(sendMail).toHaveBeenCalledWith(expect.objectContaining({ to: cuenta.email }))
+  })
+})
+
+// Feature #1057: «Cerrar las demás sesiones» de Mi cuenta.
+describe('cerrarOtrasSesionesCuentaPropia', () => {
+  const sesionesDe = (usuarioId: string) =>
+    conTransaccionPropietario(async (client) => {
+      const { rows } = await client.query<{ token_hash: string }>('select token_hash from sesiones_autenticacion where usuario_id = $1', [usuarioId])
+      return rows.map((fila) => fila.token_hash).sort()
+    })
+
+  /** Una sesión «de este dispositivo» (la cookie de la petición) y otras dos abiertas en otros. */
+  async function abrirSesiones(usuarioId: string) {
+    const actual = await crearSesion(usuarioId)
+    const otras = [await crearSesion(usuarioId), await crearSesion(usuarioId)]
+    return { actual, otras }
+  }
+  const cerrarComo = (token: string) => almacenCookiePeticion.run(construirCookieSesion(token), () => cerrarOtrasSesionesCuentaPropia())
+
+  it('cierra las demás sesiones de la cuenta, conserva la actual y dice cuántas eran', async () => {
+    const cuenta = await crearCuenta()
+    const { actual } = await abrirSesiones(cuenta.usuarioId)
+
+    expect(await cerrarComo(actual)).toEqual({ ok: true, cerradas: 2 })
+
+    expect(await sesionesDe(cuenta.usuarioId)).toEqual([hashToken(actual)])
+  })
+
+  it('no toca las sesiones de otra cuenta ni los enlaces pendientes de la propia', async () => {
+    const cuenta = await crearCuenta()
+    const otra = await crearCuenta()
+    const { actual } = await abrirSesiones(cuenta.usuarioId)
+    await abrirSesiones(otra.usuarioId)
+    const sesionesOtra = await sesionesDe(otra.usuarioId)
+    await crearToken(cuenta.usuarioId, 'recuperacion')
+
+    await cerrarComo(actual)
+
+    expect(await sesionesDe(otra.usuarioId)).toEqual(sesionesOtra)
+    const { rows } = await conTransaccionPropietario((client) =>
+      client.query<{ usado_en: Date | null }>('select usado_en from tokens_credencial where usuario_id = $1', [cuenta.usuarioId])
+    )
+    expect(rows).toHaveLength(1)
+    expect(rows[0].usado_en).toBeNull()
+  })
+
+  it('sin otras sesiones abiertas no cierra nada', async () => {
+    const cuenta = await crearCuenta()
+    const actual = await crearSesion(cuenta.usuarioId)
+
+    expect(await cerrarComo(actual)).toEqual({ ok: true, cerradas: 0 })
+    expect(await sesionesDe(cuenta.usuarioId)).toEqual([hashToken(actual)])
+  })
+
+  it('una sesión ya caducada se borra pero no cuenta como cerrada', async () => {
+    const cuenta = await crearCuenta()
+    const { actual, otras } = await abrirSesiones(cuenta.usuarioId)
+    await conTransaccionPropietario((client) =>
+      client.query(`update sesiones_autenticacion set expira_en = now() - interval '1 day' where token_hash = $1`, [hashToken(otras[0])])
+    )
+
+    expect(await cerrarComo(actual)).toEqual({ ok: true, cerradas: 1 })
+    expect(await sesionesDe(cuenta.usuarioId)).toEqual([hashToken(actual)])
+  })
+
+  it('la sesión que se conserva sigue sirviendo y las cerradas ya no', async () => {
+    const cuenta = await crearCuenta()
+    const { actual, otras } = await abrirSesiones(cuenta.usuarioId)
+
+    await cerrarComo(actual)
+
+    expect(await buscarSesionPorToken(hashToken(actual))).toBe(cuenta.usuarioId)
+    expect(await buscarSesionPorToken(hashToken(otras[0]))).toBeNull()
+    expect(await buscarSesionPorToken(hashToken(otras[1]))).toBeNull()
+  })
+
+  it.each<Rol>(['admin', 'entrenador', 'deportista', 'tutor'])('%s cierra las suyas', async (rol) => {
+    const cuenta = await crearCuenta({ rol })
+    const { actual } = await abrirSesiones(cuenta.usuarioId)
+
+    expect(await cerrarComo(actual)).toEqual({ ok: true, cerradas: 2 })
+  })
+
+  it('una cuenta que aún debe cambiar su contraseña inicial no cierra nada', async () => {
+    const cuenta = await crearCuenta({ rol: 'deportista' })
+    const { actual } = await abrirSesiones(cuenta.usuarioId)
+    const antes = await sesionesDe(cuenta.usuarioId)
+    await conTransaccionPropietario((client) =>
+      client.query('update usuarios set debe_cambiar_contrasena = true where id = $1', [cuenta.usuarioId])
+    )
+
+    expect(await cerrarComo(actual)).toEqual({ ok: false, error: 'Tu sesión ha caducado. Vuelve a iniciar sesión.' })
+    expect(await sesionesDe(cuenta.usuarioId)).toEqual(antes)
+  })
+
+  it('sin sesión no hace nada', async () => {
+    const cuenta = await crearCuenta()
+    await abrirSesiones(cuenta.usuarioId)
+    const antes = await sesionesDe(cuenta.usuarioId)
+
+    expect(await cerrarOtrasSesionesCuentaPropia()).toEqual({ ok: false, error: 'Tu sesión ha caducado. Vuelve a iniciar sesión.' })
+    expect(await sesionesDe(cuenta.usuarioId)).toEqual(antes)
   })
 })
 

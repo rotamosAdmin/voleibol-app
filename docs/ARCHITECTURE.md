@@ -663,7 +663,7 @@ Level Security».
 | `lib/auth/validarContrasena.ts` | `validarContrasenaNueva()`: entre 8 y 128 caracteres. Sin dependencias de servidor: la usan el formulario y la acción. |
 | `lib/auth/contrasenaFiltrada.ts` | `comprobarContrasenaElegida()`: la política de `validarContrasenaNueva` más la consulta de contraseñas filtradas en Have I Been Pwned (ver «Contraseñas filtradas»). Solo en el servidor. |
 | `lib/auth/tokenHash.ts` | `hashToken()` (sha256): ningún token se guarda en claro. |
-| `lib/auth/sesion.ts` | `crearSesion`/`destruirSesion`, `revocarAccesosUsuario`, `resolverSesion` (la sesión de un token con el estado de su cuenta; también la usa `proxy.ts`), `obtenerSesionActual()` (con `cache()`) y `obtenerUsuarioActual()`. `crearSesion` solo la llama `verificacionPendiente.ts`. |
+| `lib/auth/sesion.ts` | `crearSesion`/`destruirSesion`, `revocarAccesosUsuario`, `cerrarOtrasSesiones`, `resolverSesion` (la sesión de un token con el estado de su cuenta; también la usa `proxy.ts`), `obtenerSesionActual()` (con `cache()`) y `obtenerUsuarioActual()`. `crearSesion` solo la llama `verificacionPendiente.ts`. |
 | `lib/auth/verificacionPendiente.ts` | `abrirSesionTrasCredenciales()`: lo único que abre sesiones (login, Google, enlaces de recuperación e invitación). Sin verificación en dos pasos, abre la sesión y apunta `ultimo_login_en`; con ella, deja el login a medias (ver «Verificación en dos pasos»). |
 | `lib/auth/segundoFactor.ts` | Verificación en dos pasos sobre `credenciales_usuario`: estado, alta, comprobación de códigos (`comprobarCodigoConLimite`, con el límite del login), códigos de recuperación y baja. |
 | `lib/auth/totp.ts`, `cifradoTotp.ts`, `codigoQr.ts` | TOTP (RFC 6238) con `node:crypto`; cifrado AES-256-GCM del secreto con `TOTP_CLAVE_CIFRADO` (`server-only`); el QR del alta como trazado SVG (`qrcode-generator`). |
@@ -707,7 +707,10 @@ sin HTTPS, es `sesion_token`.
   (recuperación, invitación y cambio de email). El enlace de recuperación o
   de invitación cierra todas las sesiones y abre una nueva; el cambio de la
   contraseña inicial conserva solo la actual; la contraseña temporal del club
-  las cierra todas. El rehash del login no cierra nada.
+  las cierra todas. El rehash del login no cierra nada. **Cerrar las demás
+  sesiones** (Mi cuenta, `cerrarOtrasSesionesCuentaPropia`) borra las de la
+  cuenta salvo la de la petición (`cerrarOtrasSesiones`), sin tocar los
+  enlaces pendientes, y devuelve cuántas estaban vigentes.
 
 ### Flujos (`lib/actions/auth.ts` y `app/api/auth/google/`)
 

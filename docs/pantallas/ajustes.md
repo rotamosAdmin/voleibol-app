@@ -158,7 +158,11 @@ pie tras los datos y el Resumen al final.
   área): `PageHeader` "Mi cuenta" con `User` 40 px `text-club`, sin
   separador, como Ajustes; tarjeta "Tus datos" con los mismos datos y, solo
   con contraseña local, "Cambiar contraseña" en la columna derecha bajo un
-  borde. Sin "En futuras versiones" ni equipo (son del admin). Resumen "de
+  borde. Debajo, «Sesiones en otros dispositivos» (feature #1057): mismo
+  bloque que «Cambiar contraseña» (`h3`, texto y `SecondaryButton` con
+  `LogOut`) para cualquier cuenta; en la columna derecha bajo un borde solo
+  si no hay «Cambiar contraseña». Sin mockup propio. Sin "En futuras
+  versiones" ni equipo (son del admin). Resumen "de
   tu cuenta" con la lista "Puede"; la lista "No puede" solo la ve el
   administrador (`gestionarClub`, prop `verNoPuede` de `ResumenCuenta`) —
   al resto de roles solo les interesa lo que sí pueden hacer. Sin

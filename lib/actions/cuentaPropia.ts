@@ -6,6 +6,7 @@ import { accionConSesion } from '@/lib/actions/accion'
 import { validarNombrePersona } from '@/lib/personas/nombrePersona'
 import { solicitarCambioEmail } from '@/lib/auth/cambioEmail'
 import { enviarEnlaceRecuperacion } from '@/lib/auth/recuperacion'
+import { cerrarOtrasSesiones } from '@/lib/auth/sesion'
 import { datosSeguros, ERROR_SESION_CADUCADA } from '@/lib/actions/erroresBD'
 
 export type ResultadoGuardarCuentaPropia =
@@ -107,4 +108,29 @@ export async function enviarEnlaceCambioContrasena(): Promise<{ ok: true } | { o
     return { ok: false, error: 'No se ha podido enviar el enlace. Inténtalo de nuevo.' }
   }
   return { ok: true }
+}
+
+/**
+ * «Cerrar las demás sesiones» de Mi cuenta (feature #1057): cierra la sesión
+ * de la cuenta en el resto de dispositivos (un móvil perdido, un ordenador
+ * compartido) sin cambiar la contraseña; la de esta petición sigue abierta.
+ * Devuelve cuántas había abiertas. Cuenta propia, de cualquier rol.
+ */
+export async function cerrarOtrasSesionesCuentaPropia(): Promise<{ ok: true; cerradas: number } | { ok: false; error: string }> {
+  const cuenta = await accionConSesion<{ ok: true; usuarioId: string }>(
+    async (client, usuarioId) => {
+      if (!(await comprobarCuentaPropia(client, usuarioId))) return { ok: false, error: ERROR_SESION_CADUCADA }
+      return { ok: true, usuarioId }
+    },
+    { contexto: 'cerrarOtrasSesionesCuentaPropia:' }
+  )
+  if (!cuenta.ok) return cuenta
+
+  // Las sesiones solo las toca el camino de sistema (techdebt #892): fuera de la transacción de la cuenta.
+  try {
+    return { ok: true, cerradas: await cerrarOtrasSesiones(cuenta.usuarioId) }
+  } catch (error) {
+    console.error('cerrarOtrasSesionesCuentaPropia:', datosSeguros(error))
+    return { ok: false, error: 'No se han podido cerrar las sesiones. Inténtalo de nuevo.' }
+  }
 }
