@@ -121,7 +121,7 @@ describe('estado de la cuenta en obtenerUsuarioActual', () => {
 
     expect(await conCookie(token, () => obtenerUsuarioActual())).toBeNull()
     expect(await conCookie(token, () => accionConSesion(fn, { contexto: 'test' }))).toEqual({ ok: false, error: ERROR_SESION_CADUCADA })
-    expect(await conCookie(token, () => lecturaConPermiso(async () => true, fn, 'sin acceso'))).toBe('sin acceso')
+    expect(await conCookie(token, () => lecturaConPermiso<{ ok: true } | string>(async () => true, fn, 'sin acceso'))).toBe('sin acceso')
     const respuesta = await conCookie(token, () =>
       obtenerEscudo(new Request('http://localhost/api/escudos/fmvb/21.png'), { params: Promise.resolve({ proveedor: 'fmvb', clubIdExterno: '21' }) })
     )

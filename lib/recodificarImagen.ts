@@ -12,7 +12,7 @@ const PIXELES_MAXIMOS = 100_000_000
  * Abre una imagen con `sharp` y el tope de píxeles: toda llamada a `sharp` de
  * la app pasa por aquí (techdebt #1043), también las de escudos e iconos.
  */
-export function abrirImagen(entrada: Buffer): sharp.Sharp {
+export function abrirImagen(entrada: Buffer): ReturnType<typeof sharp> {
   return sharp(entrada, { limitInputPixels: PIXELES_MAXIMOS })
 }
 
