@@ -86,6 +86,8 @@ Plazos detallados en `compliance/09-politica-conservacion.md`. Decisiones de la 
 - **La PR ejecuta siempre la integración completa**; se descartó ejecutar solo la «afectada» y dejar la completa para `main`. *(techdebt #912)*
 - **Los tests de integración solo necesitan Postgres**: siembran y comprueban por `pg` (`tests/setup/tablasPropietario.ts`), sin PostgREST ni GoTrue, y simulan Storage con *mocks*; no se mantiene ningún test contra el Storage real. *(techdebt #912, ver `docs/TESTING.md`)*
 
+- **`npm audit` queda en 0 vulnerabilidades, también en dependencias de desarrollo**: cuando el aviso solo se arregla en un major que una dependencia directa no admite, se fija la versión parcheada con `overrides` en `package.json` (hoy `minimatch` y `glob`) en vez de bajar de versión la dependencia directa (`npm audit fix --force`) o aceptar el aviso. Un `override` se retira en cuanto las dependencias que lo arrastran lo incluyan. *(techdebt #980, ver `docs/CI.md` §«Dependencias vulnerables»)*
+
 ## Trabajo con Claude Code
 
 - **Commit solo cuando la usuaria lo pide** en ese turno; aprobar la implementación no lo autoriza. *(2026-09-04)*
