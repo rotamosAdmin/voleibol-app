@@ -2,6 +2,8 @@ import { ManualAdapter } from './ManualAdapter'
 import { FMVBAdapter, obtenerEscudoFMVB, obtenerPabellonesClubFMVB } from './FMVBAdapter'
 import { RFEVBAdapter, obtenerEscudoRFEVB, obtenerPabellonesClubRFEVB } from './RFEVBAdapter'
 import { LigaAdapter } from './LigaAdapter'
+import { ClupikAdapter } from './ClupikAdapter'
+import { obtenerEscudoClupik } from './ClienteClupik'
 import { obtenerEscudoParticipanteLiga } from '@/lib/ligas/escudoParticipanteLiga'
 import type { CampoConfiguracionOrganizador, CompetitionProvider, ContextoOrganizador, PabellonExternoDTO } from './CompetitionProvider'
 
@@ -30,12 +32,14 @@ export function construirAdaptador(adaptador: string, contexto?: ContextoOrganiz
       return new RFEVBAdapter(contexto)
     case 'liga':
       return new LigaAdapter(contexto)
+    case 'clupik':
+      return new ClupikAdapter()
     default:
       throw new Error(`Adaptador "${adaptador}" todavía no está disponible desde esta pantalla.`)
   }
 }
 
-const ADAPTADORES_CONSTRUIBLES = new Set(['manual', 'fmvb', 'rfevb', 'liga'])
+const ADAPTADORES_CONSTRUIBLES = new Set(['manual', 'fmvb', 'rfevb', 'liga', 'clupik'])
 
 /**
  * Campos de configuración del club que declara el adaptador (feature #750,
@@ -80,18 +84,31 @@ export function obtenerEscudoDelProveedor(
       return obtenerEscudoRFEVB(clubIdExterno)
     default:
       // Feature #851: el «club» de una liga es un participante; su escudo es el de su club.
-      return esProveedorLiga(proveedorCode) ? obtenerEscudoParticipanteLiga(clubIdExterno) : Promise.resolve(null)
+      if (esProveedorLiga(proveedorCode)) return obtenerEscudoParticipanteLiga(clubIdExterno)
+      // Feature #1062: en Clupik, la clave de la imagen del escudo del club.
+      if (esProveedorClupik(proveedorCode)) return obtenerEscudoClupik(clubIdExterno)
+      return Promise.resolve(null)
   }
 }
 
 /** Si `obtenerEscudoDelProveedor` sabe pedir escudos a ese proveedor (techdebt #738: nada que guardar de `manual`/`csv` ni de un código inventado). */
 export function proveedorConEscudos(proveedorCode: string): boolean {
-  return proveedorCode === 'fmvb' || proveedorCode === 'rfevb' || esProveedorLiga(proveedorCode)
+  return proveedorCode === 'fmvb' || proveedorCode === 'rfevb' || esProveedorLiga(proveedorCode) || esProveedorClupik(proveedorCode)
 }
 
 /** Una liga del club (`crearLiga` le da el código `liga-<8 hex>`): su escudo viene de la propia app (feature #851). */
 export function esProveedorLiga(proveedorCode: string): boolean {
   return /^liga-[0-9a-f]{8}$/.test(proveedorCode)
+}
+
+/**
+ * Un organizador que publica en Clupik (feature #1062): su código empieza por
+ * `clupik-` (`clupik-ads-sierra`), lo exige el CHECK
+ * `proveedores_competicion_code_clupik_check`. Así sus escudos se reconocen
+ * por el código, como los de una liga, para cualquier organizador de Clupik.
+ */
+export function esProveedorClupik(proveedorCode: string): boolean {
+  return /^clupik-[a-z0-9-]{1,40}$/.test(proveedorCode)
 }
 
 /**

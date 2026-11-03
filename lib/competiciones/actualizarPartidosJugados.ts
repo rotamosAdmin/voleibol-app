@@ -1,6 +1,6 @@
 import { conTransaccionSistema } from '@/lib/db/conTransaccion'
 import { alertaActiva } from '@/lib/operaciones/configuracionAlertas'
-import { sincronizarFilas, type FilaCompeticionActiva } from './sincronizarCompeticionesActivas'
+import { sincronizarFilas, sqlGrupoSincronizacion, type FilaCompeticionActiva } from './sincronizarCompeticionesActivas'
 import { sqlCompeticionVigente } from './reglasCompeticion'
 
 /** Minutos desde el comienzo del partido en que se busca su resultado (feature #601). */
@@ -31,7 +31,8 @@ export type ResultadoActualizacionPartidos = {
 /**
  * Partido sincronizado que espera resultado: competición de proveedor real
  * y activo, temporada abierta y competición vigente (mismas condiciones que
- * `sincronizarCompeticionesActivas`), ni finalizado ni cancelado ni
+ * `sincronizarCompeticionesActivas`; las de Clupik se sincronizan una vez
+ * al día y no generan alerta, feature #1062), ni finalizado ni cancelado ni
  * aplazado, con fecha y hora ya programadas y empezado hace entre
  * `INTENTOS_MINUTOS[0]` minutos y `HORAS_VENTANA` horas. Alias: `p`
  * (partidos), `e` (eventos), `c` (competiciones).
@@ -48,6 +49,7 @@ const SQL_PARTIDOS_PENDIENTES = `
    and not p.fecha_por_confirmar
    and pc.activo = true
    and pc.adaptador <> 'manual'
+   and ${sqlGrupoSincronizacion('general')}
    and t.cerrada = false
    and ${sqlCompeticionVigente('c')}
    and e.fecha_hora <= now() - make_interval(mins => ${INTENTOS_MINUTOS[0]})

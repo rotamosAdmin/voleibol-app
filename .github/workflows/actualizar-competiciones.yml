@@ -11,13 +11,20 @@ name: Actualizar competiciones
 # Secretos de Actions: CRON_SECRET_COLLADO, CRON_SECRET_DRAGONS.
 #
 # Sin `schedule`: GitHub no garantiza esas ejecuciones y descarta parte de
-# ellas. Lo lanza cron-job.org cada día a las 03:15 (Europe/Madrid) con
-# `workflow_dispatch` por la API de GitHub, igual que «Publicar web pública»
-# (feature #1012); el workflow existe porque la sincronización (~80 s en
-# Collado) no cabe en los 30 s que cron-job.org espera una respuesta.
-# docs/CI.md §«Tareas programadas».
+# ellas. Lo lanza cron-job.org con `workflow_dispatch` por la API de GitHub,
+# igual que «Publicar web pública» (feature #1012), dos veces al día
+# (Europe/Madrid): a las 03:15 con `grupo: general` y a las 16:00 con
+# `grupo: clupik`, las competiciones de Clupik (feature #1062). El workflow
+# existe porque la sincronización (~80 s en Collado) no cabe en los 30 s que
+# cron-job.org espera una respuesta. docs/CI.md §«Tareas programadas».
 on:
   workflow_dispatch:
+    inputs:
+      grupo:
+        description: Competiciones que se sincronizan
+        type: choice
+        options: [general, clupik]
+        default: general
 
 jobs:
   actualizar-competiciones:
@@ -32,7 +39,8 @@ jobs:
         env:
           APP_URL: ${{ vars[format('APP_URL_{0}', matrix.club)] }}
           CRON_SECRET: ${{ secrets[format('CRON_SECRET_{0}', matrix.club)] }}
+          GRUPO: ${{ inputs.grupo || 'general' }}
         run: |
           curl --fail --silent --show-error --max-time 320 \
-            -X POST "${APP_URL}/api/actualizar-competiciones" \
+            -X POST "${APP_URL}/api/actualizar-competiciones?grupo=${GRUPO}" \
             -H "Authorization: Bearer ${CRON_SECRET}"

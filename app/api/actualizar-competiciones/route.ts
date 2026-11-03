@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server'
 import { autorizadoComoCron } from '@/lib/auth/secretoCron'
-import { sincronizarCompeticionesActivas } from '@/lib/competiciones/sincronizarCompeticionesActivas'
+import { esGrupoSincronizacion, sincronizarCompeticionesActivas } from '@/lib/competiciones/sincronizarCompeticionesActivas'
 import { datosSeguros } from '@/lib/actions/erroresBD'
 
 // Endpoint de mantenimiento (issue #491): sincroniza todas las competiciones
@@ -9,6 +9,9 @@ import { datosSeguros } from '@/lib/actions/erroresBD'
 // secreto compartido, para que el disparador (hoy un workflow de GitHub
 // Actions que lanza cron-job.org cada día) sea sustituible por cualquier otro
 // cron HTTP sin tocar este fichero.
+//
+// `?grupo=clupik` sincroniza solo las competiciones de Clupik (cada día a las
+// 16:00); sin él, el resto (a las 03:15). Feature #1062.
 
 // En Collado, el club con más equipos, la sincronización tarda ~80 s: se fija
 // el límite en vez de depender del que Vercel aplique por defecto.
@@ -19,8 +22,13 @@ export async function POST(peticion: Request) {
     return NextResponse.json({ error: 'No autorizado' }, { status: 401 })
   }
 
+  const grupo = new URL(peticion.url).searchParams.get('grupo') ?? 'general'
+  if (!esGrupoSincronizacion(grupo)) {
+    return NextResponse.json({ error: 'Grupo de competiciones no válido.' }, { status: 400 })
+  }
+
   try {
-    const resultados = await sincronizarCompeticionesActivas()
+    const resultados = await sincronizarCompeticionesActivas(grupo)
     const errores = resultados.filter((r) => !r.resultado.ok).length
     return NextResponse.json({ ok: true, sincronizadas: resultados.length, errores })
   } catch (error) {

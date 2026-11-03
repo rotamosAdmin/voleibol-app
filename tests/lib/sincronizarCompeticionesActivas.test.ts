@@ -1,4 +1,6 @@
 import { randomUUID } from 'node:crypto'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { sincronizarCompeticionesActivas, sincronizarCompeticionesDeTemporada } from '@/lib/competiciones/sincronizarCompeticionesActivas'
 import { guardarEscudosQueFaltan } from '@/lib/competiciones/escudosGuardados'
@@ -53,6 +55,28 @@ function mockFetchFMVB(respuestas: Record<string, unknown>) {
       status: 200,
       headers: { 'Content-Type': 'application/json' },
     })
+  })
+  vi.stubGlobal('fetch', fetchMock)
+  return fetchMock
+}
+
+// Feature #1062: Clupik, con las páginas guardadas de tests/fixtures/clupik/
+// (nunca se pide nada a clupik.pro). Se encadena con el mock de FMVB: lo que
+// no es de Clupik sigue al fetch anterior.
+const GRUPO_CLUPIK = '1323938-3675096'
+const EQUIPO_CLUPIK = '15686520' // COLLADO VILLALBA A
+function mockFetchClupik() {
+  const fixture = (nombre: string) => readFileSync(join(process.cwd(), 'tests/fixtures/clupik', nombre), 'utf-8')
+  const paginas: Record<string, string> = {
+    'https://clupik.pro/es/tournament/1323938/calendar/3675096/all': fixture('calendario-oro.html'),
+    'https://clupik.pro/es/tournament/1323938/ranking/3675096': fixture('clasificacion-oro.html'),
+  }
+  const fetchAnterior = globalThis.fetch
+  const fetchMock = vi.fn(async (url: string | URL, init?: RequestInit) => {
+    if (!url.toString().startsWith('https://clupik.pro/')) return fetchAnterior(url, init)
+    const pagina = paginas[url.toString()]
+    if (pagina === undefined) throw new Error(`Mock de fetch sin página de Clupik para: ${url}`)
+    return new Response(pagina, { status: 200, headers: { 'Content-Type': 'text/html' } })
   })
   vi.stubGlobal('fetch', fetchMock)
   return fetchMock
@@ -194,6 +218,50 @@ describe('sincronizarCompeticionesActivas', () => {
   })
 })
 
+// Feature #1062: las de Clupik se sincronizan aparte, a las 16:00.
+describe('sincronizarCompeticionesActivas por grupo', () => {
+  it('la diaria deja fuera las de Clupik, y la de Clupik solo sincroniza esas', async () => {
+    const proveedorFmvbId = await obtenerProveedorId('fmvb')
+    const proveedorClupikId = await obtenerProveedorId('clupik-ads-sierra')
+    await limpieza.organizador('fmvb', { clubId: CLUB_ID })
+    const equipo = await crearEquipoDePrueba()
+    const externalIdFmvb = `grp-${randomUUID()}`
+    const competicionFmvb = await crearCompeticionDePrueba(equipo, proveedorFmvbId, externalIdFmvb)
+    const competicionClupik = await crearCompeticionDePrueba(equipo, proveedorClupikId, GRUPO_CLUPIK, {
+      temporada_externa: '8670',
+      equipo_externo: EQUIPO_CLUPIK,
+      sets_por_partido: 3,
+    })
+    mockFetchFMVB({
+      [`competiciones/getJornadasGrupo?grupoId=${externalIdFmvb}`]: [],
+      [`competiciones/getClasificacionGrupo?grupoId=${externalIdFmvb}`]: [],
+    })
+    const fetchClupik = mockFetchClupik()
+
+    const generales = (await sincronizarCompeticionesActivas()).map((r) => r.competicionId)
+    expect(generales).toContain(competicionFmvb)
+    expect(generales).not.toContain(competicionClupik)
+    expect(fetchClupik.mock.calls.some(([url]) => url.toString().startsWith('https://clupik.pro/'))).toBe(false)
+
+    const deClupik = await sincronizarCompeticionesActivas('clupik')
+    expect(deClupik.map((r) => r.competicionId)).toContain(competicionClupik)
+    expect(deClupik.map((r) => r.competicionId)).not.toContain(competicionFmvb)
+    expect(deClupik.find((r) => r.competicionId === competicionClupik)?.resultado).toEqual({ ok: true })
+
+    // Las 9 jornadas de COLLADO VILLALBA A (la 1.ª, ALPEDRETE A 2-1, de visitante) y la clasificación del grupo.
+    const { data: partidos } = await admin.from('partidos').select('external_id, rival, es_local, estado, sets_favor, sets_contra').eq('competicion_id', competicionClupik)
+    expect(partidos).toHaveLength(9)
+    expect(partidos).toContainEqual({ external_id: '144255507', rival: 'ALPEDRETE A', es_local: false, estado: 'finalizado', sets_favor: 1, sets_contra: 2 })
+    // A 3 sets, un 2-1 es un resultado válido: ningún partido queda como acta irregular.
+    expect(partidos!.every((p) => p.estado === 'finalizado')).toBe(true)
+    const { count: partidosDelGrupo } = await admin.from('partidos_competicion').select('*', { count: 'exact', head: true }).eq('competicion_id', competicionClupik)
+    expect(partidosDelGrupo).toBe(45)
+    const { data: propia } = await admin.from('clasificaciones').select('equipo_nombre, posicion').eq('competicion_id', competicionClupik).eq('equipo_id', equipo)
+    expect(propia).toEqual([{ equipo_nombre: 'COLLADO VILLALBA A', posicion: 7 }])
+    expect(guardarEscudosQueFaltan).toHaveBeenCalledWith(expect.any(Function), 'clupik-ads-sierra', expect.arrayContaining(['AaTvLwpRmWhk', 'AaOMOlymyDUY']))
+  })
+})
+
 // Issue #494 (épica #486): botón "Actualizar todo" del listado de competiciones (`CompeticionesExplorer`, #754)
 // — misma lógica de sincronización que el cron (#491), pero limitada a una
 // temporada concreta en vez de a todas las abiertas.
@@ -214,16 +282,23 @@ describe('sincronizarCompeticionesDeTemporada', () => {
     const competicionOtraTemporada = await crearCompeticionDePrueba(equipoOtraTemporada, proveedorFmvbId, `grp-${randomUUID()}`)
     const competicionIncluida = await crearCompeticionDePrueba(equipoObjetivo, proveedorFmvbId, externalIdIncluida)
     const competicionTerminada = await crearCompeticionDePrueba(equipoObjetivo, proveedorFmvbId, `grp-${randomUUID()}`, { fecha_fin: '2020-01-31' })
+    // Feature #1062: «Actualizar todo» también incluye las de Clupik.
+    const competicionClupik = await crearCompeticionDePrueba(equipoObjetivo, await obtenerProveedorId('clupik-ads-sierra'), GRUPO_CLUPIK, {
+      equipo_externo: EQUIPO_CLUPIK,
+      sets_por_partido: 3,
+    })
 
     mockFetchFMVB({
       [`competiciones/getJornadasGrupo?grupoId=${externalIdIncluida}`]: [],
       [`competiciones/getClasificacionGrupo?grupoId=${externalIdIncluida}`]: [],
     })
+    mockFetchClupik()
 
     const resultados = await sincronizarCompeticionesDeTemporada(temporadaObjetivo)
     const idsResultado = resultados.map((r) => r.competicionId)
 
     expect(idsResultado).toContain(competicionIncluida)
+    expect(resultados.find((r) => r.competicionId === competicionClupik)?.resultado).toEqual({ ok: true })
     expect(idsResultado).not.toContain(competicionManual)
     expect(idsResultado).not.toContain(competicionOtraTemporada)
     expect(idsResultado).not.toContain(competicionTerminada)

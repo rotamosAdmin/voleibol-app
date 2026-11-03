@@ -13,6 +13,12 @@ import type { ActaLigaClub } from '../../partidos/actaLiga'
 export type CompetitionRef = {
   externalId: string
   temporadaExterna: string
+  /**
+   * Id del equipo propio en el organizador (`competiciones.equipo_externo`):
+   * solo lo usan los organizadores que no asocian equipos a un club (Clupik,
+   * feature #1062); `null` en el resto, que reconocen al club por su id.
+   */
+  equipoExterno?: string | null
 }
 
 // DTO de `listCompetitions()`: una competición del catálogo del proveedor,

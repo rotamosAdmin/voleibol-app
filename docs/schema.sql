@@ -3745,6 +3745,8 @@ CREATE TABLE IF NOT EXISTS "public"."competiciones" (
     "fecha_fin" "date",
     "modalidad" "text" DEFAULT 'pista'::"text" NOT NULL,
     "sets_por_partido" smallint DEFAULT 5,
+    "equipo_externo" "text",
+    CONSTRAINT "competiciones_equipo_externo_check" CHECK ((("equipo_externo" IS NULL) OR ("equipo_externo" ~ '^[0-9]{1,20}$'::"text"))),
     CONSTRAINT "competiciones_estado_sync_check" CHECK (("estado_sync" = ANY (ARRAY['pendiente'::"text", 'sincronizado'::"text", 'error'::"text"]))),
     CONSTRAINT "competiciones_modalidad_check" CHECK (("modalidad" = ANY (ARRAY['pista'::"text", 'playa'::"text"]))),
     CONSTRAINT "competiciones_sets_playa_check" CHECK ((("modalidad" <> 'playa'::"text") OR ("sets_por_partido" IS DISTINCT FROM 5))),
@@ -4778,10 +4780,11 @@ CREATE TABLE IF NOT EXISTS "public"."proveedores_competicion" (
     "ofrece_acta" boolean DEFAULT false NOT NULL,
     "color_primario" "text",
     "color_secundario" "text",
-    CONSTRAINT "proveedores_competicion_adaptador_check" CHECK (("adaptador" = ANY (ARRAY['manual'::"text", 'csv'::"text", 'fmvb'::"text", 'rfevb'::"text", 'liga'::"text"]))),
+    CONSTRAINT "proveedores_competicion_adaptador_check" CHECK (("adaptador" = ANY (ARRAY['manual'::"text", 'csv'::"text", 'fmvb'::"text", 'rfevb'::"text", 'liga'::"text", 'clupik'::"text"]))),
+    CONSTRAINT "proveedores_competicion_code_clupik_check" CHECK ((("adaptador" <> 'clupik'::"text") OR ("code" ~ '^clupik-[a-z0-9-]{1,40}$'::"text"))),
     CONSTRAINT "proveedores_competicion_color_primario_check" CHECK (("color_primario" ~ '^#[0-9A-F]{6}$'::"text")),
     CONSTRAINT "proveedores_competicion_color_secundario_check" CHECK (("color_secundario" ~ '^#[0-9A-F]{6}$'::"text")),
-    CONSTRAINT "proveedores_competicion_tipo_check" CHECK (("tipo" = ANY (ARRAY['federacion'::"text", 'manual'::"text", 'csv'::"text", 'liga'::"text"])))
+    CONSTRAINT "proveedores_competicion_tipo_check" CHECK (("tipo" = ANY (ARRAY['federacion'::"text", 'manual'::"text", 'csv'::"text", 'liga'::"text", 'ads'::"text"])))
 );
 
 

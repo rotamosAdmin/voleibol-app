@@ -36,3 +36,22 @@ describe('adaptadores de federación', () => {
     })
   }
 })
+
+// Feature #1062: el adaptador de Clupik sigue el mismo patrón con su propio
+// cliente: las peticiones (y su control de bloqueos) solo en `ClienteClupik`.
+describe('adaptador de Clupik', () => {
+  const fuente = readFileSync(join(DIR, 'ClupikAdapter.ts'), 'utf-8')
+
+  it('no hace fetch propio ni hereda de otra clase', () => {
+    expect(fuente).not.toMatch(/\bfetch\(/)
+    expect(fuente).not.toMatch(/class \w+ extends /)
+  })
+
+  it('usa ClienteClupik', () => {
+    expect(fuente).toContain("from './ClienteClupik'")
+  })
+
+  it('lee las páginas con un analizador de HTML', () => {
+    expect(readFileSync(join(DIR, 'paginasClupik.ts'), 'utf-8')).toContain("from 'parse5'")
+  })
+})
