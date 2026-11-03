@@ -1,4 +1,4 @@
-import sharp from 'sharp'
+import { abrirImagen } from '@/lib/recodificarImagen'
 
 /**
  * Lados del icono del club: favicon (32), icono de Apple (180) y los dos del
@@ -17,7 +17,7 @@ export const LADO_ICONO_MANIFIESTO = 512
  * reconoce la imagen.
  */
 export async function iconoClub(escudo: Buffer, lado: number): Promise<Buffer> {
-  return sharp(escudo)
+  return abrirImagen(escudo)
     .resize(lado, lado, { fit: 'contain', background: { r: 0, g: 0, b: 0, alpha: 0 } })
     .png()
     .toBuffer()

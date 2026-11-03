@@ -49,6 +49,17 @@ export function leerCSV(contenido: string): string[][] {
   return parsearCSV(textoLimpio, detectarSeparador(textoLimpio))
 }
 
+/**
+ * Celda de un CSV que genera la app (techdebt #1043): entre comillas, con
+ * las comillas internas dobladas, y con un `'` delante si empieza por `=`,
+ * `+`, `-`, `@`, tabulador o retorno, para que Excel no ejecute como fórmula
+ * un nombre de equipo, pabellón o persona.
+ */
+export function celdaCSV(valor: string): string {
+  const neutralizado = /^[=+\-@\t\r]/.test(valor) ? `'${valor}` : valor
+  return `"${neutralizado.replace(/"/g, '""')}"`
+}
+
 /** Descarga en el navegador un CSV con BOM (para que Excel lea bien las tildes) y saltos de línea CRLF. */
 export function descargarCSV(nombreArchivo: string, lineas: string[]) {
   const contenido = '﻿' + lineas.join('\r\n')

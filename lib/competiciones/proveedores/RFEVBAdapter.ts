@@ -22,6 +22,7 @@ import {
   type PartidoFederacion,
 } from './fontventaApoyo'
 import { datoClubOrganizador } from './datoClubOrganizador'
+import { datosSeguros } from '@/lib/actions/erroresBD'
 
 /**
  * La RFEVB publica la hora local del pabellón donde se juega, que es el del
@@ -105,7 +106,7 @@ export class RFEVBAdapter implements CompetitionProvider {
         )
         .catch((error) => {
           // Sin pabellones no se cae la sincronización: hora de la península.
-          console.error(`RFEVB: no se han podido leer los pabellones del club ${clubId}`, error)
+          console.error(`RFEVB: no se han podido leer los pabellones del club ${clubId}`, datosSeguros(error))
           return ZONA_PENINSULA
         })
       this.cacheZonas.set(clubId, promesa)

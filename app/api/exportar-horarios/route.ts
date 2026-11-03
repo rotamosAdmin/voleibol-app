@@ -7,12 +7,7 @@ import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 import { obtenerZonaClub } from '@/lib/club'
 import { DURACION_ENTRENAMIENTO_POR_DEFECTO_MINUTOS } from '@/lib/duracionEntrenamiento'
 import { aMinutos, minutosAHora } from '@/lib/minutosHorario'
-
-// Envuelve en comillas y escapa comillas internas, por si algún nombre
-// tiene comas o comillas dentro
-function celda(valor: string): string {
-  return `"${valor.replace(/"/g, '""')}"`
-}
+import { celdaCSV } from '@/lib/csv'
 
 type FilaExportacion = {
   dia_semana: number
@@ -69,13 +64,13 @@ export async function GET() {
     const inicio = h.hora_inicio.slice(0, 5)
     const fin = minutosAHora(aMinutos(inicio) + (h.duracion_minutos ?? DURACION_ENTRENAMIENTO_POR_DEFECTO_MINUTOS))
     return [
-      celda(h.equipo_nombre ?? ''),
-      celda(nombreDia(h.dia_semana)),
-      celda(inicio),
-      celda(fin),
-      celda(h.pabellon_nombre ?? ''),
-      celda(h.cancha_nombre ?? ''),
-      celda(h.entrenador_nombre ?? ''),
+      celdaCSV(h.equipo_nombre ?? ''),
+      celdaCSV(nombreDia(h.dia_semana)),
+      celdaCSV(inicio),
+      celdaCSV(fin),
+      celdaCSV(h.pabellon_nombre ?? ''),
+      celdaCSV(h.cancha_nombre ?? ''),
+      celdaCSV(h.entrenador_nombre ?? ''),
     ].join(';')
   })
 

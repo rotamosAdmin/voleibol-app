@@ -52,6 +52,8 @@ const RUTAS_PUBLICAS = [
   '/liga/acta/',
   // Lo piden los buscadores, sin sesión (app/robots.ts, techdebt #891).
   '/robots.txt',
+  // Contacto de seguridad (RFC 9116, techdebt #1043), sin base de datos.
+  '/.well-known/security.txt',
 ]
 
 const RUTA_CAMBIO_CONTRASENA_INICIAL = '/cambiar-contrasena-inicial'

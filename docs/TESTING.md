@@ -115,6 +115,14 @@ un fichero que cree muchas cuentas reutiliza un mismo hash
 (`hashPasswordCorrecta()` en `tests/lib/authActions.test.ts`), y un bloque con
 muchos logins seguidos sube su límite (`describe(…, { timeout: 60_000 }, …)`).
 
+### `server-only` en los tests
+
+`lib/db/pool.ts`, `lib/supabaseAdmin.ts` y los demás módulos con secretos
+importan `server-only` (techdebt #1043), que fuera del entorno `react-server`
+de Next lanza al importarse. `vitest.config.mts` lo resuelve, en los dos
+proyectos, a su módulo vacío (`node_modules/server-only/empty.js`): un test
+no necesita mockearlo.
+
 ### Recarga de la pantalla desde las acciones (`refresh()`)
 
 `refresh()` y `revalidatePath()` de `next/cache` lanzan fuera de una petición

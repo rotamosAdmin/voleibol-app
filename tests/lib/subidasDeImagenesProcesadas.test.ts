@@ -44,3 +44,16 @@ describe('subidas a Storage (techdebt #906)', () => {
     }
   )
 })
+
+// Techdebt #1043: el tope de píxeles (`limitInputPixels`) vale para toda
+// imagen que abre `sharp`, también escudos e iconos: solo
+// lib/recodificarImagen.ts importa `sharp`, y el resto usa `abrirImagen`.
+describe('sharp siempre con tope de píxeles (techdebt #1043)', () => {
+  it('solo lib/recodificarImagen.ts importa sharp', () => {
+    const conSharp = ['app', 'lib', 'components', 'layout', 'scripts']
+      .flatMap((dir) => ficheros(join(process.cwd(), dir)))
+      .filter((ruta) => /from ['"]sharp['"]|require\(['"]sharp['"]\)/.test(readFileSync(ruta, 'utf8')))
+      .map((ruta) => ruta.slice(process.cwd().length + 1).replace(/\\/g, '/'))
+    expect(conSharp).toEqual(['lib/recodificarImagen.ts'])
+  })
+})

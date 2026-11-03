@@ -1,9 +1,8 @@
 import { createHash, randomUUID } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import path from 'node:path'
-import sharp from 'sharp'
 import { crearClienteSupabaseAdmin } from './supabaseAdmin'
-import { aJpegSinMetadatos, formatoRealDeImagen } from './recodificarImagen'
+import { abrirImagen, aJpegSinMetadatos, formatoRealDeImagen } from './recodificarImagen'
 import type { ImagenConfiguracion } from './configuracionPortable'
 import { CONFIGURACION_IMAGEN, TAMANO_MAXIMO_REDUCIDA_KB, type TipoImagenAlmacenada, type TipoImagenClub } from './formatoImagenClub'
 
@@ -58,7 +57,7 @@ export async function recodificarImagenClub(entrada: Buffer, tipo: TipoImagenAlm
   if (formatoSalida === 'image/jpeg') {
     return { contenido: await aJpegSinMetadatos(entrada, ladoMaximo), tipo: 'image/jpeg', extension: 'jpg' }
   }
-  const contenido = await sharp(entrada)
+  const contenido = await abrirImagen(entrada)
     .rotate()
     .resize(ladoMaximo, ladoMaximo, { fit: 'inside', withoutEnlargement: true })
     .png({ compressionLevel: 9 })

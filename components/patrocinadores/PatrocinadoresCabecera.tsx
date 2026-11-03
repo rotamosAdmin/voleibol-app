@@ -1,5 +1,6 @@
 import { connection } from 'next/server'
 import { obtenerPatrocinadoresAMostrar } from '@/lib/obtenerPatrocinadores'
+import { datosSeguros } from '@/lib/actions/erroresBD'
 import type { PatrocinadorContacto } from '@/lib/patrocinadores'
 import BotonPatrocinadores from './BotonPatrocinadores'
 
@@ -22,7 +23,7 @@ export default async function PatrocinadoresCabecera() {
       })
     )
   } catch (error) {
-    console.error('No se pudieron cargar los patrocinadores de la cabecera:', error)
+    console.error('No se pudieron cargar los patrocinadores de la cabecera:', datosSeguros(error))
     return null
   }
   if (patrocinadores.length === 0) return null

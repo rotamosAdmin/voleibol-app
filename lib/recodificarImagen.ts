@@ -8,10 +8,18 @@ import sharp from 'sharp'
 // una «bomba de descompresión» (un PNG diminuto que ocupa GB al abrirse).
 const PIXELES_MAXIMOS = 100_000_000
 
+/**
+ * Abre una imagen con `sharp` y el tope de píxeles: toda llamada a `sharp` de
+ * la app pasa por aquí (techdebt #1043), también las de escudos e iconos.
+ */
+export function abrirImagen(entrada: Buffer): sharp.Sharp {
+  return sharp(entrada, { limitInputPixels: PIXELES_MAXIMOS })
+}
+
 /** Formato real del contenido (`png`, `jpeg`, `webp`…), o `undefined` si `sharp` no lo reconoce como imagen. */
 export async function formatoRealDeImagen(entrada: Buffer): Promise<string | undefined> {
   try {
-    return (await sharp(entrada, { limitInputPixels: PIXELES_MAXIMOS }).metadata()).format
+    return (await abrirImagen(entrada).metadata()).format
   } catch {
     return undefined
   }
@@ -23,7 +31,7 @@ export async function formatoRealDeImagen(entrada: Buffer): Promise<string | und
  * lado mayor. La transparencia se aplana sobre blanco.
  */
 export async function aJpegSinMetadatos(entrada: Buffer, ladoMaximo: number): Promise<Buffer> {
-  return sharp(entrada, { limitInputPixels: PIXELES_MAXIMOS })
+  return abrirImagen(entrada)
     .rotate()
     .resize(ladoMaximo, ladoMaximo, { fit: 'inside', withoutEnlargement: true })
     .flatten({ background: '#ffffff' })
