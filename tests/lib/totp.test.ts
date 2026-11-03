@@ -73,8 +73,8 @@ describe('TOTP (RFC 6238)', () => {
     const params = new URL(uri).searchParams
     expect(params.get('secret')).toBe('JBSWY3DPEHPK3PXP')
     expect(params.get('issuer')).toBe('Club Voleibol Collado Villalba')
-    expect(params.get('digits')).toBe('6')
-    expect(params.get('period')).toBe('30')
+    // Valores por defecto: fuera, para que el QR sea menos denso; espacios sin `+`.
+    expect(uri).not.toMatch(/algorithm|digits|period|\+/)
   })
 })
 

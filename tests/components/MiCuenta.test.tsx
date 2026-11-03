@@ -14,9 +14,11 @@ vi.mock('next/navigation', () => ({
 
 const guardarDatosCuentaPropia = vi.fn()
 const enviarEnlaceCambioContrasena = vi.fn()
+const cerrarOtrasSesionesCuentaPropia = vi.fn()
 vi.mock('@/lib/actions/cuentaPropia', () => ({
   guardarDatosCuentaPropia: (entrada: unknown) => guardarDatosCuentaPropia(entrada),
   enviarEnlaceCambioContrasena: () => enviarEnlaceCambioContrasena(),
+  cerrarOtrasSesionesCuentaPropia: () => cerrarOtrasSesionesCuentaPropia(),
 }))
 
 function cuenta(datos: Partial<CuentaPropia> = {}): CuentaPropia {
@@ -49,6 +51,7 @@ const resumen = () => screen.getByRole('complementary', { name: 'Resumen' })
 beforeEach(() => {
   guardarDatosCuentaPropia.mockReset()
   enviarEnlaceCambioContrasena.mockReset()
+  cerrarOtrasSesionesCuentaPropia.mockReset()
   routerRefresh.mockReset()
 })
 
@@ -120,6 +123,65 @@ describe('MiCuenta', () => {
       email: 'nuevo@club.test',
     })
     expect(screen.getByText(/Pendiente de confirmar/)).toHaveTextContent('nuevo@club.test')
+  })
+
+  // Feature #1057: «Cerrar las demás sesiones», con o sin contraseña local.
+  it('"Cerrar las demás sesiones" pide confirmación y dice cuántas ha cerrado', async () => {
+    const usuario = userEvent.setup()
+    cerrarOtrasSesionesCuentaPropia.mockResolvedValue({ ok: true, cerradas: 2 })
+    render(<MiCuenta verNoPuede={false} cuenta={cuenta()} />)
+
+    await usuario.click(screen.getByRole('button', { name: /Cerrar las demás sesiones/ }))
+    expect(cerrarOtrasSesionesCuentaPropia).not.toHaveBeenCalled()
+
+    const modal = screen.getByRole('dialog', { name: 'Cerrar las demás sesiones' })
+    await usuario.click(within(modal).getByRole('button', { name: 'Cerrar sesiones' }))
+
+    expect(cerrarOtrasSesionesCuentaPropia).toHaveBeenCalledTimes(1)
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(screen.getByRole('status')).toHaveTextContent('Se han cerrado 2 sesiones en otros dispositivos.')
+  })
+
+  it('cancelar la confirmación no cierra ninguna sesión', async () => {
+    const usuario = userEvent.setup()
+    render(<MiCuenta verNoPuede={false} cuenta={cuenta()} />)
+
+    await usuario.click(screen.getByRole('button', { name: /Cerrar las demás sesiones/ }))
+    await usuario.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancelar' }))
+
+    expect(cerrarOtrasSesionesCuentaPropia).not.toHaveBeenCalled()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it.each([
+    [0, 'No tenías sesiones abiertas en otros dispositivos.'],
+    [1, 'Se ha cerrado 1 sesión en otros dispositivos.'],
+  ])('con %i sesiones cerradas lo dice en singular o con ninguna', async (cerradas, texto) => {
+    const usuario = userEvent.setup()
+    cerrarOtrasSesionesCuentaPropia.mockResolvedValue({ ok: true, cerradas })
+    render(<MiCuenta verNoPuede={false} cuenta={cuenta()} />)
+
+    await usuario.click(screen.getByRole('button', { name: /Cerrar las demás sesiones/ }))
+    await usuario.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cerrar sesiones' }))
+
+    expect(await screen.findByRole('status')).toHaveTextContent(texto)
+  })
+
+  it('si falla, el error sale en el propio modal, que sigue abierto', async () => {
+    const usuario = userEvent.setup()
+    cerrarOtrasSesionesCuentaPropia.mockResolvedValue({ ok: false, error: 'No se han podido cerrar las sesiones. Inténtalo de nuevo.' })
+    render(<MiCuenta verNoPuede={false} cuenta={cuenta()} />)
+
+    await usuario.click(screen.getByRole('button', { name: /Cerrar las demás sesiones/ }))
+    const modal = screen.getByRole('dialog')
+    await usuario.click(within(modal).getByRole('button', { name: 'Cerrar sesiones' }))
+
+    expect(await within(modal).findByRole('alert')).toHaveTextContent('No se han podido cerrar las sesiones')
+  })
+
+  it('con solo Google también se puede cerrar las demás sesiones', () => {
+    render(<MiCuenta verNoPuede={false} cuenta={cuenta({ tieneContrasena: false, tieneGoogle: true })} />)
+    expect(screen.getByRole('button', { name: /Cerrar las demás sesiones/ })).toBeEnabled()
   })
 
   it('"Descartar cambios" vuelve a lo guardado', async () => {

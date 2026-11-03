@@ -149,6 +149,10 @@ Los nombres técnicos (paquete, Supabase, formato de configuración portable y r
   no ejecuta ninguna acción ni ruta API; pedir otro enlace de recuperación
   anula el anterior; las contraseñas se guardan con scrypt N = 2^17 y las
   antiguas se rehashean en el siguiente login
+- «Cerrar las demás sesiones» (feature #1057): desde Mi cuenta, con
+  confirmación, cierra la sesión de la cuenta en el resto de dispositivos
+  sin cambiar la contraseña y avisa de cuántas ha cerrado; la actual sigue
+  abierta y los enlaces pendientes no se tocan. No lista las sesiones
 - Verificación en dos pasos (techdebt #1056): código TOTP de una app de
   autenticación (Google Authenticator, Microsoft Authenticator…),
   obligatoria para admin, secretaría, dirección técnica y responsable de
@@ -3398,7 +3402,8 @@ con permiso `gestionarDeportivo` (admin y director técnico; el entrenador no).
   pasos» (estado; sin activar, el alta con QR, clave, primer código y
   códigos de recuperación; activada, códigos nuevos y «Desactivar», ambos con
   un código de la app o de recuperación, y sin «Desactivar» para los roles
-  que la tienen obligatoria) y la columna Resumen con
+  que la tienen obligatoria), «Sesiones en otros dispositivos» («Cerrar las
+  demás sesiones», con confirmación y para cualquier cuenta) y la columna Resumen con
   lo que puede hacer (lo que no puede hacer, solo el administrador). "Descartar"/"Guardar cambios" y aviso al
   salir. Sin teléfono, contacto, dirección, DNI ni nacimiento, ni cambiar
   roles o darse de baja.

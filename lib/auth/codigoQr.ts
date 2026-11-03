@@ -7,10 +7,11 @@ export type CodigoQr = { tamano: number; path: string }
  * QR del enlace `otpauth://` del alta de la verificación en dos pasos
  * (techdebt #1056). Se calcula en el servidor y se pinta como un `<svg>`
  * normal: ni imagen de otro origen ni `data:` que la CSP tenga que admitir.
- * Corrección de errores media, la que leen bien las cámaras de los móviles.
+ * Corrección de errores baja: se lee en una pantalla, sin manchas ni
+ * dobleces, y así el QR tiene menos módulos, más grandes para la cámara.
  */
 export function codigoQr(texto: string): CodigoQr {
-  const qr = qrcode(0, 'M')
+  const qr = qrcode(0, 'L')
   qr.addData(texto)
   qr.make()
   const tamano = qr.getModuleCount()

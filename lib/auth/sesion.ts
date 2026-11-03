@@ -90,6 +90,29 @@ export async function revocarAccesosUsuario(usuarioId: string, exceptoTokenHash:
   })
 }
 
+/**
+ * Cierra las demás sesiones abiertas de `usuarioId`, no la de esta petición
+ * (feature #1057: «Cerrar las demás sesiones» de Mi cuenta), y devuelve
+ * cuántas estaban vigentes. A diferencia de `revocarAccesosUsuario`, no toca
+ * los enlaces pendientes: no se ha fijado ninguna contraseña. Sin cookie no
+ * hay sesión que conservar y no cierra nada.
+ */
+export async function cerrarOtrasSesiones(usuarioId: string): Promise<number> {
+  const tokenHashActual = await tokenHashSesionActual()
+  if (!tokenHashActual) return 0
+
+  return conTransaccionSistema(async (client) => {
+    const { rows } = await client.query<{ cerradas: number }>(
+      `with borradas as (
+         delete from sesiones_autenticacion where usuario_id = $1 and token_hash <> $2 returning expira_en
+       )
+       select count(*) filter (where expira_en > now())::int as cerradas from borradas`,
+      [usuarioId, tokenHashActual]
+    )
+    return rows[0].cerradas
+  })
+}
+
 /** Hash del token de la sesión de esta petición, o null si no hay cookie. */
 export async function tokenHashSesionActual(): Promise<string | null> {
   const almacen = await cookies()
