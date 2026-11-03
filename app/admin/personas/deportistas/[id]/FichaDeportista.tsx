@@ -116,6 +116,7 @@ export default function FichaDeportista({
               personaId={deportista.id}
               nombre={deportista.nombre}
               tieneEmailRecuperacion={deportista.tieneEmailRecuperacion}
+              tieneSegundoFactor={deportista.tieneSegundoFactor}
               enCabecera
             />
           ) : undefined

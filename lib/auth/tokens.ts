@@ -2,18 +2,23 @@ import { randomBytes } from 'node:crypto'
 import { conTransaccionSistema } from '@/lib/db/conTransaccion'
 import { hashToken } from './tokenHash'
 
-export type TipoTokenCredencial = 'recuperacion' | 'invitacion'
+// `segundo_factor` (techdebt #1056): el login con la contraseña (o Google) ya
+// comprobada, pendiente del código de la verificación en dos pasos
+// (`lib/auth/verificacionPendiente.ts`). Viaja en una cookie, no en un email.
+export type TipoTokenCredencial = 'recuperacion' | 'invitacion' | 'segundo_factor'
 
 const DURACION_MS: Record<TipoTokenCredencial | 'cambio_email', number> = {
   recuperacion: 60 * 60 * 1000,
   invitacion: 7 * 24 * 60 * 60 * 1000,
   cambio_email: 24 * 60 * 60 * 1000,
+  segundo_factor: 10 * 60 * 1000,
 }
 
-// Genera un token de un solo uso (recuperación de contraseña o invitación),
-// lo guarda hasheado en tokens_credencial y devuelve el token en claro, para
-// el enlace del email. Anula antes los pendientes del mismo tipo de la cuenta
-// (techdebt #1042): solo vale el último enlace enviado.
+// Genera un token de un solo uso (recuperación de contraseña, invitación o
+// login pendiente del segundo factor), lo guarda hasheado en
+// tokens_credencial y devuelve el token en claro, para el enlace del email o
+// la cookie. Anula antes los pendientes del mismo tipo de la cuenta
+// (techdebt #1042): solo vale el último.
 export async function crearToken(perfilId: string, tipo: TipoTokenCredencial): Promise<string> {
   const token = randomBytes(32).toString('hex')
   const expiraEn = new Date(Date.now() + DURACION_MS[tipo])
@@ -38,12 +43,17 @@ export async function crearToken(perfilId: string, tipo: TipoTokenCredencial): P
  * cualquiera sin uno (la consulta de contraseñas filtradas).
  */
 export async function tokenVigente(token: string, tipo: TipoTokenCredencial): Promise<boolean> {
+  return (await usuarioDeTokenVigente(token, tipo)) !== null
+}
+
+/** Como `tokenVigente`, pero devuelve la cuenta del token (o null). */
+export async function usuarioDeTokenVigente(token: string, tipo: TipoTokenCredencial): Promise<string | null> {
   return conTransaccionSistema(async (client) => {
-    const { rows } = await client.query(
-      'select 1 from tokens_credencial where token_hash = $1 and tipo = $2 and usado_en is null and expira_en > now()',
+    const { rows } = await client.query<{ usuario_id: string }>(
+      'select usuario_id from tokens_credencial where token_hash = $1 and tipo = $2 and usado_en is null and expira_en > now()',
       [hashToken(token), tipo]
     )
-    return rows.length > 0
+    return rows[0]?.usuario_id ?? null
   })
 }
 

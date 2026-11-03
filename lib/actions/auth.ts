@@ -16,7 +16,6 @@ import {
   registrarFalloLogin,
 } from '@/lib/auth/limiteIntentos'
 import {
-  crearSesion,
   destruirSesion,
   obtenerSesionActual,
   obtenerUsuarioActual,
@@ -36,14 +35,24 @@ import {
   perfilEstaBloqueado,
 } from '@/lib/auth/accesoBloqueado'
 import { ERROR_SESION_CADUCADA } from '@/lib/actions/erroresBD'
+import {
+  abrirSesionTrasCredenciales,
+  completarVerificacion,
+  descartarVerificacionPendiente,
+  usuarioConVerificacionPendiente,
+} from '@/lib/auth/verificacionPendiente'
+import { comprobarCodigoConLimite } from '@/lib/auth/segundoFactor'
 
 const ERROR_CREDENCIALES = 'Email/usuario o contraseña incorrectos.'
 const ERROR_ENLACE_CADUCADO =
   'No se ha podido actualizar la contraseña. El enlace puede haber caducado — solicita uno nuevo desde "¿Has olvidado tu contraseña?".'
 const ERROR_INVITACION_CADUCADA =
   'No se ha podido activar la cuenta. El enlace puede haber caducado — pide al administrador que te invite de nuevo.'
+const ERROR_VERIFICACION_CADUCADA = 'Han pasado demasiados minutos. Vuelve a iniciar sesión.'
+const ERROR_CODIGO = 'El código no es correcto o ya se ha usado.'
 
-export type ResultadoAuth = { ok: true } | { ok: false; error: string }
+/** `segundoFactor`: las credenciales valen, pero falta el código de la verificación en dos pasos (/verificar-codigo). */
+export type ResultadoAuth = { ok: true; segundoFactor?: boolean } | { ok: false; error: string }
 
 /**
  * «Cerrar sesión»: menú del avatar (`usuarioCabecera` en lib/cuentaPropia.ts,
@@ -100,22 +109,43 @@ export async function iniciarSesion(
     return { ok: false, error: ERROR_CREDENCIALES }
   }
 
-  await olvidarFallosLogin(perfil.id, false)
-  await crearSesion(perfil.id, recordarme)
-
   // Un hash con parámetros de scrypt más débiles que los actuales se
   // sustituye ahora, que se tiene la contraseña en claro (techdebt #1042).
-  const hashNuevo = necesitaRehash(perfil.password_hash) ? await hashContrasena(contrasena) : null
+  if (necesitaRehash(perfil.password_hash)) {
+    const hashNuevo = await hashContrasena(contrasena)
+    await conTransaccionSistema((client) => fijarContrasenaUsuario(client, perfil.id, hashNuevo, null))
+  }
 
-  // Issue #275: única fuente fiable de "última actividad" — sesiones_autenticacion
-  // no sirve porque destruirSesion() borra la fila al hacer logout. Como
-  // sistema: una cuenta no actualiza su propia fila de `usuarios` (techdebt #1041).
-  await conTransaccionSistema(async (client) => {
-    await client.query('update usuarios set ultimo_login_en = now() where id = $1', [perfil.id])
-    if (hashNuevo) await fijarContrasenaUsuario(client, perfil.id, hashNuevo, null)
-  })
+  // Con la verificación en dos pasos (techdebt #1056), los fallos se olvidan
+  // al acertar el código, no la contraseña: si no, quien la conoce probaría
+  // códigos sin que nunca llegara el bloqueo.
+  const paso = await abrirSesionTrasCredenciales(perfil.id, recordarme)
+  if (paso === 'sesion') await olvidarFallosLogin(perfil.id, false)
+  return { ok: true, segundoFactor: paso === 'segundo_factor' }
+}
 
+/**
+ * Segundo paso del login (/verificar-codigo, techdebt #1056): el código de
+ * la app o uno de recuperación de la cuenta que acaba de dar su contraseña,
+ * con el mismo límite de intentos que el login (`comprobarCodigoConLimite`).
+ * Sin login a medias no hace nada.
+ */
+export async function verificarSegundoFactor(codigo: string): Promise<ResultadoAuth> {
+  const usuarioId = await usuarioConVerificacionPendiente()
+  if (!usuarioId) return { ok: false, error: ERROR_VERIFICACION_CADUCADA }
+  if (!(await comprobarCodigoConLimite(usuarioId, codigo))) return { ok: false, error: ERROR_CODIGO }
+
+  // Desactivada mientras escribía el código: el mismo mensaje que si caduca.
+  if ((await perfilEstaBloqueado(usuarioId)) || !(await completarVerificacion(usuarioId))) {
+    return { ok: false, error: ERROR_VERIFICACION_CADUCADA }
+  }
+  await olvidarFallosLogin(usuarioId, false)
   return { ok: true }
+}
+
+/** «Volver al inicio de sesión» desde /verificar-codigo: anula el login a medias. */
+export async function cancelarSegundoFactor(): Promise<void> {
+  await descartarVerificacionPendiente()
 }
 
 // Hash de una contraseña aleatoria que nadie conoce, calculado una vez por
@@ -195,10 +225,12 @@ async function fijarContrasenaDesdeToken(
   await revocarAccesosUsuario(perfilId)
 
   // Quien fija la contraseña con un enlace enviado al email de la cuenta es
-  // su dueña: se le quitan los bloqueos del login (techdebt #654).
-  await olvidarFallosLogin(perfilId, true)
-  await crearSesion(perfilId)
-  return { ok: true }
+  // su dueña: se le quitan los bloqueos del login (techdebt #654). Con la
+  // verificación en dos pasos, el email no basta para entrar ni para quitar
+  // los bloqueos: falta el código (techdebt #1056).
+  const paso = await abrirSesionTrasCredenciales(perfilId)
+  if (paso === 'sesion') await olvidarFallosLogin(perfilId, true)
+  return { ok: true, segundoFactor: paso === 'segundo_factor' }
 }
 
 export async function restablecerContrasena(token: string, nuevaContrasena: string): Promise<ResultadoAuth> {

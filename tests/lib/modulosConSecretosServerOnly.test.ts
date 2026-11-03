@@ -3,7 +3,8 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 // Techdebt #1043: los módulos que tienen secretos (conexión a Postgres, clave
-// `service_role`, secreto de Google, secreto de los crons) importan
+// `service_role`, secreto de Google, secreto de los crons, clave del cifrado
+// de la verificación en dos pasos) importan
 // `server-only`, que hace fallar la compilación si un componente cliente los
 // importa por error. Fuera de Next ese paquete lanza salvo con la condición
 // `react-server`: los tests lo resuelven a su módulo vacío
@@ -13,7 +14,7 @@ import { join } from 'node:path'
 
 const RAIZ = process.cwd()
 
-const MODULOS_CON_SECRETOS = ['lib/db/pool.ts', 'lib/supabaseAdmin.ts', 'lib/auth/google.ts', 'lib/auth/secretoCron.ts']
+const MODULOS_CON_SECRETOS = ['lib/db/pool.ts', 'lib/supabaseAdmin.ts', 'lib/auth/google.ts', 'lib/auth/secretoCron.ts', 'lib/auth/cifradoTotp.ts']
 
 describe('módulos con secretos solo en el servidor (techdebt #1043)', () => {
   it.each(MODULOS_CON_SECRETOS)('%s importa server-only', (modulo) => {

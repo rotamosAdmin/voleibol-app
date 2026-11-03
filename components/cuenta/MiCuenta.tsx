@@ -6,6 +6,7 @@ import type { CuentaPropia } from '@/lib/cuentaPropia'
 import { useCuentaPropia } from './useCuentaPropia'
 import DatosCuentaPropia from './DatosCuentaPropia'
 import CambiarContrasenaCuenta from './CambiarContrasenaCuenta'
+import SegundoFactorCuenta from './SegundoFactorCuenta'
 import ResumenCuenta from './ResumenCuenta'
 import { AvisoCambiosCuenta, BotonesGuardarCuenta } from './GuardarCuentaPropia'
 
@@ -15,7 +16,8 @@ const AVISO_SALIR = 'Tienes cambios sin guardar en Mi cuenta. ¿Salir y descarta
  * "Mi cuenta" (feature #723), desde el avatar de la cabecera de cualquier
  * área: la misma cuenta propia que Ajustes › Administrador (feature #675,
  * mockup `docs/mockups/adjustments/Administrador_Desktop.png`) — datos
- * editables, métodos de acceso, "Cambiar contraseña" y la columna Resumen
+ * editables, métodos de acceso, "Cambiar contraseña", la verificación en
+ * dos pasos (techdebt #1056) y la columna Resumen
  * con sus privilegios (lo que no puede hacer, solo si es el administrador:
  * `verNoPuede`) —, sin lo que es solo del admin ("En futuras
  * versiones" y el equipo de administración). Siempre la cuenta de la sesión.
@@ -42,11 +44,12 @@ export default function MiCuenta({ cuenta, verNoPuede }: { cuenta: CuentaPropia;
             <DatosCuentaPropia cuenta={cuenta} estado={estado} idPrefix="cuenta" />
           </div>
 
-          {cuenta.tieneContrasena && (
-            <div className="mt-6 grid border-t border-line pt-6 md:grid-cols-2">
-              <CambiarContrasenaCuenta cuenta={cuenta} estado={estado} className="md:col-start-2 md:border-l md:border-line md:pl-6" />
-            </div>
-          )}
+          <div className="mt-6 grid gap-6 border-t border-line pt-6 md:grid-cols-2">
+            <SegundoFactorCuenta estado={cuenta.segundoFactor} />
+            {cuenta.tieneContrasena && (
+              <CambiarContrasenaCuenta cuenta={cuenta} estado={estado} className="md:border-l md:border-line md:pl-6" />
+            )}
+          </div>
 
           <AvisoCambiosCuenta estado={estado} className="mt-6" />
         </section>

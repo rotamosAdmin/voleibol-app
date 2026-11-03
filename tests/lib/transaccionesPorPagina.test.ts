@@ -12,6 +12,7 @@ import PaginaDetalleTemporada from '@/app/admin/temporadas/[id]/page'
 import PaginaEntrenador from '@/app/entrenador/page'
 import PaginaCuadranteEntrenador from '@/app/entrenador/cuadrante/page'
 import PaginaActaPublicaLiga from '@/app/liga/acta/[partido]/page'
+import PaginaConfigurarVerificacion from '@/app/configurar-verificacion/page'
 import { conTransaccion, conTransaccionSistema, conLecturasAgrupadas } from '@/lib/db/conTransaccion'
 import { clienteComo } from '../setup/clienteComo'
 import { construirCookieSesion } from '../setup/peticionComo'
@@ -93,6 +94,13 @@ function casos(): CasoPagina[] {
       nombre: 'Liga › Acta pública',
       usuario: 'admin',
       cargar: () => PaginaActaPublicaLiga({ params: Promise.resolve({ partido: randomUUID() }) }).catch(() => null),
+      maximo: { usuario: 0, sistema: 2 },
+    },
+    {
+      // Pantalla obligatoria del segundo factor (techdebt #1056): la sesión y el club, nada más.
+      nombre: 'Configurar verificación',
+      usuario: 'admin',
+      cargar: () => PaginaConfigurarVerificacion(),
       maximo: { usuario: 0, sistema: 2 },
     },
   ]

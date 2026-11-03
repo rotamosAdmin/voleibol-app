@@ -47,6 +47,7 @@ function persona(datos: Partial<PersonaAdministracion> = {}): PersonaAdministrac
     username: 'ana.ortiz',
     tieneContrasena: true,
     tieneGoogle: false,
+    tieneSegundoFactor: false,
     tieneEmailRecuperacion: true,
     privilegios: { puede: ['Entrar en Administración', 'Ajustes del club, pabellones y alertas'], noPuede: ['Vista de entrenador'] },
     telefono: null,
@@ -75,7 +76,7 @@ const USO: DatosAjustesAdministrador['uso'] = {
 
 function montar(datos: Partial<DatosAjustesAdministrador> = {}) {
   return render(
-    <PestanaAdministrador propia={{ ...persona(), emailPendiente: null, ...datos.propia }} equipo={datos.equipo ?? [SECRETARIA]}
+    <PestanaAdministrador propia={{ ...persona(), emailPendiente: null, segundoFactor: { activo: false, obligatorio: false, codigosRestantes: 0 }, ...datos.propia }} equipo={datos.equipo ?? [SECRETARIA]}
       emailProteccionDatos={'emailProteccionDatos' in datos ? datos.emailProteccionDatos! : 'datos@club.test'}
       uso={datos.uso ?? USO}
     />
@@ -114,7 +115,7 @@ describe('PestanaAdministrador', () => {
   })
 
   it('con solo Google no hay "Cambiar contraseña" ni formulario de contraseña', () => {
-    montar({ propia: { ...persona({ tieneContrasena: false, tieneGoogle: true }), emailPendiente: null } })
+    montar({ propia: { ...persona({ tieneContrasena: false, tieneGoogle: true }), emailPendiente: null, segundoFactor: { activo: false, obligatorio: false, codigosRestantes: 0 } } })
 
     expect(screen.getByLabelText('Google: activo')).toBeInTheDocument()
     expect(screen.getByLabelText('Contraseña: no activo')).toBeInTheDocument()
@@ -124,7 +125,7 @@ describe('PestanaAdministrador', () => {
   })
 
   it('con Google y contraseña marca los dos métodos', () => {
-    montar({ propia: { ...persona({ tieneGoogle: true }), emailPendiente: null } })
+    montar({ propia: { ...persona({ tieneGoogle: true }), emailPendiente: null, segundoFactor: { activo: false, obligatorio: false, codigosRestantes: 0 } } })
 
     expect(screen.getByLabelText('Google: activo')).toBeInTheDocument()
     expect(screen.getByLabelText('Contraseña: activo')).toBeInTheDocument()

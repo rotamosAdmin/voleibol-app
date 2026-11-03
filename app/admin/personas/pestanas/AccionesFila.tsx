@@ -49,6 +49,7 @@ export function AccionesFilaPersona({
           personaId={'persona_id' in persona ? persona.persona_id : persona.id}
           nombre={persona.nombre}
           tieneEmailRecuperacion={persona.tiene_email_recuperacion === true}
+          tieneSegundoFactor={persona.tiene_segundo_factor === true}
         />
       )}
       {/* De baja (feature #585), el acceso se recupera reactivando desde la ficha. */}

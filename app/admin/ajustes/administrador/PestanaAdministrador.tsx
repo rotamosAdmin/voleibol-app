@@ -193,6 +193,7 @@ function EquipoAdministracion({ equipo, seleccionadaId, onSeleccionar, onEditar,
                     personaId={persona.personaId}
                     nombre={persona.nombre}
                     tieneEmailRecuperacion={persona.tieneEmailRecuperacion}
+                    tieneSegundoFactor={persona.tieneSegundoFactor}
                   />
                 )}
               </li>

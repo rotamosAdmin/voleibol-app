@@ -149,6 +149,20 @@ Los nombres técnicos (paquete, Supabase, formato de configuración portable y r
   no ejecuta ninguna acción ni ruta API; pedir otro enlace de recuperación
   anula el anterior; las contraseñas se guardan con scrypt N = 2^17 y las
   antiguas se rehashean en el siguiente login
+- Verificación en dos pasos (techdebt #1056): código TOTP de una app de
+  autenticación (Google Authenticator, Microsoft Authenticator…),
+  obligatoria para admin, secretaría, dirección técnica y responsable de
+  material, y opcional para el resto desde Mi cuenta. Con ella activa, tras
+  la contraseña, Google o el enlace de recuperación o de invitación,
+  `/verificar-codigo` pide el código de 6 cifras o uno de los 10 códigos de
+  recuperación de un solo uso (10 minutos para escribirlo; «Volver al inicio
+  de sesión» lo anula). Los códigos incorrectos cuentan para el mismo
+  bloqueo que las contraseñas. Un rol de gestión sin activarla, también con
+  la sesión ya abierta, no sale de `/configurar-verificacion` (QR o clave,
+  primer código y códigos de recuperación) hasta activarla. Quien gestiona
+  personas puede quitársela a quien ha perdido el móvil desde Personas
+  (lista y fichas, junto a «Restablecer contraseña», icono de escudo
+  tachado) y desde Ajustes › Administrador, con confirmación y auditado
 - Patrocinadores en el login (feature #813): bajo el formulario, los
   logotipos de los patrocinadores activos de Ajustes › Patrocinadores, en
   su orden, cada uno enlazado a su web en una pestaña nueva (salvo «Al
@@ -3380,7 +3394,11 @@ con permiso `gestionarDeportivo` (admin y director técnico; el entrenador no).
   recalcula), correo con cambio verificado (pendiente hasta confirmar desde
   `/confirmar-email`), métodos de acceso reales (informativos), "Cambiar
   contraseña" (enlace de recuperación) solo con contraseña local —
-  deshabilitado con el motivo si no hay correo — y la columna Resumen con
+  deshabilitado con el motivo si no hay correo —, «Verificación en dos
+  pasos» (estado; sin activar, el alta con QR, clave, primer código y
+  códigos de recuperación; activada, códigos nuevos y «Desactivar», ambos con
+  un código de la app o de recuperación, y sin «Desactivar» para los roles
+  que la tienen obligatoria) y la columna Resumen con
   lo que puede hacer (lo que no puede hacer, solo el administrador). "Descartar"/"Guardar cambios" y aviso al
   salir. Sin teléfono, contacto, dirección, DNI ni nacimiento, ni cambiar
   roles o darse de baja.

@@ -4,6 +4,7 @@ import { comprobarPermiso, exigirPermiso, puede } from '@/lib/auth/permisos'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 import { enmascararDni } from '@/lib/dni'
 import { personasConEmailDeRecuperacion } from '@/lib/auth/recuperacion'
+import { personasConSegundoFactor } from '@/lib/auth/segundoFactor'
 import { fechaUltimaInvitacion, obtenerArbitroFicha } from '@/lib/personas/fichasPersonas'
 import { obtenerAsignacionesDeArbitro, obtenerEdicionesAsignables } from '@/lib/ligas/arbitrosLigaDb'
 import FichaArbitro, { type DatosFichaArbitro } from './FichaArbitro'
@@ -48,6 +49,7 @@ export default async function PaginaFichaArbitro({ params }: { params: Promise<{
         ultimo_login_en: arbitro.ultimo_login_en,
         fecha_baja: arbitro.fecha_baja,
         tieneEmailRecuperacion: (await personasConEmailDeRecuperacion(client, [arbitro.persona_id])).has(arbitro.persona_id),
+        tieneSegundoFactor: (await personasConSegundoFactor(client, [arbitro.persona_id])).has(arbitro.persona_id),
       },
       asignaciones: await obtenerAsignacionesDeArbitro(client, arbitro.persona_id),
       ediciones: puedeAsignar ? await obtenerEdicionesAsignables(client) : [],

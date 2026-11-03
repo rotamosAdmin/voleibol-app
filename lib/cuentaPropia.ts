@@ -3,6 +3,7 @@ import type { IdentidadUsuario, Rol } from '@/lib/auth/roles'
 import { NOMBRE_ROL, privilegiosDe } from '@/lib/auth/privilegios'
 import { personasConEmailDeRecuperacion } from '@/lib/auth/recuperacion'
 import { emailPendienteDeConfirmar } from '@/lib/auth/tokens'
+import { estadoSegundoFactor, type EstadoSegundoFactor } from '@/lib/auth/segundoFactor'
 import { inicialesDe } from '@/lib/inicialesPersona'
 import { cerrarSesion } from '@/lib/actions/auth'
 
@@ -24,6 +25,8 @@ export type PersonaCuenta = {
   username: string | null
   tieneContrasena: boolean
   tieneGoogle: boolean
+  /** Verificación en dos pasos activa (techdebt #1056). */
+  tieneSegundoFactor: boolean
   tieneEmailRecuperacion: boolean
   privilegios: { puede: string[]; noPuede: string[] }
   telefono: string | null
@@ -31,8 +34,8 @@ export type PersonaCuenta = {
   direccion: string | null
 }
 
-/** La cuenta de la sesión, con el correo pendiente de confirmar si lo hay. */
-export type CuentaPropia = PersonaCuenta & { emailPendiente: string | null }
+/** La cuenta de la sesión, con el correo pendiente de confirmar si lo hay y su verificación en dos pasos (techdebt #1056). */
+export type CuentaPropia = PersonaCuenta & { emailPendiente: string | null; segundoFactor: EstadoSegundoFactor }
 
 export type FilaPersonaCuenta = {
   persona_id: string
@@ -46,6 +49,7 @@ export type FilaPersonaCuenta = {
   username: string | null
   tiene_contrasena: boolean
   tiene_google: boolean
+  tiene_segundo_factor: boolean
   telefono: string | null
   email_contacto: string | null
   direccion: string | null
@@ -56,7 +60,8 @@ export type FilaPersonaCuenta = {
  * `pr` roles); quien la usa añade su `where` y cierra con
  * `group by p.id, u.id`. El contacto sale de `personas_completas` y
  * `usuarios_completos`, y los métodos de acceso reales de la cuenta
- * (contraseña y Google, solo si existen) de `estado_credenciales_usuario()`:
+ * (contraseña, Google y verificación en dos pasos, solo si existen) de
+ * `estado_credenciales_usuario()`:
  * subconsultas, para no tener que agrupar por sus columnas.
  */
 export const SELECT_PERSONA_CUENTA = `
@@ -67,6 +72,7 @@ export const SELECT_PERSONA_CUENTA = `
          u.username,
          coalesce((select cr.tiene_contrasena from estado_credenciales_usuario(u.id) cr), false) as tiene_contrasena,
          coalesce((select cr.tiene_google from estado_credenciales_usuario(u.id) cr), false) as tiene_google,
+         coalesce((select cr.tiene_segundo_factor from estado_credenciales_usuario(u.id) cr), false) as tiene_segundo_factor,
          (select pc.telefono from personas_completas pc where pc.id = p.id) as telefono,
          (select pc.email from personas_completas pc where pc.id = p.id) as email_contacto,
          (select pc.direccion from personas_completas pc where pc.id = p.id) as direccion
@@ -95,6 +101,7 @@ export function aPersonaCuenta(f: FilaPersonaCuenta, conEmailDeRecuperacion: Set
     username: f.username,
     tieneContrasena: f.tiene_contrasena,
     tieneGoogle: f.tiene_google,
+    tieneSegundoFactor: f.tiene_segundo_factor,
     tieneEmailRecuperacion: conEmailDeRecuperacion.has(f.persona_id),
     // Sin cuenta no entra en la app: ningún privilegio, tenga el rol que tenga.
     privilegios: privilegiosDe(f.usuario_id ? roles : []),
@@ -117,8 +124,10 @@ export async function obtenerCuentaPropia(usuarioId: string): Promise<CuentaProp
   }, usuarioId)
   if (!fila) throw new Error('Mi cuenta: la cuenta de la sesión no existe')
 
-  const conEmail = await conTransaccionSistema((client) => personasConEmailDeRecuperacion(client, [fila.persona_id]))
-  return { ...aPersonaCuenta(fila, conEmail), emailPendiente: await emailPendienteDeConfirmar(usuarioId) }
+  const [conEmail, segundoFactor] = await conTransaccionSistema(
+    async (client) => [await personasConEmailDeRecuperacion(client, [fila.persona_id]), await estadoSegundoFactor(client, usuarioId)] as const
+  )
+  return { ...aPersonaCuenta(fila, conEmail), emailPendiente: await emailPendienteDeConfirmar(usuarioId), segundoFactor }
 }
 
 /** Lo que pinta el avatar de la cabecera (`MenuUsuario`, feature #723). */

@@ -46,6 +46,8 @@ export const PUBLICAS: Record<string, string> = {
   'lib/actions/auth.ts#restablecerContrasena': 'fija la contraseña con el token de un solo uso del email',
   'lib/actions/auth.ts#aceptarInvitacion': 'fija la contraseña con el token de un solo uso de la invitación',
   'lib/actions/auth.ts#confirmarEmailDesdeEnlace': 'cambio de email con el token de un solo uso del enlace',
+  'lib/actions/auth.ts#verificarSegundoFactor': 'segundo paso del login: el token de la cookie del login a medias, con límite de intentos',
+  'lib/actions/auth.ts#cancelarSegundoFactor': 'anula el login a medias de la cookie, si hay alguno',
   'app/api/auth/google/route.ts#GET': 'inicio del login con Google',
   'app/api/auth/google/callback/route.ts#GET': 'vuelta del login con Google: crea la sesión',
   'app/api/club/icono/route.ts#GET': 'icono del club (favicon), también en el login',

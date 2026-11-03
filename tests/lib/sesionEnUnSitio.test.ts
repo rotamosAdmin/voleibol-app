@@ -9,6 +9,11 @@ import { join, relative } from 'node:path'
 // filtrar (`obtenerSesionActual`) solo la usa lo que tiene que funcionar con
 // la contraseña temporal pendiente. Ver docs/ARCHITECTURE.md §Autenticación
 // («Sesión»).
+//
+// Techdebt #1056: una sesión solo se abre en lib/auth/verificacionPendiente.ts
+// (`abrirSesionTrasCredenciales`), que pide antes el código de la
+// verificación en dos pasos a quien la tiene. Un `crearSesion` en otro sitio
+// (un login nuevo, un enlace) se la saltaría.
 
 /** Lo único que puede leer la cookie de sesión o `sesiones_autenticacion`, además de lib/auth/sesion.ts. */
 const LEEN_LA_SESION: Record<string, string> = {
@@ -53,6 +58,15 @@ describe('la sesión se resuelve en lib/auth/sesion.ts (techdebt #1042)', () => 
       .filter((ruta) => !(ruta in SESION_SIN_FILTRAR) && !(ruta in LEEN_LA_SESION))
 
     expect(fuera, 'Usa obtenerUsuarioActual(), que ya deja fuera las cuentas desactivadas o con contraseña temporal').toEqual([])
+  })
+
+  it('solo lib/auth/verificacionPendiente.ts abre sesiones (techdebt #1056)', () => {
+    const fuera = codigo
+      .filter(({ texto }) => /\bcrearSesion\b/.test(texto.replace(/\/\/.*$/gm, '')))
+      .map(({ ruta }) => ruta)
+      .filter((ruta) => ruta !== 'lib/auth/verificacionPendiente.ts')
+
+    expect(fuera, 'Abre la sesión con abrirSesionTrasCredenciales(), que pide el segundo factor').toEqual([])
   })
 
   it('las tablas no listan ficheros que ya no lo hacen', () => {

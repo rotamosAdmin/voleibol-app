@@ -39,6 +39,7 @@ const BASE: DatosFichaArbitro = {
     ultimo_login_en: null,
     fecha_baja: null,
     tieneEmailRecuperacion: true,
+    tieneSegundoFactor: false,
   },
   asignaciones: [
     { id: 'as-1', nivel: 'edicion', ligaNombre: 'Liga Adultos', temporadaNombre: '2033-34', cerrada: false, jornadaNumero: null, partido: null },

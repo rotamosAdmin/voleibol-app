@@ -4,6 +4,7 @@ import { NOMBRE_COOKIE_SESION, opcionesCookieSesion, resolverSesion } from '@/li
 import { hashToken } from '@/lib/auth/tokenHash'
 import { rutaExiste } from '@/lib/rutaExiste'
 import { consultarAcusePendiente, type AcusePendiente } from '@/lib/acuseTextosLegales'
+import { debeConfigurarSegundoFactor } from '@/lib/auth/segundoFactor'
 import { NOMBRE_CABECERA_CSP, generarNonce, politicaSeguridadContenido } from '@/lib/cabecerasSeguridad'
 
 // Nota: no hace falta declarar runtime Node.js aquí — un fichero llamado
@@ -17,6 +18,9 @@ const RUTAS_PUBLICAS = [
   '/recuperar-contrasena',
   '/restablecer-contrasena',
   '/aceptar-invitacion',
+  // Segundo paso del login (techdebt #1056): aún sin sesión, con la cookie
+  // del login a medias.
+  '/verificar-codigo',
   // Confirmación de un cambio de email (feature #675): el enlace puede
   // abrirse en otro navegador o sin sesión; basta el token.
   '/confirmar-email',
@@ -58,6 +62,7 @@ const RUTAS_PUBLICAS = [
 
 const RUTA_CAMBIO_CONTRASENA_INICIAL = '/cambiar-contrasena-inicial'
 const RUTA_ACUSE_PRIVACIDAD = '/acuse-privacidad'
+const RUTA_CONFIGURAR_SEGUNDO_FACTOR = '/configurar-verificacion'
 
 function borrarCookieSesion(response: NextResponse) {
   response.cookies.set(NOMBRE_COOKIE_SESION, '', opcionesCookieSesion(0))
@@ -78,7 +83,12 @@ function continuarConCsp(request: NextRequest) {
   return response
 }
 
-type Perfil = { activo: boolean; debe_cambiar_contrasena: boolean; acusePendiente: AcusePendiente | null }
+type Perfil = {
+  activo: boolean
+  debe_cambiar_contrasena: boolean
+  debeConfigurarSegundoFactor: boolean
+  acusePendiente: AcusePendiente | null
+}
 
 /**
  * Sesión, perfil y acuse pendiente en una sola transacción (techdebt #899).
@@ -101,16 +111,25 @@ async function resolverSesionYPerfil(
 
     if (!sesion.activo) {
       await client.query('delete from sesiones_autenticacion where token_hash = $1', [tokenHash])
-      return { usuarioId: sesion.usuarioId, perfil: { activo: false, debe_cambiar_contrasena: sesion.debeCambiarContrasena, acusePendiente: null } }
+      return {
+        usuarioId: sesion.usuarioId,
+        perfil: { activo: false, debe_cambiar_contrasena: sesion.debeCambiarContrasena, debeConfigurarSegundoFactor: false, acusePendiente: null },
+      }
     }
 
-    // Solo hace falta si va a poder navegar.
+    // Solo hace falta si va a poder navegar. El segundo factor, aún como
+    // sistema: sus columnas son de `credenciales_usuario` (techdebt #1041).
     let acusePendiente: AcusePendiente | null = null
+    let configurarSegundoFactor = false
     if (!sesion.debeCambiarContrasena) {
+      configurarSegundoFactor = await debeConfigurarSegundoFactor(client, sesion.usuarioId)
       await client.query(`select set_config('app.contexto', '', true), set_config('app.current_user_id', $1, true)`, [sesion.usuarioId])
       acusePendiente = await consultarAcusePendiente(client, sesion.usuarioId)
     }
-    return { usuarioId: sesion.usuarioId, perfil: { activo: true, debe_cambiar_contrasena: sesion.debeCambiarContrasena, acusePendiente } }
+    return {
+      usuarioId: sesion.usuarioId,
+      perfil: { activo: true, debe_cambiar_contrasena: sesion.debeCambiarContrasena, debeConfigurarSegundoFactor: configurarSegundoFactor, acusePendiente },
+    }
   })
 }
 
@@ -143,12 +162,22 @@ export async function proxy(request: NextRequest) {
       return NextResponse.redirect(new URL(RUTA_CAMBIO_CONTRASENA_INICIAL, request.url))
     }
 
-    // Acuse de la información de privacidad (feature #578, épica #572):
-    // mismo bloqueo, después del cambio de contraseña inicial. Se pide en el
-    // primer acceso (también tras aceptar la invitación), cuando se publica
-    // una versión nueva del texto y cuando a un tutor le vinculan un hijo
-    // menor de 14 — ver consultarAcusePendiente().
-    if (perfil?.acusePendiente && request.nextUrl.pathname !== RUTA_ACUSE_PRIVACIDAD) {
+    // Verificación en dos pasos obligatoria para los roles de gestión
+    // (techdebt #1056): mismo bloqueo, también para una sesión abierta antes
+    // de que se exigiera, hasta configurarla en /configurar-verificacion. Las
+    // acciones no lo comprueban: quien solo tiene la contraseña podría
+    // igualmente configurarla, así que lo que protege es el segundo paso del
+    // login de las cuentas que ya la tienen.
+    if (perfil?.debeConfigurarSegundoFactor) {
+      if (request.nextUrl.pathname !== RUTA_CONFIGURAR_SEGUNDO_FACTOR) {
+        return NextResponse.redirect(new URL(RUTA_CONFIGURAR_SEGUNDO_FACTOR, request.url))
+      }
+    } else if (perfil?.acusePendiente && request.nextUrl.pathname !== RUTA_ACUSE_PRIVACIDAD) {
+      // Acuse de la información de privacidad (feature #578, épica #572):
+      // mismo bloqueo, después del cambio de contraseña inicial y del
+      // segundo factor. Se pide en el primer acceso (también tras aceptar la
+      // invitación), cuando se publica una versión nueva del texto y cuando a
+      // un tutor le vinculan un hijo menor de 14 — ver consultarAcusePendiente().
       return NextResponse.redirect(new URL(RUTA_ACUSE_PRIVACIDAD, request.url))
     }
   }

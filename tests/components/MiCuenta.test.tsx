@@ -32,12 +32,14 @@ function cuenta(datos: Partial<CuentaPropia> = {}): CuentaPropia {
     username: 'lucia.ruiz',
     tieneContrasena: true,
     tieneGoogle: false,
+    tieneSegundoFactor: false,
     tieneEmailRecuperacion: true,
     privilegios: { puede: [], noPuede: ['Entrar en Administración'] },
     telefono: null,
     emailContacto: null,
     direccion: null,
     emailPendiente: null,
+    segundoFactor: { activo: false, obligatorio: false, codigosRestantes: 0 },
     ...datos,
   }
 }

@@ -1,6 +1,6 @@
 {
   "name": "voleibol-app",
-  "version": "1.5.3",
+  "version": "1.5.4",
   "private": true,
   "scripts": {
     "dev": "next dev",
@@ -33,6 +33,7 @@
     "next": "16.4.3",
     "nodemailer": "^10.3.1",
     "pg": "^8.23.1",
+    "qrcode-generator": "^2.0.4",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "react-markdown": "^10.1.0",

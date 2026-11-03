@@ -2,6 +2,7 @@ import { conTransaccion } from '@/lib/db/conTransaccion'
 import { comprobarPermiso, exigirPermiso, puede } from '@/lib/auth/permisos'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 import { personasConEmailDeRecuperacion } from '@/lib/auth/recuperacion'
+import { personasConSegundoFactor } from '@/lib/auth/segundoFactor'
 import {
   obtenerArbitrosListado,
   obtenerDeportistasListado,
@@ -29,15 +30,14 @@ export default async function PaginaPersonas() {
 
         // Feature #646: la llave envía el enlace si hay algún email de
         // destino (propio, de contacto o de los tutores) y, si no, genera una
-        // contraseña temporal.
-        const conEmail = await personasConEmailDeRecuperacion(client, [
-          ...entrenadores.map((e) => e.persona_id),
-          ...arbitros.map((a) => a.persona_id),
-          ...deportistas.map((d) => d.id),
-        ])
-        for (const e of entrenadores) e.tiene_email_recuperacion = conEmail.has(e.persona_id)
-        for (const a of arbitros) a.tiene_email_recuperacion = conEmail.has(a.persona_id)
-        for (const d of deportistas) d.tiene_email_recuperacion = conEmail.has(d.id)
+        // contraseña temporal. Con la verificación en dos pasos activa, a su
+        // lado va la de quitarla (techdebt #1056).
+        const personaIds = [...entrenadores.map((e) => e.persona_id), ...arbitros.map((a) => a.persona_id), ...deportistas.map((d) => d.id)]
+        const conEmail = await personasConEmailDeRecuperacion(client, personaIds)
+        const conSegundoFactor = await personasConSegundoFactor(client, personaIds)
+        for (const e of entrenadores) Object.assign(e, { tiene_email_recuperacion: conEmail.has(e.persona_id), tiene_segundo_factor: conSegundoFactor.has(e.persona_id) })
+        for (const a of arbitros) Object.assign(a, { tiene_email_recuperacion: conEmail.has(a.persona_id), tiene_segundo_factor: conSegundoFactor.has(a.persona_id) })
+        for (const d of deportistas) Object.assign(d, { tiene_email_recuperacion: conEmail.has(d.id), tiene_segundo_factor: conSegundoFactor.has(d.id) })
 
         const familias = await obtenerFamiliasListado(client)
         const deportistasDisponibles = await obtenerDeportistasSeleccionables(client)

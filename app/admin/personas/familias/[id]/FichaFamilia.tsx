@@ -41,6 +41,8 @@ export type DatosFichaFamilia = {
     fechaBaja: string | null
     /** Feature #646: la llave envía el enlace (true) o genera una contraseña temporal (false). */
     tieneEmailRecuperacion: boolean
+    /** Verificación en dos pasos activa: se puede quitar (techdebt #1056). */
+    tieneSegundoFactor: boolean
   }[]
   /** `id` es `personas.id`: la ficha de deportista se abre por persona (feature #579). */
   hijos: { id: string; nombre: string }[]
@@ -82,7 +84,14 @@ export default function FichaFamilia({ datos, puedeSuprimir = false }: { datos: 
   // Feature #646: restablecer la contraseña de cada tutor con cuenta activa.
   function botonAcceso(t: DatosFichaFamilia['tutores'][number]) {
     if (!t.activo || t.fechaBaja) return null
-    return <BotonRestablecerContrasena personaId={t.personaId} nombre={t.nombre} tieneEmailRecuperacion={t.tieneEmailRecuperacion} />
+    return (
+      <BotonRestablecerContrasena
+        personaId={t.personaId}
+        nombre={t.nombre}
+        tieneEmailRecuperacion={t.tieneEmailRecuperacion}
+        tieneSegundoFactor={t.tieneSegundoFactor}
+      />
+    )
   }
 
   const columnasTutores: DataTableColumna<DatosFichaFamilia['tutores'][number]>[] = [

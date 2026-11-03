@@ -70,3 +70,20 @@ describe('PaginaLogin', () => {
     expect(routerRefresh).toHaveBeenCalled()
   })
 })
+
+describe('PaginaLogin con la verificación en dos pasos (techdebt #1056)', () => {
+  beforeEach(() => {
+    routerPush.mockClear()
+    vi.mocked(iniciarSesion).mockReset()
+  })
+
+  it('la contraseña vale pero falta el código: va a /verificar-codigo', async () => {
+    const usuario = userEvent.setup()
+    vi.mocked(iniciarSesion).mockResolvedValue({ ok: true, segundoFactor: true })
+    render(<FormularioLogin />)
+
+    await rellenarYEnviar(usuario)
+
+    await waitFor(() => expect(routerPush).toHaveBeenCalledWith('/verificar-codigo'))
+  })
+})

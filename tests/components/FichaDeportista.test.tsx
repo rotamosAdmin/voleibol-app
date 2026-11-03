@@ -60,6 +60,7 @@ const DATOS_BASE: DatosFichaDeportista = {
     ultimo_login_en: null,
     fecha_baja: null,
     tieneEmailRecuperacion: true,
+    tieneSegundoFactor: false,
   },
   equipoActual: {
     equipoDeportistaId: 'ej1',
