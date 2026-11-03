@@ -396,6 +396,7 @@ monoclub, así que un despliegue lleva las variables de un solo club. Plan
    | `APP_URL` | `https://<club>.rotamos.es` |
    | `WEB_PUBLICA_SLUG` | el slug de su web pública (el mismo del `.env.local.<club>`); solo si publica su web. Es el que acepta el contador de visitas |
    | `CRON_SECRET` | un valor propio de cada club (64 caracteres hexadecimales) |
+   | `TOTP_CLAVE_CIFRADO` | otro valor propio de cada club (64 caracteres hexadecimales: `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`), el mismo para siempre: cifra la verificación en dos pasos de las cuentas y, si cambia, nadie con la verificación activa puede entrar hasta que se la quiten. Sin ella la app no arranca |
    | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | opcionales: las del cliente OAuth común (§14) |
 
    **Nunca** `DATABASE_URL` (el dueño de la base, solo para migrar), ni
@@ -550,7 +551,7 @@ puede dejar fuera de la propia cuenta) y solo las personas que hagan falta.
 - [ ] Deployment Protection: las URLs `*.vercel.app` de los despliegues piden
       autenticación de Vercel; solo responde el dominio `<club>.rotamos.es`.
 - [ ] Variables sensibles (`DATABASE_URL_APP`, `SUPABASE_SERVICE_ROLE_KEY`,
-      `SMTP_PASSWORD`, `CRON_SECRET`, `GOOGLE_CLIENT_SECRET`) marcadas como
+      `SMTP_PASSWORD`, `CRON_SECRET`, `TOTP_CLAVE_CIFRADO`, `GOOGLE_CLIENT_SECRET`) marcadas como
       «Sensitive».
 - [ ] Tokens de acceso de la cuenta: borrar los que no se usen.
 

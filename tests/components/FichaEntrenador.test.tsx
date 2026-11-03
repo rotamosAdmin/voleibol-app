@@ -38,6 +38,7 @@ const DATOS_BASE: DatosFichaEntrenador = {
     incidencias: 1,
     fecha_baja: null,
     tieneEmailRecuperacion: true,
+    tieneSegundoFactor: false,
   },
   equipos: [
     { id: 'eq1', nombre: 'Infantil B', temporadaId: 't1' },

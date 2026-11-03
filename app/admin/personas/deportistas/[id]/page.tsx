@@ -4,6 +4,7 @@ import { comprobarPermiso, exigirPermiso, puede } from '@/lib/auth/permisos'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 import { enmascararDni } from '@/lib/dni'
 import { personasConEmailDeRecuperacion } from '@/lib/auth/recuperacion'
+import { personasConSegundoFactor } from '@/lib/auth/segundoFactor'
 import { obtenerPosicionesDeAltas } from '@/lib/db/equipoDeportistas'
 import {
   fechaUltimaInvitacion,
@@ -75,6 +76,7 @@ export default async function PaginaFichaDeportista({ params }: { params: Promis
         ultimo_login_en: deportista.ultimo_login_en,
         fecha_baja: deportista.fecha_baja,
         tieneEmailRecuperacion: (await personasConEmailDeRecuperacion(client, [personaId])).has(personaId),
+        tieneSegundoFactor: (await personasConSegundoFactor(client, [personaId])).has(personaId),
       },
       equipoActual: equipoActual
         ? {

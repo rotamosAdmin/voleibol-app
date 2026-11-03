@@ -178,6 +178,50 @@ describe('proxy — acuse de la información de privacidad (feature #578)', () =
   })
 })
 
+describe('proxy — verificación en dos pasos obligatoria (techdebt #1056)', () => {
+  const limpieza = registroDeLimpieza()
+  afterAll(() => limpieza.limpiar())
+
+  async function peticionDeGestion(ruta: string, opciones: { conSegundoFactor?: boolean } = {}) {
+    const usuarioId = limpieza.usuario(await crearPerfilDePrueba(`segundo-factor-${randomUUID()}@test.local`, { rol: 'secretaria' }))
+    if (opciones.conSegundoFactor) {
+      await conTransaccionPropietario(async (client) => {
+        await client.query(
+          `insert into credenciales_usuario (usuario_id, totp_secreto_cifrado, totp_activado_en) values ($1, 'v1:prueba', now())`,
+          [usuarioId]
+        )
+      })
+    }
+    const token = await crearSesion(usuarioId)
+    return new NextRequest(ruta, { headers: { cookie: construirCookieSesion(token) } })
+  }
+
+  it('un rol de gestión sin activarla va a /configurar-verificacion, antes que al acuse', async () => {
+    const response = await proxy(await peticionDeGestion('http://localhost/admin'))
+    expect(response.headers.get('location')).toMatch(/\/configurar-verificacion$/)
+  })
+
+  it('deja pasar la propia pantalla de configurarla', async () => {
+    const response = await proxy(await peticionDeGestion('http://localhost/configurar-verificacion'))
+    expect(response.headers.get('location')).toBeNull()
+  })
+
+  it('con ella activada sigue con lo demás (aquí, el acuse pendiente)', async () => {
+    const response = await proxy(await peticionDeGestion('http://localhost/admin', { conSegundoFactor: true }))
+    expect(response.headers.get('location')).toMatch(/\/acuse-privacidad$/)
+  })
+
+  it('un entrenador no la tiene obligatoria', async () => {
+    const response = await proxy(await construirPeticion('entrenadorAjeno'))
+    expect(response.headers.get('location')).toBeNull()
+  })
+
+  it('deja pasar /verificar-codigo sin sesión', async () => {
+    const response = await proxy(new NextRequest('http://localhost/verificar-codigo'))
+    expect(response.headers.get('location')).toBeNull()
+  })
+})
+
 describe('proxy — CSP (techdebt #891)', () => {
   it('pone la CSP con un nonce nuevo en la respuesta y en la petición que llega a Next', async () => {
     const primera = await proxy(new NextRequest('http://localhost/login'))

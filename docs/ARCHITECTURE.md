@@ -88,7 +88,7 @@ de cabecera; los componentes, en `docs/COMPONENTES.md`.
   - Una ruta que **crea filas con un id que elige el cliente** comprueba antes que el id existe en los datos que ya trajo otra vía (los escudos: solo de clubes que aparecen en una competición del proveedor), para que la tabla no crezca con ids inventados.
 - **Conexión a Postgres con TLS (techdebt #1034):** todo `Pool`/`Client` de `pg` (la app, los scripts de `scripts/`) se crea con `opcionesConexion(url)` de `lib/db/conexionSegura.ts` (`new Pool({ ...opcionesConexion(url), max })`, `new Client(opcionesConexion(url))`), y lo que solo acepta una URL (`node-pg-migrate`, `supabase db push`) recibe `urlConTls(url)` (en `scripts/club/`, `entornoMigraciones(club)`). En local (`127.0.0.1`, `localhost`, `::1`) va sin TLS; en cualquier otro host, con la CA de Supabase de `certificados/supabase-ca.crt` y comprobando el nombre del servidor, sin variable que lo desactive. Las URLs no llevan `sslmode`: `pg` lo pondría por encima de la opción `ssl`, así que se rechaza. La CA se lee con `fs` y `next.config.ts` la añade al build (`outputFileTracingIncludes`). La copia de seguridad (`pg_dump`/`psql`) exporta `PGSSLMODE=verify-full` y `PGSSLROOTCERT` con la misma CA, y el SMTP exige STARTTLS (`requireTLS`). Lo comprueba `tests/lib/conexionesPostgresConTls.test.ts`; certificado y despliegue en `docs/CI.md` §«Conexión TLS a Postgres».
 - **Datos personales de mínimo privilegio (techdebt #1041):** el contacto de las personas (`telefono`, `email`, `direccion`, fecha de nacimiento) y el email de una cuenta no se leen de las tablas `personas` y `usuarios` — `app_voleibol` no tiene `SELECT` en esas columnas —, sino de las vistas `personas_completas` y `usuarios_completos` (`from personas_completas p`), que solo devuelven la fila a quien gestiona personas, a la propia persona y a quien está a su cargo, y al camino de sistema. Una consulta que solo necesita el nombre sigue leyendo `personas`; una que agrupa lee el contacto con una subconsulta (las vistas no tienen clave primaria que justifique el `group by`).
-  - La contraseña y la cuenta de Google viven en `credenciales_usuario`, solo del camino de sistema: se leen y se fijan con `lib/auth/credenciales.ts` (`leerHashContrasena`, `fijarContrasenaUsuario`) dentro de `conTransaccionSistema`, salvo el alta con contraseña temporal y el restablecimiento, que los hace quien gestiona personas y fijan el hash con `fijar_contrasena_usuario()`. Qué métodos de acceso tiene una cuenta se pregunta con `estado_credenciales_usuario()`.
+  - La contraseña y la cuenta de Google viven en `credenciales_usuario`, solo del camino de sistema: se leen y se fijan con `lib/auth/credenciales.ts` (`leerHashContrasena`, `fijarContrasenaUsuario`) dentro de `conTransaccionSistema`, salvo el alta con contraseña temporal y el restablecimiento, que los hace quien gestiona personas y fijan el hash con `fijar_contrasena_usuario()`. Qué métodos de acceso tiene una cuenta (y si tiene la verificación en dos pasos) se pregunta con `estado_credenciales_usuario()`; las columnas `totp_*` siguen la misma regla (§Autenticación, «Verificación en dos pasos»).
   - Una cuenta no actualiza su propia fila de `usuarios`: lo que cambia en su nombre (último acceso, contraseña inicial, email confirmado) va por `conTransaccionSistema` después de comprobar la sesión o el token.
   - La edad de las deportistas y el teléfono de sus tutores, para su entrenador, salen de `contacto_deportistas_equipo()`; ninguna política abre `personas` ni las familias a quien no las gestiona.
   - Lo comprueban `tests/rpc/rlsRealDatosPersonales.test.ts` (una columna nueva sin ocultar ni conceder falla) y `tests/lib/contactoPorVistas.test.ts` (ningún fichero de `app/` ni `lib/` lee esas columnas de la tabla).
@@ -663,8 +663,11 @@ Level Security».
 | `lib/auth/validarContrasena.ts` | `validarContrasenaNueva()`: entre 8 y 128 caracteres. Sin dependencias de servidor: la usan el formulario y la acción. |
 | `lib/auth/contrasenaFiltrada.ts` | `comprobarContrasenaElegida()`: la política de `validarContrasenaNueva` más la consulta de contraseñas filtradas en Have I Been Pwned (ver «Contraseñas filtradas»). Solo en el servidor. |
 | `lib/auth/tokenHash.ts` | `hashToken()` (sha256): ningún token se guarda en claro. |
-| `lib/auth/sesion.ts` | `crearSesion`/`destruirSesion`, `revocarAccesosUsuario`, `resolverSesion` (la sesión de un token con el estado de su cuenta; también la usa `proxy.ts`), `obtenerSesionActual()` (con `cache()`) y `obtenerUsuarioActual()`. |
-| `lib/auth/tokens.ts` | Tokens de un solo uso en `tokens_credencial`: `recuperacion` (1 hora), `invitacion` (7 días) y `cambio_email` (24 horas, guarda el email nuevo). Crear uno anula los pendientes del mismo tipo de la cuenta: solo vale el último enlace. `consumirToken` marca `usado_en` en el propio `UPDATE … RETURNING`: dos consumos simultáneos no pasan los dos; `tokenVigente` lo comprueba sin consumirlo. |
+| `lib/auth/sesion.ts` | `crearSesion`/`destruirSesion`, `revocarAccesosUsuario`, `resolverSesion` (la sesión de un token con el estado de su cuenta; también la usa `proxy.ts`), `obtenerSesionActual()` (con `cache()`) y `obtenerUsuarioActual()`. `crearSesion` solo la llama `verificacionPendiente.ts`. |
+| `lib/auth/verificacionPendiente.ts` | `abrirSesionTrasCredenciales()`: lo único que abre sesiones (login, Google, enlaces de recuperación e invitación). Sin verificación en dos pasos, abre la sesión y apunta `ultimo_login_en`; con ella, deja el login a medias (ver «Verificación en dos pasos»). |
+| `lib/auth/segundoFactor.ts` | Verificación en dos pasos sobre `credenciales_usuario`: estado, alta, comprobación de códigos (`comprobarCodigoConLimite`, con el límite del login), códigos de recuperación y baja. |
+| `lib/auth/totp.ts`, `cifradoTotp.ts`, `codigoQr.ts` | TOTP (RFC 6238) con `node:crypto`; cifrado AES-256-GCM del secreto con `TOTP_CLAVE_CIFRADO` (`server-only`); el QR del alta como trazado SVG (`qrcode-generator`). |
+| `lib/auth/tokens.ts` | Tokens de un solo uso en `tokens_credencial`: `recuperacion` (1 hora), `invitacion` (7 días), `cambio_email` (24 horas, guarda el email nuevo) y `segundo_factor` (10 minutos, el login a medias). Crear uno anula los pendientes del mismo tipo de la cuenta: solo vale el último. `consumirToken` marca `usado_en` en el propio `UPDATE … RETURNING`: dos consumos simultáneos no pasan los dos; `tokenVigente`/`usuarioDeTokenVigente` lo comprueban sin consumirlo. |
 | `lib/auth/limiteIntentos.ts` | Límite de intentos sobre `intentos_acceso` (ver abajo). |
 | `lib/auth/accesoBloqueado.ts` | Cuentas desactivadas: `comprobarBloqueoTrasLogin`, `perfilEstaBloqueado`, `buscarCuentaParaRecuperacion` y la auditoría en `historial_intentos_acceso_bloqueado`. |
 | `lib/auth/recuperacion.ts`, `invitacion.ts`, `cambioEmail.ts` | Emails con enlace (`origenActual()`, que sale de `APP_URL`) y su token. |
@@ -695,7 +698,9 @@ sin HTTPS, es `sesion_token`.
   acaban en `.png`, `.svg`…). `obtenerSesionActual()` da la sesión sin
   filtrar, con `activo` y `debeCambiarContrasena`: solo la usa
   `cambiarContrasenaInicial`. El acuse de privacidad pendiente lo bloquea
-  solo el proxy, al navegar: es un aviso, no un control de acceso.
+  solo el proxy, al navegar: es un aviso, no un control de acceso. También
+  solo el proxy lleva a `/configurar-verificacion` a un rol de gestión sin la
+  verificación en dos pasos (ver abajo).
 - **Cerrar sesión** borra la fila y la cookie. **Fijar una contraseña** por
   cualquier vía cierra lo que daba acceso a la cuenta
   (`revocarAccesosUsuario`): sus sesiones abiertas y sus enlaces pendientes
@@ -715,10 +720,12 @@ se piden antes de cualquier permiso de rol.
   credenciales incorrectas sin mirar la contraseña. Sin cuenta o sin
   contraseña (sin `password_hash` en `credenciales_usuario`: invitación sin
   aceptar o cuenta solo de Google) verifica igualmente contra un hash ficticio, para tardar lo mismo.
-  Una cuenta desactivada recibe el mismo mensaje y queda auditada. Al entrar
-  olvida los fallos, crea la sesión, apunta `usuarios.ultimo_login_en` y,
-  si el hash es más débil que los parámetros actuales (`necesitaRehash`), lo
-  sustituye por uno nuevo de la misma contraseña.
+  Una cuenta desactivada recibe el mismo mensaje y queda auditada. Con la
+  contraseña correcta, si el hash es más débil que los parámetros actuales
+  (`necesitaRehash`), lo sustituye por uno nuevo de la misma contraseña, y
+  sigue con `abrirSesionTrasCredenciales`: sin verificación en dos pasos
+  olvida los fallos y abre la sesión; con ella, devuelve `segundoFactor` y el
+  formulario lleva a `/verificar-codigo`.
 - **Recuperación** (`solicitarRecuperacion`): mismo campo que el login y
   siempre el mismo mensaje de éxito. Pasado el límite, o con la cuenta
   desactivada, no envía nada. El enlace va al email de login; si no hay, al
@@ -732,8 +739,10 @@ se piden antes de cualquier permiso de rol.
   Solo entonces consumen el token: ningún error de la contraseña gasta el
   enlace, y sin uno vigente nadie puede lanzar en bucle la consulta a Have I
   Been Pwned. Después comprueban que la cuenta no esté desactivada, fijan la
-  contraseña, revocan sesiones y enlaces, quitan los bloqueos del login y
-  abren sesión. Las invitaciones las envían
+  contraseña, revocan sesiones y enlaces y siguen con
+  `abrirSesionTrasCredenciales`: sin verificación en dos pasos quitan los
+  bloqueos del login y abren sesión; con ella, el email no basta y pasan por
+  `/verificar-codigo`, sin quitar los bloqueos. Las invitaciones las envían
   `POST /api/entrenadores`, `/api/deportistas`, `/api/familias`,
   `/api/familias/[id]/tutores` y la importación de deportistas, al dar de
   alta la cuenta sin contraseña.
@@ -753,9 +762,61 @@ se piden antes de cualquier permiso de rol.
   vincula el `google_id` (en `credenciales_usuario`) a la cuenta cuyo email coincide exactamente (sin
   mayúsculas, nunca `ilike`) y no da de alta cuentas: sin cuenta o con la
   cuenta desactivada, vuelve a `/login?error=google_sin_cuenta` (la
-  desactivada queda auditada).
+  desactivada queda auditada). Google no cuenta como segundo factor: con la
+  verificación activa, el callback lleva a `/verificar-codigo`.
 - **Acuse de privacidad** (`registrarAcusePrivacidad`): guarda la versión del
   texto que se mostró, con IP y user agent.
+
+### Verificación en dos pasos
+
+TOTP (RFC 6238: HMAC-SHA1, 6 cifras, pasos de 30 segundos, uno de margen a
+cada lado), el de Google Authenticator y similares (techdebt #1056).
+Obligatoria para los roles que entran en Administración
+(`ROLES_DE_ADMINISTRACION`: admin, secretaría, dirección técnica y
+responsable de material) y opcional para el resto, desde Mi cuenta. Cuenta
+igual entrando con contraseña, con Google o con un enlace del email.
+
+- **Datos**: columnas `totp_*` de `credenciales_usuario` (solo el camino de
+  sistema). El secreto va cifrado con AES-256-GCM y la clave
+  `TOTP_CLAVE_CIFRADO` del club (`lib/auth/cifradoTotp.ts`, formato
+  `v1:iv:etiqueta:cifrado`): una copia de la base no basta para generar
+  códigos. `totp_ultimo_paso` impide usar dos veces el mismo código (ni uno
+  anterior), y los 10 códigos de recuperación (`xxxxx-xxxxx`, 50 bits) solo
+  se guardan como sha256 y se borran al usarse. Cada comprobación gasta el
+  código en el propio `UPDATE`: dos peticiones con el mismo no pasan las dos.
+- **Login en dos pasos**: con las credenciales comprobadas,
+  `abrirSesionTrasCredenciales` no abre sesión: crea un token
+  `segundo_factor` de 10 minutos en su propia cookie (`__Host-verificacion`
+  en Producción, con «Recordarme» delante). `/verificar-codigo` (pública)
+  acepta el código de la app o uno de recuperación
+  (`verificarSegundoFactor`), gasta el token y abre la sesión. Nadie tiene
+  una sesión, ni a medias, sin el segundo factor. «Volver al inicio de
+  sesión» anula el token (`cancelarSegundoFactor`).
+- **Límite de intentos**: todo código que se comprueba contra una
+  verificación activa (el login y las acciones de Mi cuenta) pasa por
+  `comprobarCodigoConLimite`: los fallos cuentan como contraseñas
+  incorrectas para la misma cuenta y la misma IP (`registrarFalloLogin`).
+  Con la verificación activa, los fallos se olvidan al acertar el código,
+  no la contraseña.
+- **Obligatoria**: `proxy.ts` lleva a `/configurar-verificacion` a un rol de
+  gestión que no la tiene, también con una sesión ya abierta, y no le deja
+  salir hasta activarla (antes que el acuse de privacidad). Las acciones no
+  lo comprueban: quien solo tiene la contraseña de una cuenta sin
+  verificación podría igualmente activarla con su móvil, así que lo que
+  protege es el segundo paso del login de las cuentas que ya la tienen.
+- **Alta** (`lib/actions/segundoFactor.ts`, Mi cuenta y
+  `/configurar-verificacion`, componente `AltaSegundoFactor`): secreto nuevo
+  sin activar, QR del enlace `otpauth://` (con el nombre del club como
+  emisor) o la clave para escribirla; se activa con el primer código y
+  enseña una sola vez los códigos de recuperación. Activada, Mi cuenta pide
+  un código para generar códigos nuevos o para desactivarla (esto último, no
+  a un rol de gestión).
+- **Móvil perdido**: con un código de recuperación se entra como con el de la
+  app. Sin ninguno, quien gestiona personas quita la verificación desde la
+  ficha o la lista de Personas o desde Ajustes › Administrador
+  (`quitarSegundoFactorPersona` → `quitar_segundo_factor_usuario()`, con el
+  permiso de fijar contraseñas y una fila en `auditoria_datos_personales`).
+  Un rol de gestión tendrá que volver a configurarla al entrar.
 
 ### Contraseñas filtradas
 
@@ -775,7 +836,7 @@ servicio con un rango vacío.
 Sobre `intentos_acceso`, solo con hashes de la cuenta y de la IP, y 24 horas
 (la propia inserción borra lo anterior):
 
-- **Login por cuenta**: 5 fallos en 15 minutos la bloquean, con bloqueos
+- **Login por cuenta** (también los códigos de la verificación en dos pasos): 5 fallos en 15 minutos la bloquean, con bloqueos
   progresivos dentro de 24 horas (15 min, 1 hora, 24 horas); el tercero abre
   la alerta «Intentos de acceso repetidos» en Operaciones. Se cuenta también
   lo que no es una cuenta, para que el bloqueo no revele cuáles existen.
@@ -837,6 +898,7 @@ Desde la feature #785 cada club tiene las suyas en `.env.local.<club>`
 - `RFEVB_API_BASE_URL` (issue #505 — URL base de la API de rfevb.fontventa.com que consume `RFEVBAdapter`, `lib/competiciones/proveedores/RFEVBAdapter.ts`; API sin autenticación, mismo criterio que `FMVB_API_BASE_URL`). También la usa `obtenerEscudoRFEVB()` del mismo fichero.
 - `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` (issue #502 — acceso con Google; opcionales: sin ellas el botón no funciona. Las de desarrollo solo cubren `localhost`)
 - `CRON_SECRET` (secreto compartido de las rutas `/api/*` que lanzan los crons; uno por club: en Producción, variable de su proyecto de Vercel, con copia en cron-job.org —las frecuentes— y en el secreto `CRON_SECRET_<CLUB>` de Actions —las diarias—)
+- `TOTP_CLAVE_CIFRADO` (techdebt #1056 — 64 caracteres hexadecimales, una por club y para siempre: cifra los secretos de la verificación en dos pasos, `lib/auth/cifradoTotp.ts`. Cambiarla deja inservible la verificación de todas las cuentas. Obligatoria en Producción; en local, solo para activar la verificación o entrar con un rol de gestión)
 - `APP_URL` (techdebt #891 — origen público de la app, p. ej. `https://app.club.es`: lo usa `origenActual()` para los enlaces de los emails y el `redirect_uri` de Google. Obligatoria en Producción; en una *preview*, la URL de esa preview. Es la misma que llaman los crons (`APP_URL_<CLUB>` en las variables de Actions). En local no hace falta)
 - `WEB_PUBLICA_SLUG` / `WEB_PUBLICA_DATABASE_URL` (feature #793 — por club en `.env.local.<club>`, solo si publica su web; las lee `npm run web-publica:clubes`, que de `APP_URL` saca la `appUrl` del secreto). `WEB_PUBLICA_SLUG` además va como variable del proyecto de Vercel del club (feature #774): es el slug que `POST /api/visitas-web-publica` acepta; sin ella la ruta no cuenta nada
 - `COPIA_DATABASE_URL` / `COPIA_S3_ACCESS_KEY_ID` / `COPIA_S3_SECRET_ACCESS_KEY` (techdebt #903 — por club en `.env.local.<club>`: conexión con el rol `copia_seguridad` y clave S3 de Storage; las lee `npm run copias:clubes`, que con ellas monta el secreto `COPIAS_CLUBES` del workflow «Copia de seguridad». La app no las usa)
@@ -859,7 +921,7 @@ Validación al arrancar (techdebt #902): `instrumentation.ts` llama a
 con `NODE_ENV=production` y fuera de `WEB_PUBLICA=1`. Si falta alguna
 obligatoria (`DATABASE_URL_APP`, `NEXT_PUBLIC_SUPABASE_URL`,
 `SUPABASE_SERVICE_ROLE_KEY`, `SMTP_HOST`/`PORT`/`USER`/`PASSWORD`/`FROM`,
-`CRON_SECRET`, `APP_URL`) el arranque falla nombrándolas todas; si faltan las de Google
+`CRON_SECRET`, `APP_URL`, `TOTP_CLAVE_CIFRADO`) el arranque falla nombrándolas todas; si faltan las de Google
 (opcionales) solo avisa. Una variable vacía o en blanco cuenta como ausente.
 `DATABASE_URL` no entra: solo la usan migraciones y tests.
 

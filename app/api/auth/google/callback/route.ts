@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server'
 import { conTransaccionSistema } from '@/lib/db/conTransaccion'
 import { intercambiarCodigoPorPerfilGoogle } from '@/lib/auth/google'
-import { crearSesion } from '@/lib/auth/sesion'
+import { abrirSesionTrasCredenciales } from '@/lib/auth/verificacionPendiente'
 import { registrarIntentoBloqueado } from '@/lib/auth/accesoBloqueado'
 import { origenActual } from '@/lib/origenPeticion'
 import { NOMBRE_COOKIE_ESTADO_GOOGLE } from '../route'
@@ -70,12 +70,11 @@ export async function GET(request: NextRequest) {
     return redirigirConError(origen, 'google_sin_cuenta')
   }
 
-  await crearSesion(usuario.id)
-  await conTransaccionSistema(async (client) => {
-    await client.query('update usuarios set ultimo_login_en = now() where id = $1', [usuario.id])
-  })
+  // Google no cuenta como segundo factor (techdebt #1056): con la
+  // verificación activa, también se pide el código.
+  const paso = await abrirSesionTrasCredenciales(usuario.id)
 
-  const respuesta = NextResponse.redirect(new URL('/', origen))
+  const respuesta = NextResponse.redirect(new URL(paso === 'segundo_factor' ? '/verificar-codigo' : '/', origen))
   respuesta.cookies.set(NOMBRE_COOKIE_ESTADO_GOOGLE, '', { path: '/', maxAge: 0 })
   return respuesta
 }

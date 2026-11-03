@@ -37,6 +37,7 @@ const DATOS_BASE: DatosFichaFamilia = {
       esDeportista: false,
       fechaBaja: null,
       tieneEmailRecuperacion: true,
+      tieneSegundoFactor: false,
     },
     {
       personaId: 'p2',
@@ -51,6 +52,7 @@ const DATOS_BASE: DatosFichaFamilia = {
       esDeportista: true,
       fechaBaja: null,
       tieneEmailRecuperacion: true,
+      tieneSegundoFactor: false,
     },
   ],
   hijos: [{ id: 'h1', nombre: 'Lucía García' }],

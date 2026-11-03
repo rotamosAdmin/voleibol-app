@@ -1636,11 +1636,11 @@ $$;
 ALTER FUNCTION "public"."estadisticas_entrenadores"("p_desde" "date", "p_hasta" "date", "p_tipo_liga" "text") OWNER TO "postgres";
 
 
-CREATE OR REPLACE FUNCTION "public"."estado_credenciales_usuario"("p_usuario_id" "uuid") RETURNS TABLE("tiene_contrasena" boolean, "tiene_google" boolean)
+CREATE OR REPLACE FUNCTION "public"."estado_credenciales_usuario"("p_usuario_id" "uuid") RETURNS TABLE("tiene_contrasena" boolean, "tiene_google" boolean, "tiene_segundo_factor" boolean)
     LANGUAGE "sql" STABLE SECURITY DEFINER
     SET "search_path" TO 'public'
     AS $$
-  select c.password_hash is not null, c.google_id is not null
+  select c.password_hash is not null, c.google_id is not null, c.totp_activado_en is not null
     from usuarios u
     left join credenciales_usuario c on c.usuario_id = u.id
    where u.id = p_usuario_id
@@ -2493,6 +2493,66 @@ $_$;
 
 
 ALTER FUNCTION "public"."purgar_datos_vencidos"() OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."quitar_segundo_factor_usuario"("p_usuario_id" "uuid") RETURNS boolean
+    LANGUAGE "plpgsql" SECURITY DEFINER
+    SET "search_path" TO 'public'
+    AS $$
+DECLARE
+  v_persona_id uuid;
+BEGIN
+  SELECT persona_id INTO v_persona_id FROM usuarios WHERE id = p_usuario_id;
+  IF v_persona_id IS NULL THEN
+    RETURN false;
+  END IF;
+
+  -- Quien gestiona personas en su club; una secretaría no toca las cuentas
+  -- de quien tiene un rol de dirección (igual que en `persona_roles`).
+  IF NOT (
+    app_es_sistema()
+    OR (
+      puede_gestionar_personas()
+      AND persona_es_de_mi_club(v_persona_id)
+      AND (
+        es_admin()
+        OR NOT EXISTS (
+          SELECT 1 FROM persona_roles pr
+           WHERE pr.persona_id = v_persona_id
+             AND pr.rol IN ('admin', 'secretaria', 'director_tecnico', 'responsable_material')
+        )
+      )
+    )
+  ) THEN
+    RAISE EXCEPTION 'Sin permiso para quitar la verificación en dos pasos de esta cuenta' USING ERRCODE = '42501';
+  END IF;
+
+  UPDATE credenciales_usuario
+     SET totp_secreto_cifrado = NULL, totp_activado_en = NULL, totp_ultimo_paso = NULL, totp_codigos_recuperacion = '{}'
+   WHERE usuario_id = p_usuario_id AND totp_activado_en IS NOT NULL;
+  IF NOT FOUND THEN
+    RETURN false;
+  END IF;
+
+  INSERT INTO auditoria_datos_personales
+    (club_id, usuario_id, contexto, tabla, registro_id, persona_id, operacion, valores_anteriores, valores_nuevos)
+  SELECT coalesce(p.club_id, app_club_id(), club_unico_id()),
+         app_current_user_id(),
+         auditoria_contexto_actual(),
+         'credenciales_usuario',
+         p_usuario_id,
+         v_persona_id,
+         'UPDATE',
+         '{"segundo_factor": true}'::jsonb,
+         '{"segundo_factor": false}'::jsonb
+    FROM personas p
+   WHERE p.id = v_persona_id;
+  RETURN true;
+END
+$$;
+
+
+ALTER FUNCTION "public"."quitar_segundo_factor_usuario"("p_usuario_id" "uuid") OWNER TO "postgres";
 
 
 CREATE OR REPLACE FUNCTION "public"."reasignar_partido"("p_partido_id" "uuid", "p_nuevo_entrenador_id" "uuid") RETURNS "void"
@@ -3723,7 +3783,14 @@ ALTER TABLE "public"."convocatorias_partido" OWNER TO "postgres";
 CREATE TABLE IF NOT EXISTS "public"."credenciales_usuario" (
     "usuario_id" "uuid" NOT NULL,
     "password_hash" "text",
-    "google_id" "text"
+    "google_id" "text",
+    "totp_secreto_cifrado" "text",
+    "totp_activado_en" timestamp with time zone,
+    "totp_ultimo_paso" bigint,
+    "totp_codigos_recuperacion" "text"[] DEFAULT '{}'::"text"[] NOT NULL,
+    CONSTRAINT "credenciales_usuario_totp_activado_chk" CHECK ((("totp_activado_en" IS NULL) OR ("totp_secreto_cifrado" IS NOT NULL))),
+    CONSTRAINT "credenciales_usuario_totp_codigos_chk" CHECK (("cardinality"("totp_codigos_recuperacion") <= 10)),
+    CONSTRAINT "credenciales_usuario_totp_ultimo_paso_chk" CHECK (("totp_ultimo_paso" >= 0))
 );
 
 
@@ -4850,7 +4917,7 @@ CREATE TABLE IF NOT EXISTS "public"."tokens_credencial" (
     "usado_en" timestamp with time zone,
     "email_nuevo" "text",
     CONSTRAINT "tokens_credencial_email_nuevo_chk" CHECK ((("tipo" = 'cambio_email'::"text") = ("email_nuevo" IS NOT NULL))),
-    CONSTRAINT "tokens_credencial_tipo_check" CHECK (("tipo" = ANY (ARRAY['recuperacion'::"text", 'invitacion'::"text", 'cambio_email'::"text"])))
+    CONSTRAINT "tokens_credencial_tipo_check" CHECK (("tipo" = ANY (ARRAY['recuperacion'::"text", 'invitacion'::"text", 'cambio_email'::"text", 'segundo_factor'::"text"])))
 );
 
 
@@ -8455,6 +8522,12 @@ GRANT ALL ON FUNCTION "public"."puede_ver_estadisticas"() TO "app_voleibol";
 REVOKE ALL ON FUNCTION "public"."purgar_datos_vencidos"() FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."purgar_datos_vencidos"() TO "service_role";
 GRANT ALL ON FUNCTION "public"."purgar_datos_vencidos"() TO "app_voleibol";
+
+
+
+REVOKE ALL ON FUNCTION "public"."quitar_segundo_factor_usuario"("p_usuario_id" "uuid") FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."quitar_segundo_factor_usuario"("p_usuario_id" "uuid") TO "service_role";
+GRANT ALL ON FUNCTION "public"."quitar_segundo_factor_usuario"("p_usuario_id" "uuid") TO "app_voleibol";
 
 
 

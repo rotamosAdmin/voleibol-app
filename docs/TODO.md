@@ -13,6 +13,7 @@ Este documento ya no contiene tareas. Sirve solo para orientarse.
 |---|---|
 | Auditoría técnica y funcional previa al despliegue, con orden recomendado | #885 (y sus sub-issues) |
 | Despliegue en Vercel | #571 |
+| Avisos del Security/Performance Advisor de Supabase: hoy se revisan a mano en el dashboard; automatizarlo con el Management API (token acotado a *Advisors: Read*) está pendiente | #312 |
 | Decisiones vigentes (no reabrir) | `docs/DECISIONES.md` |
 | Estado funcional actual | `docs/CURRENT_STATE.md` |
 

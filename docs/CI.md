@@ -927,6 +927,25 @@ En las acciones, Dependabot actualiza el SHA y el comentario de versión a la
 vez (ver la sección siguiente). Las alertas de vulnerabilidades (Settings ›
 Code security › «Dependabot alerts») están activadas.
 
+### Dependencias vulnerables (techdebt #980)
+
+`npm audit` y `npm audit --omit=dev` dan 0 vulnerabilidades. Cuando un aviso
+llega por una dependencia transitiva y su corrección está en un major que la
+dependencia directa no admite, `npm audit fix --force` no sirve (baja
+`eslint`, `eslint-config-next` o `node-pg-migrate` varias mayores): se fija la
+versión parcheada con `overrides` en `package.json`. Hoy hay dos:
+
+| `override` | Aviso | Quién lo arrastra |
+|------------|-------|-------------------|
+| `minimatch` `^11.0.4` | GHSA-g3hv-75wg-m249 (corregido desde la 11.0.1) | `eslint`, `typescript-eslint`, `eslint-config-next` y `glob` |
+| `glob` `^14.0.3` | GHSA-3g3m-2fjr-6pw4 (corregido desde la 14.0.2) | `node-pg-migrate`, que pide `~13.0.0` y solo usa la exportación `glob` |
+
+Al añadir o subir un `override` se comprueban `npm run lint`, la suite
+completa y que `node-pg-migrate` sigue arrancando. Cuando `eslint`,
+`eslint-config-next` o `node-pg-migrate` publiquen una versión que ya traiga la
+corrección, se quita el `override` correspondiente y se vuelve a pasar
+`npm audit`.
+
 ### Cadena de suministro de GitHub Actions (techdebt #1038)
 
 Los workflows manejan los secretos más valiosos: las bases con el rol

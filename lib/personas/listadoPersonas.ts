@@ -21,6 +21,8 @@ export type Entrenador = {
   fecha_baja: string | null
   /** Feature #646: la llave envía el enlace (true) o genera una contraseña temporal (false). */
   tiene_email_recuperacion?: boolean
+  /** Verificación en dos pasos activa (techdebt #1056). */
+  tiene_segundo_factor?: boolean
   equipos: string[]
   temporadas: string[]
   incidencias: number
@@ -46,6 +48,8 @@ export type Deportista = {
   fecha_baja: string | null
   /** Feature #646: la llave envía el enlace (true) o genera una contraseña temporal (false). */
   tiene_email_recuperacion?: boolean
+  /** Verificación en dos pasos activa (techdebt #1056). */
+  tiene_segundo_factor?: boolean
   equipos: string[]
   categorias: string[]
   temporadas: string[]
@@ -71,6 +75,8 @@ export type Arbitro = {
   fecha_baja: string | null
   /** Feature #646: la llave envía el enlace (true) o genera una contraseña temporal (false). */
   tiene_email_recuperacion?: boolean
+  /** Verificación en dos pasos activa (techdebt #1056). */
+  tiene_segundo_factor?: boolean
   asignaciones: number
   competiciones: string[]
 }

@@ -111,9 +111,17 @@ residual es el que queda **cuando se cierre** la medida prevista.
   - caducidad a los 14 días sin uso y a los 90 como mucho (#1042);
   - una cuenta desactivada o con la contraseña temporal pendiente no puede
     ejecutar ninguna acción, también fuera de la navegación (#1042).
-- Tokens de invitación (7 días), de recuperación (1 hora) y de cambio de
-  email (24 horas, #675) guardados como hash y de un solo uso
-  (`tokens_credencial`). Solo vale el último enlace de cada tipo, y fijar la
+- Verificación en dos pasos (TOTP, #1056), obligatoria para los roles que
+  entran en Administración y opcional para el resto: una contraseña robada
+  (o el acceso al email o a la cuenta de Google) no basta para entrar. El
+  secreto se guarda cifrado con una clave que no está en la base, los
+  códigos no valen dos veces y los fallos cuentan para el mismo límite de
+  intentos que el login. Quien pierde el móvil entra con un código de
+  recuperación de un solo uso o, sin ellos, el club le quita la
+  verificación tras comprobar que es quien lo pide, y queda auditado.
+- Tokens de invitación (7 días), de recuperación (1 hora), de cambio de
+  email (24 horas, #675) y del login pendiente del código (10 minutos,
+  #1056) guardados como hash y de un solo uso (`tokens_credencial`). Solo vale el último enlace de cada tipo, y fijar la
   contraseña anula los pendientes y cierra las sesiones abiertas (#1042).
 - El email de acceso de la cuenta propia solo cambia tras confirmarlo desde
   la dirección nueva, y se avisa a la anterior (#675): quien tenga una

@@ -4,6 +4,7 @@ import { comprobarPermiso, exigirPermiso, puede } from '@/lib/auth/permisos'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 import { enmascararDni } from '@/lib/dni'
 import { personasConEmailDeRecuperacion } from '@/lib/auth/recuperacion'
+import { personasConSegundoFactor } from '@/lib/auth/segundoFactor'
 import {
   fechaUltimaInvitacion,
   obtenerEntrenadorFicha,
@@ -48,6 +49,7 @@ export default async function PaginaFichaEntrenador({ params }: { params: Promis
         incidencias: entrenador.incidencias,
         fecha_baja: entrenador.fecha_baja,
         tieneEmailRecuperacion: (await personasConEmailDeRecuperacion(client, [entrenador.persona_id])).has(entrenador.persona_id),
+        tieneSegundoFactor: (await personasConSegundoFactor(client, [entrenador.persona_id])).has(entrenador.persona_id),
       },
       equipos: equipos.map((e) => ({ id: e.id, nombre: e.nombre, temporadaId: e.temporada_id })),
       historial: historial.map((h) => ({

@@ -29,6 +29,8 @@ export type DatosFichaDeportista = {
     fecha_baja: string | null
     /** Feature #646: la llave envía el enlace (true) o genera una contraseña temporal (false). */
     tieneEmailRecuperacion: boolean
+    /** Verificación en dos pasos activa: se puede quitar (techdebt #1056). */
+    tieneSegundoFactor: boolean
   }
   /** Alta activa en la temporada activa (feature #638: un solo equipo por temporada). */
   equipoActual: {

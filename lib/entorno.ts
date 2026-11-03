@@ -18,6 +18,10 @@ export const VARIABLES_OBLIGATORIAS = [
   // Origen de los enlaces de los emails y del login con Google
   // (`origenActual()`, lib/origenPeticion.ts).
   'APP_URL',
+  // Clave del cifrado de los secretos de la verificación en dos pasos
+  // (lib/auth/cifradoTotp.ts): sin ella, los roles de gestión no podrían
+  // activarla ni entrar.
+  'TOTP_CLAVE_CIFRADO',
 ] as const
 
 /** Funcionalidad opcional: si faltan, el arranque sigue y se avisa. */

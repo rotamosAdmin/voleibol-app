@@ -9,6 +9,7 @@ import { fijarContrasenaTemporal } from '@/lib/auth/restablecerAcceso'
 import { olvidarFallosLogin } from '@/lib/auth/limiteIntentos'
 import { ERROR_NO_ADMIN, type ResultadoPersonas } from './personasComun'
 import { errorDeAccion } from '@/lib/actions/erroresBD'
+import { esUuid } from '@/lib/validacion'
 
 /**
  * Llave de "Restablecer contraseña" con email de destino (feature #646):
@@ -70,4 +71,28 @@ export async function generarContrasenaTemporalPersona(personaId: string): Promi
   } catch (error) {
     return errorDeAccion(error, 'No se ha podido generar la contraseña')
   }
+}
+
+/**
+ * «Quitar verificación en dos pasos» (techdebt #1056): para quien ha perdido
+ * el móvil y los códigos de recuperación. Mismo permiso que restablecer la
+ * contraseña; `quitar_segundo_factor_usuario()` vuelve a comprobarlo en la
+ * base y lo deja auditado. Un rol de gestión tendrá que configurarla de nuevo
+ * al entrar (proxy.ts).
+ */
+export async function quitarSegundoFactorPersona(personaId: string): Promise<ResultadoPersonas> {
+  if (!esUuid(personaId)) return { ok: false, error: 'Persona no válida.' }
+  const resultado = await accionConPermiso<ResultadoPersonas>(
+    (client) => comprobarPermisoSobrePersonas(client, [personaId]),
+    async (client) => {
+      const { rows } = await client.query<{ quitado: boolean }>(
+        'select quitar_segundo_factor_usuario(u.id) as quitado from usuarios u where u.persona_id = $1',
+        [personaId]
+      )
+      return rows[0]?.quitado ? { ok: true } : { ok: false, error: 'Esta cuenta no tiene la verificación en dos pasos activada.' }
+    },
+    opcionesAccion('No se ha podido quitar la verificación en dos pasos', { errorSinPermiso: ERROR_NO_ADMIN })
+  )
+  if (resultado.ok) refresh()
+  return resultado
 }

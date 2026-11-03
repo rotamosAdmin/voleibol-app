@@ -39,7 +39,7 @@ export default function FormularioLogin() {
       return
     }
 
-    router.push('/')
+    router.push(resultado.segundoFactor ? '/verificar-codigo' : '/')
     // refresh-cliente: tras una acción de sesión va con `router.push`: la acción no puede recargar la página de destino
     router.refresh()
   }

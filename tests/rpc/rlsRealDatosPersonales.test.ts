@@ -298,7 +298,7 @@ describe('credenciales', () => {
   it('estado_credenciales_usuario: la propia cuenta y quien gestiona personas, sin ver la credencial', async () => {
     const estado = (quien: string, destino: string) =>
       comoUsuarioSinConfirmar(quien, async (client) =>
-        (await client.query<{ tiene_contrasena: boolean; tiene_google: boolean }>('select * from estado_credenciales_usuario($1)', [destino])).rows
+        (await client.query<{ tiene_contrasena: boolean; tiene_google: boolean }>('select tiene_contrasena, tiene_google from estado_credenciales_usuario($1)', [destino])).rows
       )
     expect(await estado(entrenador, entrenador)).toEqual([{ tiene_contrasena: true, tiene_google: true }])
     expect(await estado(admin, entrenador)).toEqual([{ tiene_contrasena: true, tiene_google: true }])

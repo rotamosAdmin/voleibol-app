@@ -4,6 +4,7 @@ import { comprobarPermiso, exigirPermiso, puede } from '@/lib/auth/permisos'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 import { nombreAgregadoFamilia } from '@/lib/familia/nombreFamilia'
 import { personasConEmailDeRecuperacion } from '@/lib/auth/recuperacion'
+import { personasConSegundoFactor } from '@/lib/auth/segundoFactor'
 import { obtenerEquiposDelClub, obtenerFamilia, obtenerHijosDeFamilia, obtenerTutoresDeFamilia } from '@/lib/personas/fichasPersonas'
 import { obtenerPersonasVinculables } from '@/lib/personas/personasVinculables'
 import FichaFamilia, { type DatosFichaFamilia } from './FichaFamilia'
@@ -30,8 +31,10 @@ export default async function PaginaFichaFamilia({ params }: { params: Promise<{
     const equiposRows = await obtenerEquiposDelClub(client)
 
     // Feature #646: la llave de cada tutor envía el enlace o genera una
-    // contraseña temporal.
+    // contraseña temporal; con la verificación en dos pasos, también se
+    // puede quitar (techdebt #1056).
     const conEmail = await personasConEmailDeRecuperacion(client, tutoresRows.map((t) => t.persona_id))
+    const conSegundoFactor = await personasConSegundoFactor(client, tutoresRows.map((t) => t.persona_id))
 
     return {
       familia: {
@@ -53,6 +56,7 @@ export default async function PaginaFichaFamilia({ params }: { params: Promise<{
         esDeportista: t.es_deportista,
         fechaBaja: t.fecha_baja,
         tieneEmailRecuperacion: conEmail.has(t.persona_id),
+        tieneSegundoFactor: conSegundoFactor.has(t.persona_id),
       })),
       hijos: hijosRows.map((h) => ({ id: h.persona_id, nombre: h.nombre })),
       personasVinculables,
