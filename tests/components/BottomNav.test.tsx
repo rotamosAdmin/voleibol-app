@@ -47,7 +47,7 @@ describe('BottomNav', () => {
     expect(screen.getByRole('link', { name: /Inicio/ })).toHaveClass('text-text-secondary')
   })
 
-  // Issue #305: deportista/tutor con doble rol usa BottomNav con solo 2 accesos.
+  // Deportista usa BottomNav con solo 2 accesos.
   it('usa grid-cols-2 (no grid-cols-4) cuando recibe solo dos items', () => {
     pathname = '/deportista'
     const dosItems = [

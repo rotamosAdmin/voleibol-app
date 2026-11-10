@@ -26,7 +26,8 @@ export type HijoFamilia = {
  * Como los hijos cuelgan de la familia y no del tutor, dos tutores de la
  * misma familia ven siempre los mismos sin depender de que cada uno se haya
  * vinculado por su cuenta. `personaTutorId` viene siempre de la identidad ya
- * resuelta en el servidor (`obtenerIdentidad()`).
+ * resuelta en el servidor (`obtenerIdentidad()`). Si un alta duplicada deja al
+ * tutor en dos familias con el mismo hijo (#1076), lo ve una sola vez (`distinct`).
  */
 export async function obtenerHijosFamilia(personaTutorId: string, usuarioId: string): Promise<HijoFamilia[]> {
   return conTransaccion(async (client) => {
@@ -35,7 +36,7 @@ export async function obtenerHijosFamilia(personaTutorId: string, usuarioId: str
       nombre: string
       fecha_nacimiento: string | null
     }>(
-      `select p.id, p.nombre, p.fecha_nacimiento
+      `select distinct p.id, p.nombre, p.fecha_nacimiento
          from familia_tutores ft
          join familiares_deportista fj on fj.familia_id = ft.familia_id
          join personas_completas p on p.id = fj.persona_deportista_id

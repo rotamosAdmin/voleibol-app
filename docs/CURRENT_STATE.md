@@ -367,7 +367,8 @@ para `collado` y `dragons`. Restauración ensayada el 2026-10-21 (copia de
   Personas (ni en el menú ni en Accesos rápidos). El selector de
   responsable de Operaciones ofrece admins y directores técnicos. Como el
   admin, si además es entrenador/deportista/tutor, esas áreas lo devuelven
-  a `/admin` (navegación multirol pendiente: issue #613).
+  a `/admin` (el selector de área de la feature #613 cubre solo entrenador,
+  deportista y familia).
 - Rol `responsable_material` (feature #604): entra en Administración y
   aterriza en Operaciones. Menú: Pabellones y canchas, Operaciones,
   Estadísticas y Privacidad (en móvil, BottomNav con Operaciones,
@@ -584,14 +585,17 @@ para `collado` y `dragons`. Restauración ensayada el 2026-10-21 (copia de
   misma tarjeta que el Cuadrante ("Equipo vs Rival", lugar de
   `textoLugarPartido`, entrenador, duración estimada, tachado si está
   cancelado); los de fecha por confirmar (feature #689) no aparecen
-- Vista de inicio con doble rol (issue #305): una persona deportista y tutor a
-  la vez ya no es expulsada de `/familia` al entrar en `/deportista` ni
-  viceversa — ambas rutas siguen siendo independientes. `TopTabs`
-  (desktop)/`BottomNav` (móvil) muestran siempre "Mi actividad"/"Calendario"
-  (issue #328; "Mi actividad" se llamaba "Mis equipos" hasta la feature #694) y añaden "Familia" solo si detectan el rol doble, para moverse
-  entre las dos. `app/page.tsx` sigue aterrizando en `/deportista` por defecto
-  (prioridad `deportista` > `tutor`) sin preferencia persistida — decisión
-  acordada con el usuario
+- Varias áreas (feature #613): una persona con más de un rol de entrenador,
+  deportista y tutor entra en todas sus áreas (`/entrenador`, `/deportista`,
+  `/familia`), que ya no se expulsan entre sí: cada layout solo echa a quien
+  no tiene su permiso (`redireccionArea`, `lib/auth/areas.ts`), y quien
+  gestiona lo deportivo (admin, director técnico) sigue yendo a `/admin`.
+  Cambia de área con el selector «Entrenador / Mi actividad / Familia»
+  (`SelectorArea`, `SegmentTabs` en bloque) encima del contenido: en
+  desktop/tablet en todas las pantallas del área, en móvil solo en su
+  pantalla de inicio. `TopTabs`, `BottomNav` y el menú lateral son siempre
+  los del área activa. Aterriza por la prioridad de `rutaInicial()`
+  (entrenador > deportista > familia), sin preferencia guardada
 
 ### En marcha — épica #430 (rediseño del dashboard del deportista)
 
@@ -974,8 +978,8 @@ disponible bajo la cabecera de la tarjeta.
   desde `horarios_planificados` con superposición de `eventos`/`sesiones`, y
   con los partidos de esos equipos y los de las convocatorias puntuales de
   los hijos (feature #694)
-- Vista de inicio con doble rol (tutor + deportista a la vez): ver nota de la
-  issue #305 en "Rol deportista" — mismas tabs, misma regla de aterrizaje
+- Varias áreas (tutor que además es entrenador o deportista): selector de
+  área, ver «Varias áreas» en "Rol deportista"
 - Confirmación de asistencia por los hijos (feature #580, épica #572): en
   `/familia`, bajo los equipos de cada hijo, "Próximo entrenamiento",
   "Próximo partido", "Su semana" y "Próximos partidos" — las mismas
@@ -2416,8 +2420,8 @@ Familias:
   marfil con la persona y sus roles): "Es la misma persona: añadir rol
   de deportista" (`personaExistenteId` → solo `persona_roles`, sin
   segunda persona ni cuenta: una entrenadora que también juega) o "Es
-  otra persona: crear igualmente" (`confirmarHomonimo`). La navegación de
-  esa persona entre `/entrenador` y `/deportista` es la #613
+  otra persona: crear igualmente" (`confirmarHomonimo`). Cambia entre
+  `/entrenador` y `/deportista` con el selector de área (feature #613)
 - Alta masiva de deportistas por CSV (feature #637, épica #498): botón
   "Importar CSV" en la pestaña Deportistas → `/admin/personas/importar`,
   mismo patrón que la importación de horarios (columnas, plantilla de

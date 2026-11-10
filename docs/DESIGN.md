@@ -1025,6 +1025,9 @@ Usos:
   resto de la app). El selector «Rol» del alta de entrenador sigue en
   `pildora`: sus hasta 6 opciones no caben en bloque dentro de un modal
 * Pestañas de Ajustes (feature #670; `variante="bloque"` desde la #672)
+* Selector de área de una persona con varios roles (`SelectorArea`, feature
+  #613): Entrenador / Mi actividad / Familia, con `href`, encima del
+  contenido; en móvil solo en la pantalla de inicio del área
 
 Opción con `href` (feature #670): la píldora es un enlace (`Link`,
 `aria-current="page"` en la activa) en vez de un botón de estado local —

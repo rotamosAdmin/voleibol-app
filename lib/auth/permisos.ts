@@ -127,7 +127,7 @@ export function rutaInicial(identidad: IdentidadUsuario | null): string {
   if (puede(identidad, 'accederArbitro')) return '/arbitro'
   if (puede(identidad, 'accederEntrenador')) return '/entrenador'
   // deportista/tutor no son excluyentes entre sí (issue #305): con ambos
-  // roles se aterriza en deportista, con la tab de Familia para cambiar.
+  // roles se aterriza en deportista y el selector de área (feature #613) lleva a Familia.
   if (puede(identidad, 'accederDeportista')) return '/deportista'
   if (puede(identidad, 'accederFamilia')) return '/familia'
   // Cualquier otro rol (tesorero) o ninguno: sin área propia (bugfix #653 —

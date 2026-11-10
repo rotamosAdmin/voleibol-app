@@ -1,4 +1,4 @@
-import { describe, it } from 'vitest'
+import { describe, it, vi } from 'vitest'
 import { render } from '@testing-library/react'
 import { Users } from 'lucide-react'
 import { esperarSinInfraccionesAxe } from './setup/axe'
@@ -11,7 +11,10 @@ import Modal from '@/components/ui/Modal'
 import PrimaryButton from '@/components/ui/PrimaryButton'
 import SecondaryButton from '@/components/ui/SecondaryButton'
 import SegmentTabs from '@/components/ui/SegmentTabs'
+import SelectorArea from '@/components/ui/SelectorArea'
 import StatusBadge from '@/components/ui/StatusBadge'
+
+vi.mock('next/navigation', () => ({ usePathname: () => '/entrenador' }))
 
 // Techdebt #905: axe-core sobre los componentes base de components/ui/ (nombres
 // accesibles que faltan, roles y atributos ARIA inválidos, etiquetas de campos).
@@ -43,6 +46,13 @@ describe('Accesibilidad (axe) de los componentes base', () => {
         <StatusBadge label="Activo" tono="exito" />
         <Interruptor activo onCambiar={() => {}} etiqueta="Activo" />
         <SegmentTabs opciones={[{ id: 'a', etiqueta: 'Uno' }, { id: 'b', etiqueta: 'Dos' }]} activa="a" onCambiar={() => {}} />
+        <SelectorArea
+          activa="entrenador"
+          opciones={[
+            { id: 'entrenador', etiqueta: 'Entrenador', href: '/entrenador', icono: <Users size={20} aria-hidden="true" /> },
+            { id: 'familia', etiqueta: 'Familia', href: '/familia', icono: null },
+          ]}
+        />
         <KpiCard titulo="Sesiones" valor={12} onClick={() => {}} />
         <EmptyState icono={<Users size={48} aria-hidden="true" />} titulo="Sin equipos" descripcion="Aún no hay equipos" />
       </main>,

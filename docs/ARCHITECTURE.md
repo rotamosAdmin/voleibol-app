@@ -868,7 +868,10 @@ Sobre `intentos_acceso`, solo con hashes de la cuenta y de la IP, y 24 horas
   que coinciden).
 - **Layouts**: los de las cinco áreas empiezan con `cargarLayoutArea`, que
   manda a `/login` sin sesión y a `rutaInicial()` a quien no pertenece al
-  área. `app/page.tsx` redirige a `rutaInicial()` (admin, operaciones,
+  área. Entrenador, deportista y familia usan `redireccionArea()`
+  (`lib/auth/areas.ts`): solo expulsan a quien no tiene su permiso, nunca a
+  quien además tiene otra área, y `LayoutArea` (prop `area`) pinta el
+  selector de área a quien tiene más de una (feature #613). `app/page.tsx` redirige a `rutaInicial()` (admin, operaciones,
   árbitro, entrenador, deportista, familia o `/sin-acceso`). El menú de
   Administración se filtra por el permiso de cada entrada.
 - **Páginas**: `exigirPermiso(permiso)` antes de cualquier consulta (layout y
