@@ -124,10 +124,13 @@ Convenciones de ubicación:
 | `FormularioPartido`, `ModalPartido`, `NuevoPartido` | Alta y edición de partidos manuales; Server Actions por la prop `acciones`. **Comparten mucho código: unificar en #908.** | #755 |
 | `BloqueResultadoManual` | Bloque «Resultado» de `ModalPartido`. | #799 |
 | `SelectorOcupacionPartido` | Pabellón + «Pabellón completo» / «Solo algunas canchas» de un partido local. | #841 |
-| `EquipoDetallePartido` | Escudo + nombre + «3º en la tabla» de cada equipo en los detalles; el rival abre `AnalisisRivalModal`. | #799 |
+| `EquipoDetallePartido` | Escudo + nombre + «3º en la tabla» de cada equipo en los detalles; el rival abre `AnalisisRivalModal` y nuestro equipo abre `ModalEquipo` (información del equipo en la app, últimos resultados en la web pública). | #799, #1066 |
 | `ProveedorZonaClub` (`components/`) | Zona horaria del club para los componentes cliente: `useZonaClub()`. La siembra `app/layout.tsx` (y `WebPublicaClub` con la de `datos.json`); todo formateo de fechas en el cliente la usa con `lib/formatoFecha.ts`. | #720 |
-| `ProveedorAnalisisRival` | Origen del análisis del rival: Server Action en la app (`cargar` y `cargarJornada`), `datos.json` en la web pública (`ProveedorAnalisisRivalWebPublica`). | #799, #868 |
+| `ProveedorAnalisisRival` | Origen del análisis del rival: Server Action en la app (`cargar` y `cargarJornada`), `datos.json` en la web pública (`ProveedorAnalisisRivalWebPublica`); `cargarEquipo` + `equipo.ruta` (app) o `equipo.ultimosResultados` (web pública) deciden qué abre el nombre de nuestro equipo. | #799, #868, #1066 |
 | `AnalisisRivalModal`, `ResultadosRival` | Análisis del rival; desplegable «Resultados del rival (N)». | #799, #868 |
+| `SeccionInformacionEquipo` (`components/equipos/`) | Información de un equipo en la temporada: resumen y racha, evolución por jornada, resultados, local/visitante y próximos partidos; la usan la pestaña Evolución de Admin y `PantallaEquipoLectura` (Entrenador, Deportista, Familia). Bloques nuevos entran como `Bloque`. | #1066 |
+| `ModalEquipo`, `InformacionEquipoModal`, `UltimosResultadosEquipoModal` (`components/equipos/`) | Lo que abre el nombre de nuestro equipo en partidos: en la app, información básica + evolución mínima + enlace a la completa; en la web pública, los últimos 5 resultados. `useEquipoPulsable` decide si se puede pulsar. | #1066 |
+| `GraficoEvolucion`, `ListaResultadosEquipo`, `RachaEquipo` (`components/equipos/`) | Línea jornada a jornada en SVG (puntos o posición); lista de resultados de un equipo; racha V/D. Los usan la sección y los modales. | #1066 |
 | `EnlaceResultadosJornada`, `ResultadosJornadaModal` | «Resultados de la jornada» bajo «Ver acta». | #868 |
 | `EnlaceActa` | «Acta» / «Ver acta» en una pestaña nueva; con `actaLiga`, abre el acta de liga en un `Modal`. **Va al lado del botón de una fila, nunca dentro.** | #860, #877 |
 | `GuardarEnCalendario` | Google Calendar / Outlook / Apple `.ics`. `variante` `boton` / `icono`. | #807 |

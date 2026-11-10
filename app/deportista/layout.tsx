@@ -37,6 +37,7 @@ export default async function LayoutDeportista({ children }: { children: React.R
       club={club}
       identidad={identidad}
       hrefCuenta="/deportista/cuenta"
+      rutaEquipo="/deportista/equipo"
       tabs={esTambienTutor ? [...TABS_BASE, TAB_FAMILIA] : TABS_BASE}
       tabsMobile={esTambienTutor ? [...TABS_MOBILE_BASE, TAB_MOBILE_FAMILIA] : TABS_MOBILE_BASE}
       pie={<EnlacePrivacidad />}

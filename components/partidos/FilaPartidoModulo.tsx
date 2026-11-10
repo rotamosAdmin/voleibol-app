@@ -15,6 +15,7 @@ import { ETIQUETA_RESULTADO_MANUAL } from '@/lib/partidos/resultadoManual'
 import EnlaceActa from './EnlaceActa'
 import EnlaceResultadosJornada from './EnlaceResultadosJornada'
 import AnalisisRivalModal from './AnalisisRivalModal'
+import ModalEquipo, { useEquipoPulsable } from '@/components/equipos/ModalEquipo'
 import { useCargarAnalisisRival } from './ProveedorAnalisisRival'
 import { horaEnZona, partesFechaCaja } from '@/lib/formatoFecha'
 import { useZonaClub } from '@/components/ProveedorZonaClub'
@@ -95,6 +96,10 @@ export default function FilaPartidoModulo({ partido, onAbrir, acciones, huecoAcc
   const cargarAnalisis = useCargarAnalisisRival()
   const rivalConAnalisis = !!cargarAnalisis && !!partido.competicionId
 
+  // Feature #1066: nuestro equipo abre su información (app) o sus últimos resultados (web pública).
+  const [equipoAbierto, setEquipoAbierto] = useState(false)
+  const equipoPulsable = useEquipoPulsable(partido.equipoId)
+
   const propio: Lado = { nombre: partido.equipoNombre, clubIdExterno: partido.clubIdExterno, propio: true, posicion: partido.posicionPropia }
   const rival: Lado = { nombre: partido.rival, clubIdExterno: partido.rivalClubIdExterno, propio: false, posicion: partido.posicionRival }
   const [local, visitante] = partido.esLocal ? [propio, rival] : [rival, propio]
@@ -147,7 +152,20 @@ export default function FilaPartidoModulo({ partido, onAbrir, acciones, huecoAcc
           {lado.nombre}
         </span>
       ) : (
-        <span className={`truncate font-body text-sm ${lado.propio ? 'font-semibold text-ink' : 'text-ink'}`}>{lado.nombre}</span>
+        lado.propio && equipoPulsable ? (
+          <span
+            onClick={(e) => {
+              e.stopPropagation()
+              setEquipoAbierto(true)
+            }}
+            title="Ver información del equipo"
+            className="min-w-0 cursor-pointer truncate font-body text-sm font-semibold text-club underline decoration-dotted underline-offset-2 hover:text-club/80"
+          >
+            {lado.nombre}
+          </span>
+        ) : (
+          <span className={`truncate font-body text-sm ${lado.propio ? 'font-semibold text-ink' : 'text-ink'}`}>{lado.nombre}</span>
+        )
       )}
     </span>
   )
@@ -265,6 +283,16 @@ export default function FilaPartidoModulo({ partido, onAbrir, acciones, huecoAcc
           </button>
         )}
       </div>
+
+      {equipoAbierto && partido.equipoId && (
+        <ModalEquipo
+          equipoId={partido.equipoId}
+          nombre={partido.equipoNombre}
+          clubIdExterno={partido.clubIdExterno}
+          proveedorCode={partido.proveedorCode}
+          onCerrar={() => setEquipoAbierto(false)}
+        />
+      )}
 
       {analisisAbierto && cargarAnalisis && (
         <AnalisisRivalModal

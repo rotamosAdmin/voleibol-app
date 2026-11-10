@@ -147,3 +147,34 @@ cambian: son los globales. Las cifras y nombres del mockup son ilustrativos.
 * **Sin temporada activa**: cabecera (selector sin selección) + `EmptyState`
   (`CalendarDays`) con "Nueva temporada" y, si hay no cerradas, "Activar
   temporada".
+
+## Ficha de un equipo: Gestión y Evolución (feature #1066)
+
+`/admin/temporadas/[id]/equipos/[equipoId]`, sin mockup propio. La cabecera
+(`CabeceraFichaEquipo`: «← Volver a equipos», nombre con sus insignias) lleva
+debajo `SegmentTabs variante="bloque"` con dos pestañas como enlaces
+(`Users` Gestión, `TrendingUp` Evolución, `?pestana=evolucion`).
+
+* **Gestión**: entrenadores, deportistas y horarios, como antes.
+* **Evolución** (`PestanaEvolucionEquipo` → `SeccionInformacionEquipo`): la
+  competición del equipo (si tiene varias, un `CampoSelect` «Competición»
+  con la vigente seleccionada) y, en bloques con título (`font-display`
+  mayúsculas, `text-sm`) separados por una línea de 1 px, sin tarjetas:
+  1. **Resumen**: `dl` de cifras (`font-display text-xl`) en 2 columnas
+     (4 desde `sm`) y la racha de los últimos 5 con `StatusBadge` V
+     (`exito`) / D (`error`), la última a la derecha.
+  2. **Evolución por jornada**: dos `GraficoEvolucion` (puntos acumulados y
+     posición, la 1ª arriba) en SVG con `stroke-club`, una columna en móvil
+     y dos desde `md`; cada uno lleva una tabla `sr-only`. Debajo, la nota
+     de que la posición es orientativa y, si no coinciden con la
+     clasificación oficial, el aviso de los puntos.
+  3. **Resultados**: `ListaResultadosEquipo` (jornada, rival con escudo,
+     «vs»/«@», marcador en sets `text-club`/`text-danger` y parciales).
+  4. **Local frente a visitante**: tabla de jugados, ganados, perdidos y sets.
+  5. **Próximos partidos**: jornada, rival, fecha y hora o «Fecha y hora por
+     confirmar».
+  Sin competición, sin clasificación ni partidos sincronizados, o sin
+  partidos pendientes: `EmptyState`. Es el destino de «Ver evolución completa» del
+  modal que abre el nombre del equipo en Partidos. Entrenador, Deportista y Familia ven la
+  misma sección en solo lectura (`/<área>/equipo/[equipoId]`, «← Volver…»
+  y el nombre del equipo).

@@ -38,6 +38,7 @@ export default async function LayoutFamilia({ children }: { children: React.Reac
       club={club}
       identidad={identidad}
       hrefCuenta="/familia/cuenta"
+      rutaEquipo="/familia/equipo"
       tabs={esTambienDeportista ? [...TABS_BASE, TAB_DEPORTISTA] : TABS_BASE}
       tabsMobile={esTambienDeportista ? [...TABS_MOBILE_BASE, TAB_MOBILE_DEPORTISTA] : TABS_MOBILE_BASE}
       pie={<EnlacePrivacidad />}

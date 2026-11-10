@@ -42,6 +42,7 @@ export default async function PaginaPartido({ params }: { params: Promise<{ id: 
           id: fila.id,
           fechaHora: fila.fecha_hora,
           fechaPorConfirmar: fila.fecha_por_confirmar,
+          equipoId: fila.equipo_id,
           equipoNombre: fila.equipo_nombre,
           rival: fila.rival,
           esLocal: fila.es_local,

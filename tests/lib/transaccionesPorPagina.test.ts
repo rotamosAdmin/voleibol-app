@@ -13,6 +13,8 @@ import PaginaEntrenador from '@/app/entrenador/page'
 import PaginaCuadranteEntrenador from '@/app/entrenador/cuadrante/page'
 import PaginaActaPublicaLiga from '@/app/liga/acta/[partido]/page'
 import PaginaConfigurarVerificacion from '@/app/configurar-verificacion/page'
+import PantallaEquipoLectura from '@/components/equipos/PantallaEquipoLectura'
+import PestanaEvolucionEquipo from '@/app/admin/temporadas/[id]/equipos/[equipoId]/PestanaEvolucionEquipo'
 import { conTransaccion, conTransaccionSistema, conLecturasAgrupadas } from '@/lib/db/conTransaccion'
 import { clienteComo } from '../setup/clienteComo'
 import { construirCookieSesion } from '../setup/peticionComo'
@@ -41,6 +43,7 @@ const limpieza = registroDeLimpieza()
 afterAll(() => limpieza.limpiar())
 
 let temporadaId = ''
+let equipoId = ''
 beforeAll(async () => {
   const { data } = await admin
     .from('temporadas')
@@ -48,6 +51,8 @@ beforeAll(async () => {
     .select('id')
     .single()
   temporadaId = limpieza.temporada(data!.id as string)
+  const { data: equipo } = await admin.from('equipos').insert({ nombre: `Equipo de prueba ${randomUUID()}`, temporada_id: temporadaId }).select('id').single()
+  equipoId = limpieza.equipo(equipo!.id as string)
 })
 
 interface CasoPagina {
@@ -80,6 +85,19 @@ function casos(): CasoPagina[] {
       usuario: 'admin',
       cargar: () => PaginaDetalleTemporada({ params: Promise.resolve({ id: temporadaId }) }),
       maximo: { usuario: 2, sistema: 2 },
+    },
+    {
+      // Feature #1066: la información de un equipo (las páginas de cada área solo comprueban su permiso y llaman a esta pantalla).
+      nombre: 'Entrenador › Información del equipo',
+      usuario: 'entrenadorPrincipal',
+      cargar: () => PantallaEquipoLectura({ equipoId, volverHref: '/entrenador/partido', volverTexto: 'Volver a partidos' }),
+      maximo: { usuario: 1, sistema: 2 },
+    },
+    {
+      nombre: 'Admin › Equipo › Evolución',
+      usuario: 'admin',
+      cargar: async () => PestanaEvolucionEquipo({ temporadaId, equipoId, usuarioId: await idDeUsuarioDePrueba('admin') }),
+      maximo: { usuario: 1, sistema: 1 },
     },
     { nombre: 'Entrenador › Inicio', usuario: 'entrenadorPrincipal', cargar: () => PaginaEntrenador(vacio), maximo: { usuario: 4, sistema: 9 },
       nota: 'Escribe: asegurarSesionesDeHoy materializa las sesiones de hoy fuera de las lecturas agrupadas, con sus propias transacciones.', },

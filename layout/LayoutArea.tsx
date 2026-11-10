@@ -6,6 +6,7 @@ import ProveedorAnalisisRival from '@/components/partidos/ProveedorAnalisisRival
 import { usuarioCabecera } from '@/lib/cuentaPropia'
 import type { IdentidadUsuario } from '@/lib/auth/roles'
 import { obtenerAnalisisRivalAction, obtenerResultadosJornadaAction } from '@/lib/actions/analisisRival'
+import { obtenerInformacionEquipoAction } from '@/lib/actions/informacionEquipo'
 
 type Props = Omit<ComponentProps<typeof AppLayout>, 'usuario' | 'acciones' | 'patrocinadores'> & {
   identidad: IdentidadUsuario
@@ -13,6 +14,8 @@ type Props = Omit<ComponentProps<typeof AppLayout>, 'usuario' | 'acciones' | 'pa
   hrefCuenta: string
   /** Sin análisis del rival (feature #799): el área del árbitro no ve los detalles de partido del club. */
   sinAnalisisRival?: boolean
+  /** Feature #1066: ruta base de la información de un equipo en esta área (`/entrenador/equipo`); el nombre de nuestro equipo en un partido enlaza a ella. */
+  rutaEquipo?: string
 }
 
 /**
@@ -22,7 +25,7 @@ type Props = Omit<ComponentProps<typeof AppLayout>, 'usuario' | 'acciones' | 'pa
  * el contenido esperen a su consulta, y el proveedor del análisis del rival en
  * los detalles de partido (#799). Cada área aporta su navegación.
  */
-export default function LayoutArea({ identidad, hrefCuenta, sinAnalisisRival, children, ...resto }: Props) {
+export default function LayoutArea({ identidad, hrefCuenta, sinAnalisisRival, rutaEquipo, children, ...resto }: Props) {
   return (
     <AppLayout
       {...resto}
@@ -41,7 +44,12 @@ export default function LayoutArea({ identidad, hrefCuenta, sinAnalisisRival, ch
       {sinAnalisisRival ? (
         children
       ) : (
-        <ProveedorAnalisisRival cargar={obtenerAnalisisRivalAction} cargarJornada={obtenerResultadosJornadaAction}>
+        <ProveedorAnalisisRival
+          cargar={obtenerAnalisisRivalAction}
+          cargarJornada={obtenerResultadosJornadaAction}
+          cargarEquipo={obtenerInformacionEquipoAction}
+          equipo={rutaEquipo ? { ruta: rutaEquipo } : undefined}
+        >
           {children}
         </ProveedorAnalisisRival>
       )}

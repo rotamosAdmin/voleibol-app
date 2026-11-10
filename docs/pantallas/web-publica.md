@@ -36,6 +36,11 @@ app, sin variantes visuales nuevas:
 * Visitas (feature #774): sin ningún elemento visible. Al cargar `datos.json`
   la página avisa una vez (`enviarVisitaWebPublica`) a `appUrl`, sin cookies
   ni almacenamiento; ver `docs/ARCHITECTURE.md` §"Web pública de partidos".
+* Nuestro equipo en el detalle de un partido (feature #1066): su escudo y
+  nombre abren `UltimosResultadosEquipoModal` (`Modal ancho="md"`) con sus
+  últimos 5 resultados, sin evolución, clasificación ni próximos partidos
+  (eso es solo de la app). Sale de los partidos finalizados de `datos.json`
+  (`ultimosResultadosEquipoWebPublica`), sin datos de personas.
 * Sin datos (`EmptyState`): "Datos en actualización" (`RefreshCw`, otra
   versión del formato) y "No se han podido cargar los datos" (`CloudOff`).
   404: `EmptyState` con `Compass`, como la de la app.
