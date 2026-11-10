@@ -95,7 +95,7 @@ export type PartidoParaAnalisis = Pick<
   | 'resultadoManual'
 >
 
-function cifras(fila: FilaClasificacion): CifrasEquipo {
+export function cifras(fila: FilaClasificacion): CifrasEquipo {
   const jugados = fila.partidosJugados
   return {
     nombre: fila.equipoNombre,

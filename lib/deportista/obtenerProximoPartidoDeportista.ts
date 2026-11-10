@@ -17,6 +17,8 @@ export type ProximoPartidoDeportista = {
   fechaPorConfirmar?: boolean
   duracionMinutos: number | null
   estado: string
+  /** Feature #1066: equipo del partido, para llevar a su información desde el detalle. */
+  equipoId?: string
   equipoNombre: string
   tipoLiga: string | null
   categoria: string | null
@@ -101,7 +103,7 @@ export async function obtenerProximoPartidoDeportista(
          p.origen, p.club_id_externo, p.rival_club_id_externo, p.fecha_por_confirmar,
          p.competicion_id, p.posicion_propia, p.posicion_rival,
          e.fecha_hora, e.duracion_minutos,
-         eq.nombre as equipo_nombre, eq.tipo_liga, eq.categoria,
+         eq.id as equipo_id, eq.nombre as equipo_nombre, eq.tipo_liga, eq.categoria,
          c.grupo as competicion_grupo, c.tipo_competicion,
          pc.code as proveedor_code,
          ca.nombre as cancha_nombre, pa.nombre as pabellon_nombre, pa.direccion as pabellon_direccion,
@@ -148,6 +150,7 @@ export async function obtenerProximoPartidoDeportista(
       fechaPorConfirmar: p.fecha_por_confirmar,
       duracionMinutos: p.duracion_minutos,
       estado: p.estado,
+      equipoId: p.equipo_id,
       equipoNombre: p.equipo_nombre,
       tipoLiga: p.tipo_liga,
       categoria: p.categoria,

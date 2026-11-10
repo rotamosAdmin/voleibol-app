@@ -72,7 +72,13 @@ export function EscudosPartido({ partido, centro }: { partido: PartidoCabeceraDe
 
   return (
     <div className="mt-4 flex items-start justify-center gap-4 rounded-lg border border-line bg-marfil py-4">
-      <EquipoDetallePartido nombre={partido.equipoNombre} escudoSrc={escudoPropioSrc} propio posicion={partido.posicionPropia} />
+      <EquipoDetallePartido
+        nombre={partido.equipoNombre}
+        escudoSrc={escudoPropioSrc}
+        propio
+        posicion={partido.posicionPropia}
+        equipo={{ id: partido.equipoId, clubIdExterno: partido.clubIdExterno, proveedorCode: partido.proveedorCode }}
+      />
       {!descansa && (
         <>
           <div className="flex h-12 shrink-0 items-center">{centro}</div>

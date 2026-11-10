@@ -1343,6 +1343,11 @@ duración usada para posicionar la tarjeta es una estimación fija
 `AdminSidebar`/`BottomNav`, alcanzable desde la ficha de cada temporada
 («Gestionar equipos» / «Ver todos los equipos»).
 
+Desde la feature #1066 la ficha tiene dos pestañas (`SegmentTabs` con
+`href`, `?pestana=`): **Gestión** (entrenadores, deportistas y horarios,
+como siempre) y **Evolución** (`SeccionInformacionEquipo`, ver «Información
+del equipo» en Partidos).
+
 Índice (feature #753, `EquiposExplorer`): buscador por nombre, filtros por
 tipo de liga, categoría, género y con/sin competición (la URL fija los
 iniciales: `?competicion=sin` desde el KPI del bloque, `?nuevo=1` abre el
@@ -1775,6 +1780,37 @@ En la app (las cuatro áreas) y en la web pública:
   la valoración ni su aviso de pocos datos — solo los datos comparativos:
   la web es abierta y no califica a los rivales (bugfix #805). Regla
   común: `lib/partidos/analisisRival.ts`.
+- **Información del equipo (feature #1066).** En la lista de partidos y en
+  su detalle, el nombre de NUESTRO equipo también es pulsable. En la app abre
+  un modal (`InformacionEquipoModal`, vía `ModalEquipo`) con la información
+  básica y la evolución mínima de su competición vigente: posición y puntos,
+  ganados/jugados, % de victorias, sets, racha, los gráficos de puntos y
+  posición por jornada y los últimos 5 resultados; carga el equipo con
+  `obtenerInformacionEquipoAction` (`lib/actions/`, cualquier sesión), que
+  cada layout pasa a `ProveedorAnalisisRival` (`cargarEquipo`). El enlace
+  «Ver evolución completa» del modal lleva a la información completa según el
+  área (`rutaEquipo` de `LayoutArea`): `/admin/equipo/[equipoId]` (resuelve
+  la temporada y redirige a la pestaña Evolución de la ficha del equipo), y
+  `/entrenador/equipo/[equipoId]`, `/deportista/equipo/[equipoId]` y
+  `/familia/equipo/[equipoId]` (`PantallaEquipoLectura`, solo lectura, datos
+  de competición). La web pública no tiene esa página: el nombre abre un modal
+  con los últimos 5 resultados del equipo (`UltimosResultadosEquipoModal`,
+  sobre `datos.json`), y nada más. El rival conserva su análisis.
+  `SeccionInformacionEquipo` muestra, por competición del equipo (selector
+  si tiene varias, la vigente primero): **Resumen** (posición, puntos,
+  ganados/jugados, % de victorias, sets y puntos a favor/en contra con su
+  diferencia, racha de los últimos 5 V/D), **Evolución por jornada**
+  (puntos acumulados y posición tras cada jornada, dos gráficos SVG
+  `GraficoEvolucion`), **Resultados** (todos los disputados),
+  **Local frente a visitante** y **Próximos partidos**. La evolución se
+  rehace con todos los partidos de la competición (`partidos_competicion`)
+  y la puntuación 3/2/1/0 de `lib/ligas/clasificacion.ts`: la posición es
+  orientativa y, si los puntos finales no coinciden con la clasificación
+  oficial, se avisa. Cálculo puro en `lib/equipos/informacionEquipo.ts`,
+  lectura en `lib/equipos/obtenerInformacionEquipo.ts`. Sin competición
+  enlazada o sin datos, `EmptyState`. Sin migraciones. Todavía no hay
+  estadísticas de jugadoras (tiempo de juego, rotaciones): no se capturan
+  alineaciones; la sección está organizada en bloques para añadirlas.
 - **Resultados del resto de la jornada y del rival (feature #868).** Cada
   sincronización de una competición de FMVB o RFEVB guarda **todos** los
   partidos del grupo (`partidos_competicion`, local y visitante tal cual

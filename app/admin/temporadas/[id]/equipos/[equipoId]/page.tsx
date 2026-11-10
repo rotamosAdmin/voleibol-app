@@ -18,7 +18,8 @@ import {
 } from '@/lib/temporadas/detalleEquipo'
 import { comprobarPermiso, exigirPermiso } from '@/lib/auth/permisos'
 import { obtenerUsuarioActual } from '@/lib/auth/sesion'
-import { TIPOS_LIGA, CATEGORIAS, GENEROS, etiquetaDe, claseTipoLiga } from '@/lib/clasificacionEquipos'
+import CabeceraFichaEquipo, { pestanaDeFichaEquipo } from './CabeceraFichaEquipo'
+import PestanaEvolucionEquipo from './PestanaEvolucionEquipo'
 import FormularioHorarioEquipo from './FormularioHorarioEquipo'
 import FilaHorarioEquipo from './FilaHorarioEquipo'
 import EditarEntrenadoresEquipo from './EditarEntrenadoresEquipo'
@@ -49,11 +50,20 @@ const ETIQUETA_ESTADO: Record<string, { texto: string; clase: string }> = {
   cancelada: { texto: 'Cancelado', clase: 'bg-danger/10 text-danger' },
 }
 
-export default async function PaginaDetalleEquipo({ params }: { params: Promise<{ id: string; equipoId: string }> }) {
+export default async function PaginaDetalleEquipo({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string; equipoId: string }>
+  searchParams?: Promise<{ pestana?: string | string[] }>
+}) {
   await exigirPermiso('gestionarDeportivo')
   const { id: temporadaId, equipoId: id } = await params
   const usuarioId = await obtenerUsuarioActual()
   if (!usuarioId) notFound()
+  if (pestanaDeFichaEquipo((await searchParams)?.pestana) === 'evolucion') {
+    return <PestanaEvolucionEquipo temporadaId={temporadaId} equipoId={id} usuarioId={usuarioId} />
+  }
   const zona = await obtenerZonaClub()
 
   const { equipo, horarios, puntuales, pabellones, entrenadores, deportistas, deportistasDisponibles } = await conTransaccion(async (client) => {
@@ -141,16 +151,7 @@ export default async function PaginaDetalleEquipo({ params }: { params: Promise<
 
   return (
     <div>
-      <Link href={`/admin/temporadas/${temporadaId}/equipos`} className="text-xs text-text-secondary hover:underline">← Volver a equipos</Link>
-
-      <div className="flex items-center gap-2 flex-wrap mt-2 mb-1">
-        <h2 className="font-display uppercase tracking-wide font-semibold text-ink">{equipo.nombre}</h2>
-        <span className={`text-xs rounded-md px-2 py-0.5 ${claseTipoLiga(equipo.tipo_liga)}`}>
-          {etiquetaDe(TIPOS_LIGA, equipo.tipo_liga)}
-        </span>
-        <span className="text-xs bg-line/40 text-text-secondary rounded-md px-2 py-0.5">{etiquetaDe(CATEGORIAS, equipo.categoria)}</span>
-        <span className="text-xs bg-line/40 text-text-secondary rounded-md px-2 py-0.5">{etiquetaDe(GENEROS, equipo.genero)}</span>
-      </div>
+      <CabeceraFichaEquipo temporadaId={temporadaId} equipo={equipo} pestana="gestion" />
 
       <div className="mb-6">
         <p className="text-sm text-text-secondary">

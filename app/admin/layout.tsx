@@ -84,6 +84,7 @@ export default async function LayoutAdmin({ children }: { children: React.ReactN
       club={club}
       identidad={identidad}
       hrefCuenta="/admin/cuenta"
+      rutaEquipo="/admin/equipo"
       sidebar={<AdminSidebar items={visibles(ENLACES)} seccion={{ titulo: 'Administración', items: visibles(ENLACES_ADMINISTRACION) }} />}
       tabsMobile={visibles(TABS_MOBILE)}
       // Sin "Más" (secretaria, responsable de material), Privacidad no tiene sitio en el BottomNav:

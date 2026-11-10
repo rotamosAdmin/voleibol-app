@@ -67,6 +67,7 @@ export default async function LayoutEntrenador({ children }: { children: React.R
       club={club}
       identidad={identidad}
       hrefCuenta="/entrenador/cuenta"
+      rutaEquipo="/entrenador/equipo"
       sidebar={<AdminSidebar items={ENLACES} />}
       tabsMobile={TABS_MOBILE}
     >

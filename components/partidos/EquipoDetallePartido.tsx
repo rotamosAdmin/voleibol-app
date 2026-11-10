@@ -1,7 +1,8 @@
 'use client'
 
-import { useState } from 'react'
+import { ReactNode, useState } from 'react'
 import { Shield } from 'lucide-react'
+import ModalEquipo, { useEquipoPulsable } from '@/components/equipos/ModalEquipo'
 import { textoPosicion } from '@/lib/partidos/posicionEquipo'
 import AnalisisRivalModal from './AnalisisRivalModal'
 import { useCargarAnalisisRival } from './ProveedorAnalisisRival'
@@ -14,6 +15,13 @@ type EquipoDetallePartidoProps = {
   propio: boolean
   /** Feature #799: posición en la clasificación al comenzar el partido. */
   posicion?: number | null
+  /**
+   * Feature #1066: solo en nuestro equipo — su escudo y nombre abren la
+   * información del equipo (app) o sus últimos resultados (web pública),
+   * según el `ProveedorAnalisisRival` que haya por encima. Sin `id` o sin
+   * proveedor, no se puede pulsar.
+   */
+  equipo?: { id: string | null | undefined; clubIdExterno: string | null; proveedorCode: string | null }
   /**
    * Feature #799: solo en el rival de un partido de una competición
    * sincronizada — el escudo y el nombre abren el análisis del rival (si
@@ -28,20 +36,26 @@ type EquipoDetallePartidoProps = {
   }
 }
 
+const CLASE_BOTON = 'group flex flex-col items-center gap-1 rounded-lg'
+
 /**
  * Un equipo en el bloque de escudos del detalle de un partido
  * (`CabeceraDetallePartido` y `DetallePartidoJugadoModal`, misma
  * composición desde la issue #520: columna de ancho fijo, escudo arriba).
  * Extraído en la feature #799, que le añade la posición con la que llegó al
  * partido y, en el rival, el acceso a su análisis (`AnalisisRivalModal`,
- * encima del detalle).
+ * encima del detalle). La feature #1066 hace pulsable también nuestro
+ * equipo: abre su información (`ModalEquipo`).
  */
-export default function EquipoDetallePartido({ nombre, escudoSrc, propio, posicion, analisis }: EquipoDetallePartidoProps) {
+export default function EquipoDetallePartido({ nombre, escudoSrc, propio, posicion, equipo, analisis }: EquipoDetallePartidoProps) {
   const [escudoFallo, setEscudoFallo] = useState(false)
   const [analisisAbierto, setAnalisisAbierto] = useState(false)
+  const [equipoAbierto, setEquipoAbierto] = useState(false)
   const cargar = useCargarAnalisisRival()
   const conAnalisis = !!analisis && !!analisis.competicionId && !!cargar
   const posicionTexto = textoPosicion(posicion)
+  const equipoId = propio ? (equipo?.id ?? null) : null
+  const equipoPulsable = useEquipoPulsable(equipoId)
 
   const escudo =
     escudoSrc && !escudoFallo ? (
@@ -56,20 +70,36 @@ export default function EquipoDetallePartido({ nombre, escudoSrc, propio, posici
       </span>
     )
 
+  const pulsable: ReactNode = (
+    <>
+      {escudo}
+      <span className="text-center font-body text-xs font-medium text-club underline decoration-dotted underline-offset-2 group-hover:text-club/80">
+        {nombre}
+      </span>
+    </>
+  )
+
   return (
     <div className="flex w-24 shrink-0 flex-col items-center gap-1">
-      {conAnalisis ? (
+      {equipoPulsable ? (
+        <button
+          type="button"
+          onClick={() => setEquipoAbierto(true)}
+          aria-label={`Ver información de ${nombre}`}
+          title="Ver información del equipo"
+          className={CLASE_BOTON}
+        >
+          {pulsable}
+        </button>
+      ) : conAnalisis ? (
         <button
           type="button"
           onClick={() => setAnalisisAbierto(true)}
           aria-label={`Ver análisis de ${nombre}`}
           title="Ver análisis del rival"
-          className="group flex flex-col items-center gap-1 rounded-lg"
+          className={CLASE_BOTON}
         >
-          {escudo}
-          <span className="text-center font-body text-xs font-medium text-club underline decoration-dotted underline-offset-2 group-hover:text-club/80">
-            {nombre}
-          </span>
+          {pulsable}
         </button>
       ) : (
         <>
@@ -81,6 +111,16 @@ export default function EquipoDetallePartido({ nombre, escudoSrc, propio, posici
         <span className="text-center font-body text-xs text-text-secondary" title="Posición en la clasificación al comenzar el partido">
           {posicionTexto} en la tabla
         </span>
+      )}
+
+      {equipoAbierto && equipoId && (
+        <ModalEquipo
+          equipoId={equipoId}
+          nombre={nombre}
+          clubIdExterno={equipo?.clubIdExterno ?? null}
+          proveedorCode={equipo?.proveedorCode ?? null}
+          onCerrar={() => setEquipoAbierto(false)}
+        />
       )}
 
       {analisisAbierto && analisis && cargar && (

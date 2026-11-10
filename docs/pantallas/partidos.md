@@ -223,6 +223,29 @@ Sin mockup: se reutilizan los componentes de los detalles de partido.
     `DetallePartidoJugadoModal`).
   * Listas compactas: «Equipo (3º) vs Rival (5º)» (`textoEnfrentamiento`,
     `lib/partidos/posicionEquipo.ts`).
+* **Nuestro equipo en la fila** (feature #1066): en la lista de partidos, el nombre
+  de nuestro equipo en el enfrentamiento se pinta como el del rival (`text-club`,
+  subrayado punteado, negrita) y abre `ModalEquipo` sin entrar en el detalle
+  (en la app `InformacionEquipoModal`; en la web pública, el de últimos resultados).
+* **Nuestro equipo pulsable** (feature #1066): en el detalle, escudo y nombre
+  de nuestro equipo son un botón (mismo estilo que el rival: `text-club`,
+  subrayado punteado) que abre `ModalEquipo`. En la app (todas las áreas con
+  sesión menos Árbitro, `ProveedorAnalisisRival` con `cargarEquipo` y
+  `rutaEquipo`) es `InformacionEquipoModal` (`Modal ancho="md"`, `conCerrar`,
+  encima del detalle):
+  * cabecera: `EscudoEquipo grande` + nombre (Inter `text-base` negrita),
+    «2º de 12 · 15 puntos» y la etiqueta de la competición vigente;
+  * cifras (`dl` de 3: ganados/jugados, % de victorias, sets) y la racha
+    de los últimos 5 (`RachaEquipo`);
+  * evolución mínima: dos `GraficoEvolucion` (puntos y posición) en 2
+    columnas, tras una línea de 1 px;
+  * «Últimos resultados» (`ListaResultadosEquipo`, 5);
+  * al pie, tras una línea de 1 px, «Ver evolución completa» (`text-club` +
+    `ChevronRight`) que lleva a la información completa del área;
+  * cargando / error en `text-sm`, sin competición o sin datos con
+    `EmptyState sinMarco compacta`.
+  En la web pública abre `UltimosResultadosEquipoModal` con sus últimos 5
+  resultados. Sin `id` de equipo o sin proveedor, texto plano.
 * **Rival pulsable**: con un `ProveedorAnalisisRival` por encima y
   competición sincronizada, escudo y nombre del rival son un botón; el
   nombre va en `text-club` con subrayado punteado. Abre

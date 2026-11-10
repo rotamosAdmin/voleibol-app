@@ -18,6 +18,7 @@ export type PartidoCabeceraDetalle = Pick<
   | 'id'
   | 'fechaHora'
   | 'fechaPorConfirmar'
+  | 'equipoId'
   | 'equipoNombre'
   | 'rival'
   | 'esLocal'

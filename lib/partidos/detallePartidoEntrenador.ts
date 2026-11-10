@@ -24,6 +24,7 @@ export type FilaPartidoEntrenador = {
   entrenador_id: string | null
   entrenador_real_id: string | null
   fecha_hora: string
+  equipo_id: string
   equipo_nombre: string
   tipo_liga: string | null
   categoria: string | null
@@ -59,7 +60,7 @@ export async function obtenerPartidoDeEntrenador(client: PoolClient, partidoId: 
        p.balones_entregados, p.todos_devueltos, p.balones_no_devueltos, p.cierre_material_en,
        p.entrenador_id, p.entrenador_real_id,
        e.fecha_hora,
-       eq.nombre as equipo_nombre, eq.tipo_liga, eq.categoria,
+       eq.id as equipo_id, eq.nombre as equipo_nombre, eq.tipo_liga, eq.categoria,
        eq.entrenador_principal_id, eq.entrenador_secundario_id,
        c.grupo as competicion_grupo, c.tipo_competicion, pc.code as proveedor_code,
        ca.nombre as cancha_nombre, pa.nombre as pabellon_nombre, pa.direccion as pabellon_direccion,
