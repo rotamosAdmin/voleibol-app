@@ -1,7 +1,9 @@
 /**
  * Qué páginas de Clupik subir (feature #1063, `npm run clupik:subir`): recorre
- * la carpeta local de la temporada, `<categoría>/<fase>/<grupo>/*.html`, y
- * comprueba cada grupo con las mismas reglas que la sincronización
+ * la carpeta local de la temporada, `<categoría>[/<fase>[/<grupo>]]/*.html`
+ * (una carpeta con páginas es una competición: con fases y grupos, con fases
+ * sin grupos o, en una sola competición, la propia categoría), y comprueba
+ * cada una con las mismas reglas que la sincronización
  * (`paginasValidasDeGrupo`) y los mismos lectores, para no subir nada que la
  * app vaya a rechazar. Sin red ni base de datos.
  */
@@ -42,8 +44,12 @@ function nombreValido(nombre: string, donde: string, problemas: string[]): boole
   return false
 }
 
+function ficherosHtml(dir: string): string[] {
+  return readdirSync(dir).filter((f) => /\.html?$/i.test(f) && statSync(path.join(dir, f)).isFile())
+}
+
 function planGrupo(dirGrupo: string, carpeta: string, plan: PlanSubida): void {
-  const ficheros = readdirSync(dirGrupo).filter((f) => /\.html?$/i.test(f) && statSync(path.join(dirGrupo, f)).isFile())
+  const ficheros = ficherosHtml(dirGrupo)
   if (ficheros.length === 0) {
     plan.vacias.push(carpeta)
     return
@@ -66,6 +72,33 @@ function planGrupo(dirGrupo: string, carpeta: string, plan: PlanSubida): void {
   }
 }
 
+/** Los tres niveles posibles: categoría, fase y grupo. */
+const NIVELES_MAXIMOS = 3
+
+/**
+ * Una carpeta de `<categoría>[/<fase>[/<grupo>]]`: con páginas es una
+ * competición; si no, se baja a sus subcarpetas. Las dos cosas a la vez no
+ * tienen sentido (¿es una sola competición o tiene fases?) y se señalan.
+ */
+function recorrer(dir: string, partes: string[], plan: PlanSubida): void {
+  const carpeta = partes.join('/')
+  const hijas = subcarpetas(dir).filter((h) => nombreValido(h, carpeta, plan.problemas))
+  if (partes.length === NIVELES_MAXIMOS) {
+    planGrupo(dir, carpeta, plan)
+    if (hijas.length > 0) plan.problemas.push(`«${carpeta}»: no puede tener subcarpetas (${hijas.join(', ')}): solo hay tres niveles, categoría, fase y grupo.`)
+    return
+  }
+  if (ficherosHtml(dir).length > 0) {
+    if (hijas.length > 0) {
+      plan.problemas.push(`«${carpeta}» tiene páginas y subcarpetas (${hijas.join(', ')}): o es una sola competición, o tiene fases y grupos, no las dos cosas.`)
+    } else {
+      planGrupo(dir, carpeta, plan)
+    }
+    return
+  }
+  for (const hija of hijas) recorrer(path.join(dir, hija), [...partes, hija], plan)
+}
+
 export function planificarSubida(dirTemporada: string): PlanSubida {
   const plan: PlanSubida = { grupos: [], problemas: [], vacias: [] }
   for (const categoria of subcarpetas(dirTemporada)) {
@@ -73,13 +106,7 @@ export function planificarSubida(dirTemporada: string): PlanSubida {
       plan.problemas.push(`«${categoria}» no es una categoría de ADS Sierra: usa una de ${[...CARPETAS_CATEGORIA].join(', ')}.`)
       continue
     }
-    const dirCategoria = path.join(dirTemporada, categoria)
-    for (const fase of subcarpetas(dirCategoria).filter((f) => nombreValido(f, categoria, plan.problemas))) {
-      const dirFase = path.join(dirCategoria, fase)
-      for (const grupo of subcarpetas(dirFase).filter((g) => nombreValido(g, `${categoria}/${fase}`, plan.problemas))) {
-        planGrupo(path.join(dirFase, grupo), `${categoria}/${fase}/${grupo}`, plan)
-      }
-    }
+    recorrer(path.join(dirTemporada, categoria), [categoria], plan)
   }
   return plan
 }

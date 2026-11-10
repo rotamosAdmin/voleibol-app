@@ -20,8 +20,12 @@ import {
 // de paginasClupik.ts. El adaptador (ClupikAdapter.ts) lo usa por
 // composición, igual que FMVB/RFEVB usan `ClienteFontventa`.
 //
-// Carpetas: `<temporada>/<categoría>/<fase>/<grupo>/`. Un grupo es una
-// competición de la app y su `external_id` es `<categoría>/<fase>/<grupo>`;
+// Carpetas: `<temporada>/<categoría>[/<fase>[/<grupo>]]/`. Una carpeta con
+// páginas es una competición de la app y su `external_id` es su ruta sin la
+// temporada: `<categoría>/<fase>/<grupo>` si hay fases y grupos,
+// `<categoría>/<fase>` si la fase no tiene grupos y `<categoría>` si la
+// categoría es una sola competición (monofase y monogrupo, p. ej. una liga a
+// ida y vuelta). Una carpeta tiene páginas o subcarpetas, no las dos cosas;
 // la temporada (`temporada_externa`) es el nombre de la temporada de la app
 // en minúsculas y con guiones. Los nombres de las páginas no importan: cada
 // una dice qué es por su dirección, y si hay más de una de un tipo vale la
@@ -29,7 +33,7 @@ import {
 
 /** Un nombre de carpeta: minúsculas, números, guiones y guiones bajos («1fase», «grupooro»). */
 export const RE_CARPETA_CLUPIK = /^[a-z0-9][a-z0-9_-]{0,59}$/
-const RE_EXTERNAL_ID = /^[a-z0-9][a-z0-9_-]{0,59}\/[a-z0-9][a-z0-9_-]{0,59}\/[a-z0-9][a-z0-9_-]{0,59}$/
+const RE_EXTERNAL_ID = /^[a-z0-9][a-z0-9_-]{0,59}(\/[a-z0-9][a-z0-9_-]{0,59}){0,2}$/
 
 /** Carpeta de una temporada de la app: «Temporada 2026/27» → «temporada-2026-27». */
 export function carpetaDeTemporada(nombre: string): string {
@@ -51,15 +55,16 @@ function comprobarCarpeta(nombre: string, donde: string): string {
   return nombre
 }
 
-/** Carpeta de un grupo en el bucket, a partir de la competición (`<temporada>/<categoría>/<fase>/<grupo>`). */
+/** Carpeta de una competición en el bucket, a partir de su `external_id` (`<temporada>/<categoría>[/<fase>[/<grupo>]]`). */
 export function carpetaDeGrupo(temporadaExterna: string, externalId: string): string {
   if (!RE_CARPETA_CLUPIK.test(temporadaExterna) || !RE_EXTERNAL_ID.test(externalId)) {
-    throw new ErrorDeNegocio(`La competición de Clupik («${externalId}») no tiene la forma <categoría>/<fase>/<grupo>: vuelve a enlazarla.`)
+    throw new ErrorDeNegocio(`La competición de Clupik («${externalId}») no tiene la forma <categoría>[/<fase>[/<grupo>]]: vuelve a enlazarla.`)
   }
   return `${temporadaExterna}/${externalId}`
 }
 
-export type GrupoGuardadoClupik = { fase: string; grupo: string }
+/** Una competición guardada: su fase y su grupo, `null` si la categoría (o la fase) no los tiene. */
+export type CompeticionGuardadaClupik = { fase: string | null; grupo: string | null }
 export type PaginasGrupoClupik = { partidos: PartidoClupik[]; clasificacion: FilaClasificacionClupik[] }
 
 /** Una página de un grupo ya identificada, con su fichero (en Storage o, al subirla, en el disco). */
@@ -123,16 +128,20 @@ export class ClienteClupik {
     }
   }
 
-  /** Los grupos (`<fase>/<grupo>`) que el admin ha creado dentro de una categoría. */
-  async gruposDeCategoria(temporada: string, categoria: string): Promise<GrupoGuardadoClupik[]> {
-    const ruta = `${temporada}/${categoria}`
-    const fases = (await this.almacen.carpetas(ruta)).map((f) => comprobarCarpeta(f, ruta))
-    const grupos = await Promise.all(
-      fases.map(async (fase) =>
-        (await this.almacen.carpetas(`${ruta}/${fase}`)).map((grupo) => ({ fase, grupo: comprobarCarpeta(grupo, `${ruta}/${fase}`) }))
-      )
-    )
-    return grupos.flat()
+  /**
+   * Las competiciones que el admin ha creado dentro de una categoría: sus
+   * carpetas de grupo (`<fase>/<grupo>`, aunque aún estén vacías), las de fase
+   * con páginas (`<fase>`, sin grupos) y la propia categoría si tiene páginas.
+   */
+  async competicionesDeCategoria(temporada: string, categoria: string): Promise<CompeticionGuardadaClupik[]> {
+    const visitar = async (ruta: string, partes: string[]): Promise<CompeticionGuardadaClupik[]> => {
+      if (partes.length === 2) return [{ fase: partes[0], grupo: partes[1] }]
+      const [hijas, ficheros] = await Promise.all([this.almacen.carpetas(ruta), this.almacen.ficherosHtml(ruta)])
+      const propia: CompeticionGuardadaClupik[] = ficheros.length > 0 ? [{ fase: partes[0] ?? null, grupo: null }] : []
+      const siguientes = await Promise.all(hijas.map((hija) => visitar(`${ruta}/${comprobarCarpeta(hija, ruta)}`, [...partes, hija])))
+      return [...propia, ...siguientes.flat()]
+    }
+    return visitar(`${temporada}/${categoria}`, [])
   }
 
   paginasDeGrupo(carpeta: string): Promise<PaginasGrupoClupik> {

@@ -40,6 +40,47 @@ describe('planificarSubida', () => {
     expect(plan.vacias).toEqual(['cadete-femenino/2fase/grupoplata'])
   })
 
+  it('una categoría de una sola competición, sin fases ni grupos, se sube con su propia carpeta', () => {
+    const plan = planificarSubida(
+      carpetaTemporada({
+        'alevin-femenino/Calendario.html': CALENDARIO,
+        'alevin-femenino/Clasificación.html': CLASIFICACION,
+        'alevin-femenino/Calendario_files/analytics.js': '',
+        'cadete-femenino/1fase/grupo1/.gitkeep': '',
+      })
+    )
+
+    expect(plan.problemas).toEqual([])
+    expect(plan.grupos).toEqual([expect.objectContaining({ carpeta: 'alevin-femenino', partidos: 45, equipos: 10 })])
+    expect(plan.vacias).toEqual(['cadete-femenino/1fase/grupo1'])
+  })
+
+  it('una fase sin grupos se sube con la carpeta de la fase', () => {
+    const plan = planificarSubida(carpetaTemporada({ 'alevin-femenino/liga/calendario.html': CALENDARIO, 'alevin-femenino/liga/clasificacion.html': CLASIFICACION }))
+
+    expect(plan.problemas).toEqual([])
+    expect(plan.grupos.map((g) => g.carpeta)).toEqual(['alevin-femenino/liga'])
+  })
+
+  it('páginas y subcarpetas en la misma carpeta, o un cuarto nivel, se señalan sin subir nada', () => {
+    const plan = planificarSubida(
+      carpetaTemporada({
+        'alevin-femenino/calendario.html': CALENDARIO,
+        'alevin-femenino/clasificacion.html': CLASIFICACION,
+        'alevin-femenino/1fase/calendario.html': CALENDARIO,
+        'cadete-femenino/1fase/grupo1/calendario.html': CALENDARIO,
+        'cadete-femenino/1fase/grupo1/extra/calendario.html': CALENDARIO,
+      })
+    )
+
+    expect(plan.problemas).toEqual(
+      expect.arrayContaining([
+        expect.stringContaining('«alevin-femenino» tiene páginas y subcarpetas (1fase)'),
+        expect.stringContaining('«cadete-femenino/1fase/grupo1»: no puede tener subcarpetas (extra)'),
+      ])
+    )
+  })
+
   it('con dos calendarios, sube el guardado más tarde', () => {
     const viejo = CALENDARIO.replace('ALPEDRETE A', 'ALPEDRETE VIEJO')
     const ruta = carpetaTemporada({
