@@ -20,6 +20,12 @@ export function etiquetaCatalogo(opcion: CatalogoOpcion): string {
 
 type CamposManuales = { categoria: string; genero: string; division: string; grupo: string }
 
+/** Una competición elegida: del catálogo o de la exploración por niveles (con el equipo en el organizador, feature #1063). */
+type CompeticionElegida = Omit<CatalogoOpcion, 'proveedorId' | 'tipoCompeticion'> & {
+  tipoCompeticion?: string | null
+  equipoExterno?: string | null
+}
+
 /**
  * Datos que se envían al servidor: con proveedor manual, los campos en texto
  * libre; con catálogo, los de la entrada elegida (el nombre es libre en ambos).
@@ -30,7 +36,7 @@ export function datosDeCompeticion(args: {
   proveedorId: string
   manual: CamposManuales
   nombre: string
-  elegida: CatalogoOpcion | undefined
+  elegida: CompeticionElegida | null | undefined
   reglas: ReglasCompeticion
 }): DatosCompeticion {
   const { esManual, equipoId, proveedorId, manual, nombre, elegida, reglas } = args
@@ -60,6 +66,7 @@ export function datosDeCompeticion(args: {
     grupo: elegida?.grupo ?? null,
     nombre: nombre.trim() || null,
     tipoCompeticion: elegida?.tipoCompeticion ?? null,
+    equipoExterno: elegida?.equipoExterno ?? null,
     ...reglas,
   }
 }

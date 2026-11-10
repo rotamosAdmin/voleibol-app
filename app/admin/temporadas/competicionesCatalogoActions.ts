@@ -156,3 +156,25 @@ export async function explorarCatalogoAction(
     return errorDeAccion(error, 'No se ha podido explorar el catálogo')
   }
 }
+
+/**
+ * Equipos de una competición del catálogo, para elegir el propio al enlazarla
+ * (feature #1063): solo los organizadores que no asocian equipos a un club
+ * (Clupik, que los lee de la clasificación subida a Storage).
+ */
+export async function equiposExternosAction(
+  proveedorId: string,
+  externalId: string,
+  temporadaExterna: string
+): Promise<ResultadoExploracionCatalogo> {
+  const previo = await resolverProveedorActivo(proveedorId, 'No se han podido leer los equipos del grupo')
+  if (!previo.ok) return previo
+
+  try {
+    const provider = construirAdaptador(previo.adaptador)
+    if (!provider.listarEquiposExternos) throw new ErrorDeNegocio('Este organizador no necesita elegir el equipo.')
+    return { ok: true, opciones: await provider.listarEquiposExternos({ externalId, temporadaExterna }) }
+  } catch (error) {
+    return errorDeAccion(error, 'No se han podido leer los equipos del grupo')
+  }
+}

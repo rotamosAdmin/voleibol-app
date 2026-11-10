@@ -11,6 +11,14 @@ export function esUuid(valor: unknown): valor is string {
   return typeof valor === 'string' && RE_UUID.test(valor)
 }
 
+/**
+ * `true` si `valor` es un id numérico de un organizador externo guardado como
+ * texto (1 a 20 dígitos, como `competiciones.equipo_externo`, feature #1063).
+ */
+export function esIdExternoNumerico(valor: unknown): valor is string {
+  return typeof valor === 'string' && /^\d{1,20}$/.test(valor)
+}
+
 /** `true` si `valor` es un número entero seguro mayor o igual que 0. */
 export function enteroNoNegativo(valor: unknown): valor is number {
   return typeof valor === 'number' && Number.isSafeInteger(valor) && valor >= 0

@@ -101,7 +101,7 @@ Al terminar, la base tiene un club genérico ("Club nuevo", sin
 responsable del tratamiento ni política: techdebt #784), la temporada
 `2026/2027` activa (sin organizadores marcados), los organizadores
 disponibles (FMVB, RFEVB, ADS Sierra y Manual) y los buckets de Storage que usa la app
-(`club`, `escudos`, `incidencias`). También crea `personas`, vacío y sin
+(`club`, `escudos`, `incidencias`, `clupik`). También crea `personas`, vacío y sin
 uso desde la feature #574: se puede borrar desde el dashboard.
 
 ## 5. Roles de la base y Data API
@@ -198,14 +198,97 @@ Todo desde la cuenta del administrador.
    que toque y activarla.
 5. **Organizadores** (misma pantalla, «Editar»): marcar los que use el club
    y meter sus datos al marcarlos: FMVB, el id del club; RFEVB, el id del
-   club y los ids de grupo (feature #750); ADS Sierra (Clupik), los ids del
-   organizador (`208979`) y de la temporada en Clupik (`9398` es la
-   2026-2027) y, si no es voleibol, el del deporte (feature #1062). Sin
-   organizador marcado no se pueden dar de alta competiciones suyas.
+   club y los ids de grupo (feature #750); ADS Sierra no pide nada (sus
+   páginas se suben a Storage, «ADS Sierra: subir las páginas de Clupik»).
+   Sin organizador marcado no se pueden dar de alta competiciones suyas.
 6. **Pabellones**: alta de los pabellones y canchas del club (la dirección
    se puede importar desde la federación).
 7. **Equipos** de la temporada, competiciones, horarios y personas (alta
    una a una o "Importar CSV" en Personas).
+
+### ADS Sierra: subir las páginas de Clupik
+
+Clupik no deja que la app lea su web (feature #1063): cada semana se guardan
+desde el navegador el calendario y la clasificación de cada grupo en el que
+juega el club, y `npm run clupik:subir` los sube al bucket `clupik` de
+Storage y sincroniza.
+
+**La carpeta en tu ordenador.** Una por temporada (el nombre da igual, p. ej.
+`Documentos\ADS\2026-2027`), y dentro `<categoría>\<fase>\<grupo>\`:
+
+```
+2026-2027\
+  infantil-femenino\
+    1fase\
+      grupo2\        ← calendario y clasificación de ese grupo
+  cadete-femenino\
+    2fase\
+      grupooro\
+```
+
+Las categorías se llaman exactamente así: `absoluto-femenino`,
+`absoluto-masculino`, `alevin-femenino`, `alevin-mixto`, `benjamin-mixto`,
+`cadete-femenino`, `cadete-mixto`, `infantil-femenino`, `infantil-mixto`,
+`juvenil-femenino`. Fases y grupos, solo minúsculas, números y guiones
+(`1fase`, `grupo2`, `grupooro`). En Supabase no hay que crear nada: al
+subir se crean las carpetas.
+
+**Cada semana, por cada grupo**
+
+1. En el navegador, en Clupik, abrir el grupo → pestaña *Calendario* → ver
+   **todas las jornadas** (la dirección termina en `/all`) → `Ctrl + S` →
+   *Tipo*: «Página web, completa» o «solo HTML» (sirven las dos) → guardar
+   en la carpeta del grupo. El nombre del fichero da igual, y si ya estaba
+   el de la semana pasada se puede sobrescribir o dejar: vale el más
+   reciente.
+2. Lo mismo con la pestaña *Clasificación*.
+
+**Subir y sincronizar** (una vez, cuando estén todos los grupos). En la
+terminal de VS Code, en la carpeta del proyecto:
+
+```
+npm run clupik:subir -- collado "C:\Users\oruiz\OneDrive\Documents\ADS\2026-2027"
+```
+
+(`dragons` para el otro club; `desa` para la base local). Salida esperada:
+
+```
+Club «collado» (.env.local.collado) → proyecto Supabase <ref>
+
+Páginas de C:\...\2026-2027:
+  ✓ infantil-femenino/1fase/grupo2: 55 partidos, 11 equipos
+
+Subiendo a clupik/2026-2027/:
+  ↑ infantil-femenino/1fase/grupo2
+
+Sincronizando las competiciones de Clupik:
+  ✓ Infantil ADS · infantil-femenino/1fase/grupo2
+```
+
+Comprueba cada grupo como la app antes de subir: si algo no vale (✖), lo
+dice y no sube nada. Sube a la carpeta de la temporada activa del club
+(«2026/2027» → `2026-2027`). Con `--comprobar` solo revisa, sin subir; con
+`--sin-sincronizar` sube pero no sincroniza.
+
+**Grupos nuevos.** Si el script dice «Grupos nuevos (en la app, "Actualizar
+catálogo" y enlázalos)»: Temporadas › la temporada › «Nueva competición» →
+ADS Sierra → «Actualizar catálogo» → elegir el grupo («infantil · femenino ·
+1ª Fase · Grupo 2») → «Vuestro equipo en el grupo» → crear (queda a 3
+sets). Después, «Sincronizar ahora» o volver a lanzar el script.
+
+Errores típicos (los da el script con ✖, o salen en el estado de la
+competición):
+
+- «Falta la página de Calendario/Clasificación en la carpeta …»: falta
+  subir una de las dos.
+- «… no es el de todas las jornadas»: se guardó el calendario de una sola
+  jornada; volver a guardarlo con todas.
+- «… no son del mismo grupo»: el calendario y la clasificación son de
+  grupos distintos.
+- «… es la pantalla "Comprobando tu navegador"»: se guardó antes de que
+  Clupik cargara la página; esperar a que salga y guardar de nuevo.
+- «El equipo … no está en la clasificación»: la competición está enlazada a
+  otro grupo o equipo; editarla y volver a elegir.
 
 ## 9. Opcional: web pública
 

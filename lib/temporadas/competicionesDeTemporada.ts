@@ -44,9 +44,20 @@ export type CompeticionRow = {
   fechaFin: string | null
   /** Pasada la fecha de fin (hora del club): ya no se sincroniza. */
   terminada: boolean
+  /** Feature #1063: id del equipo propio en el organizador (Clupik); `null`/ausente en el resto. */
+  equipoExterno?: string | null
+  /** Temporada en el organizador: con `externalId`, la competición del catálogo enlazada. */
+  temporadaExterna?: string | null
 }
 
-export type ProveedorOpcion = { id: string; nombre: string; code: string; tipo: string }
+export type ProveedorOpcion = {
+  id: string
+  nombre: string
+  code: string
+  tipo: string
+  /** Feature #1063: al enlazar se elige el equipo propio entre los del grupo (Clupik). */
+  eligeEquipoExterno?: boolean
+}
 
 export type CatalogoOpcion = {
   proveedorId: string
@@ -90,23 +101,6 @@ export async function obtenerEquiposOpcionDeTemporada(client: PoolClient, tempor
     [temporadaId]
   )
   return rows.map((e) => ({ id: e.id, nombre: e.nombre, entrenadorPrincipalId: e.entrenador_principal_id }))
-}
-
-/**
- * Organizadores que se ofrecen al crear una competición en la temporada:
- * solo los habilitados en ella (feature #750) y activos — "Manual" primero
- * (issue #359: es el seguro por defecto, no depende de ninguna API).
- */
-export async function obtenerProveedoresDeTemporada(client: PoolClient, temporadaId: string): Promise<ProveedorOpcion[]> {
-  const { rows } = await client.query<ProveedorOpcion>(
-    `select pc.id, pc.code, pc.nombre, pc.tipo
-       from proveedores_competicion pc
-       join temporada_organizadores o on o.proveedor_id = pc.id and o.temporada_id = $1
-      where pc.activo = true
-      order by (pc.code <> 'manual'), pc.nombre`,
-    [temporadaId]
-  )
-  return rows
 }
 
 export async function obtenerCatalogoCompeticiones(client: PoolClient): Promise<CatalogoOpcion[]> {

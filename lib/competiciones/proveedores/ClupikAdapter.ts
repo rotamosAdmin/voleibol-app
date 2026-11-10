@@ -1,38 +1,70 @@
 import type {
-  CampoConfiguracionOrganizador,
   ClasificacionDTO,
   CompeticionCatalogoDTO,
   CompetitionProvider,
   CompetitionRef,
+  ContextoOrganizador,
   FixtureDTO,
+  OpcionCatalogoExterno,
   PartidoCompeticionDTO,
   ResultadoDTO,
 } from './CompetitionProvider'
-import { ClienteClupik, grupoClupikDe } from './ClienteClupik'
+import { carpetaDeGrupo, carpetaDeTemporada, ClienteClupik } from './ClienteClupik'
 import type { FilaClasificacionClupik, PartidoClupik } from './paginasClupik'
 import { normalizarNombreEquipo } from '../filaRivalClasificacion'
 import { ErrorDeNegocio } from '@/lib/actions/erroresBD'
 import type { EstadoPartido } from '@/lib/estadosPartido'
 
 // Adaptador de los organizadores que publican en Clupik (feature #1062,
-// análisis #564), el primero ADS Sierra. Lee la web con `ClienteClupik`.
+// análisis #564), el primero ADS Sierra. Lee con `ClienteClupik` las páginas
+// que el admin guarda desde su navegador y sube a Storage (feature #1063):
+// Clupik no deja leer su web a la app.
 //
-// - Un grupo de Clupik es una competición de la app; `external_id` es
-//   `<torneo>-<grupo>`.
+// - Se enlaza como una federación: «Actualizar catálogo» trae un grupo por
+//   carpeta `<categoría>/<fase>/<grupo>` (`external_id`) de las categorías de
+//   ADS Sierra (`CATEGORIAS`), y crea las carpetas de las categorías si faltan.
 // - Clupik no asocia equipos a un club: el equipo propio es el id de equipo
-//   (`/team/<id>`) guardado en la competición (`equipo_externo`). El
-//   calendario solo trae nombres; la clasificación del grupo, que se lee en
-//   la misma sincronización, da el nombre de ese equipo en ese momento.
-// - `clubIdExterno` es la clave de la imagen del escudo, la misma para todos
-//   los equipos de un club.
-// - Sin actas ni catálogo de pabellones. Los partidos son al mejor de 3 sets
-//   (`competiciones.sets_por_partido = 3`).
+//   (`/team/<id>`) que el admin elige al enlazar, de la clasificación subida
+//   (`listarEquiposExternos`), y se guarda en `equipo_externo`. El calendario
+//   solo trae nombres; la clasificación da el nombre de ese equipo.
+// - Sin escudos, actas ni catálogo de pabellones. Los partidos son al mejor
+//   de 3 sets (`competiciones.sets_por_partido = 3`).
 
-const CAMPOS: readonly CampoConfiguracionOrganizador[] = [
-  { clave: 'organizadorId', etiqueta: 'Id del organizador en Clupik', tipo: 'entero', obligatorio: true, ayuda: 'El número de clupik.pro/es/manager/<id>.' },
-  { clave: 'temporadaId', etiqueta: 'Id de la temporada en Clupik', tipo: 'entero', obligatorio: true, ayuda: 'El valor de «season» en el listado de competiciones del organizador.' },
-  { clave: 'deporteId', etiqueta: 'Id del deporte en Clupik', tipo: 'entero', obligatorio: false, ayuda: '11 = voleibol (si se deja vacío, 11).' },
+/** Una competición de ADS Sierra en Clupik y su carpeta en Storage. */
+type CategoriaClupik = { carpeta: string; nombre: string; categoria: string; genero: string }
+
+/**
+ * Las competiciones que ADS Sierra publica en Clupik. `categoria` y `genero`
+ * son los valores del catálogo de la app (`CATEGORIAS`/`GENEROS` de
+ * lib/clasificacionEquipos.ts); la absoluta es `senior`.
+ */
+export const CATEGORIAS_CLUPIK: readonly CategoriaClupik[] = [
+  { carpeta: 'absoluto-femenino', nombre: 'VOLEIBOL ABSOLUTO FEMENINO', categoria: 'senior', genero: 'femenino' },
+  { carpeta: 'absoluto-masculino', nombre: 'VOLEIBOL ABSOLUTO MASCULINO', categoria: 'senior', genero: 'masculino' },
+  { carpeta: 'alevin-femenino', nombre: 'VOLEIBOL ALEVÍN FEMENINO', categoria: 'alevin', genero: 'femenino' },
+  { carpeta: 'alevin-mixto', nombre: 'VOLEIBOL ALEVÍN MIXTO', categoria: 'alevin', genero: 'mixto' },
+  { carpeta: 'benjamin-mixto', nombre: 'VOLEIBOL BENJAMÍN MIXTO', categoria: 'benjamin', genero: 'mixto' },
+  { carpeta: 'cadete-femenino', nombre: 'VOLEIBOL CADETE FEMENINO', categoria: 'cadete', genero: 'femenino' },
+  { carpeta: 'cadete-mixto', nombre: 'VOLEIBOL CADETE MIXTO', categoria: 'cadete', genero: 'mixto' },
+  { carpeta: 'infantil-femenino', nombre: 'VOLEIBOL INFANTIL FEMENINO', categoria: 'infantil', genero: 'femenino' },
+  { carpeta: 'infantil-mixto', nombre: 'VOLEIBOL INFANTIL MIXTO', categoria: 'infantil', genero: 'mixto' },
+  { carpeta: 'juvenil-femenino', nombre: 'VOLEIBOL JUVENIL FEMENINO', categoria: 'juvenil', genero: 'femenino' },
 ]
+
+const capitalizar = (texto: string) => texto.charAt(0).toUpperCase() + texto.slice(1)
+const conEspacios = (carpeta: string) => carpeta.replace(/[-_]+/g, ' ')
+
+/** «1fase» → «1ª Fase»; otro nombre, tal cual con mayúscula inicial. */
+export function nombreDeFase(carpeta: string): string {
+  const m = /^(\d{1,2})-?fase$/.exec(carpeta)
+  return m ? `${m[1]}ª Fase` : capitalizar(conEspacios(carpeta))
+}
+
+/** «grupo1» → «Grupo 1», «grupooro» → «Grupo Oro». */
+export function nombreDeGrupo(carpeta: string): string {
+  const m = /^grupo[-_]?(.+)$/.exec(carpeta)
+  return m ? `Grupo ${capitalizar(conEspacios(m[1]))}` : capitalizar(conEspacios(carpeta))
+}
 
 type DatosGrupo = { partidos: PartidoClupik[]; clasificacion: FilaClasificacionClupik[]; propio: FilaClasificacionClupik }
 
@@ -49,28 +81,66 @@ function estadoDe(p: PartidoClupik): EstadoPartido {
 }
 
 export class ClupikAdapter implements CompetitionProvider {
-  readonly camposConfiguracion = CAMPOS
-
-  private readonly cliente = new ClienteClupik()
   private readonly grupos = new Map<string, Promise<DatosGrupo>>()
 
-  // El catálogo de Clupik se explora por niveles (competición → grupo →
-  // equipo, #1063): no hay un listado de grupos del club que descargar.
+  constructor(
+    private readonly contexto?: ContextoOrganizador,
+    private readonly cliente = new ClienteClupik()
+  ) {}
+
+  /**
+   * Un grupo por carpeta `<categoría>/<fase>/<grupo>` de la temporada en la
+   * que se enlaza (la del contexto; `_temporadaExterna` no se usa). Antes crea
+   * las carpetas de las categorías que falten, para que el admin solo tenga
+   * que añadir las de fases y grupos.
+   */
   async listCompetitions(_temporadaExterna: string): Promise<CompeticionCatalogoDTO[]> {
-    throw new ErrorDeNegocio('Clupik no tiene un catálogo de competiciones del club que descargar.')
+    if (!this.contexto) throw new ErrorDeNegocio('Falta la temporada de la que leer las carpetas de Clupik.')
+    const { temporada, proveedorNombre, configuracion } = this.contexto
+    if (!configuracion) {
+      throw new ErrorDeNegocio(
+        `${proveedorNombre} no está habilitado como organizador de la temporada ${temporada.nombre}: habilítalo en Temporadas › Organizadores.`
+      )
+    }
+    const carpetaTemporada = carpetaDeTemporada(temporada.nombre)
+    await this.cliente.asegurarCarpetas(
+      carpetaTemporada,
+      CATEGORIAS_CLUPIK.map((c) => c.carpeta)
+    )
+    const porCategoria = await Promise.all(
+      CATEGORIAS_CLUPIK.map(async (c) =>
+        (await this.cliente.gruposDeCategoria(carpetaTemporada, c.carpeta)).map(
+          ({ fase, grupo }): CompeticionCatalogoDTO => ({
+            externalId: `${c.carpeta}/${fase}/${grupo}`,
+            temporadaExterna: carpetaTemporada,
+            categoria: c.categoria,
+            genero: c.genero,
+            division: nombreDeFase(fase),
+            grupo: nombreDeGrupo(grupo),
+          })
+        )
+      )
+    )
+    return porCategoria.flat()
+  }
+
+  /** Los equipos de la clasificación subida del grupo, para elegir el propio al enlazar. */
+  async listarEquiposExternos(ref: CompetitionRef): Promise<OpcionCatalogoExterno[]> {
+    const clasificacion = await this.cliente.clasificacionDeGrupo(carpetaDeGrupo(ref.temporadaExterna, ref.externalId))
+    return clasificacion.map((f) => ({ id: f.equipoId, nombre: f.nombre }))
   }
 
   private datosGrupo(ref: CompetitionRef): Promise<DatosGrupo> {
     let promesa = this.grupos.get(ref.externalId)
     if (!promesa) {
       promesa = (async () => {
-        const grupo = grupoClupikDe(ref.externalId)
+        const carpeta = carpetaDeGrupo(ref.temporadaExterna, ref.externalId)
         if (!ref.equipoExterno) throw new ErrorDeNegocio('Falta el equipo del club en Clupik: vuelve a enlazar la competición eligiendo el equipo.')
-        const [partidos, clasificacion] = await Promise.all([this.cliente.calendario(grupo), this.cliente.clasificacion(grupo)])
+        const { partidos, clasificacion } = await this.cliente.paginasDeGrupo(carpeta)
         const propio = clasificacion.find((f) => f.equipoId === ref.equipoExterno)
         if (!propio) {
           throw new ErrorDeNegocio(
-            `El equipo ${ref.equipoExterno} no está en la clasificación de este grupo de Clupik: comprueba que la competición está enlazada al grupo y al equipo correctos.`
+            `El equipo ${ref.equipoExterno} no está en la clasificación de la carpeta «${carpeta}» de Clupik: comprueba que las páginas son de ese grupo y que la competición está enlazada al equipo correcto.`
           )
         }
         return { partidos, clasificacion, propio }
@@ -80,30 +150,27 @@ export class ClupikAdapter implements CompetitionProvider {
     return promesa
   }
 
-  private async nuestrosPartidos(ref: CompetitionRef): Promise<{ partido: PartidoClupik; esLocal: boolean; escudoPropio: string | null }[]> {
+  private async nuestrosPartidos(ref: CompetitionRef): Promise<{ partido: PartidoClupik; esLocal: boolean }[]> {
     const { partidos, propio } = await this.datosGrupo(ref)
     const nombre = normalizarNombreEquipo(propio.nombre)
     return partidos.flatMap((partido) => {
       const esLocal = normalizarNombreEquipo(partido.local.nombre) === nombre
       if (!esLocal && normalizarNombreEquipo(partido.visitante.nombre) !== nombre) return []
-      return [{ partido, esLocal, escudoPropio: propio.escudo }]
+      return [{ partido, esLocal }]
     })
   }
 
   async getFixtures(ref: CompetitionRef): Promise<FixtureDTO[]> {
-    return (await this.nuestrosPartidos(ref)).map(({ partido: p, esLocal, escudoPropio }) => {
-      const rival = esLocal ? p.visitante : p.local
-      return {
-        externalId: p.externalId,
-        rival: rival.nombre,
-        ...fechaDe(p),
-        esLocal,
-        jornada: p.jornada,
-        lugar: p.lugar,
-        clubIdExterno: escudoPropio,
-        rivalClubIdExterno: rival.escudo,
-      }
-    })
+    return (await this.nuestrosPartidos(ref)).map(({ partido: p, esLocal }) => ({
+      externalId: p.externalId,
+      rival: (esLocal ? p.visitante : p.local).nombre,
+      ...fechaDe(p),
+      esLocal,
+      jornada: p.jornada,
+      lugar: p.lugar,
+      clubIdExterno: null,
+      rivalClubIdExterno: null,
+    }))
   }
 
   async getResults(ref: CompetitionRef): Promise<ResultadoDTO[]> {
@@ -130,9 +197,9 @@ export class ClupikAdapter implements CompetitionProvider {
         jornada: p.jornada,
         ...fechaDe(p),
         localNombre: p.local.nombre,
-        localClubIdExterno: p.local.escudo,
+        localClubIdExterno: null,
         visitanteNombre: p.visitante.nombre,
-        visitanteClubIdExterno: p.visitante.escudo,
+        visitanteClubIdExterno: null,
         estado: estadoDe(p),
       }
       if (!p.sets) return base
@@ -160,7 +227,7 @@ export class ClupikAdapter implements CompetitionProvider {
       setsFavor: f.setsFavor,
       setsContra: f.setsContra,
       puntosFavor: f.puntosFavor,
-      clubIdExterno: f.escudo,
+      clubIdExterno: null,
       esEquipoPropio: f.equipoId === propio.equipoId,
     }))
   }

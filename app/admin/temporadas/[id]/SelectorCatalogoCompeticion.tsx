@@ -24,6 +24,8 @@ type Props = {
   onAbrirExplorador: () => void
   onCerrarExplorador: () => void
   onEncontrada: (competicion: CompeticionCatalogoDTO) => void
+  /** Si se ofrece buscar en todo el catálogo del organizador (issue #524); Clupik no tiene más que el suyo. */
+  conExplorador?: boolean
 }
 
 /** Proveedor con catálogo: tipo de competición (issue #501), competición del catálogo y búsqueda en toda la federación (issue #524). */
@@ -42,6 +44,7 @@ export default function SelectorCatalogoCompeticion({
   onAbrirExplorador,
   onCerrarExplorador,
   onEncontrada,
+  conExplorador = true,
 }: Props) {
   return (
     <>
@@ -89,7 +92,7 @@ export default function SelectorCatalogoCompeticion({
           catálogo" no siempre trae una competición que el club sí tiene
           de verdad — esta es la vía para encontrarla igualmente, sin
           necesidad de conocer ningún id. */}
-      {!exploradorAbierto ? (
+      {!conExplorador ? null : !exploradorAbierto ? (
         <button type="button" onClick={onAbrirExplorador} className="self-start font-body text-sm font-medium text-club underline">
           ¿No aparece tu competición? Buscar en toda la federación
         </button>

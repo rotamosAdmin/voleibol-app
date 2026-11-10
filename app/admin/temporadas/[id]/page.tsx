@@ -18,12 +18,11 @@ import ConfiguracionTemporada from './ConfiguracionTemporada'
 import type { EquipoOpcion } from '@/lib/partidos/gestionPartidos'
 import {
   obtenerCatalogoCompeticiones,
-  obtenerProveedoresDeTemporada,
   type CatalogoOpcion,
   type CompeticionRow,
   type ProveedorOpcion,
 } from '@/lib/temporadas/competicionesDeTemporada'
-import { obtenerCompeticionesDeTemporada } from '@/lib/temporadas/obtenerCompeticionesDeTemporada'
+import { obtenerCompeticionesDeTemporada, obtenerProveedoresDeTemporada } from '@/lib/temporadas/obtenerCompeticionesDeTemporada'
 import BloqueCompeticionesTemporada from './BloqueCompeticionesTemporada'
 
 export default async function PaginaDetalleTemporada({ params }: { params: Promise<{ id: string }> }) {

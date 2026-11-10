@@ -16,6 +16,7 @@ import type { ProveedorOpcion, CatalogoOpcion, CompeticionRow } from '@/lib/temp
 import CamposManualesCompeticion from './CamposManualesCompeticion'
 import CamposReglasCompeticion from './CamposReglasCompeticion'
 import SelectorCatalogoCompeticion from './SelectorCatalogoCompeticion'
+import SelectorEquipoExterno from './SelectorEquipoExterno'
 import { claveCatalogo, datosDeCompeticion, PROVEEDOR_MANUAL, SIN_SELECCION } from './datosFormularioCompeticion'
 import { CampoSelect } from '@/components/ui/Campo'
 
@@ -47,6 +48,10 @@ type FormularioCompeticionProps = {
  * opcional. Si la competición ya tiene partidos finalizados, el enlace no se
  * puede editar (#489) y el formulario muestra solo esos tres campos
  * (`actualizarReglasCompeticion`).
+ *
+ * Feature #1063: con un organizador que no asocia equipos a un club (Clupik,
+ * `eligeEquipoExterno`), al elegir la competición del catálogo se elige
+ * además nuestro equipo dentro del grupo, y sus partidos son a 3 sets.
  */
 export default function FormularioCompeticion({ temporadaId, equipos, proveedores, catalogo, competicion, onCreado }: FormularioCompeticionProps) {
   const [equipoId, setEquipoId] = useState(competicion?.equipoId ?? equipos[0]?.id ?? '')
@@ -73,9 +78,11 @@ export default function FormularioCompeticion({ temporadaId, equipos, proveedore
   // Oculto tras un enlace hasta que el admin lo necesita, para no complicar
   // el caso normal (seleccionar del catálogo ya cargado).
   const [exploradorAbierto, setExploradorAbierto] = useState(false)
+  const [equipoExterno, setEquipoExterno] = useState(competicion?.equipoExterno ?? SIN_SELECCION)
 
   const proveedor = proveedores.find((p) => p.id === proveedorId)
   const esManual = !proveedor || proveedor.code === PROVEEDOR_MANUAL
+  const eligeEquipoExterno = !esManual && !!proveedor?.eligeEquipoExterno
   const catalogoDelProveedor = catalogo.filter((c) => c.proveedorId === proveedorId)
   // Issue #501: si el catálogo del proveedor distingue tipo de competición
   // (FMVB: "Federadas"/"Copa CAM"/...), se elige primero el tipo y el
@@ -87,6 +94,7 @@ export default function FormularioCompeticion({ temporadaId, equipos, proveedore
     a.localeCompare(b)
   )
   const catalogoDelTipo = tiposDelProveedor.length > 0 ? catalogoDelProveedor.filter((c) => c.tipoCompeticion === tipoSeleccionado) : catalogoDelProveedor
+  const elegidaDelCatalogo = catalogoDelProveedor.find((c) => claveCatalogo(c) === catalogoSeleccionado)
 
   async function actualizarCatalogo() {
     setActualizandoCatalogo(true)
@@ -109,6 +117,12 @@ export default function FormularioCompeticion({ temporadaId, equipos, proveedore
     setTipoSeleccionado(competicionEncontrada.tipoCompeticion ?? SIN_SELECCION)
     setCatalogoSeleccionado(claveCatalogo(competicionEncontrada))
     setExploradorAbierto(false)
+  }
+
+  function elegirDelCatalogo(clave: string) {
+    setCatalogoSeleccionado(clave)
+    // Feature #1063: Clupik juega al mejor de 3 sets.
+    if (eligeEquipoExterno && clave) setSetsPorPartido(3)
   }
 
   function cambiarModalidad(nueva: Modalidad) {
@@ -148,8 +162,12 @@ export default function FormularioCompeticion({ temporadaId, equipos, proveedore
       setError('Selecciona una competición del catálogo (o actualízalo si está vacío).')
       return
     }
+    if (eligeEquipoExterno && !equipoExterno) {
+      setError('Elige vuestro equipo en el grupo.')
+      return
+    }
 
-    const elegida = catalogoDelProveedor.find((c) => claveCatalogo(c) === catalogoSeleccionado)
+    const elegida = elegidaDelCatalogo && { ...elegidaDelCatalogo, equipoExterno: eligeEquipoExterno ? equipoExterno : null }
 
     setError(null)
     setGuardando(true)
@@ -223,6 +241,7 @@ export default function FormularioCompeticion({ temporadaId, equipos, proveedore
             setTipoSeleccionado(SIN_SELECCION)
             setCatalogoSeleccionado(SIN_SELECCION)
             setExploradorAbierto(false)
+            setEquipoExterno(e.target.value === competicion?.proveedorId ? (competicion.equipoExterno ?? SIN_SELECCION) : SIN_SELECCION)
           }}
         >
           {proveedores.map((p) => (
@@ -237,25 +256,38 @@ export default function FormularioCompeticion({ temporadaId, equipos, proveedore
       {esManual ? (
         <CamposManualesCompeticion valores={manual} onCambiar={(campo, valor) => setManual((m) => ({ ...m, [campo]: valor }))} />
       ) : (
-        <SelectorCatalogoCompeticion
-          proveedorId={proveedorId}
-          catalogoDelProveedor={catalogoDelProveedor}
-          tiposDelProveedor={tiposDelProveedor}
-          catalogoDelTipo={catalogoDelTipo}
-          tipoSeleccionado={tipoSeleccionado}
-          catalogoSeleccionado={catalogoSeleccionado}
-          actualizandoCatalogo={actualizandoCatalogo}
-          exploradorAbierto={exploradorAbierto}
-          onTipo={(tipo) => {
-            setTipoSeleccionado(tipo)
-            setCatalogoSeleccionado(SIN_SELECCION)
-          }}
-          onCatalogo={setCatalogoSeleccionado}
-          onActualizarCatalogo={actualizarCatalogo}
-          onAbrirExplorador={() => setExploradorAbierto(true)}
-          onCerrarExplorador={() => setExploradorAbierto(false)}
-          onEncontrada={alEncontrarEnExplorador}
-        />
+        <>
+          <SelectorCatalogoCompeticion
+            proveedorId={proveedorId}
+            catalogoDelProveedor={catalogoDelProveedor}
+            tiposDelProveedor={tiposDelProveedor}
+            catalogoDelTipo={catalogoDelTipo}
+            tipoSeleccionado={tipoSeleccionado}
+            catalogoSeleccionado={catalogoSeleccionado}
+            actualizandoCatalogo={actualizandoCatalogo}
+            exploradorAbierto={exploradorAbierto}
+            onTipo={(tipo) => {
+              setTipoSeleccionado(tipo)
+              setCatalogoSeleccionado(SIN_SELECCION)
+            }}
+            onCatalogo={elegirDelCatalogo}
+            onActualizarCatalogo={actualizarCatalogo}
+            onAbrirExplorador={() => setExploradorAbierto(true)}
+            onCerrarExplorador={() => setExploradorAbierto(false)}
+            onEncontrada={alEncontrarEnExplorador}
+            conExplorador={!eligeEquipoExterno}
+          />
+          {eligeEquipoExterno && elegidaDelCatalogo && (
+            <SelectorEquipoExterno
+              key={catalogoSeleccionado}
+              proveedorId={proveedorId}
+              externalId={elegidaDelCatalogo.externalId}
+              temporadaExterna={elegidaDelCatalogo.temporadaExterna}
+              equipoExterno={equipoExterno}
+              onEquipoExterno={setEquipoExterno}
+            />
+          )}
+        </>
       )}
 
       <FormField label="Nombre" htmlFor="competicion-nombre">
