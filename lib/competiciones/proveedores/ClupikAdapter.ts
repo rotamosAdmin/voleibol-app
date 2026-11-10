@@ -20,9 +20,11 @@ import type { EstadoPartido } from '@/lib/estadosPartido'
 // que el admin guarda desde su navegador y sube a Storage (feature #1063):
 // Clupik no deja leer su web a la app.
 //
-// - Se enlaza como una federación: «Actualizar catálogo» trae un grupo por
-//   carpeta `<categoría>/<fase>/<grupo>` (`external_id`) de las categorías de
-//   ADS Sierra (`CATEGORIAS`), y crea las carpetas de las categorías si faltan.
+// - Se enlaza como una federación: «Actualizar catálogo» trae una competición
+//   por carpeta (`external_id`: `<categoría>/<fase>/<grupo>`, `<categoría>/<fase>`
+//   si la fase no tiene grupos o `<categoría>` si es una sola competición) de
+//   las categorías de ADS Sierra (`CATEGORIAS_CLUPIK`), y crea las carpetas de
+//   las categorías si faltan.
 // - Clupik no asocia equipos a un club: el equipo propio es el id de equipo
 //   (`/team/<id>`) que el admin elige al enlazar, de la clasificación subida
 //   (`listarEquiposExternos`), y se guarda en `equipo_externo`. El calendario
@@ -89,10 +91,11 @@ export class ClupikAdapter implements CompetitionProvider {
   ) {}
 
   /**
-   * Un grupo por carpeta `<categoría>/<fase>/<grupo>` de la temporada en la
-   * que se enlaza (la del contexto; `_temporadaExterna` no se usa). Antes crea
-   * las carpetas de las categorías que falten, para que el admin solo tenga
-   * que añadir las de fases y grupos.
+   * Una competición por carpeta de la temporada en la que se enlaza (la del
+   * contexto; `_temporadaExterna` no se usa): `<categoría>/<fase>/<grupo>`, o
+   * sin grupo y sin fase cuando no los hay (la categoría es una sola
+   * competición). Antes crea las carpetas de las categorías que falten, para
+   * que el admin solo tenga que añadir las de fases y grupos, si los hay.
    */
   async listCompetitions(_temporadaExterna: string): Promise<CompeticionCatalogoDTO[]> {
     if (!this.contexto) throw new ErrorDeNegocio('Falta la temporada de la que leer las carpetas de Clupik.')
@@ -109,14 +112,14 @@ export class ClupikAdapter implements CompetitionProvider {
     )
     const porCategoria = await Promise.all(
       CATEGORIAS_CLUPIK.map(async (c) =>
-        (await this.cliente.gruposDeCategoria(carpetaTemporada, c.carpeta)).map(
+        (await this.cliente.competicionesDeCategoria(carpetaTemporada, c.carpeta)).map(
           ({ fase, grupo }): CompeticionCatalogoDTO => ({
-            externalId: `${c.carpeta}/${fase}/${grupo}`,
+            externalId: [c.carpeta, fase, grupo].filter(Boolean).join('/'),
             temporadaExterna: carpetaTemporada,
             categoria: c.categoria,
             genero: c.genero,
-            division: nombreDeFase(fase),
-            grupo: nombreDeGrupo(grupo),
+            division: fase ? nombreDeFase(fase) : null,
+            grupo: grupo ? nombreDeGrupo(grupo) : null,
           })
         )
       )

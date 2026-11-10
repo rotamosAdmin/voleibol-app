@@ -4,10 +4,11 @@
  * la admin ha guardado desde el navegador y sincroniza las competiciones de
  * Clupik.
  *
- *   1. Recorre la carpeta local (`<categoría>/<fase>/<grupo>/*.html`) y
- *      comprueba cada grupo como la app (`planSubida.ts`). Si algo no vale,
+ *   1. Recorre la carpeta local (`<categoría>[/<fase>[/<grupo>]]/*.html`: la
+ *      carpeta con las páginas es la competición, con o sin fases y grupos) y
+ *      comprueba cada una como la app (`planSubida.ts`). Si algo no vale,
  *      lo dice y no sube nada. Con `--comprobar` se queda aquí.
- *   2. Sube a `<temporada activa>/<categoría>/<fase>/<grupo>/` las dos
+ *   2. Sube a `<temporada activa>/<carpeta de la competición>/` las dos
  *      páginas de cada grupo como `calendario.html` y `clasificacion.html`
  *      (Storage crea las carpetas que falten) y borra las demás páginas de
  *      esa carpeta, de semanas anteriores.
@@ -23,6 +24,7 @@
 import { existsSync, statSync } from 'node:fs'
 import path from 'node:path'
 import { cargarClub, describirClub, ejecutar, ErrorEntornoClub } from '../club/entornoClub'
+import { usarNavegacionDeServidorDeNext } from '../club/nextEnScripts'
 import { planificarSubida, type PlanSubida } from './planSubida'
 
 const USO = 'Uso: npm run clupik:subir -- <club> <carpeta de la temporada> [--comprobar] [--sin-sincronizar]'
@@ -63,6 +65,7 @@ ejecutar(async () => {
 
   // Las variables del club antes de cargar nada que lea `process.env` (pool, Storage).
   Object.assign(process.env, club.variables)
+  usarNavegacionDeServidorDeNext() // `sincronizarCompeticionesActivas` llega a `lib/auth/permisos.ts` (`redirect`)
   const { conTransaccionSistema } = await import('@/lib/db/conTransaccion')
   const { crearClienteSupabaseAdmin } = await import('@/lib/supabaseAdmin')
   const { BUCKET_CLUPIK } = await import('@/lib/competiciones/proveedores/almacenClupik')

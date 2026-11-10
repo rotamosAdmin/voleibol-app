@@ -3,9 +3,11 @@ import { ErrorDeNegocio } from '@/lib/actions/erroresBD'
 
 // Bucket privado de Storage con las páginas de Clupik que el admin guarda
 // desde su navegador (Clupik bloquea a la app: análisis #564, feature #1063):
-// `<temporada>/<categoría>/<fase>/<grupo>/<página>.html`. La app crea las
-// carpetas de las categorías; el admin crea las de fases y grupos y sube cada
-// semana el calendario y la clasificación de cada grupo. Solo lo lee la app
+// `<temporada>/<categoría>[/<fase>[/<grupo>]]/<página>.html` (la carpeta con
+// las páginas es la competición: con fases y grupos, con fases sin grupos o la
+// propia categoría si es una sola). La app crea las carpetas de las
+// categorías; el admin crea las de fases y grupos, si los hay, y sube cada
+// semana el calendario y la clasificación de cada competición. Solo lo lee la app
 // con la service role (sin políticas sobre `storage.objects`).
 
 export const BUCKET_CLUPIK = 'clupik'

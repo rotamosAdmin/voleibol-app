@@ -214,7 +214,9 @@ juega el club, y `npm run clupik:subir` los sube al bucket `clupik` de
 Storage y sincroniza.
 
 **La carpeta en tu ordenador.** Una por temporada (el nombre da igual, p. ej.
-`Documentos\ADS\2026-2027`), y dentro `<categoría>\<fase>\<grupo>\`:
+`Documentos\ADS\2026-2027`), y dentro `<categoría>\<fase>\<grupo>\`
+(o `<categoría>\<fase>\` si la fase no tiene grupos, o solo `<categoría>\` si la
+categoría es una sola competición, p. ej. una liga a ida y vuelta):
 
 ```
 2026-2027\
@@ -224,7 +226,11 @@ Storage y sincroniza.
   cadete-femenino\
     2fase\
       grupooro\
+  alevin-femenino\    ← competición única: calendario y clasificación aquí mismo
 ```
+
+Una carpeta tiene páginas o subcarpetas, no las dos cosas (el script lo
+señala). Se configura en la app igual en los tres casos.
 
 Las categorías se llaman exactamente así: `absoluto-femenino`,
 `absoluto-masculino`, `alevin-femenino`, `alevin-mixto`, `benjamin-mixto`,

@@ -265,6 +265,22 @@ describe('ClupikAdapter: páginas subidas a Storage', () => {
     await expect(grupoConCalendario(soloLaVigente).adaptador.getFixtures(REF)).rejects.toThrow('no es el de todas las jornadas')
   })
 
+  it('una categoría de una sola competición (sin fases ni grupos) se lee igual que un grupo', async () => {
+    const carpeta = `${TEMPORADA_CLUPIK}/alevin-femenino`
+    const { adaptador } = adaptadorDeGrupo(paginasGrupoOro(carpeta))
+    const ref: CompetitionRef = { ...REF, externalId: 'alevin-femenino' }
+
+    expect(await adaptador.getFixtures(ref)).toHaveLength(9)
+    expect(await adaptador.getStandings(ref)).toHaveLength(10)
+    expect((await adaptador.listarEquiposExternos(ref)).map((e) => e.id)).toContain(EQUIPO_COLLADO_A)
+  })
+
+  it('una fase sin grupos se lee igual que un grupo', async () => {
+    const { adaptador } = adaptadorDeGrupo(paginasGrupoOro(`${TEMPORADA_CLUPIK}/alevin-femenino/liga`))
+
+    expect(await adaptador.getFixtures({ ...REF, externalId: 'alevin-femenino/liga' })).toHaveLength(9)
+  })
+
   it('el calendario y la clasificación tienen que ser del mismo grupo', async () => {
     const otroGrupo = CALENDARIO.replaceAll('/calendar/3675096/all', '/calendar/3675097/all')
 
@@ -291,8 +307,9 @@ describe('ClupikAdapter: páginas subidas a Storage', () => {
     const { adaptador, almacen } = adaptadorDeGrupo()
 
     await expect(adaptador.getFixtures({ ...REF, equipoExterno: null })).rejects.toThrow('Falta el equipo del club en Clupik')
-    await expect(adaptador.getFixtures({ ...REF, externalId: '1323938-3675096' })).rejects.toThrow('<categoría>/<fase>/<grupo>')
-    await expect(adaptador.getFixtures({ ...REF, externalId: '../otro/grupo' })).rejects.toThrow('<categoría>/<fase>/<grupo>')
+    await expect(adaptador.getFixtures({ ...REF, externalId: 'Cadete Femenino' })).rejects.toThrow('<categoría>[/<fase>[/<grupo>]]')
+    await expect(adaptador.getFixtures({ ...REF, externalId: '../otro/grupo' })).rejects.toThrow('<categoría>[/<fase>[/<grupo>]]')
+    await expect(adaptador.getFixtures({ ...REF, externalId: 'cadete-femenino/1fase/grupo1/otro' })).rejects.toThrow('<categoría>[/<fase>[/<grupo>]]')
     expect(almacen.ficherosHtml).not.toHaveBeenCalled()
   })
 
@@ -348,6 +365,31 @@ describe('ClupikAdapter: catálogo y equipos', () => {
     expect(almacen.crearCarpeta.mock.calls.map(([ruta]) => ruta)).toEqual(
       CATEGORIAS_CLUPIK.filter((c) => c.carpeta !== 'cadete-femenino').map((c) => `${TEMPORADA_CLUPIK}/${c.carpeta}`)
     )
+  })
+
+  it('una categoría sin fases ni grupos y una fase sin grupos entran en el catálogo como una competición más', async () => {
+    const almacen = almacenClupikDePrueba({
+      ...paginasGrupoOro(`${TEMPORADA_CLUPIK}/alevin-femenino`),
+      ...paginasGrupoOro(`${TEMPORADA_CLUPIK}/infantil-mixto/liga`),
+    })
+
+    const catalogo = await new ClupikAdapter(contexto(), new ClienteClupik(almacen)).listCompetitions('ADS Sierra')
+
+    expect(catalogo).toEqual([
+      { externalId: 'alevin-femenino', temporadaExterna: TEMPORADA_CLUPIK, categoria: 'alevin', genero: 'femenino', division: null, grupo: null },
+      { externalId: 'infantil-mixto/liga', temporadaExterna: TEMPORADA_CLUPIK, categoria: 'infantil', genero: 'mixto', division: 'Liga', grupo: null },
+    ])
+  })
+
+  it('una categoría con páginas y fases con grupos lista las dos cosas (el script de subida ya las señala)', async () => {
+    const almacen = almacenClupikDePrueba({
+      ...paginasGrupoOro(`${TEMPORADA_CLUPIK}/cadete-femenino`),
+      [`${TEMPORADA_CLUPIK}/cadete-femenino/1fase/grupo1/${MARCADOR_CARPETA}`]: '',
+    })
+
+    const catalogo = await new ClupikAdapter(contexto(), new ClienteClupik(almacen)).listCompetitions('ADS Sierra')
+
+    expect(catalogo.map((c) => c.externalId)).toEqual(['cadete-femenino', 'cadete-femenino/1fase/grupo1'])
   })
 
   it('las diez categorías de ADS Sierra, con la categoría y el género del catálogo de la app', () => {

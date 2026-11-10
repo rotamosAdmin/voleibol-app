@@ -2106,8 +2106,10 @@ organizador que no se puede deshabilitar (`?organizador=`):
   navegador («Guardar como») la página de **Calendario** de todas las
   jornadas (dirección terminada en `/all`) y la de **Clasificación** de cada
   grupo y las sube, desde el panel de Supabase, al bucket privado `clupik`,
-  en `<temporada>/<categoría>/<fase>/<grupo>/` (p. ej.
-  `temporada-2026-27/cadete-femenino/1fase/grupo1/`). La temporada es el
+  en `<temporada>/<categoría>[/<fase>[/<grupo>]]/` (p. ej.
+  `temporada-2026-27/cadete-femenino/1fase/grupo1/`; una categoría sin fases
+  ni grupos, como una liga a ida y vuelta, lleva las páginas directamente en
+  `temporada-2026-27/alevin-femenino/`). La temporada es el
   nombre de la de la app en minúsculas y con guiones; las carpetas de fases
   y grupos, solo minúsculas, números y guiones. El nombre de los ficheros no
   importa: cada página dice qué es por su dirección, y si hay varias del
@@ -2120,12 +2122,14 @@ organizador que no se puede deshabilitar (`?organizador=`):
     carpetas de las diez categorías de ADS Sierra que falten (absoluto
     femenino y masculino, alevín femenino y mixto, benjamín mixto, cadete
     femenino y mixto, infantil femenino y mixto, juvenil femenino; la
-    absoluta es `senior`) y trae un grupo por carpeta de fase y grupo
-    («1fase» → «1ª Fase», «grupooro» → «Grupo Oro»). Al elegir la
+    absoluta es `senior`) y trae una competición por carpeta con páginas
+    (o de grupo): con fases y grupos («1fase» → «1ª Fase», «grupooro» →
+    «Grupo Oro»), solo con fase (sin grupo) o, en una competición única, la
+    propia categoría (sin fase ni grupo, que se configuran igual). Al elegir la
     competición del catálogo aparece «Vuestro equipo en el grupo», con los
     equipos de la clasificación subida (`equiposExternosAction`), y la
     competición pasa a 3 sets. Se guarda en `competiciones.equipo_externo`
-    (`external_id = <categoría>/<fase>/<grupo>`); cambiarlo vuelve a
+    (`external_id` = la ruta de la carpeta sin la temporada: `<categoría>/<fase>/<grupo>`, `<categoría>/<fase>` o `<categoría>`); cambiarlo vuelve a
     sincronizar. Sin «Buscar en toda la federación»
   - **Sincronizar**: con el equipo propio, la clasificación da su nombre y
     con él se encuentran nuestros partidos. Trae partidos (hora UTC del
