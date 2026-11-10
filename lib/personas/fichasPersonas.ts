@@ -1,4 +1,5 @@
 import type { PoolClient } from 'pg'
+import { nombreAgregadoFamilia } from '@/lib/familia/nombreFamilia'
 
 /*
  * Lecturas de las fichas de Admin › Personas (deportista, entrenador,
@@ -59,6 +60,9 @@ export type FilaHistorialEquipoDeportista = {
 export type TutorDeDeportista = { nombre: string; telefono: string | null; email: string | null }
 
 export type PersonaNombrada = { persona_id: string; nombre: string }
+
+/** Una familia de la que la persona es tutora (bugfix #1073); `hijos[].id` es `personas.id`. */
+export type FamiliaTutorada = { familiaId: string; nombre: string; hijos: { id: string; nombre: string }[] }
 
 export type EquipoOpcion = { id: string; nombre: string; categoria: string | null }
 
@@ -178,6 +182,34 @@ export async function obtenerHermanosDeportista(client: PoolClient, personaId: s
     [personaId]
   )
   return rows
+}
+
+/**
+ * Las familias de las que la persona es tutora (bugfix #1073), con su nombre
+ * agregado y sus hijos: la otra cara de `obtenerTutoresDeDeportista`, que solo
+ * la ve como hija. La usan las fichas de deportista, entrenador y árbitro.
+ */
+export async function obtenerFamiliasTutoradas(client: PoolClient, personaId: string): Promise<FamiliaTutorada[]> {
+  const { rows } = await client.query<{ familia_id: string; apellidos_tutores: string[]; hijos: { id: string; nombre: string }[] }>(
+    `select ft.familia_id,
+            coalesce((
+              select array_agg(pt.primer_apellido order by ft2.es_contacto_principal desc, pt.nombre)
+                from familia_tutores ft2
+                join personas pt on pt.id = ft2.persona_id
+               where ft2.familia_id = ft.familia_id
+            ), '{}') as apellidos_tutores,
+            coalesce((
+              select json_agg(json_build_object('id', ph.id, 'nombre', ph.nombre) order by ph.nombre)
+                from familiares_deportista fd
+                join personas ph on ph.id = fd.persona_deportista_id
+               where fd.familia_id = ft.familia_id
+            ), '[]') as hijos
+       from familia_tutores ft
+      where ft.persona_id = $1
+      order by ft.created_at`,
+    [personaId]
+  )
+  return rows.map((r) => ({ familiaId: r.familia_id, nombre: nombreAgregadoFamilia(r.apellidos_tutores), hijos: r.hijos }))
 }
 
 /** Equipos de la temporada activa, si no está cerrada (la que se gestiona desde la ficha). */

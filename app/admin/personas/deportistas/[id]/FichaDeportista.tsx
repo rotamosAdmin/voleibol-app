@@ -19,7 +19,7 @@ import { formatearFechaNacimiento, puedeTenerCuentaPropia } from '@/lib/fechaNac
 import { CATEGORIAS, etiquetaDe } from '@/lib/clasificacionEquipos'
 import { useZonaClub } from '@/components/ProveedorZonaClub'
 import { fechaHoyEnZonaClub } from '@/lib/zonaHoraria'
-import BloqueFamilia from './BloqueFamilia'
+import BloqueFamilia from '../../BloqueFamilia'
 import ModalQuitarEquipo from './ModalQuitarEquipo'
 import PestanaEquiposDeportista from './PestanaEquiposDeportista'
 import PestanaInformacionDeportista from './PestanaInformacionDeportista'
@@ -57,7 +57,7 @@ export default function FichaDeportista({
   const zona = useZonaClub()
   const hoy = fechaHoyEnZonaClub(zona).fechaISO
   const router = useRouter()
-  const { deportista, equipoActual, equiposTemporadaActiva, equiposActivos, historial, tutores, hermanos } = datos
+  const { deportista, equipoActual, equiposTemporadaActiva, equiposActivos, historial, tutores, hermanos, familiasTutoradas } = datos
   const [editando, setEditando] = useState(false)
   const [creandoCuenta, setCreandoCuenta] = useState(false)
   const [modalEquipo, setModalEquipo] = useState<'asignar' | 'cambiar' | 'dorsal' | 'quitar' | null>(null)
@@ -125,13 +125,14 @@ export default function FichaDeportista({
       />
 
       <SegmentTabs
+        variante="bloque"
         activa={pestana}
         onCambiar={(id) => setPestana(id as Pestana)}
         opciones={[
-          { id: 'informacion', etiqueta: 'Información', icono: <User size={18} /> },
-          { id: 'equipos', etiqueta: 'Equipos', icono: <VolleyballIcon size={18} /> },
-          { id: 'historial', etiqueta: 'Historial', icono: <BarChart3 size={18} /> },
-          { id: 'familia', etiqueta: 'Familia', icono: <Home size={18} /> },
+          { id: 'informacion', etiqueta: 'Información', icono: <User size={20} strokeWidth={1.75} /> },
+          { id: 'equipos', etiqueta: 'Equipos', icono: <VolleyballIcon size={20} /> },
+          { id: 'historial', etiqueta: 'Historial', icono: <BarChart3 size={20} strokeWidth={1.75} /> },
+          { id: 'familia', etiqueta: 'Familia', icono: <Home size={20} strokeWidth={1.75} /> },
         ]}
       />
 
@@ -166,7 +167,7 @@ export default function FichaDeportista({
 
       {pestana === 'familia' && (
         <InfoBlock icono={<Home size={18} aria-hidden="true" />} titulo="Familia">
-          <BloqueFamilia tutores={tutores} hermanos={hermanos} />
+          <BloqueFamilia tutores={tutores} hermanos={hermanos} familiasTutoradas={familiasTutoradas} />
         </InfoBlock>
       )}
 

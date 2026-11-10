@@ -2526,6 +2526,10 @@ esquema, todo se lee en el `page.tsx` del propio `[id]` (mismo patrón que
   `historial_reasignaciones`) y "Administración" (Estado, Invitación —
   fecha del último token `tokens_credencial` tipo `invitacion` —, Acceso a
   la aplicación como alias de `usuarios.activo`, Última actividad)
+- "Relación familiar" (`RelacionFamiliarDeTutor`, bugfix #1073), solo si
+  la persona es tutora de alguna familia: cada familia enlazada a su ficha
+  y sus hijos enlazados a su ficha de deportista. La ficha de árbitro lleva
+  el mismo bloque
 - Disponibilidad e "Información adicional" (especialidad/titulación/
   experiencia/observaciones) del mockup quedan fuera de alcance: no hay
   tabla que las respalde todavía
@@ -2554,10 +2558,12 @@ bloque "Administración" muestra "Sin cuenta" y, si ya tiene 14 años,
   deportivo con "Ver todo", Relación familiar, Administración) /
   **Equipos** (todos los equipos con alta activa) / **Historial** (tabla
   completa temporada/equipo/categoría/dorsal vía `equipo_deportistas` +
-  `equipos` + `temporadas`, orden descendente) / **Familia** (tutores vía
-  `familia_tutores` + `familiares_deportista` con teléfono/email, y
-  hermanos/familiares — enlazados a su propia ficha solo si tienen
-  `usuario` propio)
+  `equipos` + `temporadas`, orden descendente) / **Familia** (como hija:
+  tutores vía `familia_tutores` + `familiares_deportista` con
+  teléfono/email, y hermanos/familiares enlazados a su ficha; como tutora
+  —bugfix #1073—, «Tutor de»: cada familia de `familia_tutores` enlazada a
+  su ficha, con sus hijos enlazados a la suya; `BloqueFamilia`, el mismo
+  que el bloque "Relación familiar" de Información)
 - Licencia federativa, datos físicos (altura, diestro/zurdo), Rendimiento
   (sin sistema de estadísticas individuales) y la nota "Observaciones" del
   mockup quedan fuera de alcance: no hay tabla que los respalde; tampoco

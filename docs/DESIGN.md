@@ -1019,9 +1019,11 @@ Pestañas segmentadas.
 
 Usos:
 
-* Entrenadores
-* Deportistas
-* Familias
+* Pestañas de Personas (Entrenadores / Árbitros / Deportistas / Familias) y
+  de la ficha de deportista, filtro por tipo de Operaciones y «Nueva persona /
+  Persona existente» de las altas de tutor (`variante="bloque"`, como el
+  resto de la app). El selector «Rol» del alta de entrenador sigue en
+  `pildora`: sus hasta 6 opciones no caben en bloque dentro de un modal
 * Pestañas de Ajustes (feature #670; `variante="bloque"` desde la #672)
 
 Opción con `href` (feature #670): la píldora es un enlace (`Link`,

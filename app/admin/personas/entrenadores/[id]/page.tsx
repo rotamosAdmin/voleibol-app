@@ -8,6 +8,7 @@ import { personasConSegundoFactor } from '@/lib/auth/segundoFactor'
 import {
   fechaUltimaInvitacion,
   obtenerEntrenadorFicha,
+  obtenerFamiliasTutoradas,
   obtenerEquiposDeEntrenador,
   obtenerReasignacionesDeEntrenador,
 } from '@/lib/personas/fichasPersonas'
@@ -60,6 +61,7 @@ export default async function PaginaFichaEntrenador({ params }: { params: Promis
         anteriorNombre: h.anterior_nombre,
         nuevoNombre: h.nuevo_nombre,
       })),
+      familiasTutoradas: await obtenerFamiliasTutoradas(client, entrenador.persona_id),
       invitacionEnviadaEn,
     } satisfies DatosFichaEntrenador
   }, usuarioId)

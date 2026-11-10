@@ -11,6 +11,8 @@ import BloqueProteccionDatos from '../../BloqueProteccionDatos'
 import { VolverALaLista, CabeceraFichaPersona, BloqueDatosPersonalesCuenta, BloqueAdministracionCuenta, type PersonaConCuenta } from '../../BloquesFichaPersona'
 import { formatoFecha } from '@/lib/formatoFecha'
 import { useZonaClub } from '@/components/ProveedorZonaClub'
+import { RelacionFamiliarDeTutor } from '../../BloqueFamilia'
+import type { FamiliaTutorada } from '@/lib/personas/fichasPersonas'
 
 export type DatosFichaEntrenador = {
   entrenador: PersonaConCuenta & {
@@ -31,6 +33,8 @@ export type DatosFichaEntrenador = {
     anteriorNombre: string | null
     nuevoNombre: string | null
   }[]
+  /** Familias de las que es tutor (bugfix #1073). */
+  familiasTutoradas: FamiliaTutorada[]
   invitacionEnviadaEn: string | null
 }
 
@@ -45,7 +49,7 @@ export default function FichaEntrenador({
   puedeSuprimir?: boolean
 }) {
   const zona = useZonaClub()
-  const { entrenador, equipos, historial, invitacionEnviadaEn } = datos
+  const { entrenador, equipos, historial, familiasTutoradas, invitacionEnviadaEn } = datos
   const [editando, setEditando] = useState(false)
 
   return (
@@ -121,6 +125,8 @@ export default function FichaEntrenador({
           )}
         </div>
       </InfoBlock>
+
+      <RelacionFamiliarDeTutor familiasTutoradas={familiasTutoradas} />
 
       <BloqueAdministracionCuenta persona={entrenador} invitacionEnviadaEn={invitacionEnviadaEn} />
 

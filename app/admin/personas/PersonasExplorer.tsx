@@ -202,13 +202,14 @@ export default function PersonasExplorer({
       />
 
       <SegmentTabs
+        variante="bloque"
         activa={pestana}
         onCambiar={cambiarPestana}
         opciones={[
-          { id: 'entrenadores', etiqueta: 'Entrenadores', icono: <User size={18} /> },
-          { id: 'arbitros', etiqueta: 'Árbitros', icono: <Whistle size={18} /> },
-          { id: 'deportistas', etiqueta: 'Deportistas', icono: <Users size={18} /> },
-          { id: 'familias', etiqueta: 'Familias', icono: <Home size={18} /> },
+          { id: 'entrenadores', etiqueta: 'Entrenadores', icono: <User size={20} strokeWidth={1.75} /> },
+          { id: 'arbitros', etiqueta: 'Árbitros', icono: <Whistle size={20} strokeWidth={1.75} /> },
+          { id: 'deportistas', etiqueta: 'Deportistas', icono: <Users size={20} strokeWidth={1.75} /> },
+          { id: 'familias', etiqueta: 'Familias', icono: <Home size={20} strokeWidth={1.75} /> },
         ]}
       />
 

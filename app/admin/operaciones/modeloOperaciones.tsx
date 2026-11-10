@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { TriangleAlert, ListChecks, Bell, Send } from 'lucide-react'
+import { TriangleAlert, ListChecks, Bell, Send, type LucideIcon } from 'lucide-react'
 
 export type OperacionRow = {
   id: string
@@ -49,14 +49,14 @@ export const SUBTIPOS_INCIDENCIA: Record<string, string> = {
   cierre_recurso: 'Cierre de instalación',
 }
 
-export const TIPO_INFO: Record<OperacionRow['tipo'], { etiqueta: string; icono: ReactNode; tono: 'error' | 'info' | 'advertencia' | 'neutral' }> = {
+export const TIPO_INFO: Record<OperacionRow['tipo'], { etiqueta: string; icono: ReactNode; Icono: LucideIcon; tono: 'error' | 'info' | 'advertencia' | 'neutral' }> = {
   // TriangleAlert es el icono contractual de incidencias (docs/DESIGN.md) —
   // tarea/alerta/solicitud (issues #334-336) no tienen icono fijado
   // todavía, elegidos aquí sin pisar ningún icono ya reservado.
-  incidencia: { etiqueta: 'Incidencia', icono: <TriangleAlert size={14} />, tono: 'error' },
-  tarea: { etiqueta: 'Tarea', icono: <ListChecks size={14} />, tono: 'info' },
-  alerta: { etiqueta: 'Alerta', icono: <Bell size={14} />, tono: 'advertencia' },
-  solicitud: { etiqueta: 'Solicitud', icono: <Send size={14} />, tono: 'neutral' },
+  incidencia: { etiqueta: 'Incidencia', icono: <TriangleAlert size={14} />, Icono: TriangleAlert, tono: 'error' },
+  tarea: { etiqueta: 'Tarea', icono: <ListChecks size={14} />, Icono: ListChecks, tono: 'info' },
+  alerta: { etiqueta: 'Alerta', icono: <Bell size={14} />, Icono: Bell, tono: 'advertencia' },
+  solicitud: { etiqueta: 'Solicitud', icono: <Send size={14} />, Icono: Send, tono: 'neutral' },
 }
 
 export const TONOS_TIPO: Record<string, string> = {

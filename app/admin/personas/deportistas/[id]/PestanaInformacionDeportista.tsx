@@ -10,7 +10,7 @@ import { formatoFecha } from '@/lib/formatoFecha'
 import { EDAD_MINIMA_CUENTA_PROPIA } from '@/lib/fechaNacimiento'
 import { CATEGORIAS, etiquetaDe } from '@/lib/clasificacionEquipos'
 import { useZonaClub } from '@/components/ProveedorZonaClub'
-import BloqueFamilia from './BloqueFamilia'
+import BloqueFamilia from '../../BloqueFamilia'
 import { formatoFechaNacimiento, type DatosFichaDeportista } from './modeloFichaDeportista'
 
 type Props = {
@@ -46,7 +46,7 @@ export default function PestanaInformacionDeportista({
   onCrearCuenta,
 }: Props) {
   const zona = useZonaClub()
-  const { deportista, equipoActual, equiposTemporadaActiva, historial, tutores, hermanos, invitacionEnviadaEn } = datos
+  const { deportista, equipoActual, equiposTemporadaActiva, historial, tutores, hermanos, familiasTutoradas, invitacionEnviadaEn } = datos
 
   return (
     <div className="flex flex-col gap-6">
@@ -158,7 +158,7 @@ export default function PestanaInformacionDeportista({
       </InfoBlock>
 
       <InfoBlock icono={<Home size={18} aria-hidden="true" />} titulo="Relación familiar">
-        <BloqueFamilia tutores={tutores} hermanos={hermanos} />
+        <BloqueFamilia tutores={tutores} hermanos={hermanos} familiasTutoradas={familiasTutoradas} />
       </InfoBlock>
 
       <InfoBlock

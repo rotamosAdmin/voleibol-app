@@ -86,6 +86,7 @@ const DATOS_BASE: DatosFichaDeportista = {
   ],
   tutores: [{ nombre: 'Laura Pérez', telefono: '645678901', email: 'laura.perez@email.com' }],
   hermanos: [{ id: 'd2', nombre: 'Sofía Blanco' }],
+  familiasTutoradas: [],
   invitacionEnviadaEn: '2026-09-08T09:00:00Z',
 }
 
@@ -265,6 +266,24 @@ describe('FichaDeportista', () => {
       'd1',
       expect.objectContaining({ fechaNacimiento: '', mayorDe14SinFecha: true })
     )
+  })
+
+  it('si es tutor de una familia, la enlaza con sus hijos en vez del EmptyState (bugfix #1073)', () => {
+    render(
+      <FichaDeportista
+        datos={{
+          ...DATOS_BASE,
+          tutores: [],
+          hermanos: [],
+          familiasTutoradas: [{ familiaId: 'f1', nombre: 'Familia Blanco', hijos: [{ id: 'd3', nombre: 'Mario Blanco' }] }],
+        }}
+      />
+    )
+
+    expect(screen.queryByText('Sin familia vinculada')).not.toBeInTheDocument()
+    expect(screen.getByText('Tutor de')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /Familia Blanco/ })).toHaveAttribute('href', '/admin/personas/familias/f1')
+    expect(screen.getByRole('link', { name: /Mario Blanco/ })).toHaveAttribute('href', '/admin/personas/deportistas/d3')
   })
 
   it('sin tutores ni hermanos, muestra el EmptyState de familia', () => {

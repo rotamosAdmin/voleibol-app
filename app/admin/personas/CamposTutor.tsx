@@ -61,14 +61,15 @@ export default function CamposTutor({ tutor, personasVinculables, idPrefix, onCa
   return (
     <>
       <SegmentTabs
+        variante="bloque"
         activa={tutor.modo}
         onCambiar={(id) => {
           tutor.setModo(id as 'nueva' | 'existente')
           onCambiarModo()
         }}
         opciones={[
-          { id: 'nueva', etiqueta: 'Nueva persona', icono: <User size={16} aria-hidden="true" /> },
-          { id: 'existente', etiqueta: 'Persona existente', icono: <Search size={16} aria-hidden="true" /> },
+          { id: 'nueva', etiqueta: 'Nueva persona', icono: <User size={20} strokeWidth={1.75} aria-hidden="true" /> },
+          { id: 'existente', etiqueta: 'Persona existente', icono: <Search size={20} strokeWidth={1.75} aria-hidden="true" /> },
         ]}
       />
 
