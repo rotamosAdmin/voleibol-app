@@ -56,6 +56,7 @@ const BASE: DatosFichaArbitro = {
     { id: 'as-4', nivel: 'edicion', ligaNombre: 'Liga Vieja', temporadaNombre: '2031-32', cerrada: true, jornadaNumero: null, partido: null },
   ],
   ediciones: [{ id: 'e-1', ligaNombre: 'Liga Adultos', temporadaNombre: '2033-34', jornadas: [] }],
+  familiasTutoradas: [],
   invitacionEnviadaEn: null,
 }
 
@@ -66,6 +67,13 @@ beforeEach(() => {
 })
 
 describe('FichaArbitro', () => {
+  it('si es tutor de una familia, muestra «Relación familiar» enlazada a la familia (bugfix #1073)', () => {
+    render(<FichaArbitro datos={{ ...BASE, familiasTutoradas: [{ familiaId: 'f1', nombre: 'Familia Ruiz', hijos: [] }] }} />)
+
+    expect(screen.getByText('Relación familiar')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /Familia Ruiz/ })).toHaveAttribute('href', '/admin/personas/familias/f1')
+  })
+
   it('lista lo que arbitra con su nivel: edición completa, jornada y partido', () => {
     render(<FichaArbitro datos={BASE} puedeAsignar />)
 

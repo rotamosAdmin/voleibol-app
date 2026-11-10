@@ -47,6 +47,7 @@ const DATOS_BASE: DatosFichaEntrenador = {
   historial: [
     { id: 'h1', fechaHora: '2026-09-01T18:00:00Z', equipoNombre: 'Infantil B', esPartido: false, anteriorNombre: 'Roberto García', nuevoNombre: 'Laura Pérez' },
   ],
+  familiasTutoradas: [],
   invitacionEnviadaEn: '2026-09-08T09:00:00Z',
 }
 
@@ -106,6 +107,20 @@ describe('FichaEntrenador', () => {
     render(<FichaEntrenador datos={{ ...DATOS_BASE, historial: [] }} />)
 
     expect(screen.getByText('Sin historial de reasignaciones')).toBeInTheDocument()
+  })
+
+  it('si es tutor de una familia, muestra «Relación familiar» con la familia y sus hijos; si no, no aparece (bugfix #1073)', () => {
+    const { rerender } = render(<FichaEntrenador datos={DATOS_BASE} />)
+    expect(screen.queryByText('Relación familiar')).not.toBeInTheDocument()
+
+    rerender(
+      <FichaEntrenador
+        datos={{ ...DATOS_BASE, familiasTutoradas: [{ familiaId: 'f1', nombre: 'Familia García', hijos: [{ id: 'd1', nombre: 'Ana García' }] }] }}
+      />
+    )
+    expect(screen.getByText('Relación familiar')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /Familia García/ })).toHaveAttribute('href', '/admin/personas/familias/f1')
+    expect(screen.getByRole('link', { name: /Ana García/ })).toHaveAttribute('href', '/admin/personas/deportistas/d1')
   })
 
   it('muestra Invitación cuando existe una fecha, "—" cuando no', () => {

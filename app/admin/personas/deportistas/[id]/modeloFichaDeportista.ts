@@ -2,6 +2,7 @@ import { etiquetaDe } from '@/lib/clasificacionEquipos'
 import { calcularEdad, formatearFechaNacimiento } from '@/lib/fechaNacimiento'
 import { POSICIONES } from '@/lib/posicionesDeportista'
 import type { EquipoSeleccionable } from './ModalEquipoDeportista'
+import type { FamiliaTutorada } from '@/lib/personas/fichasPersonas'
 
 export type DatosFichaDeportista = {
   deportista: {
@@ -56,6 +57,8 @@ export type DatosFichaDeportista = {
   }[]
   tutores: { nombre: string; telefono: string | null; email: string | null }[]
   hermanos: { id: string; nombre: string }[]
+  /** Familias de las que es tutor (bugfix #1073). */
+  familiasTutoradas: FamiliaTutorada[]
   invitacionEnviadaEn: string | null
 }
 

@@ -95,6 +95,29 @@ describe('PaginaFichaDeportista', () => {
     expect(contieneTexto(elemento, nombreHermano)).toBe(true)
   })
 
+  it('un deportista que es tutor ve la familia de la que es tutor y a sus hijos (bugfix #1073)', async () => {
+    const apellido = `Apellido${randomUUID().slice(0, 8)}`
+    const usuarioId = limpieza.usuario(
+      await crearPerfilDePrueba(`tutor-deportista-${randomUUID()}@test.local`, { nombre: `Tutor ${apellido}`, rol: 'deportista' })
+    )
+    const personaId = await personaIdDe(usuarioId)
+    const nombreHijo = `Hijo ${randomUUID()}`
+    const hijoPersonaId = await personaIdDe(
+      limpieza.usuario(await crearPerfilDePrueba(`hijo-${randomUUID()}@test.local`, { nombre: nombreHijo, rol: 'deportista' }))
+    )
+    await conTransaccionPropietario(async (client) => {
+      await client.query('update personas set primer_apellido = $2 where id = $1', [personaId, apellido])
+      const { rows } = await client.query<{ id: string }>('insert into familias (club_id) values (club_unico_id()) returning id')
+      limpieza.familia(rows[0].id)
+      await client.query('insert into familia_tutores (familia_id, persona_id, es_contacto_principal) values ($1, $2, true)', [rows[0].id, personaId])
+      await client.query('insert into familiares_deportista (familia_id, persona_deportista_id) values ($1, $2)', [rows[0].id, hijoPersonaId])
+    })
+
+    const elemento = await accionComo('admin', () => PaginaFichaDeportista({ params: Promise.resolve({ id: personaId }) }))
+    expect(contieneTexto(elemento, `Familia ${apellido}`)).toBe(true)
+    expect(contieneTexto(elemento, nombreHijo)).toBe(true)
+  })
+
   it('un id que no es de un deportista da 404', async () => {
     const idEntrenador = await personaIdDe(await idDeUsuarioDePrueba('entrenadorPrincipal'))
     await esperaNotFound(() => accionComo('admin', () => PaginaFichaDeportista({ params: Promise.resolve({ id: idEntrenador }) })))

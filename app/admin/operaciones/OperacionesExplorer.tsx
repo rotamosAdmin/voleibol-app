@@ -162,11 +162,15 @@ export default function OperacionesExplorer({
       />
 
       <SegmentTabs
+        variante="bloque"
         activa={tipo}
         onCambiar={setTipo}
         opciones={[
-          { id: TODOS, etiqueta: 'Todas', icono: <Inbox size={18} /> },
-          ...(Object.keys(TIPO_INFO) as OperacionRow['tipo'][]).map((t) => ({ id: t, etiqueta: TIPO_INFO[t].etiqueta, icono: TIPO_INFO[t].icono })),
+          { id: TODOS, etiqueta: 'Todas', icono: <Inbox size={20} strokeWidth={1.75} /> },
+          ...(Object.keys(TIPO_INFO) as OperacionRow['tipo'][]).map((t) => {
+            const { etiqueta, Icono } = TIPO_INFO[t]
+            return { id: t, etiqueta, icono: <Icono size={20} strokeWidth={1.75} /> }
+          }),
         ]}
       />
 

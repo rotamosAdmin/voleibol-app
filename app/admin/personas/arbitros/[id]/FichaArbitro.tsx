@@ -14,6 +14,8 @@ import type { AsignacionDeArbitro, EdicionAsignable } from '@/lib/ligas/arbitros
 import { quitarAsignacionArbitroLiga } from '@/app/admin/ligas/arbitrosActions'
 import ModalAsignarArbitro from './ModalAsignarArbitro'
 import { useZonaClub } from '@/components/ProveedorZonaClub'
+import { RelacionFamiliarDeTutor } from '../../BloqueFamilia'
+import type { FamiliaTutorada } from '@/lib/personas/fichasPersonas'
 
 export type DatosFichaArbitro = {
   arbitro: PersonaConCuenta & {
@@ -26,6 +28,8 @@ export type DatosFichaArbitro = {
   asignaciones: AsignacionDeArbitro[]
   /** Qué se puede asignar (ediciones de temporadas abiertas); vacío si quien mira no puede asignar. */
   ediciones: EdicionAsignable[]
+  /** Familias de las que es tutor (bugfix #1073). */
+  familiasTutoradas: FamiliaTutorada[]
   invitacionEnviadaEn: string | null
 }
 
@@ -140,6 +144,8 @@ export default function FichaArbitro({
           </ul>
         )}
       </InfoBlock>
+
+      <RelacionFamiliarDeTutor familiasTutoradas={datos.familiasTutoradas} />
 
       <BloqueAdministracionCuenta persona={arbitro} invitacionEnviadaEn={invitacionEnviadaEn} />
 

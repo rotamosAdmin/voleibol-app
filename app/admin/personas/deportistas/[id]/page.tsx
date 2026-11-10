@@ -11,6 +11,7 @@ import {
   obtenerAltasActivasDeportista,
   obtenerDeportistaFicha,
   obtenerEquiposTemporadaActivaAbierta,
+  obtenerFamiliasTutoradas,
   obtenerHermanosDeportista,
   obtenerHistorialEquiposDeportista,
   obtenerTutoresDeDeportista,
@@ -46,6 +47,7 @@ export default async function PaginaFichaDeportista({ params }: { params: Promis
 
     const tutoresRows = await obtenerTutoresDeDeportista(client, personaId)
     const hermanosRows = await obtenerHermanosDeportista(client, personaId)
+    const familiasTutoradas = await obtenerFamiliasTutoradas(client, personaId)
     const invitacionEnviadaEn = await fechaUltimaInvitacion(client, deportista.usuario_id)
 
     // Feature #638: un solo equipo por temporada — el "equipo actual" es el
@@ -105,6 +107,7 @@ export default async function PaginaFichaDeportista({ params }: { params: Promis
       })),
       tutores: tutoresRows,
       hermanos: hermanosRows.map((h) => ({ id: h.persona_id, nombre: h.nombre })),
+      familiasTutoradas,
       invitacionEnviadaEn,
     } satisfies DatosFichaDeportista
   }, usuarioId)

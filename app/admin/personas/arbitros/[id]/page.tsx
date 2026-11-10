@@ -5,7 +5,7 @@ import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 import { enmascararDni } from '@/lib/dni'
 import { personasConEmailDeRecuperacion } from '@/lib/auth/recuperacion'
 import { personasConSegundoFactor } from '@/lib/auth/segundoFactor'
-import { fechaUltimaInvitacion, obtenerArbitroFicha } from '@/lib/personas/fichasPersonas'
+import { fechaUltimaInvitacion, obtenerArbitroFicha, obtenerFamiliasTutoradas } from '@/lib/personas/fichasPersonas'
 import { obtenerAsignacionesDeArbitro, obtenerEdicionesAsignables } from '@/lib/ligas/arbitrosLigaDb'
 import FichaArbitro, { type DatosFichaArbitro } from './FichaArbitro'
 import { esUuid } from '@/lib/validacion'
@@ -53,6 +53,7 @@ export default async function PaginaFichaArbitro({ params }: { params: Promise<{
       },
       asignaciones: await obtenerAsignacionesDeArbitro(client, arbitro.persona_id),
       ediciones: puedeAsignar ? await obtenerEdicionesAsignables(client) : [],
+      familiasTutoradas: await obtenerFamiliasTutoradas(client, arbitro.persona_id),
       invitacionEnviadaEn: await fechaUltimaInvitacion(client, id),
     } satisfies DatosFichaArbitro
   }, usuarioId)
