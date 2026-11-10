@@ -78,6 +78,7 @@ datos (para su memoria, #915) y se purga la anterior a ella.
 | Liga: `liga_ediciones`, `liga_jornadas`, `liga_jornada_equipos`, `liga_participantes`, `liga_sorteos`, `liga_partidos` y su acta punto a punto (`liga_partidos_puntos`) y sus tiempos muertos (`liga_partidos_tiempos_muertos`, feature #1019: solo el equipo y la hora), y `liga_partidos_correcciones` | **Se conserva**: es histórico deportivo, sin datos personales salvo los árbitros (A4) |
 | Competiciones federadas de temporadas cerradas: `competiciones`, `partidos_competicion`, `clasificaciones`, `catalogo_competiciones_proveedor` | **Se conservan completas**, para consulta (calendarios y tablas de toda la liga) |
 | Escudos de las federaciones (`escudos_clubes` y bucket `escudos`) | **Se conservan**: uno por club rival, crecen poco |
+| Páginas de Clupik que sube el admin (bucket `clupik`: calendario y clasificación de cada grupo de ADS Sierra, sin datos de personas) | **Se conservan** mientras dura la temporada: cada semana se sustituyen y la sincronización lee la última. La carpeta de una temporada cerrada se borra a mano desde el panel de Supabase, porque lo sincronizado ya está en `partidos` y `clasificaciones` |
 | Versiones de los textos legales (`textos_legales`) | **Se conservan**: son la prueba de qué se informó (inmutables) |
 | Imágenes del club (bucket `club`: escudo, imágenes, logotipos de patrocinadores y ligas) | Se borra cada archivo al sustituirlo o al borrar su patrocinador |
 

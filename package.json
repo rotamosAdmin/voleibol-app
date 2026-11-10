@@ -1,6 +1,6 @@
 {
   "name": "voleibol-app",
-  "version": "1.7.0",
+  "version": "1.8.0",
   "private": true,
   "scripts": {
     "dev": "next dev",
@@ -25,7 +25,8 @@
     "esquema:club": "tsx --conditions=react-server scripts/club/esquemaInicial.ts",
     "club:instalar": "tsx --conditions=react-server scripts/club/instalar.ts",
     "web-publica:clubes": "tsx --conditions=react-server scripts/club/publicarWebPublica.ts",
-    "copias:clubes": "tsx --conditions=react-server scripts/club/copiasClubes.ts"
+    "copias:clubes": "tsx --conditions=react-server scripts/club/copiasClubes.ts",
+    "clupik:subir": "tsx --conditions=react-server scripts/clupik/subir.ts"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.118.0",

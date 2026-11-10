@@ -279,4 +279,12 @@ export interface CompetitionProvider {
   listarDivisionesDeCompeticion?(competicionId: string): Promise<OpcionCatalogoExterno[]>
   listarFasesDeDivision?(divisionId: string): Promise<OpcionCatalogoExterno[]>
   listarGruposDeFase?(faseId: string): Promise<OpcionCatalogoExterno[]>
+
+  /**
+   * Equipos de una competición del catálogo, para que el admin elija el
+   * propio al enlazarla (`competiciones.equipo_externo`, feature #1063). Solo
+   * lo implementan los organizadores que no asocian equipos a un club
+   * (Clupik); el resto reconoce al club por su id.
+   */
+  listarEquiposExternos?(ref: CompetitionRef): Promise<OpcionCatalogoExterno[]>
 }

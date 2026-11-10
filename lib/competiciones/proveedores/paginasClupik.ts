@@ -1,10 +1,11 @@
 import { parse, type DefaultTreeAdapterTypes } from 'parse5'
 import { ErrorDeNegocio } from '@/lib/actions/erroresBD'
 
-// Lectura de las páginas públicas de Clupik (calendario y clasificación de un
-// grupo) con un analizador de HTML, sin expresiones regulares sobre el
-// documento. Es texto de un tercero: solo se extraen textos, ids numéricos y
-// la clave del escudo, y una fila que no trae lo que se espera hace fallar la
+// Lectura de las páginas de Clupik (calendario y clasificación de un grupo)
+// que el admin guarda desde su navegador y sube a Storage (almacenClupik.ts),
+// con un analizador de HTML, sin expresiones regulares sobre el documento. Es
+// texto de un tercero: solo se extraen textos, ids numéricos y la clave del
+// escudo, y una fila que no trae lo que se espera hace fallar la
 // sincronización (un cambio de la web se ve como error, no como datos falsos).
 
 type Nodo = DefaultTreeAdapterTypes.ChildNode | DefaultTreeAdapterTypes.Document
@@ -49,6 +50,8 @@ const ERROR_FORMATO = 'Clupik ha cambiado el formato de su página'
 const RE_MINIATURA = /^\/thumbnails\/([A-Za-z0-9]{1,40})\.\d+x\d+[.\w]*$/
 const RE_PARTIDO = /^\/[a-z]{2}\/tournament\/\d+\/match\/(\d{1,20})\/results$/
 const RE_EQUIPO = /^\/[a-z]{2}\/team\/(\d{1,20})$/
+/** Dirección de una página de un grupo: su clasificación (el grupo puede faltar: el primero) o su calendario. */
+const RE_PAGINA_GRUPO = /^\/[a-z]{2}\/tournament\/(\d{1,20})\/(ranking|calendar)(?:\/(\d{1,20}))?(\/all)?$/
 /** `data-sort` de la fecha: «2 2026-02-07 08:30:00 …», en UTC (el texto visible dice siempre «GMT+1»). */
 const RE_FECHA_UTC = /^\d+ (\d{4}-\d{2}-\d{2}) (\d{2}):(\d{2}):\d{2}\b/
 const RE_JORNADA = /\bJornada\s+(\d{1,3})\b/
@@ -145,7 +148,7 @@ function filasDeTabla(documento: Nodo): Elemento[] {
 }
 
 function fallo(detalle: string): never {
-  throw new ErrorDeNegocio(`${ERROR_FORMATO} (${detalle}); se reintentará en la próxima sincronización.`)
+  throw new ErrorDeNegocio(`${ERROR_FORMATO} (${detalle}).`)
 }
 
 function equiposDeFila(fila: Elemento): EquipoClupik[] {
@@ -177,9 +180,11 @@ function fechaDeFila(fila: Elemento): { fechaHoraISO: string | null; lugar: stri
   const span = td && buscar(td, (el) => el.tagName === 'span' && atributo(el, 'data-sort') !== null)
   if (!span) return { fechaHoraISO: null, lugar: null }
   const m = RE_FECHA_UTC.exec(atributo(span, 'data-sort')!)
+  // Sin programar, Clupik pone «9999-99-99 99:99:99»: no es una fecha.
+  const instante = m ? new Date(`${m[1]}T${m[2]}:${m[3]}:00Z`) : null
   const lugarEl = buscar(span, porEtiquetaYClase('span', 'ellipsis'))
   return {
-    fechaHoraISO: m ? new Date(`${m[1]}T${m[2]}:${m[3]}:00Z`).toISOString() : null,
+    fechaHoraISO: instante && !Number.isNaN(instante.getTime()) ? instante.toISOString() : null,
     lugar: (lugarEl && texto(lugarEl)) || null,
   }
 }
@@ -211,7 +216,9 @@ export function leerCalendarioClupik(html: string): PartidoClupik[] {
     if (!celda(el, 'equipo')) continue
     const enlace = buscar(celda(el, 'equipo')!, (e) => e.tagName === 'a' && RE_PARTIDO.test(rutaDe(atributo(e, 'href')) ?? ''))
     const equipos = equiposDeFila(el)
-    if (!enlace && equipos.length <= 1) continue
+    // «X descansa»: un solo equipo, con o sin enlace «Ver» según el grupo.
+    const descansa = equipos.length === 1 && /\bdescansa\b/i.test(texto(celda(el, 'equipo')!))
+    if (descansa || (!enlace && equipos.length <= 1)) continue
     if (!enlace) fallo('partido sin enlace')
     if (equipos.length !== 2 || equipos.some((e) => !e.nombre)) fallo('partido sin sus dos equipos')
 
@@ -258,7 +265,30 @@ export function leerClasificacionClupik(html: string): FilaClasificacionClupik[]
     })
 }
 
-/** La página del reto anti-bots («Comprobando tu navegador»), que Clupik sirve en lugar de la pedida. */
+/** Qué página de un grupo es un HTML guardado, por su dirección (`<link rel="canonical">` u `og:url`). */
+export type PaginaGrupoClupik = {
+  tipo: 'calendario' | 'clasificacion'
+  torneo: string
+  /** `null` en la clasificación del primer grupo, cuya dirección no lo lleva. */
+  grupo: string | null
+  /** Calendario con todas las jornadas (`/all`), no solo la vigente. */
+  todasLasJornadas: boolean
+}
+
+/** `null` si no es una página de calendario o clasificación de Clupik. */
+export function identificarPaginaClupik(html: string): PaginaGrupoClupik | null {
+  const documento = parse(html)
+  const cabecera = buscar(documento, porEtiquetaYClase('head'))
+  if (!cabecera) return null
+  const canonica = buscar(cabecera, (el) => el.tagName === 'link' && atributo(el, 'rel') === 'canonical')
+  const ogUrl = buscar(cabecera, (el) => el.tagName === 'meta' && atributo(el, 'property') === 'og:url')
+  const ruta = rutaDe((canonica && atributo(canonica, 'href')) ?? (ogUrl && atributo(ogUrl, 'content')))
+  const m = ruta ? RE_PAGINA_GRUPO.exec(ruta) : null
+  if (!m) return null
+  return { tipo: m[2] === 'ranking' ? 'clasificacion' : 'calendario', torneo: m[1], grupo: m[3] ?? null, todasLasJornadas: !!m[4] }
+}
+
+/** La página del reto anti-bots («Comprobando tu navegador»), si es lo que se ha guardado en vez de la del grupo. */
 export function esPaginaDeRetoClupik(html: string): boolean {
   return /comprobando tu navegador/i.test(texto(parse(html)))
 }

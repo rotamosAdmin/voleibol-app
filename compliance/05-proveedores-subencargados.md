@@ -41,10 +41,9 @@ Cuando se incorpora o se sustituye un subencargado, hay que:
   visitas (IP) por su cuenta; el club no recibe esos registros.
 - **Proveedor de competiciones (federación u otro organizador)**: la app
   solo **lee** los calendarios, resultados y clasificaciones de equipos
-  (`lib/competiciones/`). No se le envían datos personales. ADS Sierra no
-  tiene API: se leen las páginas públicas de su competición en Clupik
-  (clupik.pro) y los escudos de su CDN (cdn.leverade.com), una vez al día,
-  sin cuenta ni datos del club en la petición.
+  (`lib/competiciones/`). No se le envían datos personales. De ADS Sierra
+  (Clupik) la app no pide nada: el admin guarda sus páginas públicas desde
+  el navegador y las sube al Storage del club.
 - **Have I Been Pwned** (servicio de contraseñas filtradas, techdebt
   #1042): al fijar una contraseña elegida por la persona, el servidor
   consulta `api.pwnedpasswords.com` con *k-anonymity*. Solo envía los 5

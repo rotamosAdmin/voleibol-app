@@ -11,6 +11,7 @@ import { errorReglasCompeticion, type ReglasCompeticion } from '@/lib/competicio
 import type { PoolClient } from 'pg'
 import { ERROR_NO_ADMIN, type ResultadoCompeticiones } from './competicionesResultado'
 import { ErrorDeNegocio, errorDeAccion } from '@/lib/actions/erroresBD'
+import { esIdExternoNumerico } from '@/lib/validacion'
 
 const ERROR_DUPLICADA = 'Ese equipo ya tiene esa competición enlazada con este proveedor.'
 
@@ -53,7 +54,15 @@ export type DatosCompeticion = {
   nombre: string | null
   /** Tipo de competición del proveedor (issue #501), p. ej. "Federadas"/"Copa CAM" en FMVB — `null` para manual. */
   tipoCompeticion: string | null
+  /** Feature #1063: id del equipo propio en el organizador (Clupik); ausente o `null` en el resto. */
+  equipoExterno?: string | null
 } & ReglasCompeticion
+
+/** El equipo externo, si viene, son solo dígitos (el CHECK de `competiciones.equipo_externo`). */
+function errorEquipoExterno(datos: DatosCompeticion): string | null {
+  if (datos.equipoExterno == null || esIdExternoNumerico(datos.equipoExterno)) return null
+  return 'El equipo elegido en el organizador no es válido.'
+}
 
 /**
  * Alta de competición (issue #359, pantalla dentro de `/admin/temporadas/[id]`)
@@ -67,8 +76,8 @@ export type DatosCompeticion = {
 export async function crearCompeticion(datos: DatosCompeticion): Promise<ResultadoCompeticiones> {
   if (!datos.equipoId) return { ok: false, error: 'Selecciona el equipo.' }
   if (!datos.proveedorId) return { ok: false, error: 'Selecciona el proveedor.' }
-  const errorReglas = errorReglasCompeticion(datos)
-  if (errorReglas) return { ok: false, error: errorReglas }
+  const errorDatos = errorReglasCompeticion(datos) ?? errorEquipoExterno(datos)
+  if (errorDatos) return { ok: false, error: errorDatos }
 
   const externalId = datos.externalId?.trim() || `manual-${randomUUID()}`
 
@@ -84,8 +93,8 @@ export async function crearCompeticion(datos: DatosCompeticion): Promise<Resulta
       await client.query(
         `insert into competiciones
            (equipo_id, proveedor_id, external_id, temporada_externa, categoria, genero, division, grupo, nombre, tipo_competicion,
-            modalidad, sets_por_partido, fecha_fin)
-         values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)`,
+            modalidad, sets_por_partido, fecha_fin, equipo_externo)
+         values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)`,
         [
           datos.equipoId,
           datos.proveedorId,
@@ -100,6 +109,7 @@ export async function crearCompeticion(datos: DatosCompeticion): Promise<Resulta
           datos.modalidad,
           datos.setsPorPartido,
           datos.fechaFin,
+          datos.equipoExterno ?? null,
         ]
       )
       return { ok: true }
@@ -129,16 +139,17 @@ export async function crearCompeticion(datos: DatosCompeticion): Promise<Resulta
  */
 export async function actualizarCompeticion(competicionId: string, datos: DatosCompeticion): Promise<ResultadoCompeticiones> {
   if (!datos.proveedorId) return { ok: false, error: 'Selecciona el proveedor.' }
-  const errorReglas = errorReglasCompeticion(datos)
-  if (errorReglas) return { ok: false, error: errorReglas }
+  const errorDatos = errorReglasCompeticion(datos) ?? errorEquipoExterno(datos)
+  if (errorDatos) return { ok: false, error: errorDatos }
 
   const externalId = datos.externalId?.trim() || `manual-${randomUUID()}`
+  const equipoExterno = datos.equipoExterno ?? null
 
   const previo = await accionConPermiso(
     'gestionarDeportivo',
     async (client) => {
-      const { rows } = await client.query<{ equipo_id: string; proveedor_id: string; external_id: string }>(
-        'select equipo_id, proveedor_id, external_id from competiciones where id = $1',
+      const { rows } = await client.query<{ equipo_id: string; proveedor_id: string; external_id: string; equipo_externo: string | null }>(
+        'select equipo_id, proveedor_id, external_id, equipo_externo from competiciones where id = $1',
         [competicionId]
       )
       const actual = rows[0]
@@ -164,8 +175,8 @@ export async function actualizarCompeticion(competicionId: string, datos: DatosC
         `update competiciones
             set proveedor_id = $1, external_id = $2, temporada_externa = $3, categoria = $4, genero = $5,
                 division = $6, grupo = $7, nombre = $8, tipo_competicion = $9,
-                modalidad = $10, sets_por_partido = $11, fecha_fin = $12
-          where id = $13`,
+                modalidad = $10, sets_por_partido = $11, fecha_fin = $12, equipo_externo = $13
+          where id = $14`,
         [
           datos.proveedorId,
           externalId,
@@ -179,11 +190,14 @@ export async function actualizarCompeticion(competicionId: string, datos: DatosC
           datos.modalidad,
           datos.setsPorPartido,
           datos.fechaFin,
+          equipoExterno,
           competicionId,
         ]
       )
 
-      const cambioVinculo = actual.proveedor_id !== datos.proveedorId || actual.external_id !== externalId
+      // Feature #1063: cambiar el equipo elegido en Clupik también cambia qué partidos son los nuestros.
+      const cambioVinculo =
+        actual.proveedor_id !== datos.proveedorId || actual.external_id !== externalId || actual.equipo_externo !== equipoExterno
       if (!cambioVinculo) return { ok: true as const, adaptador: null, contexto: null }
 
       const { rows: proveedorRows } = await client.query<{ adaptador: string }>(

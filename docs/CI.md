@@ -31,6 +31,7 @@ ser un club más (p. ej. `.env.local.desa`, con las URLs de `127.0.0.1`).
 | `npm run club:instalar -- <club>` | después de `esquema:club`: datos del club, política de privacidad v1 y primer administrador (ver "Instalar un club nuevo") |
 | `npm run web-publica:clubes [-- --subir]` | web pública de todos los clubes: comprueba `WEB_PUBLICA_SLUG`/`WEB_PUBLICA_DATABASE_URL` de cada uno y, con `--subir`, reescribe el secreto `WEB_PUBLICA_CLUBES` (ver "Web pública de partidos") |
 | `npm run copias:clubes [-- --subir]` | copia de seguridad de todos los clubes: comprueba `COPIA_DATABASE_URL` y la clave S3 de cada uno y, con `--subir`, reescribe el secreto `COPIAS_CLUBES` (ver "Copias de seguridad") |
+| `npm run clupik:subir -- <club> <carpeta> [--comprobar] [--sin-sincronizar]` | sube al bucket `clupik` del club las páginas de Clupik de la carpeta local de la temporada, tras comprobarlas, y sincroniza las competiciones de Clupik (ver `docs/INSTALACION_CLUB.md` §«ADS Sierra: subir las páginas de Clupik») |
 
 Antes de conectar, cada comando (`scripts/club/entornoClub.ts`) muestra a qué
 club y proyecto va y aborta si:
@@ -61,7 +62,7 @@ Antes de aplicar nada, `--dry-run` lista lo pendiente sin tocar la base —
 usarlo siempre para confirmar qué club se va a tocar de verdad.
 
 **Claude Code nunca ejecuta estos comandos** (ni `migrate:club`, ni `down`,
-ni `esquema:club`, ni `club:instalar`, ni `web-publica:clubes -- --subir`, ni `copias:clubes -- --subir`, contra ningún club) — ver "Ejecución de SQL y
+ni `esquema:club`, ni `club:instalar`, ni `web-publica:clubes -- --subir`, ni `copias:clubes -- --subir`, ni `clupik:subir` sin `--comprobar`, contra ningún club) — ver "Ejecución de SQL y
 migraciones" en `CLAUDE.md`. Puede crear y escribir el archivo de migración,
 y usar `--dry-run` solo para informar. El usuario aplica los cambios.
 
@@ -583,7 +584,11 @@ seguidos. El primero sincroniza todas las competiciones salvo las de Clupik
 
 **Competiciones de Clupik, a las 16:00** (feature #1062,
 `docs/DECISIONES.md` §«Organizadores de competición»): un tercer trabajo
-lanza el mismo workflow con `grupo: clupik`. Configuración, una vez:
+lanza el mismo workflow con `grupo: clupik`. No pide nada a Clupik: vuelve a
+leer las páginas que el admin ha subido al bucket `clupik` (feature #1063),
+así que recoge una subida aunque nadie pulse «Sincronizar ahora». Es
+opcional: sin él, esas competiciones se actualizan a mano desde Temporadas.
+Configuración, una vez:
 
 1. En cron-job.org, *Cronjobs* → el de «Actualizar competiciones» → menú
    `⋮` → *Clone* (copia URL, cabeceras y token).
@@ -605,10 +610,9 @@ lanza el mismo workflow con `grupo: clupik`. Configuración, una vez:
 Errores típicos: `422` en el *Test run* es un cuerpo mal escrito (comillas
 sin escapar o `inputs` con otro nombre); `401`, el token caducado (se
 renueva como el de la web pública); `400` del endpoint, un `grupo` que no es
-`general` ni `clupik`. Si Clupik bloquea (su reto anti-bots), la ejecución
-acaba bien y la competición queda con «Clupik no ha respondido; se
-reintentará en la próxima sincronización» en su estado: no se reintenta en
-el día. Responden `2xx` al crearse la ejecución; si el workflow falla, abre
+`general` ni `clupik`. Si falta una página o no es la que toca, la
+ejecución acaba bien y la competición queda con el motivo en su estado
+(«Falta la página de Calendario en la carpeta …»). Responden `2xx` al crearse la ejecución; si el workflow falla, abre
 la issue de aviso (§"Avisos de fallos"); si no llega a lanzarse (token
 caducado), cron-job.org avisa por email.
 

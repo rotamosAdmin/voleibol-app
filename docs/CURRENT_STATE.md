@@ -2059,26 +2059,48 @@ organizador que no se puede deshabilitar (`?organizador=`):
   (`manual`, `fmvb`, `rfevb`, `liga`, `clupik`); `csv` lanza error
   explícito — sin proveedor `csv` sembrado ni flujo de subida desde esta
   pantalla todavía
-- **ADS Sierra (Clupik)** (feature #1062, análisis #564): primer
+- **ADS Sierra (Clupik)** (features #1062 y #1063, análisis #564): primer
   organizador que no es una federación. ADS Sierra publica en clupik.pro,
-  sin API gratuita, así que `ClupikAdapter` lee su web: el calendario de
-  todas las jornadas y la clasificación de un grupo, una vez cada página por
-  sincronización. Un grupo de Clupik es una competición
-  (`external_id = <torneo>-<grupo>`, a 3 sets) y el equipo propio es el id
-  de equipo de Clupik guardado al enlazarla (`competiciones.equipo_externo`):
-  la clasificación da su nombre de ese momento y con él se encuentran
-  nuestros partidos. Trae partidos (hora UTC del atributo `data-sort`; el
-  texto «GMT+1» no vale), resultados con sets y puntos por set, todos los
-  partidos del grupo, la clasificación (puntos tal cual; sin desglose
-  3-0/3-1/3-2 ni puntos en contra) y los escudos (la clave de su imagen en
-  `cdn.leverade.com`, común a los equipos de un club). Sin actas ni
-  pabellones del club. Las filas de «descansa» se descartan. Si el equipo
-  no está en la clasificación, o Clupik responde con su reto anti-bots
-  («Comprobando tu navegador», 429), la sincronización falla con un mensaje
-  claro, sin reintentos. Se sincroniza cada día a las 16:00 (y con
-  «Actualizar todo» o «Sincronizar ahora»), no en la diaria de las 03:15 ni
-  tras cada partido. Enlazar una competición eligiendo el grupo y el equipo
-  es #1063; hasta entonces solo se puede enlazar en la base
+  sin API gratuita, y su web pone un reto anti-bots a todo lo que no es un
+  navegador, así que la app no le pide nada: el admin guarda desde su
+  navegador («Guardar como») la página de **Calendario** de todas las
+  jornadas (dirección terminada en `/all`) y la de **Clasificación** de cada
+  grupo y las sube, desde el panel de Supabase, al bucket privado `clupik`,
+  en `<temporada>/<categoría>/<fase>/<grupo>/` (p. ej.
+  `temporada-2026-27/cadete-femenino/1fase/grupo1/`). La temporada es el
+  nombre de la de la app en minúsculas y con guiones; las carpetas de fases
+  y grupos, solo minúsculas, números y guiones. El nombre de los ficheros no
+  importa: cada página dice qué es por su dirección, y si hay varias del
+  mismo tipo vale la última subida. `npm run clupik:subir -- <club>
+  <carpeta>` (`scripts/clupik/`) sube de una vez la carpeta local de la
+  temporada, tras comprobar cada grupo con las mismas reglas que la
+  sincronización, avisa de los grupos sin enlazar y sincroniza
+  (`docs/INSTALACION_CLUB.md` §«ADS Sierra: subir las páginas de Clupik»).
+  - **Enlazar**, igual que una federación: «Actualizar catálogo» crea las
+    carpetas de las diez categorías de ADS Sierra que falten (absoluto
+    femenino y masculino, alevín femenino y mixto, benjamín mixto, cadete
+    femenino y mixto, infantil femenino y mixto, juvenil femenino; la
+    absoluta es `senior`) y trae un grupo por carpeta de fase y grupo
+    («1fase» → «1ª Fase», «grupooro» → «Grupo Oro»). Al elegir la
+    competición del catálogo aparece «Vuestro equipo en el grupo», con los
+    equipos de la clasificación subida (`equiposExternosAction`), y la
+    competición pasa a 3 sets. Se guarda en `competiciones.equipo_externo`
+    (`external_id = <categoría>/<fase>/<grupo>`); cambiarlo vuelve a
+    sincronizar. Sin «Buscar en toda la federación»
+  - **Sincronizar**: con el equipo propio, la clasificación da su nombre y
+    con él se encuentran nuestros partidos. Trae partidos (hora UTC del
+    atributo `data-sort`; el texto «GMT+1» no vale), resultados con sets y
+    puntos por set, todos los partidos del grupo y la clasificación (puntos
+    tal cual; sin desglose 3-0/3-1/3-2 ni puntos en contra). Sin escudos,
+    actas ni pabellones del club. Las filas de «descansa» se descartan (con o
+    sin enlace «Ver»), y un partido sin programar («9999-99-99» en Clupik)
+    queda con la fecha de su jornada, por confirmar. Si
+    falta una de las dos páginas, el calendario no es el de todas las
+    jornadas, las dos no son del mismo grupo, se guardó la pantalla
+    «Comprobando tu navegador» o el equipo no está en la clasificación, la
+    sincronización falla con ese motivo. Se sincroniza con «Sincronizar
+    ahora» y «Actualizar todo», y cada día a las 16:00 si está el cron; no
+    en la diaria de las 03:15 ni tras cada partido
 - Las 5 tablas del modelo de datos de Competiciones siguen en deny-all
   explícito para PostgREST (decisión confirmada al abordar esta issue): la
   única barrera real es el chequeo `es_admin()` en código

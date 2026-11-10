@@ -14,6 +14,13 @@ const PROCESADORES: { marca: string; descripcion: string }[] = [
   { marca: 'normalizarEscudo', descripcion: 'escudos de federación (lib/competiciones/normalizarEscudo.ts)' },
 ]
 
+/** Subidas que no son imágenes, con su motivo. */
+const SIN_IMAGENES: Record<string, string> = {
+  'lib/competiciones/proveedores/almacenClupik.ts': 'el marcador vacío de una carpeta del bucket `clupik` (feature #1063); las páginas las sube la admin',
+}
+
+const relativa = (ruta: string) => ruta.slice(process.cwd().length + 1).replace(/\\/g, '/')
+
 function ficheros(dir: string): string[] {
   return readdirSync(dir).flatMap((nombre) => {
     const ruta = join(dir, nombre)
@@ -31,7 +38,11 @@ describe('subidas a Storage (techdebt #906)', () => {
     expect(subidas.length).toBeGreaterThanOrEqual(4)
   })
 
-  it.each(subidas.map((ruta) => [ruta.slice(process.cwd().length + 1).replace(/\\/g, '/'), ruta]))(
+  it('las excepciones siguen subiendo algo', () => {
+    for (const excepcion of Object.keys(SIN_IMAGENES)) expect(subidas.map(relativa)).toContain(excepcion)
+  })
+
+  it.each(subidas.map((ruta) => [relativa(ruta), ruta]).filter(([nombre]) => !(nombre in SIN_IMAGENES)))(
     '%s sube solo imágenes procesadas',
     (_nombre, ruta) => {
       const texto = readFileSync(ruta, 'utf8')

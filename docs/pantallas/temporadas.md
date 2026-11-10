@@ -126,6 +126,16 @@ cambian: son los globales. Las cifras y nombres del mockup son ilustrativos.
   un error, bajo su `StatusBadge` en `text-xs text-danger`. El resultado de
   sincronizar, en una línea (`text-success`/`text-danger`) sobre la tabla.
   En una temporada cerrada, solo consulta.
+* **Formulario de competición con ADS Sierra** (`FormularioCompeticion`,
+  feature #1063, sin mockup propio: el formulario de siempre). Igual que con
+  una federación —«Competición del catálogo» y «Actualizar catálogo»—, pero
+  sin «¿No aparece tu competición? Buscar en toda la federación». Al elegir
+  la competición aparece debajo `SelectorEquipoExterno`: `FormField`
+  «Vuestro equipo en el grupo» con un `CampoSelect` («Cargando equipos…»
+  mientras llegan, luego «Selecciona…» y los equipos de la clasificación
+  subida). Si falta la clasificación, el motivo en `text-sm text-danger`;
+  una clasificación sin equipos, `EmptyState sinMarco compacta` con `Users`.
+  Al elegir la competición, sets por partido pasa a 3.
 * **Listado de equipos** (`/admin/temporadas/[id]/equipos`, feature #753,
   `EquiposExplorer`, sin mockup propio): patrón de Personas —
   «‹ nombre de la temporada» (`ChevronLeft`, `text-text-secondary`) encima

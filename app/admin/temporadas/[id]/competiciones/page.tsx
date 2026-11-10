@@ -7,9 +7,8 @@ import {
   filtroEstadoDe,
   obtenerCatalogoCompeticiones,
   obtenerEquiposOpcionDeTemporada,
-  obtenerProveedoresDeTemporada,
 } from '@/lib/temporadas/competicionesDeTemporada'
-import { obtenerCompeticionesDeTemporada } from '@/lib/temporadas/obtenerCompeticionesDeTemporada'
+import { obtenerCompeticionesDeTemporada, obtenerProveedoresDeTemporada } from '@/lib/temporadas/obtenerCompeticionesDeTemporada'
 import CompeticionesExplorer from './CompeticionesExplorer'
 
 /**
