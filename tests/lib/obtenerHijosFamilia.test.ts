@@ -73,6 +73,17 @@ describe('obtenerHijosFamilia', () => {
     expect(hijos.find((h) => h.id === hijoB)?.equipos.map((e) => e.id)).toEqual([equipoB])
   })
 
+  it('un alta duplicada (el mismo tutor y el mismo hijo en dos familias, #1076) no repite al hijo', async () => {
+    const tutorId = await crearPersonaDePrueba('tutor')
+    const hijo = await crearPersonaDePrueba('deportista', '2013-01-15')
+    await vincular(await crearFamiliaDePrueba(tutorId), hijo)
+    await vincular(await crearFamiliaDePrueba(tutorId), hijo)
+
+    const hijos = await obtenerHijosFamilia(tutorId, await usuarioDePersonaDePrueba(tutorId))
+
+    expect(hijos.map((h) => h.id)).toEqual([hijo])
+  })
+
   it('no ve un deportista que no está vinculado a ella', async () => {
     const tutorId = await crearPersonaDePrueba('tutor')
     const familiaId = await crearFamiliaDePrueba(tutorId)

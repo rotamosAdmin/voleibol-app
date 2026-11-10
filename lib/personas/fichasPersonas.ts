@@ -157,9 +157,10 @@ export async function obtenerHistorialEquiposDeportista(client: PoolClient, pers
   return rows
 }
 
+/** Una vez cada tutor, aunque un alta duplicada lo deje en dos familias con el mismo deportista (#1076). */
 export async function obtenerTutoresDeDeportista(client: PoolClient, personaId: string): Promise<TutorDeDeportista[]> {
   const { rows } = await client.query<TutorDeDeportista>(
-    `select p2.nombre, p2.telefono, p2.email
+    `select distinct p2.nombre, p2.telefono, p2.email
        from familiares_deportista fj
        join familia_tutores ft on ft.familia_id = fj.familia_id
        join personas_completas p2 on p2.id = ft.persona_id

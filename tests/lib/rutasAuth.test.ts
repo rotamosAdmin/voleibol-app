@@ -3,11 +3,13 @@ import { randomUUID } from 'node:crypto'
 import PaginaInicio from '@/app/page'
 import LayoutAdmin from '@/app/admin/layout'
 import LayoutEntrenador from '@/app/entrenador/layout'
+import LayoutFamilia from '@/app/familia/layout'
+import LayoutDeportista from '@/app/deportista/layout'
 import PaginaSinAcceso from '@/app/sin-acceso/page'
 import { crearSesion } from '@/lib/auth/sesion'
 import { accionComo, construirCookieSesion } from '../setup/peticionComo'
 import { almacenCookiePeticion } from '../setup/mockNextHeaders'
-import { crearPerfilDePrueba } from '../setup/seedUsuarios'
+import { crearPerfilDePrueba, personaIdDe } from '../setup/seedUsuarios'
 import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
 import { conTransaccionPropietario } from '../setup/conTransaccionPropietario'
 
@@ -89,6 +91,42 @@ describe('LayoutEntrenador', () => {
   it('redirige a /login sin sesión', async () => {
     const destino = await capturarRedirect(() => almacenCookiePeticion.run('', () => LayoutEntrenador({ children: null })))
     expect(destino).toBe('/login')
+  })
+})
+
+// Feature #613: las áreas de entrenador, deportista y familia ya no se
+// expulsan entre sí; cada una solo echa a quien no tiene su permiso.
+describe('Áreas de una cuenta con varios roles (feature #613)', () => {
+  async function crearEntrenadorConRoles(...otros: ('tutor' | 'deportista')[]): Promise<string> {
+    const usuarioId = limpieza.usuario(await crearPerfilDePrueba(`multirol-613-${randomUUID()}@test.local`, { rol: 'entrenador' }))
+    const personaId = await personaIdDe(usuarioId)
+    await conTransaccionPropietario(async (client) => {
+      for (const rol of otros) {
+        await client.query('insert into persona_roles (persona_id, rol, club_id) values ($1, $2, club_unico_id())', [personaId, rol])
+      }
+    })
+    return usuarioId
+  }
+
+  it('un entrenador que es tutor entra en Familia y en Entrenador', async () => {
+    const usuarioId = await crearEntrenadorConRoles('tutor')
+    await expect(comoUsuario(usuarioId, () => LayoutFamilia({ children: null }))).resolves.toBeTruthy()
+    await expect(comoUsuario(usuarioId, () => LayoutEntrenador({ children: null }))).resolves.toBeTruthy()
+  })
+
+  it('un entrenador que es deportista entra en Mi actividad', async () => {
+    const usuarioId = await crearEntrenadorConRoles('deportista')
+    await expect(comoUsuario(usuarioId, () => LayoutDeportista({ children: null }))).resolves.toBeTruthy()
+  })
+
+  it('un entrenador sin rol de tutor sigue sin entrar en Familia', async () => {
+    const destino = await capturarRedirect(() => accionComo('entrenadorAjeno', () => LayoutFamilia({ children: null })))
+    expect(destino).toBe('/')
+  })
+
+  it('un admin sigue yendo a /admin desde Familia', async () => {
+    const destino = await capturarRedirect(() => accionComo('admin', () => LayoutFamilia({ children: null })))
+    expect(destino).toBe('/admin')
   })
 })
 

@@ -1,8 +1,8 @@
 import { Home, CalendarClock, Zap, Ellipsis, Swords, TriangleAlert, Send, MessageSquare, FileText } from 'lucide-react'
 import AdminSidebar from '@/components/ui/AdminSidebar'
-import { puede } from '@/lib/auth/permisos'
 import LayoutArea from '@/layout/LayoutArea'
 import { cargarLayoutArea } from '@/lib/auth/cargarLayoutArea'
+import { redireccionArea } from '@/lib/auth/areas'
 
 // Menú lateral de desktop/tablet (issue #565, mockup
 // docs/mockups/Staff/VentanaEntrenador_Desktop.png): sustituye a TopTabs y
@@ -52,20 +52,15 @@ const TABS_MOBILE = [
 ]
 
 export default async function LayoutEntrenador({ children }: { children: React.ReactNode }) {
-  const { club, identidad } = await cargarLayoutArea((identidad) => {
-    if (puede(identidad, 'gestionarDeportivo')) return '/admin'
-    if (!puede(identidad, 'accederEntrenador') && puede(identidad, 'accederDeportista')) return '/deportista'
-    // Bugfix #653: tutor, secretaría, responsable de material… sin
-    // accederEntrenador ni accederDeportista entraban igualmente. `/` los lleva
-    // a su área (rutaInicial()), o a /sin-acceso si no tienen ninguna.
-    if (!identidad || !puede(identidad, 'accederEntrenador')) return '/'
-    return null
-  })
+  // Sin accederEntrenador (tutor, secretaría, responsable de material…), `/`
+  // lleva a su área (rutaInicial()) o a /sin-acceso si no tiene ninguna.
+  const { club, identidad } = await cargarLayoutArea(redireccionArea('entrenador'))
 
   return (
     <LayoutArea
       club={club}
       identidad={identidad}
+      area="entrenador"
       hrefCuenta="/entrenador/cuenta"
       rutaEquipo="/entrenador/equipo"
       sidebar={<AdminSidebar items={ENLACES} />}

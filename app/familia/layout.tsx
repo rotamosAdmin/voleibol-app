@@ -1,37 +1,25 @@
 import { Home, CalendarDays, Send } from 'lucide-react'
-import VolleyballIcon from '@/components/ui/VolleyballIcon'
 import EnlacePrivacidad from '@/components/ui/EnlacePrivacidad'
-import { puede } from '@/lib/auth/permisos'
 import LayoutArea from '@/layout/LayoutArea'
 import { cargarLayoutArea } from '@/lib/auth/cargarLayoutArea'
+import { redireccionArea } from '@/lib/auth/areas'
 
-// Familia/Calendario siempre visibles (issue #328); Mi actividad se añade
-// solo cuando la persona tiene también rol deportista (issue #305) — deportista y
-// tutor son rutas independientes que ya no se expulsan entre sí, así que esa
-// tab de más es la forma de moverse entre ambas.
-const TABS_BASE = [
+// Quien además es entrenador o deportista cambia de área con el selector de
+// `LayoutArea` (feature #613), no con una pestaña de más.
+const TABS = [
   { href: '/familia', label: 'Familia' },
   { href: '/familia/calendario', label: 'Calendario' },
   { href: '/familia/solicitud/nueva', label: 'Solicitud' },
 ]
-const TAB_DEPORTISTA = { href: '/deportista', label: 'Mi actividad' }
 
-const TABS_MOBILE_BASE = [
+const TABS_MOBILE = [
   { href: '/familia', label: 'Familia', icon: <Home size={20} strokeWidth={2.25} /> },
   { href: '/familia/calendario', label: 'Calendario', icon: <CalendarDays size={20} strokeWidth={2.25} /> },
   { href: '/familia/solicitud/nueva', label: 'Solicitud', icon: <Send size={20} strokeWidth={2.25} /> },
 ]
-const TAB_MOBILE_DEPORTISTA = { href: '/deportista', label: 'Mi actividad', icon: <VolleyballIcon size={20} /> }
 
 export default async function LayoutFamilia({ children }: { children: React.ReactNode }) {
-  const { club, identidad } = await cargarLayoutArea((identidad) => {
-    if (puede(identidad, 'gestionarDeportivo')) return '/admin'
-    if (puede(identidad, 'accederEntrenador')) return '/entrenador'
-    if (!identidad || !puede(identidad, 'accederFamilia')) return '/'
-    return null
-  })
-
-  const esTambienDeportista = puede(identidad, 'accederDeportista')
+  const { club, identidad } = await cargarLayoutArea(redireccionArea('familia'))
 
   return (
     <LayoutArea
@@ -39,8 +27,9 @@ export default async function LayoutFamilia({ children }: { children: React.Reac
       identidad={identidad}
       hrefCuenta="/familia/cuenta"
       rutaEquipo="/familia/equipo"
-      tabs={esTambienDeportista ? [...TABS_BASE, TAB_DEPORTISTA] : TABS_BASE}
-      tabsMobile={esTambienDeportista ? [...TABS_MOBILE_BASE, TAB_MOBILE_DEPORTISTA] : TABS_MOBILE_BASE}
+      area="familia"
+      tabs={TABS}
+      tabsMobile={TABS_MOBILE}
       pie={<EnlacePrivacidad />}
     >
       {children}
