@@ -273,16 +273,17 @@ clubes. No hay despliegue manual.
    comportamiento de lo publicado sin que se vea (RLS, credenciales, conexión,
    cabeceras, migraciones) sube el patch, para poder comprobar y revertir el
    despliegue por versión. La
-   muestra Ajustes › Identidad › «Versión de la aplicación», con la fecha
-   del build y el entorno (`VERCEL_ENV`).
+   muestran Ajustes › Identidad › «Versión de la aplicación» (con la fecha
+   del despliegue) y el pie de las pantallas previas al login (solo el
+   número).
 2. **Con migraciones**, antes de fusionar la usuaria las aplica club a club
    (`docs/INSTALACION_CLUB.md` §12: `--dry-run` y Dragons primero): el código
    nuevo no debe arrancar contra una base sin ellas.
 3. **Fusionar** la PR (*squash merge*). Vercel construye `main` en los dos
    proyectos; tarda un par de minutos.
 4. **Verificar**, con Dragons por delante: *Deployments* de los dos proyectos
-   en verde, la pantalla o ruta de la feature, y la versión y el entorno
-   `Producción` en Ajustes › Identidad.
+   en verde, la pantalla o ruta de la feature, y la versión en Ajustes › Identidad
+   (o en el pie del login).
 5. **Si algo falla**: *Deployments* → el despliegue anterior → *Instant
    Rollback*. Se corrige en una rama nueva; no se arregla sobre `main`.
 

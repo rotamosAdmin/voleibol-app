@@ -41,7 +41,7 @@ const IDENTIDAD: IdentidadClub = {
   loginImagenUrl: '/login-hero.png',
 }
 
-const VERSION = { version: '1.0.0', fechaCompilacion: '2026-10-09T12:32:00.000Z', entorno: 'Local', baseDatos: '672-identidad-club' }
+const VERSION = { version: '1.0.0', fechaCompilacion: '2026-10-09T23:32:00.000Z' }
 
 function montar() {
   return render(<PestanaIdentidad identidad={IDENTIDAD} version={VERSION} />)
@@ -77,7 +77,9 @@ describe('PestanaIdentidad', () => {
     expect(screen.getByRole('link', { name: 'Instagram: @cvillalba' })).toHaveAttribute('href', 'https://www.instagram.com/cvillalba')
     expect(screen.getByAltText('Vista previa: escudo del club')).toHaveAttribute('src', '/escudo.png')
     expect(screen.getByText('v1.0.0')).toBeInTheDocument()
-    expect(screen.getByText('672-identidad-club')).toBeInTheDocument()
+    // Feature #1075: versión y fecha de despliegue (en la zona del club, sin hora); sin entorno ni migración.
+    expect(screen.getByText('10/10/2026')).toBeInTheDocument()
+    expect(screen.queryByText(/Entorno|Base de datos|identidad-club/)).not.toBeInTheDocument()
     expect(screen.getByText('Los cambios no se aplicarán hasta que los guardes.')).toBeInTheDocument()
     expect(botonGuardar()).toBeDisabled()
   })

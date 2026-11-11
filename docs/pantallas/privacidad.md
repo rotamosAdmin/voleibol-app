@@ -25,8 +25,9 @@ discreto donde no hay menú en el que ponerlo:
 
 * bajo el formulario de `AuthLayout`, en una línea con el nombre de la
   aplicación como texto plano, mismo tamaño y color: "Política de
-  privacidad · Rotamos" (feature #733). Es la única pantalla con "Rotamos":
-  la cabecera, el sidebar y el resto de la app son solo del club;
+  privacidad · Rotamos" (feature #733) y, debajo, el número de versión
+  (`vX.Y.Z`, mismo tamaño y color; feature #1075). Es la única pantalla con
+  "Rotamos": la cabecera, el sidebar y el resto de la app son solo del club;
 * en el `pie` de `AppLayout` de Deportista y Familia, separado del
   contenido por una línea `border-line`.
 

@@ -3,10 +3,11 @@ import { version } from "./package.json";
 import { CABECERAS_FIJAS, RUTAS_CON_TOKEN } from "./lib/cabecerasSeguridad";
 
 const nextConfig: NextConfig = {
-  // Bloque "Versión de la aplicación" de Ajustes › Identidad (feature #672):
-  // se fijan al compilar, no al servir. Con `npm run dev`, la fecha es la del
-  // arranque del servidor. `version` de package.json se sube en cada versión
-  // publicada (docs/WORKFLOW.md §«Publicar una versión»).
+  // Versión y fecha de compilación que muestran Ajustes › Identidad y el pie
+  // de las pantallas previas al login (lib/versionAplicacion.ts): se fijan al
+  // compilar, no al servir (con `npm run dev`, la fecha es la del arranque).
+  // `version` de package.json se sube en cada versión publicada
+  // (docs/WORKFLOW.md §«Publicar una versión»).
   env: {
     APP_VERSION: version,
     APP_FECHA_COMPILACION: new Date().toISOString(),

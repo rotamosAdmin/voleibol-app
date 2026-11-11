@@ -14,7 +14,7 @@ import {
   subirImagenClub,
   type ImagenProcesada,
 } from '@/lib/imagenesClub'
-import { obtenerVersionAplicacion } from '@/lib/versionAplicacion'
+import { VERSION_APLICACION } from '@/lib/versionAplicacion'
 import { fechaHoyEnZonaClub } from '@/lib/zonaHoraria'
 import { datosSeguros } from '@/lib/actions/erroresBD'
 
@@ -159,14 +159,14 @@ export async function exportarConfiguracionClub(): Promise<ResultadoExportarConf
   if (!autorizado.ok) return autorizado
 
   try {
-    const [guardada, version, zona] = await Promise.all([obtenerConfiguracionGuardadaClub(), obtenerVersionAplicacion(), obtenerZonaClub()])
+    const [guardada, zona] = await Promise.all([obtenerConfiguracionGuardadaClub(), obtenerZonaClub()])
     const [escudo, login] = await Promise.all([
       imagenClubParaExportar(guardada.escudoUrl, 'escudo'),
       imagenClubParaExportar(guardada.loginImagenUrl, 'login'),
     ])
     const configuracion = construirConfiguracionPortable(guardada, { escudo, login }, {
       exportadoEn: new Date().toISOString(),
-      versionAplicacion: version.version,
+      versionAplicacion: VERSION_APLICACION,
     })
     return {
       ok: true,

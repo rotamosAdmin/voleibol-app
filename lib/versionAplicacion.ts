@@ -1,39 +1,26 @@
 import { version as versionPaquete } from '../package.json'
-import { conTransaccionSistema } from './db/conTransaccion'
 
+/** Versión de la aplicación y, si se conoce, cuándo se compiló (ISO 8601). */
 export type VersionAplicacion = {
   version: string
-  /** ISO 8601; `null` si la app no se ha compilado con next.config.ts. */
+  /** `null` si la app no se ha compilado con next.config.ts (tests, scripts). */
   fechaCompilacion: string | null
-  entorno: string
-  /** Última migración aplicada (sin el prefijo numérico), o `null` sin fuente fiable. */
-  baseDatos: string | null
-}
-
-const ENTORNOS_VERCEL: Record<string, string> = {
-  production: 'Producción',
-  preview: 'Preview',
-  development: 'Desarrollo',
 }
 
 /**
- * Bloque "Versión de la aplicación" de Ajustes › Identidad (feature #672).
- * Versión y fecha de compilación vienen de next.config.ts (`env`); sin ellas
- * (tests, scripts) la versión es la de `package.json`. El entorno sale de
- * `VERCEL_ENV`; sin él, la app corre en el equipo de quien la desarrolla,
- * "Local".
+ * Número de versión de la aplicación: el de `package.json`, que
+ * `next.config.ts` fija como `APP_VERSION` al compilar (también en el
+ * navegador). Sin esa variable (tests, scripts) se lee de `package.json`.
+ * Se muestra en el pie de las pantallas previas al login (solo el número).
  */
-export async function obtenerVersionAplicacion(): Promise<VersionAplicacion> {
-  const baseDatos = await conTransaccionSistema(async (client) => {
-    const { rows } = await client.query<{ nombre: string | null }>('select ultima_migracion_aplicada() as nombre')
-    return rows[0]?.nombre ?? null
-  }).catch(() => null)
+export const VERSION_APLICACION: string = process.env.APP_VERSION ?? versionPaquete
 
-  const vercel = process.env.VERCEL_ENV
-  return {
-    version: process.env.APP_VERSION ?? versionPaquete,
-    fechaCompilacion: process.env.APP_FECHA_COMPILACION ?? null,
-    entorno: vercel ? (ENTORNOS_VERCEL[vercel] ?? vercel) : 'Local',
-    baseDatos: baseDatos ? baseDatos.replace(/^\d+_/, '') : null,
-  }
+/**
+ * Versión y fecha de compilación (= despliegue, en Vercel) de Ajustes ›
+ * Identidad. La fecha la fija `next.config.ts` (`APP_FECHA_COMPILACION`) al
+ * compilar; con `npm run dev` es la del arranque del servidor.
+ */
+export const INFORMACION_VERSION: VersionAplicacion = {
+  version: VERSION_APLICACION,
+  fechaCompilacion: process.env.APP_FECHA_COMPILACION ?? null,
 }
