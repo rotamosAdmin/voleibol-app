@@ -5,6 +5,7 @@ import EscudoClub from '@/components/ui/EscudoClub'
 import EnlacePrivacidad from '@/components/ui/EnlacePrivacidad'
 import AvisoInstalarApp from '@/components/ui/AvisoInstalarApp'
 import { NOMBRE_PRODUCTO } from '@/lib/producto'
+import { VERSION_APLICACION } from '@/lib/versionAplicacion'
 
 type AuthLayoutProps = {
   /** Nombre, escudo e imagen del panel foto, editables en Ajustes › Identidad (feature #672). */
@@ -29,7 +30,8 @@ type AuthLayoutProps = {
  * El enlace a la política de privacidad (feature #577) va aquí y no en
  * cada pantalla: el deber de información (art. 13 RGPD) es anterior a tener
  * cuenta, así que debe estar en las 4. A su lado, el nombre de la
- * aplicación (feature #733) como texto discreto, sin competir con el club.
+ * aplicación (feature #733) como texto discreto, sin competir con el club,
+ * y debajo el número de versión (feature #1075).
  */
 export default function AuthLayout({ club, titulo, subtitulo, children }: AuthLayoutProps) {
   const { generico, propio } = partirNombreClub(club.nombre, club.nombreCorto)
@@ -72,9 +74,12 @@ export default function AuthLayout({ club, titulo, subtitulo, children }: AuthLa
           {children}
         </div>
 
-        <p className="font-body text-xs text-text-secondary">
-          <EnlacePrivacidad /> · {NOMBRE_PRODUCTO}
-        </p>
+        <div className="flex flex-col items-center gap-1">
+          <p className="font-body text-xs text-text-secondary">
+            <EnlacePrivacidad /> · {NOMBRE_PRODUCTO}
+          </p>
+          <p className="font-body text-xs text-text-secondary">v{VERSION_APLICACION}</p>
+        </div>
       </div>
     </div>
   )

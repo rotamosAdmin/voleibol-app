@@ -68,7 +68,7 @@ Rotamos es una aplicación web multi-club para gestionar entrenamientos, partido
 
 El club es la identidad principal de cada pantalla (nombre, escudo y colores de Ajustes › Identidad y Apariencia). Rotamos aparece solo como marca discreta del producto (feature #733):
 - en la pestaña del navegador, "{club} · Rotamos";
-- en el pie de las 4 pantallas previas al login, junto a "Política de privacidad";
+- en el pie de las 4 pantallas previas al login, junto a "Política de privacidad", con el número de versión (`vX.Y.Z`, el de `package.json`) debajo (feature #1075);
 - al final de todos los emails, "Enviado con Rotamos". El remitente es solo "{club}", sin "Gestión";
 - en los textos legales: plantillas de `compliance/` y política de privacidad (desde la v3).
 
@@ -3285,10 +3285,9 @@ con permiso `gestionarDeportivo` (admin y director técnico; el entrenador no).
   oficial encima; escudo o `Shield` sin él; foto del login o verde sólido
   sin ella), en el título del navegador y en el favicon
   (`/api/club/icono`, generado del escudo). Bloque "Versión de la
-  aplicación": versión de `package.json`, fecha de compilación, entorno
-  ("Local" en desarrollo; "Producción" en Vercel) y última migración
-  aplicada. "Información del sistema" del mockup no se
-  implementa (#676 cerrada como no planificada).
+  aplicación": el número de versión de `package.json` y, a su derecha en la misma
+  línea, la fecha del despliegue (sin hora), sin entorno ni migración (feature #1075). "Información del
+  sistema" del mockup no se implementa (#676 cerrada como no planificada).
 - **Aplicación instalable (feature #1015):** cada club se puede instalar en
   el móvil como aplicación (Android: «Instalar aplicación»; iPhone: «Añadir a
   pantalla de inicio»), con su nombre, su escudo y los colores de su paleta.

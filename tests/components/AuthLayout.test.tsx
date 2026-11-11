@@ -1,6 +1,8 @@
 import { describe, it, expect } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import AuthLayout from '@/layout/AuthLayout'
+import { VERSION_APLICACION } from '@/lib/versionAplicacion'
+import { version as versionPaquete } from '../../package.json'
 
 const CLUB = { nombre: 'Club Voleibol Collado Villalba', nombreCorto: 'Collado Villalba', escudoUrl: '/escudo.png', loginImagenUrl: '/login-hero.png', zonaHoraria: 'Europe/Madrid' }
 const OTRO_CLUB = { nombre: 'Club Voleibol Majadahonda', nombreCorto: 'Majadahonda', escudoUrl: '/escudo.png', loginImagenUrl: null, zonaHoraria: 'Europe/Madrid' }
@@ -41,6 +43,17 @@ describe('AuthLayout', () => {
     const pie = screen.getByRole('button', { name: 'Política de privacidad' }).closest('p')
     expect(pie).toHaveTextContent('Política de privacidad · Rotamos')
     expect(pie).toHaveClass('text-text-secondary')
+  })
+
+  // Feature #1075: el número de versión, bajo el pie, visible sin sesión.
+  it('muestra el número de versión de package.json bajo la política de privacidad', () => {
+    render(<AuthLayout club={CLUB}>contenido</AuthLayout>)
+
+    const version = screen.getByText(`v${versionPaquete}`)
+    expect(VERSION_APLICACION).toBe(versionPaquete)
+    const pie = screen.getByRole('button', { name: 'Política de privacidad' }).closest('p')
+    expect(pie?.nextElementSibling).toBe(version)
+    expect(version).toHaveClass('text-text-secondary')
   })
 
   // Feature #672: escudo e imagen del panel foto salen de Ajustes › Identidad.

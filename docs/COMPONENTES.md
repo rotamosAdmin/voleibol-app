@@ -26,7 +26,7 @@ Convenciones de ubicación:
 | Componente | Uso y reglas | Origen |
 |---|---|---|
 | `AppLayout` (`layout/`) | Estructura de las cinco áreas: cabecera, navegación, contenido. Props: `club`, `usuario` (perfil de la cabecera), `acciones` (a la izquierda del perfil, p. ej. patrocinadores, en su propio `Suspense`), `patrocinadores` (franja al final del contenido), `pie` (línea final para lo que no cabe en una navegación sin «Más»), `sidebar`, `tabsMobile`. | #72, #577, #723, #814, #815 |
-| `AuthLayout` (`layout/`) | Pantallas sin sesión (login, recuperar, restablecer, invitación). Recibe `club`; lleva `EnlacePrivacidad` al pie. | #241, #672 |
+| `AuthLayout` (`layout/`) | Pantallas sin sesión (login, recuperar, restablecer, invitación). Recibe `club`; lleva `EnlacePrivacidad` al pie y, debajo, el número de versión. | #241, #672, #1075 |
 | `AppHeader` | Cabecera verde institucional. Recibe `club` (con `EscudoClub`; `escudoAlt` si lo que muestra es otra marca, p. ej. el logotipo de una liga) y `usuario` (`MenuUsuario`). | #72, #672, #723, #1026 |
 | `MenuUsuario` | Perfil de la cabecera: iniciales, nombre, rol y menú «Mi cuenta» / «Cerrar sesión». En móvil, solo iniciales. | #723 |
 | `AdminSidebar` | Navegación lateral de Admin y Entrenador en desktop/tablet. Prop `seccion` (bloque «Administración» al pie, con rótulo); items con `modal: "privacidad"` abren la política. | #321, #565, #670, #863 |

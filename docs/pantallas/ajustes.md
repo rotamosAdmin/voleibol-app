@@ -46,8 +46,9 @@ Mockup `docs/mockups/adjustments/Identidad_Desktop.png`. Una sola tarjeta
   tiene logotipos de marca, así que van `Camera` (Instagram), `AtSign` (X),
   `ThumbsUp` (Facebook) y `SquarePlay` (YouTube) con el nombre escrito, en
   vez de los logotipos en color del mockup. Las redes vacías no se pintan.
-* **Versión de la aplicación** (`bg-club/5`): versión en Oswald grande,
-  fecha de compilación, entorno y base de datos. Sin "Última versión" ni
+* **Versión de la aplicación** (`bg-club/5`): la versión en Oswald
+  (`vX.Y.Z`, `text-lg`) a la izquierda y, en la misma línea a la
+  derecha, la fecha dd/mm/aaaa (la del build en la zona del club, sin hora), sin entorno ni base de datos. Sin "Última versión" ni
   "Todo correcto" (no hay fuente que lo respalde); "Información del
   sistema" no se implementa (#676, no planificada).
 * **Exportar / Importar configuración** (feature #677 e issue #725,

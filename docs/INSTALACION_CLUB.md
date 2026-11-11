@@ -1146,8 +1146,8 @@ no queda nada; si sigue bloqueada, reiniciar y borrarla después.
 - [ ] `/privacidad` muestra la política del club, con su razón social y CIF.
 - [ ] Ninguna referencia a Collado Villalba: cabecera, login, pestaña del
       navegador («<club> · Rotamos»), política y Ajustes.
-- [ ] Ajustes › Identidad, «Versión de la aplicación»: la última migración
-      coincide con la de local.
+- [ ] Ajustes › Identidad, «Versión de la aplicación»: la versión es la de
+      `main` (la migración ya la comprueba el `--dry-run` del primer punto).
 - [ ] Storage del proyecto: existen los buckets `club`, `escudos` e
       `incidencias`.
 - [ ] Data API desactivada.
