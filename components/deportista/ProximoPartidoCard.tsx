@@ -15,6 +15,8 @@ type ProximoPartidoCardProps = {
   partido: ProximoPartidoDeportista
   /** Feature #580: se pasa tal cual al modal de detalle, ver `DetalleProximoEntrenamientoModal`. */
   deportistaId?: string
+  /** Feature #1072: en la fila común de Familia, el hijo al que corresponde (bajo el título). */
+  deportistaNombre?: string
 }
 
 /**
@@ -46,7 +48,7 @@ type ProximoPartidoCardProps = {
  * truncaba el título; fuera, "Avisar ausencia" se deshabilita (el detalle sigue
  * abriéndose, con la asistencia deshabilitada).
  */
-export default function ProximoPartidoCard({ partido, deportistaId }: ProximoPartidoCardProps) {
+export default function ProximoPartidoCard({ partido, deportistaId, deportistaNombre }: ProximoPartidoCardProps) {
   const zona = useZonaClub()
   const [detalleAbierto, setDetalleAbierto] = useState(false)
   const [estadoInicial, setEstadoInicial] = useState<'rechazado' | null>(null)
@@ -78,7 +80,10 @@ export default function ProximoPartidoCard({ partido, deportistaId }: ProximoPar
             <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-club/10 text-club" aria-hidden="true">
               <Trophy size={20} strokeWidth={1.75} />
             </span>
-            <h3 className="truncate font-body text-base font-bold text-ink">Próximo partido</h3>
+            <div className="min-w-0">
+              <h3 className="truncate font-body text-base font-bold text-ink">Próximo partido</h3>
+              {deportistaNombre && <p className="truncate font-body text-sm font-medium text-club">{deportistaNombre}</p>}
+            </div>
           </div>
           <div className="flex shrink-0 items-center gap-2">
             {partido.respuestaActual && (

@@ -12,6 +12,8 @@ type ProximoEntrenamientoCardProps = {
   entrenamiento: ProximoEntrenamientoDeportista
   /** Feature #580: se pasa tal cual al modal de detalle, ver `DetalleProximoEntrenamientoModal`. */
   deportistaId?: string
+  /** Feature #1072: en la fila común de Familia, el hijo al que corresponde (bajo el título). */
+  deportistaNombre?: string
 }
 
 /**
@@ -32,7 +34,7 @@ type ProximoEntrenamientoCardProps = {
  * `registrarRespuestaAsistenciaDeportista` (issue #432) ya soportaba el
  * upsert desde el principio.
  */
-export default function ProximoEntrenamientoCard({ entrenamiento, deportistaId }: ProximoEntrenamientoCardProps) {
+export default function ProximoEntrenamientoCard({ entrenamiento, deportistaId, deportistaNombre }: ProximoEntrenamientoCardProps) {
   const [detalleAbierto, setDetalleAbierto] = useState(false)
   const [estadoInicial, setEstadoInicial] = useState<'rechazado' | null>(null)
 
@@ -64,7 +66,10 @@ export default function ProximoEntrenamientoCard({ entrenamiento, deportistaId }
             <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-club/10 text-club" aria-hidden="true">
               <CalendarDays size={20} strokeWidth={1.75} />
             </span>
-            <h3 className="truncate font-body text-base font-bold text-ink">Próximo entrenamiento</h3>
+            <div className="min-w-0">
+              <h3 className="truncate font-body text-base font-bold text-ink">Próximo entrenamiento</h3>
+              {deportistaNombre && <p className="truncate font-body text-sm font-medium text-club">{deportistaNombre}</p>}
+            </div>
           </div>
           <div className="flex shrink-0 items-center gap-2">
             {entrenamiento.respuestaActual && (

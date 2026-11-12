@@ -984,18 +984,26 @@ disponible bajo la cabecera de la tarjeta.
   los hijos (feature #694)
 - Varias áreas (tutor que además es entrenador o deportista): selector de
   área, ver «Varias áreas» en "Rol deportista"
+- Inicio de Familia con varios hijos (feature #1072): arriba, lo común de
+  la familia — "Hoy" (entrenamientos y partidos del día de todos los hijos,
+  y de la persona tutora si también es deportista, con el nombre de cada
+  uno; "No hay actividades hoy" si no hay ninguno) | "Próximo
+  entrenamiento" | "Próximo partido" (los más cercanos de todos los hijos,
+  con el nombre del hijo). Debajo, una pestaña por hijo (`?deportista=`;
+  sin pestañas con un solo hijo, y sin pestaña para la persona tutora, que
+  tiene «Mi actividad») con sus equipos, "Su semana", "Clasificación",
+  "Próximos partidos" y "Últimos resultados", como la vista Deportista. Solo
+  se leen la semana, los partidos y la clasificación del hijo de la pestaña
 - Confirmación de asistencia por los hijos (feature #580, épica #572): en
-  `/familia`, bajo los equipos de cada hijo, "Próximo entrenamiento",
-  "Próximo partido", "Su semana" y "Próximos partidos" — las mismas
-  tarjetas y modales de Deportista, con su "¿Asistirás?", que responden por
-  ese hijo (de cualquier edad, tenga o no cuenta propia). El deportista de 14
+  `/familia`, desde "Hoy", las tarjetas de próximos y las de cada hijo — las
+  mismas tarjetas y modales de Deportista, con su "¿Asistirás?", que
+  responden por ese hijo (de cualquier edad, tenga o no cuenta propia). El deportista de 14
   o más con cuenta sigue pudiendo responder él mismo; vale la última
   respuesta. `POST /api/deportistas/asistencia` acepta `deportistaId`
   (`personas.id`) y comprueba en código que es el propio llamante o un hijo
   de su familia, y que tiene alta activa en el equipo del evento.
   `asistencias_evento.respondido_por` guarda la cuenta que respondió (tutor
-  o deportista). Una sola semana (`?semana=`) para todos los hijos de la
-  página
+  o deportista). La semana (`?semana=`) se conserva al cambiar de pestaña
 
 ### Archivos principales
 
@@ -1003,6 +1011,8 @@ disponible bajo la cabecera de la tarjeta.
 - `app/admin/personas` (pestaña Familias)
 - `app/familia`
 - `lib/familia/obtenerHijosFamilia.ts`
+- `lib/familia/cargarInicioFamilia.ts` y `lib/familia/obtenerHoyFamilia.ts` (inicio de Familia, #1072)
+- `components/familia/HoyFamiliaCard.tsx`
 - `lib/calendario/obtenerSemanaEntrenamientos.ts` (compartido con `/deportista/calendario`)
 - `lib/deportista/registrarRespuestaAsistenciaDeportista.ts` y
   `app/api/deportistas/asistencia/route.ts` (respuesta por un hijo, #580)
@@ -2218,16 +2228,12 @@ significado de cada abreviatura. El desglose solo lo dan FMVB/RFEVB; sin
   del modal antepone "Jornada N · " a "vs"/"@ rival" cuando se conoce,
   mismo criterio que `CalendarioPartidosCard`/`DetalleCalendarioPartidosModal`
   (issue #488).
-- **Familia**: bloque "Clasificación" expandido (feature #742; antes solo #
-  y Puntos) debajo de los equipos de cada hijo en `/familia` — un bloque por
-  competición con datos, sin bloque para un hijo sin clasificación
-  sincronizada todavía.
+- **Familia**: la misma tarjeta `ClasificacionCard` que Deportista, en la
+  pestaña de cada hijo de `/familia` (feature #1072).
 
-Fila del equipo propio en negrita/`text-club` en los tres casos. Entrenador
-y Deportista muestran siempre el bloque, con `EmptyState` compacto si no hay
-clasificación todavía; Familia omite el bloque por completo para un hijo sin
-clasificación sincronizada, para no repetir el mismo `EmptyState` una vez
-por cada hijo cuando la familia tiene varios.
+Fila del equipo propio en negrita/`text-club` en los tres casos. Los tres
+muestran siempre el bloque, con `EmptyState` compacto si no hay
+clasificación todavía.
 
 ---
 
