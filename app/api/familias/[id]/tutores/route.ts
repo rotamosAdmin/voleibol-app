@@ -42,7 +42,7 @@ export async function POST(peticion: Request, { params }: { params: Promise<{ id
         return { esAdmin, error: ERROR_FAMILIA_INEXISTENTE, ...sinCambios }
       }
 
-      const tutor = await prepararTutor(client, datos, familiaId)
+      const tutor = await prepararTutor(client, datos, { familiaId })
       if (tutor.error !== null) return { esAdmin, error: tutor.error, ...sinCambios }
 
       await client.query(

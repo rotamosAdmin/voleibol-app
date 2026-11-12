@@ -75,11 +75,45 @@ export type ResultadoTutor =
   | { error: null; tutorPersonaId: string; nuevoUsuarioId: string | null; username: string | null; requiereInvitacion: boolean; contrasenaTemporal: string | null }
 
 /**
- * Dentro de la transacción: localiza a la persona existente o crea persona +
- * usuario, y le da el rol `tutor`. No toca la familia. `familiaId` (solo al
- * añadir a una familia existente) rechaza a quien ya es tutor de ella.
+ * Familia a la que se va a vincular al tutor: una existente (`familiaId`,
+ * `POST /api/familias/[id]/tutores`) o una nueva con sus hijos (`hijoIds`,
+ * `POST /api/familias`).
  */
-export async function prepararTutor(client: PoolClient, datos: DatosTutor, familiaId?: string): Promise<ResultadoTutor> {
+export type DestinoTutor = { familiaId: string; hijoIds?: undefined } | { familiaId?: undefined; hijoIds: string[] }
+
+/**
+ * Una persona puede ser tutora de varias familias, pero cada una con hijos
+ * distintos: con padres separados, el hijo está en dos familias y cada tutor
+ * solo en la suya. Devuelve el error si `personaId` ya es tutora, en otra
+ * familia, de alguno de los hijos del destino (nombrándolo), o `null`.
+ */
+async function errorTutorConHijoEnOtraFamilia(client: PoolClient, personaId: string, destino: DestinoTutor): Promise<string | null> {
+  const { rows } = await client.query<{ tutor: string; hijo: string }>(
+    `select t.nombre as tutor, h.nombre as hijo
+       from familia_tutores ft
+       join familiares_deportista fd on fd.familia_id = ft.familia_id
+       join personas t on t.id = ft.persona_id
+       join personas h on h.id = fd.persona_deportista_id
+      where ft.persona_id = $1
+        and ft.familia_id is distinct from $2::uuid
+        and fd.persona_deportista_id = any(
+          case when $2::uuid is not null
+               then array(select persona_deportista_id from familiares_deportista where familia_id = $2::uuid)
+               else $3::uuid[] end)
+      order by h.nombre
+      limit 1`,
+    [personaId, destino.familiaId ?? null, destino.hijoIds ?? null]
+  )
+  return rows[0] ? `${rows[0].tutor} ya es tutor de ${rows[0].hijo} en otra familia.` : null
+}
+
+/**
+ * Dentro de la transacción: localiza a la persona existente o crea persona +
+ * usuario, y le da el rol `tutor`. No toca la familia. Con una persona
+ * existente rechaza a quien ya es tutor de esa familia o, en otra familia, de
+ * alguno de sus hijos.
+ */
+export async function prepararTutor(client: PoolClient, datos: DatosTutor, destino: DestinoTutor): Promise<ResultadoTutor> {
   let tutorPersonaId: string
   let nuevoUsuarioId: string | null = null
   let username: string | null = null
@@ -98,10 +132,13 @@ export async function prepararTutor(client: PoolClient, datos: DatosTutor, famil
     if (!fila.usuario_id) return { error: ERROR_PERSONA_SIN_USUARIO }
     if (fila.es_admin_persona) return { error: ERROR_EMAIL_ADMIN }
 
-    if (familiaId) {
-      const { rows: yaTutor } = await client.query('select 1 from familia_tutores where familia_id = $1 and persona_id = $2', [familiaId, fila.id])
+    if (destino.familiaId) {
+      const { rows: yaTutor } = await client.query('select 1 from familia_tutores where familia_id = $1 and persona_id = $2', [destino.familiaId, fila.id])
       if (yaTutor.length > 0) return { error: ERROR_YA_ES_TUTOR }
     }
+
+    const errorHijo = await errorTutorConHijoEnOtraFamilia(client, fila.id, destino)
+    if (errorHijo) return { error: errorHijo }
 
     tutorPersonaId = fila.id
   } else {
