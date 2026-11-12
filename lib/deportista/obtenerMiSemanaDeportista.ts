@@ -124,7 +124,7 @@ function quitarCanceladoPartido(c: CandidatoPartido): ProximoPartidoDeportista {
   return resto
 }
 
-async function obtenerRespuestasPorEvento(
+export async function obtenerRespuestasPorEvento(
   eventoIds: string[],
   usuarioId: string,
   personaDeportistaId?: string
@@ -145,7 +145,7 @@ async function obtenerRespuestasPorEvento(
 }
 
 /** Feature #546: situación de convocatoria de quien mira en cada partido de la semana (ver `lib/deportista/convocatoria.ts`). */
-async function obtenerConvocatoriaPorPartido(
+export async function obtenerConvocatoriaPorPartido(
   partidoIds: string[],
   usuarioId: string,
   personaDeportistaId?: string

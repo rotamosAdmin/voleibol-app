@@ -67,15 +67,25 @@ export default function SegmentTabs({ opciones, activa, onCambiar, variante = 'p
       <div className="flex flex-wrap gap-5 border-b border-line">
         {opciones.map((opcion) => {
           const seleccionada = opcion.id === activa
+          const clases = `flex h-11 items-center gap-2 border-b-2 font-body text-sm font-medium transition-colors ${
+            seleccionada ? 'border-club text-ink font-semibold' : 'border-transparent text-text-secondary hover:text-ink'
+          }`
+          // Feature #1072: también como enlace (pestañas por hijo de Familia).
+          if (opcion.href) {
+            return (
+              <Link key={opcion.id} href={opcion.href} aria-current={seleccionada ? 'page' : undefined} className={clases}>
+                {opcion.icono}
+                {opcion.etiqueta}
+              </Link>
+            )
+          }
           return (
             <button
               key={opcion.id}
               type="button"
               onClick={() => onCambiar?.(opcion.id)}
               aria-pressed={seleccionada}
-              className={`flex h-11 items-center gap-2 border-b-2 font-body text-sm font-medium transition-colors ${
-                seleccionada ? 'border-club text-ink font-semibold' : 'border-transparent text-text-secondary hover:text-ink'
-              }`}
+              className={clases}
             >
               {opcion.icono}
               {opcion.etiqueta}

@@ -77,4 +77,22 @@ describe('SegmentTabs', () => {
     expect(activa.parentElement).toHaveClass('bg-club/5')
     expect(activa.parentElement).not.toHaveClass('border')
   })
+
+  // Feature #1072: pestañas por hijo de Familia, que navegan por `?deportista=`.
+  it('variante subrayado con href: cada pestaña es un enlace y la activa lleva aria-current', () => {
+    render(
+      <SegmentTabs
+        variante="subrayado"
+        activa="ane"
+        opciones={[
+          { id: 'ane', etiqueta: 'Ane', href: '/familia?deportista=ane' },
+          { id: 'jon', etiqueta: 'Jon', href: '/familia?deportista=jon' },
+        ]}
+      />
+    )
+
+    expect(screen.getByRole('link', { name: 'Ane' })).toHaveAttribute('aria-current', 'page')
+    expect(screen.getByRole('link', { name: 'Jon' })).toHaveAttribute('href', '/familia?deportista=jon')
+    expect(screen.getByRole('link', { name: 'Jon' })).not.toHaveAttribute('aria-current')
+  })
 })

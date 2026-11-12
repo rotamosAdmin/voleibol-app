@@ -42,7 +42,7 @@ Convenciones de ubicación:
 | `CampoTexto`, `CampoSelect`, `CampoAreaTexto` | El control de todo formulario (`components/ui/Campo.tsx`): 44 px, borde `border-line`, foco `border-club`. Prop `invalido` (booleano o texto de error); `claseCampo()` para un control no nativo. | #910 |
 | `FilterBar` | Barra de filtros de los listados. Props `inicio` (controles a la izquierda de los filtros, p. ej. intervalo y `‹ Hoy ›`) y `fin`; `CLASE_SELECT_FILTRO_BLOQUE` para selects en bloque. Anatomía de referencia para cualquier control de periodo (ver `docs/WORKFLOW.md`). | #276, #636, #741, #843 |
 | `BarraFiltrosMovil`, `PanelFiltrosMovil` (`PanelFiltrosMovil.tsx`) | Barra plegada «Filtros (n)» y panel con «Aplicar» en móvil. | #741, #743 |
-| `SegmentTabs` | Pestañas segmentadas de estado local. Opciones con `href` cuando cada pestaña es una ruta (Ajustes); `variante="bloque"` (pestañas de Ajustes) y `"subrayado"`. | #276, #670, #672 |
+| `SegmentTabs` | Pestañas segmentadas de estado local. Opciones con `href` cuando cada pestaña es una ruta (Ajustes; en `"subrayado"`, las pestañas por hijo de Familia); `variante="bloque"` (pestañas de Ajustes) y `"subrayado"`. | #276, #670, #672, #1072 |
 | `SelectorArea` | Cambio de área de una persona con varios roles (Entrenador / Mi actividad / Familia): `SegmentTabs` en bloque con enlaces, encima del contenido. Lo pinta `LayoutArea` (prop `area`), no cada pantalla; solo con más de un área, y en móvil solo en la pantalla de inicio del área. | #613 |
 | `DataTable` | Tablas de datos. Props `ordenExterno`, `cabecera="texto"` (rótulos sin mayúsculas en `text-ink`, para tablas pequeñas dentro de una tarjeta), `unidades`, `alPulsarFila`, `estadoVacio` (con `EmptyState`). | #276, #640, #753, #843, #267 |
 | `Modal` | Diálogos (en portal sobre `document.body`). Props: `ancho` (`sm`…`2xl`; `xl` para contenido ancho; Escape cierra solo el modal de arriba), `posicion` (`centro`, `superior`, `lateral`: panel derecho fijo bajo la cabecera, sin fondo oscurecido), `cabecera`, `conCerrar` (`X` en la esquina, en los detalles de partido), `pie` (acciones fijas abajo, también en `centro`), `etiqueta` (nombre accesible obligatorio si no hay `titulo`). Gestiona el foco solo (al abrir va al primer control, Tab no sale, al cerrar vuelve a quien lo abrió, el fondo no hace scroll): quien lo usa no lo repite. Para selectores que no caben en una tarjeta estrecha. Única superficie con sombra, junto a los menús. | #203, #687, #741, #742, #843, #267, #905 |
@@ -111,7 +111,14 @@ Convenciones de ubicación:
 | `DetallePartidoAbierto`, `LineaHoraLugarJornada` | El detalle que se abre desde una fila de partido (futuro o jugado) y la línea hora · lugar · jornada de sus filas. | #909 |
 | `MarcadorPartido` | Marcador en sets en una fila de agenda. | #599 |
 | `DetalleMiEquipoModal` | Detalle de un equipo (plantilla, capitanía, contacto del tutor solo para el entrenador). | #529, #605, #640 |
+| `ProximoEntrenamientoCard`, `ProximoPartidoCard` | Próximo entrenamiento / partido con su detalle. Props `deportistaId` (responder por un hijo) y `deportistaNombre` (el hijo, bajo el título, en la fila común de Familia). | #435, #436, #580, #1072 |
 | `ClasificacionCard` | Exporta `TablaClasificacionCompacta` (prop `expandida`: todas las columnas, Pos y Equipo fijos al hacer scroll y «Leyenda», donde hay sitio; compacta en dashboards y columna derecha de Partidos; prop `significados` por columna) y `EscudoEquipo` (prop `grande`). | #704, #742, #832 |
+
+## Familia (`components/familia/`)
+
+| Componente | Uso y reglas | Origen |
+|---|---|---|
+| `HoyFamiliaCard` | «Hoy» del inicio de Familia: actividades del día de todos los deportistas de la familia, con el nombre de cada uno; abre el detalle de Deportista respondiendo por ese deportista; canceladas atenuadas y sin abrir; vacía, `EmptyState` «No hay actividades hoy». | #1072 |
 
 ## Partidos (`components/partidos/`)
 

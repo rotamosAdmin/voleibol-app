@@ -488,14 +488,46 @@ de la épica #377). Integrados en `app/deportista/page.tsx` desde la issue
   dejando espacio en blanco al final en vez de encoger, mismo criterio que
   `filasMinimas` en la columna derecha.
 
-### Familia: asistencia de los hijos (feature #580)
+### Familia: inicio con varios hijos (feature #1072)
 
-Sin mockup propio: la issue pide reutilizar los modales de detalle de
-Deportista con su "¿Asistirás?". En `/familia`, bajo los equipos de cada
-hijo (antes de su bloque de Clasificación), dos filas de 2 columnas en
-desktop (1 en móvil): `ProximoEntrenamientoCard` | `ProximoPartidoCard` y
-`MiSemanaCard` ("Su semana", vía la prop `titulo`) | `CalendarioPartidosCard`
-("Próximos partidos", 2 filas). Son los mismos componentes sin variante
-visual; solo reciben `deportistaId`, que el modal envía para responder por
-ese hijo. Los textos del modal ("¿Asistirás?", "Sí asistiré") se mantienen
-tal cual.
+Sin mockup propio: reutiliza las tarjetas y modales de Deportista, sin
+variantes visuales. `app/familia/page.tsx`, datos de
+`lib/familia/cargarInicioFamilia.ts`.
+
+1. **Fila común de la familia** (3 columnas desde `lg:`, apilada por
+   debajo, en este orden):
+   * «Hoy» (`HoyFamiliaCard`, `components/familia/`): cabecera como las
+     tarjetas de próximos (icono `CalendarDays` en círculo `bg-club/10`).
+     Una fila por actividad del día (entrenamientos y partidos, de
+     `obtenerHoyFamilia`), ordenadas por hora: hora en negrita, nombre del
+     deportista en `text-club`, «Entrenamiento»/«Partido», equipo (o
+     «Equipo vs Rival») y lugar (`MapPin`). Entran todos los hijos y, si la
+     persona tutora también es deportista, ella misma (respondiendo por sí
+     misma, sin `deportistaId`). Pulsar una fila abre
+     `DetalleProximoEntrenamientoModal`/`DetalleProximoPartidoModal` con el
+     `deportistaId` de su deportista; con respuesta guardada lleva su
+     `StatusBadge` y `ChevronRight`. Una cancelada se ve con `opacity-60` y
+     «Cancelado» en `text-danger`, sin abrir nada (mismo criterio que «Su
+     semana»). Sin actividades, `EmptyState` compacto «No hay actividades
+     hoy».
+   * `ProximoEntrenamientoCard` y `ProximoPartidoCard`: los más cercanos de
+     todos los hijos (no de la persona tutora: lo suyo está en «Mi
+     actividad»), con el nombre del hijo bajo el título (prop
+     `deportistaNombre`, `text-club`). Sin ninguno, `EmptyState` compacto.
+2. **Pestañas por hijo**: `SegmentTabs` variante `subrayado` con `href`
+   (`?deportista=<id>`), las mismas en desktop y móvil. La semana
+   (`?semana=`) se conserva al cambiar de pestaña y la pestaña al cambiar de
+   semana. Con un solo hijo no hay pestañas: su nombre como rótulo (Oswald,
+   mayúsculas). La persona tutora no tiene pestaña.
+3. **Pestaña del hijo**: sus equipos (nombre + `StatusBadge` de tipo de
+   liga, categoría y género) y debajo `DeportistaGridPrincipal`, como la
+   vista Deportista: a la izquierda `MiSemanaCard` («Su semana») y
+   `ClasificacionCard`; a la derecha `CalendarioPartidosCard` «Próximos
+   partidos» (2) y «Últimos resultados» (`soloResultados`, 3 filas
+   mínimas). No repite las tarjetas de próximo entrenamiento y partido.
+   Sin equipo, `EmptyState` «Todavía no pertenece a ningún equipo».
+
+Sin hijos vinculados, solo `EmptyState` «Todavía no tienes ningún hijo/a
+vinculado». Todas las tarjetas reciben `deportistaId`, que el modal envía a
+`/api/deportistas/asistencia` para responder por ese hijo; los textos del
+modal («¿Asistirás?», «Sí asistiré») se mantienen tal cual (feature #580).
