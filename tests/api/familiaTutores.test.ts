@@ -196,6 +196,56 @@ describe('POST /api/familias/[id]/tutores', () => {
     await borrarFamiliaDePrueba(familiaId, tutorUsuarioId, hijoUsuarioId)
   })
 
+  // Bugfix #1076: la misma persona no puede ser tutora de dos familias que
+  // tienen al mismo hijo (padres separados: cada tutor solo en la suya).
+  it('añadir como tutor a quien ya lo es de otra familia con el mismo hijo es rechazado, nombrando al hijo', async () => {
+    const familiaA = await crearFamiliaDePrueba()
+    limpieza.familia(familiaA.familiaId)
+    limpieza.usuario(familiaA.tutorUsuarioId)
+    limpieza.usuario(familiaA.hijoUsuarioId)
+    const tutorPersonaId = await personaIdDe(familiaA.tutorUsuarioId)
+    const hijoPersonaId = await personaIdDe(familiaA.hijoUsuarioId)
+    const tutorBUsuarioId = limpieza.usuario(await crearPerfilDePrueba(`tutor-b-${randomUUID()}@test.local`, { rol: 'tutor' }))
+    const familiaBId = await conTransaccionPropietario(async (client) => {
+      const { rows } = await client.query<{ id: string }>('insert into familias (club_id) values (club_unico_id()) returning id')
+      await client.query('insert into familia_tutores (familia_id, persona_id, es_contacto_principal) values ($1, $2, true)', [
+        rows[0].id,
+        await personaIdDe(tutorBUsuarioId),
+      ])
+      await client.query('insert into familiares_deportista (familia_id, persona_deportista_id) values ($1, $2)', [rows[0].id, hijoPersonaId])
+      return rows[0].id
+    })
+    limpieza.familia(familiaBId)
+
+    const response = await invitarTutorComo('admin', familiaBId, { personaId: tutorPersonaId })
+
+    expect(response.status).toBe(400)
+    expect((await response.json()).error).toMatch(/ya es tutor de .+ en otra familia/i)
+    expect(sendMail).not.toHaveBeenCalled()
+    const { data: vinculos } = await admin.from('familia_tutores').select('familia_id').eq('persona_id', tutorPersonaId)
+    expect(vinculos).toHaveLength(1)
+  })
+
+  it('añadir como tutor a quien lo es de otra familia con hijos distintos sigue permitido', async () => {
+    const familiaA = await crearFamiliaDePrueba()
+    limpieza.familia(familiaA.familiaId)
+    limpieza.usuario(familiaA.tutorUsuarioId)
+    limpieza.usuario(familiaA.hijoUsuarioId)
+    const familiaB = await crearFamiliaDePrueba()
+    limpieza.familia(familiaB.familiaId)
+    limpieza.usuario(familiaB.tutorUsuarioId)
+    limpieza.usuario(familiaB.hijoUsuarioId)
+
+    const response = await invitarTutorComo('admin', familiaB.familiaId, { personaId: await personaIdDe(familiaA.tutorUsuarioId) })
+
+    expect(response.status).toBe(200)
+    const { data: vinculos } = await admin
+      .from('familia_tutores')
+      .select('familia_id')
+      .eq('persona_id', await personaIdDe(familiaA.tutorUsuarioId))
+    expect(vinculos).toHaveLength(2)
+  })
+
   // Issue #387: el admin quedó desactivado tras vincularse como tutor de una
   // familia que después se desactivó (alternarActivoFamilia desactiva en
   // cascada a todos sus tutores). Ni por personaId ni por email libre debe

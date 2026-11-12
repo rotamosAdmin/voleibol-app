@@ -246,6 +246,73 @@ describe('POST /api/familias', () => {
     expect(tutorLink?.es_contacto_principal).toBe(true)
   })
 
+  // Bugfix #1076: un tutor puede serlo de varias familias, pero cada una con
+  // hijos distintos; dos tutores distintos sí pueden compartir hijo.
+  describe('tutor con hijos repetidos en otra familia (bugfix #1076)', () => {
+    async function personaDe(email: string, rol: 'deportista' | 'tutor'): Promise<string> {
+      const usuarioId = limpieza.usuario(await crearPerfilDePrueba(email, { rol }))
+      const { data } = await admin.from('usuarios').select('persona_id').eq('id', usuarioId).single()
+      return data!.persona_id
+    }
+
+    async function crearFamilia(personaId: string, deportistaIds: string[]) {
+      const response = await peticionComo('admin', POST, { method: 'POST', body: { personaId, deportistaIds } })
+      const { data } = await admin.from('familia_tutores').select('familia_id').eq('persona_id', personaId)
+      for (const fila of data ?? []) limpieza.familia(fila.familia_id)
+      return response
+    }
+
+    it('rechaza una segunda familia del mismo tutor con el mismo hijo, nombrándolo, y no crea nada', async () => {
+      const tutorId = await personaDe(`tutor-${randomUUID()}@test.local`, 'tutor')
+      const hijoId = await personaDe(`hijo-${randomUUID()}@test.local`, 'deportista')
+      expect((await crearFamilia(tutorId, [hijoId])).status).toBe(200)
+
+      const { count: familiasAntes } = await admin.from('familias').select('id', { count: 'exact', head: true })
+      const response = await crearFamilia(tutorId, [hijoId])
+
+      expect(response.status).toBe(400)
+      expect((await response.json()).error).toMatch(/ya es tutor de .+ en otra familia/i)
+      const { count: familiasDespues } = await admin.from('familias').select('id', { count: 'exact', head: true })
+      expect(familiasDespues).toBe(familiasAntes)
+      const { data: vinculos } = await admin.from('familia_tutores').select('familia_id').eq('persona_id', tutorId)
+      expect(vinculos).toHaveLength(1)
+    })
+
+    it('rechaza la familia si solo uno de varios hijos ya lo tutela en otra', async () => {
+      const tutorId = await personaDe(`tutor-${randomUUID()}@test.local`, 'tutor')
+      const hijoAId = await personaDe(`hijo-a-${randomUUID()}@test.local`, 'deportista')
+      const hijoBId = await personaDe(`hijo-b-${randomUUID()}@test.local`, 'deportista')
+      expect((await crearFamilia(tutorId, [hijoAId])).status).toBe(200)
+
+      const response = await crearFamilia(tutorId, [hijoBId, hijoAId])
+
+      expect(response.status).toBe(400)
+      const { data: vinculos } = await admin.from('familia_tutores').select('familia_id').eq('persona_id', tutorId)
+      expect(vinculos).toHaveLength(1)
+    })
+
+    it('permite a una persona ser tutora de dos familias con hijos distintos', async () => {
+      const tutorId = await personaDe(`tutor-${randomUUID()}@test.local`, 'tutor')
+      const hijoAId = await personaDe(`hijo-a-${randomUUID()}@test.local`, 'deportista')
+      const hijoBId = await personaDe(`hijo-b-${randomUUID()}@test.local`, 'deportista')
+
+      expect((await crearFamilia(tutorId, [hijoAId])).status).toBe(200)
+      expect((await crearFamilia(tutorId, [hijoBId])).status).toBe(200)
+
+      const { data: vinculos } = await admin.from('familia_tutores').select('familia_id').eq('persona_id', tutorId)
+      expect(vinculos).toHaveLength(2)
+    })
+
+    it('permite que dos tutores distintos tengan al mismo hijo en familias distintas', async () => {
+      const tutorAId = await personaDe(`tutor-a-${randomUUID()}@test.local`, 'tutor')
+      const tutorBId = await personaDe(`tutor-b-${randomUUID()}@test.local`, 'tutor')
+      const hijoId = await personaDe(`hijo-${randomUUID()}@test.local`, 'deportista')
+
+      expect((await crearFamilia(tutorAId, [hijoId])).status).toBe(200)
+      expect((await crearFamilia(tutorBId, [hijoId])).status).toBe(200)
+    })
+  })
+
   it('vincular como tutor a una persona sin usuario propio es rechazado', async () => {
     const hijoUsuarioId = limpieza.usuario(await crearPerfilDePrueba(`hijo-${randomUUID()}@test.local`, { rol: 'deportista' }))
     const { data: hijoPersona } = await admin.from('usuarios').select('persona_id').eq('id', hijoUsuarioId).single()

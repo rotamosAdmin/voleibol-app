@@ -965,7 +965,11 @@ disponible bajo la cabecera de la tarjeta.
   alta crea también
   la unidad familiar (`familias`) del tutor, lo vincula como su contacto
   principal (`familia_tutores`) y vincula uno o varios deportistas ya
-  existentes a esa familia (`familiares_deportista`, issue #302)
+  existentes a esa familia (`familiares_deportista`, issue #302). Una persona
+  puede ser tutora de varias familias, pero cada una con hijos distintos: si
+  ya es tutora de un hijo en otra familia, tanto el alta de familia como
+  «Añadir tutor» responden «<tutor> ya es tutor de <hijo> en otra familia»
+  y no crean nada (padres separados: cada tutor solo en su familia)
 - Login propio
 - Pantalla mínima tras iniciar sesión: hijos vinculados a su familia y
   el/los equipo(s) con alta activa de cada uno; nunca se ve un deportista no

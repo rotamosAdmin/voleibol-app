@@ -56,7 +56,7 @@ export async function POST(peticion: Request) {
         return { esAdmin, error: ERROR_DEPORTISTA_INVALIDO, ...sinCambios }
       }
 
-      const tutor = await prepararTutor(client, datos)
+      const tutor = await prepararTutor(client, datos, { hijoIds: deportistaIds })
       if (tutor.error !== null) return { esAdmin, error: tutor.error, ...sinCambios }
 
       const { rows: familiaRows } = await client.query<{ id: string }>(
