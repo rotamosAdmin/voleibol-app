@@ -80,7 +80,8 @@ describe('todas las entradas de email usan el mismo criterio', () => {
     expect(tutor.ok).toBe(false)
     if (!tutor.ok) expect(tutor.respuesta.status).toBe(400)
 
-    expect(await solicitarCambioEmail('00000000-0000-4000-8000-000000000000', email)).toEqual({
+    const cuenta = '00000000-0000-4000-8000-000000000000'
+    expect(await solicitarCambioEmail(cuenta, cuenta, email)).toEqual({
       ok: false,
       error: 'Escribe un correo electrónico válido.',
     })

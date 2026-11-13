@@ -18,7 +18,7 @@ type DatosCuentaPropiaProps = {
 
 /**
  * Datos editables de la cuenta propia (nombre y apellidos, correo con
- * cambio verificado) y, al lado, sus métodos de acceso reales, solo
+ * cambio aprobado y confirmado, feature #1084) y, al lado, sus métodos de acceso reales, solo
  * informativos — mockup `docs/mockups/adjustments/Administrador_Desktop.png`.
  * Compartido por Ajustes › Administrador (feature #675) y "Mi cuenta"
  * (feature #723).
@@ -43,7 +43,7 @@ export default function DatosCuentaPropia({ cuenta, estado, idPrefix }: DatosCue
           label="Correo electrónico"
           htmlFor={`${idPrefix}-email`}
           error={errorEmail ?? undefined}
-          helper="Si lo cambias, te enviaremos un enlace al correo nuevo y no se aplicará hasta que lo confirmes."
+          helper="Si lo cambias, tendrás que aprobarlo desde tu correo actual y confirmarlo desde el nuevo: no cambiará hasta entonces."
         >
           <input
             id={`${idPrefix}-email`}
@@ -58,10 +58,17 @@ export default function DatosCuentaPropia({ cuenta, estado, idPrefix }: DatosCue
         {emailPendiente && (
           <p className="flex items-start gap-2 text-sm font-body text-text-secondary">
             <Mail size={16} strokeWidth={1.75} className="mt-0.5 shrink-0 text-club" aria-hidden="true" />
-            <span>
-              Pendiente de confirmar: <span className="font-medium text-ink">{emailPendiente}</span>. Si esa dirección se puede
-              usar, te llegará un enlace de confirmación: ábrelo para terminar el cambio.
-            </span>
+            {emailPendiente.paso === 'aprobacion' ? (
+              <span>
+                Cambio a <span className="font-medium text-ink">{emailPendiente.email}</span> pendiente de aprobar: abre el enlace
+                que te hemos enviado a tu correo actual.
+              </span>
+            ) : (
+              <span>
+                Pendiente de confirmar: <span className="font-medium text-ink">{emailPendiente.email}</span>. Si esa dirección se
+                puede usar, le habrá llegado un enlace de confirmación: ábrelo para terminar el cambio.
+              </span>
+            )}
           </p>
         )}
       </div>

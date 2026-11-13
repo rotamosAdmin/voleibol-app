@@ -24,7 +24,7 @@ describe('next.config.ts — headers()', () => {
   it('quita el Referer en las rutas con token, detrás de la regla general', async () => {
     const reglas = await nextConfig.headers!()
     const general = reglas.findIndex((r) => r.source === '/:path*')
-    for (const ruta of ['/restablecer-contrasena', '/aceptar-invitacion', '/confirmar-email']) {
+    for (const ruta of ['/restablecer-contrasena', '/aceptar-invitacion', '/aprobar-cambio-email', '/confirmar-email']) {
       const indice = reglas.findIndex((r) => r.source === ruta)
       expect(indice).toBeGreaterThan(general)
       expect(reglas[indice].headers).toEqual([{ key: 'Referrer-Policy', value: 'no-referrer' }])

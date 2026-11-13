@@ -76,11 +76,11 @@ export function useCuentaPropia(cuenta: CuentaPropia, avisoSalir: string) {
       if (respuesta.ok) {
         setGuardado({ nombre, email: guardado.email })
         setEmailEstado(guardado.email)
-        if (respuesta.emailPendiente) setEmailPendiente(respuesta.emailPendiente)
+        if (respuesta.emailPendiente) setEmailPendiente({ email: respuesta.emailPendiente, paso: 'aprobacion' })
         setResultado({
           ok: true,
           texto: respuesta.emailPendiente
-            ? `Cambios guardados. Te hemos enviado un enlace a ${respuesta.emailPendiente}: el correo no cambiará hasta que lo confirmes.`
+            ? `Cambios guardados. Te hemos enviado a tu correo actual un enlace para aprobar el cambio a ${respuesta.emailPendiente}; después habrá que confirmarlo desde esa dirección.`
             : 'Cambios guardados.',
         })
       } else {

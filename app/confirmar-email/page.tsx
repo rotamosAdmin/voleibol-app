@@ -2,7 +2,7 @@ import FormularioConfirmarEmail from './FormularioConfirmarEmail'
 import AuthLayout from '@/layout/AuthLayout'
 import { obtenerClubActual } from '@/lib/club'
 
-/** Enlace del email de "Confirma tu nuevo correo" (feature #675, Ajustes › Administrador). */
+/** Enlace del email «Confirma tu nuevo correo» (feature #675): el último paso de un cambio del correo de acceso. */
 export default async function PaginaConfirmarEmail({ searchParams }: { searchParams: Promise<{ token?: string }> }) {
   const { token } = await searchParams
   const club = await obtenerClubActual()

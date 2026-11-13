@@ -2486,7 +2486,11 @@ Familias:
   Deportistas. El email de login (`usuarios.email`) y el de contacto
   (`personas.email`) son campos distintos: el de login es único (valida
   duplicados) pero opcional — la cuenta siempre tiene usuario (feature
-  #144); el de contacto, también opcional
+  #144); el de contacto, también opcional. Un email de login nuevo no se
+  aplica al guardar (feature #1084): lo aprueba el correo de quien lo pide
+  (enlace a `/aprobar-cambio-email`) y lo confirma la dirección nueva; el
+  modal lo dice («El email de login todavía no ha cambiado…») en vez de
+  cerrarse. Vaciarlo sí se aplica al momento
 - Columna "Incidencias" con dato real solo en Entrenadores (vía
   `operaciones.creador_id` de sus incidencias) — Deportistas muestra "—", sin relación
   incidencia↔deportista todavía
@@ -3382,14 +3386,18 @@ con permiso `gestionarDeportivo` (admin y director técnico; el entrenador no).
 - **Administración (feature #675; pestaña renombrada de «Administrador» en
   la #879, misma ruta `/admin/ajustes/administrador`):** la cuenta de quien está en la
   sesión. Nombre y apellidos editables (el usuario de acceso se recalcula
-  y se avisa de ello). El correo solo cambia tras confirmarlo: al guardar
-  uno nuevo se envía un enlace (24 h) a esa dirección y un aviso a la
-  actual; queda "Pendiente de confirmar" hasta que se pulsa "Confirmar
-  correo" en `/confirmar-email` (ruta pública; un enlace nuevo anula el
-  anterior; la cuenta de Google vinculada se mantiene). Techdebt #1039: como
-  mucho 3 cambios por hora por cuenta y 3 por dirección de destino («Se han
-  pedido demasiados cambios de correo…»), y si el correo ya tiene otra cuenta
-  la respuesta es la misma que con uno libre (no se envía nada), para que no
+  y se avisa de ello). El correo solo cambia en dos pasos (feature #1084),
+  para que una sesión abierta ajena no baste: al guardar uno nuevo se envía
+  al correo actual un enlace (24 h) para aprobarlo — «Aprobar el cambio» en
+  `/aprobar-cambio-email` —, y después otro (24 h) a la dirección nueva —
+  «Confirmar correo» en `/confirmar-email` —; al confirmarlo se avisa a la
+  anterior. Entretanto queda «pendiente de aprobar» o «Pendiente de
+  confirmar» (rutas públicas; un enlace nuevo anula los anteriores; la cuenta
+  de Google vinculada se mantiene). Una cuenta sin correo no puede pedirlo:
+  lo cambia el club desde su ficha. Techdebt #1039: como mucho 3 cambios por
+  hora por cuenta y 3 por dirección de destino («Se han pedido demasiados
+  cambios de correo…»), y si el correo ya tiene otra cuenta la respuesta es
+  la misma que con uno libre (al aprobarlo no se le envía nada), para que no
   se pueda averiguar qué correos están registrados. Métodos de acceso
   reales (Google y/o contraseña) solo informativos; "Cambiar contraseña"
   solo con contraseña local, y envía el enlace de recuperación de siempre
@@ -3497,8 +3505,8 @@ con permiso `gestionarDeportivo` (admin y director técnico; el entrenador no).
   `/familia/cuenta`, cada una en el layout de su área): lo mismo que la
   cuenta propia de Ajustes › Administrador, para cualquier rol y siempre la
   cuenta de la sesión — nombre y apellidos (el usuario de acceso se
-  recalcula), correo con cambio verificado (pendiente hasta confirmar desde
-  `/confirmar-email`), métodos de acceso reales (informativos), "Cambiar
+  recalcula), correo con cambio aprobado desde el actual y confirmado desde
+  el nuevo (`/aprobar-cambio-email` y `/confirmar-email`), métodos de acceso reales (informativos), "Cambiar
   contraseña" (enlace de recuperación) solo con contraseña local —
   deshabilitado con el motivo si no hay correo —, «Verificación en dos
   pasos» (estado; sin activar, el alta con QR, clave, primer código y

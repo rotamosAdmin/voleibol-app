@@ -31,7 +31,7 @@ de cabecera; los componentes, en `docs/COMPONENTES.md`.
 | Carpeta | Contenido |
 |---|---|
 | `proxy.ts` | Guarda de cada petición: sesión, rutas públicas, cuenta desactivada, cambio de contraseña inicial y acuse de privacidad (ver «Proxy»); pone la CSP con nonce (ver «Cabeceras de seguridad»). |
-| `app/` | Rutas del App Router por área: `admin/`, `entrenador/`, `deportista/`, `familia/`, `arbitro/`, más las de acceso (`login`, `recuperar-contrasena`, `restablecer-contrasena`, `aceptar-invitacion`, `cambiar-contrasena-inicial`, `confirmar-email`, `acuse-privacidad`, `privacidad`, `sin-acceso`). Cada módulo agrupa su `page.tsx` (componente de servidor), sus componentes de pantalla y su `actions.ts` (Server Actions). `app/api/` tiene los Route Handlers (ver «APIs»); `app/[club]/` y los `*.publica.tsx`, la web pública estática; `app/design-system/` es una página de muestra solo para desarrollo (`notFound()` en producción). |
+| `app/` | Rutas del App Router por área: `admin/`, `entrenador/`, `deportista/`, `familia/`, `arbitro/`, más las de acceso (`login`, `recuperar-contrasena`, `restablecer-contrasena`, `aceptar-invitacion`, `cambiar-contrasena-inicial`, `aprobar-cambio-email`, `confirmar-email`, `acuse-privacidad`, `privacidad`, `sin-acceso`). Cada módulo agrupa su `page.tsx` (componente de servidor), sus componentes de pantalla y su `actions.ts` (Server Actions). `app/api/` tiene los Route Handlers (ver «APIs»); `app/[club]/` y los `*.publica.tsx`, la web pública estática; `app/design-system/` es una página de muestra solo para desarrollo (`notFound()` en producción). |
 | `components/ui/` | Componentes genéricos del sistema de diseño. |
 | `components/<dominio>/` | Componentes de un dominio usados desde varias áreas: `resumen`, `entrenador`, `deportista`, `partidos`, `ligas`, `pabellones`, `patrocinadores`, `cuenta`, `competiciones`, `cuadrante`, `webPublica`. |
 | `layout/` | `AppLayout` (áreas con sesión) y `AuthLayout` (pantallas de acceso). |
@@ -438,7 +438,7 @@ el layout de cada área vuelve a comprobar que la identidad pertenece a ella
 
 Sin ningún área (p. ej. tesorero), `/sin-acceso`. Fuera de las áreas:
 `/login`, `/recuperar-contrasena`, `/restablecer-contrasena`,
-`/aceptar-invitacion`, `/confirmar-email`, `/privacidad` (públicas),
+`/aceptar-invitacion`, `/aprobar-cambio-email`, `/confirmar-email`, `/privacidad` (públicas),
 `/cambiar-contrasena-inicial` y `/acuse-privacidad` (obligatorias cuando
 toca) y `/design-system`. Quien tiene a la vez deportista y tutor aterriza en
 `/deportista`, con la pestaña de Familia para cambiar.
@@ -518,7 +518,7 @@ en `app/` o `lib/` un `notificar*`/`avisar*`/`enviar*` queda sin `await` ni
 
 | Módulo | Fichero | Funciones | Usada por |
 |---|---|---|---|
-| Auth | `lib/actions/auth.ts` | `cerrarSesion`, `iniciarSesion`, `solicitarRecuperacion`, `restablecerContrasena`, `aceptarInvitacion`, `confirmarEmailDesdeEnlace`, `cambiarContrasenaInicial`, `registrarAcusePrivacidad` (ver «Autenticación») | las pantallas de `login`, `recuperar-contrasena`, `restablecer-contrasena`, `aceptar-invitacion`, `confirmar-email`, `cambiar-contrasena-inicial` y `acuse-privacidad`; `MenuUsuario`, `FilaCerrarSesionMas` |
+| Auth | `lib/actions/auth.ts` | `cerrarSesion`, `iniciarSesion`, `solicitarRecuperacion`, `restablecerContrasena`, `aceptarInvitacion`, `aprobarCambioEmailDesdeEnlace`, `confirmarEmailDesdeEnlace`, `cambiarContrasenaInicial`, `registrarAcusePrivacidad` (ver «Autenticación») | las pantallas de `login`, `recuperar-contrasena`, `restablecer-contrasena`, `aceptar-invitacion`, `aprobar-cambio-email`, `confirmar-email`, `cambiar-contrasena-inicial` y `acuse-privacidad`; `MenuUsuario`, `FilaCerrarSesionMas` |
 | Cuenta propia (feature #723) | `lib/actions/cuentaPropia.ts` | `guardarDatosCuentaPropia`, `enviarEnlaceCambioContrasena` — cualquier rol, siempre la cuenta de la sesión | `useCuentaPropia` ("Mi cuenta" de las cuatro áreas y Ajustes › Administrador) |
 | Pabellones | `app/admin/pabellones/actions.ts` (pabellón) y `canchasActions.ts` (canchas) | `crearPabellon`, `actualizarPabellon`, `borrarPabellon`, `crearCancha`, `actualizarCancha`, `borrarCancha`, `cerrarPabellon`, `reabrirPabellon`, `cerrarCancha`, `reabrirCancha` (issue #258 — cerrar calcula afectados con `equipos_sesiones_afectados_por_cierre()` e inserta la incidencia en la misma transacción), `obtenerPabellonesExternos` (issue #509 — catálogo de pabellones del club en un proveedor de competiciones activo, vía `obtenerPabellonesDelProveedor`) | `FormularioPabellon`, `FilaPabellon`, `FilaCancha`, `FormularioCancha`, `FormularioCierre`, `SelectorDireccionFederacion` |
 | Partidos (admin) | `app/admin/temporadas/partidosActions.ts` | `crearPartido`, `actualizarPartido`, `cambiarEstadoPartido`, `comprobarConflictoHorarioPartido` (issue #346/#348; feature #755: las usa `/admin/partidos`, que las pasa por props a `NuevoPartido`/`PartidosExplorer`) | sección Partidos de `/admin/temporadas/[id]` (retirada en la #755) |
@@ -563,7 +563,7 @@ deja fuera no queda sin control: el estado de la cuenta lo comprueba también
 
 **Rutas públicas** (`RUTAS_PUBLICAS`, por prefijo): `/login`,
 `/recuperar-contrasena`, `/restablecer-contrasena`, `/aceptar-invitacion`,
-`/confirmar-email`, `/api/auth/google`, `/privacidad`, `/api/privacidad`,
+`/aprobar-cambio-email`, `/confirmar-email`, `/api/auth/google`, `/privacidad`, `/api/privacidad`,
 los cuatro endpoints de cron (se protegen ellos mismos con `CRON_SECRET`),
 `/api/club/icono`, `/manifest.webmanifest` (aplicación instalable),
 `/api/ligas/` (API pública de liga), `/robots.txt` y
@@ -604,7 +604,7 @@ seguridad»). El proxy no comprueba roles: lo hace el layout de cada área
   (la foto de incidencias y del cierre de pabellón es un
   `<input type="file" capture>`, que no depende de esa política). Las rutas
   con token en la URL (`RUTAS_CON_TOKEN`: `/restablecer-contrasena`,
-  `/aceptar-invitacion`, `/confirmar-email`) llevan `Referrer-Policy:
+  `/aceptar-invitacion`, `/aprobar-cambio-email`, `/confirmar-email`) llevan `Referrer-Policy:
   no-referrer`, en una regla posterior que pisa a la general.
   `poweredByHeader: false` quita `X-Powered-By`.
 - **CSP**, en `proxy.ts` (`continuarConCsp()`): un nonce nuevo por petición
@@ -669,7 +669,7 @@ Level Security».
 | `lib/auth/verificacionPendiente.ts` | `abrirSesionTrasCredenciales()`: lo único que abre sesiones (login, Google, enlaces de recuperación e invitación). Sin verificación en dos pasos, abre la sesión y apunta `ultimo_login_en`; con ella, deja el login a medias (ver «Verificación en dos pasos»). |
 | `lib/auth/segundoFactor.ts` | Verificación en dos pasos sobre `credenciales_usuario`: estado, alta, comprobación de códigos (`comprobarCodigoConLimite`, con el límite del login), códigos de recuperación y baja. |
 | `lib/auth/totp.ts`, `cifradoTotp.ts`, `codigoQr.ts` | TOTP (RFC 6238) con `node:crypto`; cifrado AES-256-GCM del secreto con `TOTP_CLAVE_CIFRADO` (`server-only`); el QR del alta como trazado SVG (`qrcode-generator`). |
-| `lib/auth/tokens.ts` | Tokens de un solo uso en `tokens_credencial`: `recuperacion` (1 hora), `invitacion` (7 días), `cambio_email` (24 horas, guarda el email nuevo) y `segundo_factor` (10 minutos, el login a medias). Crear uno anula los pendientes del mismo tipo de la cuenta: solo vale el último. `consumirToken` marca `usado_en` en el propio `UPDATE … RETURNING`: dos consumos simultáneos no pasan los dos; `tokenVigente`/`usuarioDeTokenVigente` lo comprueban sin consumirlo. |
+| `lib/auth/tokens.ts` | Tokens de un solo uso en `tokens_credencial`: `recuperacion` (1 hora), `invitacion` (7 días), `aprobacion_cambio_email` y `cambio_email` (24 horas cada uno, guardan el email nuevo) y `segundo_factor` (10 minutos, el login a medias). Crear uno anula los pendientes del mismo tipo de la cuenta: solo vale el último (una aprobación nueva anula también la confirmación pendiente). `consumirToken` marca `usado_en` en el propio `UPDATE … RETURNING`: dos consumos simultáneos no pasan los dos; `tokenVigente`/`usuarioDeTokenVigente` lo comprueban sin consumirlo. |
 | `lib/auth/limiteIntentos.ts` | Límite de intentos sobre `intentos_acceso` (ver abajo). |
 | `lib/auth/accesoBloqueado.ts` | Cuentas desactivadas: `comprobarBloqueoTrasLogin`, `perfilEstaBloqueado`, `buscarCuentaParaRecuperacion` y la auditoría en `historial_intentos_acceso_bloqueado`. |
 | `lib/auth/recuperacion.ts`, `invitacion.ts`, `cambioEmail.ts` | Emails con enlace (`origenActual()`, que sale de `APP_URL`) y su token. |
@@ -758,9 +758,16 @@ se piden antes de cualquier permiso de rol.
   (`cambiarContrasenaInicial`, que no admite repetir la temporal ni una
   contraseña filtrada). Solo funciona con esa marca: sin ella, cambiar la
   contraseña pide el enlace del email, no basta con una sesión abierta.
-- **Cambio de email** (Ajustes › Administrador): el email nuevo se guarda en
-  un token `cambio_email` y solo se aplica al confirmarlo en
-  `/confirmar-email`, con un botón (los escáneres de enlaces del correo no lo
+- **Cambio de email** (`lib/auth/cambioEmail.ts`, feature #1084): una sesión
+  abierta no basta para cambiar el correo de acceso, ni el propio (Mi cuenta,
+  Ajustes › Administración) ni el de otra persona (Admin › Personas, que ya no
+  escribe `usuarios.email` salvo para vaciarlo). `solicitarCambioEmail` envía
+  un enlace `aprobacion_cambio_email` al correo de quien lo pide (la cuenta de
+  la sesión: el actual si es la propia, el de quien gestiona si es otra); sin
+  un correo válido no se puede pedir. Aprobarlo en `/aprobar-cambio-email`
+  envía el enlace `cambio_email` a la dirección nueva, y confirmarlo en
+  `/confirmar-email` lo aplica y avisa a la dirección anterior. Las dos
+  páginas actúan con un botón (los escáneres de enlaces del correo no lo
   gastan). Solo vale el último enlace enviado.
 - **Google** (`/api/auth/google` → `/callback`): `state` de un solo uso en
   una cookie de 10 minutos; `redirect_uri` desde `APP_URL`. El callback
@@ -850,7 +857,7 @@ Sobre `intentos_acceso`, solo con hashes de la cuenta y de la IP, y 24 horas
 - Los intentos que llegan ya bloqueados no cuentan (alargarían el bloqueo de
   una víctima).
 - **Recuperación**: 3 solicitudes por email y 10 por IP en una hora.
-- **Cambio de email de la cuenta** (techdebt #1039, `admitirSolicitudCambioEmail`): 3 solicitudes por cuenta y 3 por dirección de destino en una hora; cada solicitud admitida deja dos filas (`cambio_email` y `cambio_email_destino`, con hashes). Cuenta todas las solicitudes, esté libre el correo o no, y la respuesta no los distingue: si el correo ya tiene cuenta no se envía nada y se contesta como si se hubiera enviado (`solicitarCambioEmail`).
+- **Cambio de email de la cuenta** (techdebt #1039, `admitirSolicitudCambioEmail`): 3 solicitudes por cuenta y 3 por dirección de destino en una hora; cada solicitud admitida deja dos filas (`cambio_email` y `cambio_email_destino`, con hashes). La cuenta es la que pide el cambio (la de la sesión). Cuenta todas las solicitudes, esté libre el correo o no, y la respuesta no los distingue: si el correo ya tiene cuenta, al aprobar el cambio no se le envía nada y se contesta como si se hubiera enviado (`aprobarCambioEmail`). Admin › Personas sí avisa de un correo repetido, porque quien gestiona personas ya ve los de las cuentas del club.
 
 ### Roles y permisos
 

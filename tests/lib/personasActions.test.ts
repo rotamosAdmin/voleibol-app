@@ -1,19 +1,20 @@
 import { randomUUID } from 'node:crypto'
 import { refresh } from 'next/cache'
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { describe, it, expect, vi, beforeAll, beforeEach, afterAll, afterEach } from 'vitest'
 import nodemailer from 'nodemailer'
 import { actualizarDatosPersona, alternarActivoPersona, obtenerDniPersona } from '@/app/admin/personas/actions'
 import { enviarEnlaceRestablecerContrasenaPersona, generarContrasenaTemporalPersona } from '@/app/admin/personas/cuentaPersonaActions'
 import { verificarContrasena } from '@/lib/auth/contrasena'
+import { aprobarCambioEmail, confirmarCambioEmail, ERROR_SIN_CORREO_PARA_APROBAR_OTRA } from '@/lib/auth/cambioEmail'
 import { claveLogin } from '@/lib/auth/limiteIntentos'
 import { buscarSesionPorToken, crearSesion } from '@/lib/auth/sesion'
 import { hashToken } from '@/lib/auth/tokenHash'
 import { MARCADOR_SOLICITUD_RESTABLECIMIENTO } from '@/lib/operaciones/solicitudRestablecimiento'
-import { accionComo } from '../setup/peticionComo'
+import { accionComo, construirCookieSesion } from '../setup/peticionComo'
 import { almacenCookiePeticion } from '../setup/mockNextHeaders'
-import { admin, crearPerfilDePrueba, idDeUsuarioDePrueba, personaIdDe } from '../setup/seedUsuarios'
+import { admin, crearPerfilDePrueba, idDeUsuarioDePrueba, personaIdDe, USUARIOS_PRUEBA } from '../setup/seedUsuarios'
 import { conTransaccionPropietario } from '../setup/conTransaccionPropietario'
-import { registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
+import { marcaDeTiempoBD, registroDeLimpieza } from '../setup/limpiezaDatosPrueba'
 import { relacionUna } from '../setup/relacionUna'
 
 // afterEach (no afterAll): varios tests de este fichero reutilizan el mismo
@@ -24,6 +25,25 @@ import { relacionUna } from '../setup/relacionUna'
 // colisión y sigue protegiendo contra un `expect()` que falle a mitad de test.
 const limpieza = registroDeLimpieza()
 afterEach(() => limpieza.limpiar())
+
+// Feature #1084: pedir un cambio de email de login deja filas del límite de
+// solicitudes (techdebt #1039) en `intentos_acceso`, a nombre de quien lo pide.
+let inicioFichero: string
+beforeAll(async () => {
+  inicioFichero = await marcaDeTiempoBD()
+})
+afterAll(() =>
+  conTransaccionPropietario((client) =>
+    client.query(`delete from intentos_acceso where tipo in ('cambio_email', 'cambio_email_destino') and creado_en >= $1`, [inicioFichero])
+  )
+)
+
+function tokenDelEmailA(destino: string): string {
+  const llamada = sendMail.mock.calls.find((c) => c[0].to === destino)
+  const token = /\?token=([0-9a-f]+)/.exec(llamada?.[0]?.text ?? '')?.[1]
+  if (!token) throw new Error(`No se envió ningún enlace a ${destino}`)
+  return token
+}
 
 // enviarEnlaceRestablecerContrasenaPersona() reutiliza desde la sub-issue 120.3
 // (issue #179) el mismo helper que solicitarRecuperacion() (lib/auth/recuperacion.ts,
@@ -150,17 +170,59 @@ describe('actualizarDatosPersona', () => {
     expect(relacionUna<{ direccion: string | null }>(perfil?.personas)?.direccion).toBe('C/ Las Rozas, 12, Collado Villalba (Madrid)')
   })
 
-  it('un admin puede cambiar el email de login de otra persona (issue #297)', async () => {
-    const { id, personaId } = await crearPersonaDePrueba()
+  // Feature #1084: desde una sesión de administración abierta bastaba para
+  // quedarse con cualquier cuenta. Ahora lo aprueba el correo de quien lo
+  // pide y lo confirma la dirección nueva.
+  it('un email de login nuevo no se aplica al guardar: lo aprueba el correo del admin y lo confirma la dirección nueva', async () => {
+    const { id, email, personaId } = await crearPersonaDePrueba()
     const nuevoEmail = emailDePrueba()
+    const emailAdmin = USUARIOS_PRUEBA.admin.email
+    const emailDe = async () => (await admin.from('usuarios').select('email').eq('id', id).single()).data?.email
 
     const resultado = await accionComo('admin', () =>
-      actualizarDatosPersona(personaId, { nombre: 'Nombre sin cambios', email: nuevoEmail, telefono: '', ...SIN_DATOS_AMPLIADOS })
+      actualizarDatosPersona(personaId, { nombre: 'Nombre sin cambios', email: nuevoEmail, telefono: '600111222', ...SIN_DATOS_AMPLIADOS })
     )
 
-    expect(resultado).toEqual({ ok: true })
+    expect(resultado).toEqual({ ok: true, emailPendiente: nuevoEmail })
+    expect(await emailDe()).toBe(email)
+    const { data: perfil } = await admin.from('usuarios').select('personas(telefono)').eq('id', id).single()
+    expect(relacionUna<{ telefono: string | null }>(perfil?.personas)?.telefono).toBe('600111222')
+    expect(sendMail).toHaveBeenCalledTimes(1)
+    expect(sendMail.mock.calls[0][0]).toMatchObject({ to: emailAdmin, subject: 'Aprueba el cambio de correo' })
+    expect(sendMail.mock.calls[0][0].text).toContain('https://club.test/aprobar-cambio-email?token=')
+    expect(sendMail.mock.calls[0][0].text).toContain(`Has pedido cambiar el correo de acceso de Nombre sin cambios Prueba`)
+
+    const aprobacion = tokenDelEmailA(emailAdmin)
+    sendMail.mockClear()
+    expect(await aprobarCambioEmail(aprobacion)).toEqual({ ok: true })
+    expect(await emailDe()).toBe(email)
+    expect(sendMail).toHaveBeenCalledTimes(1)
+    expect(sendMail.mock.calls[0][0]).toMatchObject({ to: nuevoEmail, subject: 'Confirma tu nuevo correo' })
+
+    const confirmacion = tokenDelEmailA(nuevoEmail)
+    sendMail.mockClear()
+    expect(await confirmarCambioEmail(confirmacion)).toEqual({ ok: true })
+    expect(await emailDe()).toBe(nuevoEmail)
+    expect(sendMail.mock.calls.map((c) => [c[0].to, c[0].subject])).toEqual([[email, 'El correo de tu cuenta ha cambiado']])
+  })
+
+  it('sin correo en la cuenta de quien lo pide no se puede pedir el cambio', async () => {
+    const gestora = await crearPersonaDePrueba('admin')
+    await conTransaccionPropietario((client) => client.query('update usuarios set email = null where id = $1', [gestora.id]))
+    const { id, email, personaId } = await crearPersonaDePrueba()
+    const token = await crearSesion(gestora.id)
+
+    const resultado = await almacenCookiePeticion.run(construirCookieSesion(token), () =>
+      actualizarDatosPersona(personaId, { nombre: 'Nombre sin cambios', email: emailDePrueba(), telefono: '', ...SIN_DATOS_AMPLIADOS })
+    )
+
+    expect(resultado).toEqual({
+      ok: false,
+      error: `Los demás datos se han guardado, pero el email de login no: ${ERROR_SIN_CORREO_PARA_APROBAR_OTRA}`,
+    })
+    expect(sendMail).not.toHaveBeenCalled()
     const { data: perfil } = await admin.from('usuarios').select('email').eq('id', id).single()
-    expect(perfil?.email).toBe(nuevoEmail)
+    expect(perfil?.email).toBe(email)
   })
 
   // Feature #144: toda cuenta tiene usuario, así que el email de login puede
