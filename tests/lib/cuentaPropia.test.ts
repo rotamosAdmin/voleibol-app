@@ -5,7 +5,14 @@ import nodemailer from 'nodemailer'
 import { guardarDatosCuentaPropia, enviarEnlaceCambioContrasena, cerrarOtrasSesionesCuentaPropia } from '@/lib/actions/cuentaPropia'
 import { obtenerCuentaPropia } from '@/lib/cuentaPropia'
 import { obtenerDatosAjustesAdministrador } from '@/app/admin/ajustes/administrador/datos'
-import { confirmarCambioEmail, ERROR_DEMASIADOS_CAMBIOS_EMAIL, ERROR_ENLACE_CAMBIO_EMAIL } from '@/lib/auth/cambioEmail'
+import {
+  aprobarCambioEmail,
+  confirmarCambioEmail,
+  ERROR_DEMASIADOS_CAMBIOS_EMAIL,
+  ERROR_ENLACE_APROBACION_CAMBIO_EMAIL,
+  ERROR_ENLACE_CAMBIO_EMAIL,
+  ERROR_SIN_CORREO_PARA_APROBAR_PROPIO,
+} from '@/lib/auth/cambioEmail'
 import { admitirSolicitudCambioEmail, CAMBIOS_EMAIL_POR_CUENTA, CAMBIOS_EMAIL_POR_DESTINO } from '@/lib/auth/limiteIntentos'
 import { crearToken } from '@/lib/auth/tokens'
 import { hashToken } from '@/lib/auth/tokenHash'
@@ -136,7 +143,8 @@ describe('guardarDatosCuentaPropia', () => {
     expect(await leerCuenta(cuenta.usuarioId)).toEqual(antes)
   })
 
-  it('un correo nuevo no se aplica: queda pendiente, con enlace al nuevo y aviso al actual', async () => {
+  // Feature #1084: una sesión abierta no basta — primero lo aprueba el correo actual.
+  it('un correo nuevo no se aplica ni se escribe a él: el enlace para aprobarlo va al correo actual', async () => {
     const cuenta = await crearCuenta()
     const nuevo = `nuevo-675-${randomUUID()}@test.local`
 
@@ -146,14 +154,27 @@ describe('guardarDatosCuentaPropia', () => {
     expect(resultado).toEqual({ ok: true, emailPendiente: nuevo })
     expect(refresh).toHaveBeenCalled()
     expect((await leerCuenta(cuenta.usuarioId)).email).toBe(cuenta.email)
-    expect(sendMail).toHaveBeenCalledTimes(2)
-    expect(sendMail.mock.calls[0][0]).toMatchObject({ to: nuevo, subject: 'Confirma tu nuevo correo' })
-    expect(sendMail.mock.calls[0][0].text).toContain('https://club.test/confirmar-email?token=')
-    expect(sendMail.mock.calls[1][0]).toMatchObject({ to: cuenta.email, subject: 'Se ha pedido cambiar tu correo' })
-    expect(sendMail.mock.calls[1][0].text).not.toContain('token=')
+    expect(sendMail).toHaveBeenCalledTimes(1)
+    expect(sendMail.mock.calls[0][0]).toMatchObject({ to: cuenta.email, subject: 'Aprueba el cambio de correo' })
+    expect(sendMail.mock.calls[0][0].text).toContain('Se ha pedido cambiar el correo de tu cuenta de')
+    expect(sendMail.mock.calls[0][0].text).toContain(nuevo)
+    expect(sendMail.mock.calls[0][0].text).toContain('https://club.test/aprobar-cambio-email?token=')
+    expect(sendMail.mock.calls[0][0].text).toContain('Si no has sido tú, no abras el enlace')
 
     const datos = await como(cuenta.usuarioId, () => obtenerDatosAjustesAdministrador(cuenta.usuarioId))
-    expect(datos.propia.emailPendiente).toBe(nuevo)
+    expect(datos.propia.emailPendiente).toEqual({ email: nuevo, paso: 'aprobacion' })
+  })
+
+  it('una cuenta sin correo no puede pedir el cambio ella misma', async () => {
+    const cuenta = await crearCuenta({ email: null, rol: 'deportista' })
+
+    const resultado = await como(cuenta.usuarioId, () =>
+      guardarDatosCuentaPropia({ ...NOMBRE, email: `nuevo-1084-${randomUUID()}@test.local` })
+    )
+
+    expect(resultado).toEqual({ ok: false, error: 'El nombre se ha guardado, pero el correo no.', errorEmail: ERROR_SIN_CORREO_PARA_APROBAR_PROPIO })
+    expect(sendMail).not.toHaveBeenCalled()
+    expect((await leerCuenta(cuenta.usuarioId)).email).toBeNull()
   })
 
   it.each([
@@ -171,7 +192,7 @@ describe('guardarDatosCuentaPropia', () => {
   })
 
   // Techdebt #1039: la respuesta no revela si un correo ya tiene cuenta.
-  it('un correo que ya usa otra cuenta (sin distinguir mayúsculas) se contesta igual que uno libre, sin enviar nada ni dejar enlace', async () => {
+  it('un correo que ya usa otra cuenta (sin distinguir mayúsculas) se contesta igual que uno libre, y al aprobarlo no se le escribe ni deja enlace', async () => {
     const cuenta = await crearCuenta()
     const otra = await crearCuenta()
 
@@ -180,6 +201,9 @@ describe('guardarDatosCuentaPropia', () => {
 
     expect(resultado).toEqual({ ok: true, emailPendiente: otra.email!.toUpperCase() })
     expect(refresh).toHaveBeenCalled()
+    const aprobacion = tokenDelEmailA(cuenta.email!)
+    sendMail.mockClear()
+    expect(await aprobarCambioEmail(aprobacion)).toEqual({ ok: true })
     expect(sendMail).not.toHaveBeenCalled()
     expect((await leerCuenta(cuenta.usuarioId)).email).toBe(cuenta.email)
     const { rows } = await conTransaccionPropietario((client) =>
@@ -330,22 +354,102 @@ describe('actualizar_nombre_cuenta_propia (SQL)', () => {
   })
 })
 
-describe('confirmarCambioEmail', () => {
-  async function pedirCambio(usuarioId: string): Promise<{ nuevo: string; token: string }> {
-    const nuevo = `nuevo-675-${randomUUID()}@test.local`
+/** Pide el cambio desde Mi cuenta y lo aprueba desde el correo actual: devuelve el enlace de confirmación del nuevo. */
+async function pedirYAprobar(usuarioId: string, emailActual: string): Promise<{ nuevo: string; token: string }> {
+  const nuevo = `nuevo-675-${randomUUID()}@test.local`
+  sendMail.mockClear()
+  await como(usuarioId, () => guardarDatosCuentaPropia({ ...NOMBRE, email: nuevo }))
+  expect(await aprobarCambioEmail(tokenDelEmailA(emailActual))).toEqual({ ok: true })
+  return { nuevo, token: tokenDelEmailA(nuevo) }
+}
+
+describe('aprobarCambioEmail (feature #1084)', () => {
+  async function pedir(usuarioId: string, emailActual: string): Promise<{ nuevo: string; aprobacion: string }> {
+    const nuevo = `nuevo-1084-${randomUUID()}@test.local`
     sendMail.mockClear()
     await como(usuarioId, () => guardarDatosCuentaPropia({ ...NOMBRE, email: nuevo }))
-    return { nuevo, token: tokenDelEmailA(nuevo) }
+    return { nuevo, aprobacion: tokenDelEmailA(emailActual) }
   }
 
-  it('aplica el correo nuevo, mantiene la cuenta de Google y el enlace no vuelve a servir', async () => {
+  it('envía el enlace de confirmación a la dirección nueva, sin cambiar todavía nada, y no vuelve a servir', async () => {
+    const cuenta = await crearCuenta()
+    const { nuevo, aprobacion } = await pedir(cuenta.usuarioId, cuenta.email!)
+    sendMail.mockClear()
+
+    expect(await aprobarCambioEmail(aprobacion)).toEqual({ ok: true })
+
+    expect(sendMail).toHaveBeenCalledTimes(1)
+    expect(sendMail.mock.calls[0][0]).toMatchObject({ to: nuevo, subject: 'Confirma tu nuevo correo' })
+    expect(sendMail.mock.calls[0][0].text).toContain('https://club.test/confirmar-email?token=')
+    expect((await leerCuenta(cuenta.usuarioId)).email).toBe(cuenta.email)
+    const datos = await como(cuenta.usuarioId, () => obtenerDatosAjustesAdministrador(cuenta.usuarioId))
+    expect(datos.propia.emailPendiente).toEqual({ email: nuevo, paso: 'confirmacion' })
+    expect(await aprobarCambioEmail(aprobacion)).toEqual({ ok: false, error: ERROR_ENLACE_APROBACION_CAMBIO_EMAIL })
+  })
+
+  it('el enlace de aprobación no sirve para confirmar, ni el de confirmación para aprobar', async () => {
+    const cuenta = await crearCuenta()
+    const { aprobacion } = await pedir(cuenta.usuarioId, cuenta.email!)
+
+    expect(await confirmarCambioEmail(aprobacion)).toEqual({ ok: false, error: ERROR_ENLACE_CAMBIO_EMAIL })
+    expect((await leerCuenta(cuenta.usuarioId)).email).toBe(cuenta.email)
+
+    const { token } = await pedirYAprobar(cuenta.usuarioId, cuenta.email!)
+    expect(await aprobarCambioEmail(token)).toEqual({ ok: false, error: ERROR_ENLACE_APROBACION_CAMBIO_EMAIL })
+    expect(await aprobarCambioEmail('')).toEqual({ ok: false, error: ERROR_ENLACE_APROBACION_CAMBIO_EMAIL })
+  })
+
+  it('pedir otro cambio anula la aprobación y la confirmación pendientes', async () => {
+    const cuenta = await crearCuenta()
+    const primero = await pedirYAprobar(cuenta.usuarioId, cuenta.email!)
+    const segundo = await pedir(cuenta.usuarioId, cuenta.email!)
+    const tercero = await pedir(cuenta.usuarioId, cuenta.email!)
+
+    expect(await confirmarCambioEmail(primero.token)).toEqual({ ok: false, error: ERROR_ENLACE_CAMBIO_EMAIL })
+    expect(await aprobarCambioEmail(segundo.aprobacion)).toEqual({ ok: false, error: ERROR_ENLACE_APROBACION_CAMBIO_EMAIL })
+    expect(await aprobarCambioEmail(tercero.aprobacion)).toEqual({ ok: true })
+  })
+
+  it('caduca a las 24 horas', async () => {
+    const cuenta = await crearCuenta()
+    const { aprobacion } = await pedir(cuenta.usuarioId, cuenta.email!)
+    await conTransaccionPropietario((c) =>
+      c.query(
+        `update tokens_credencial set expira_en = now() - interval '1 minute' where usuario_id = $1 and tipo = 'aprobacion_cambio_email'`,
+        [cuenta.usuarioId]
+      )
+    )
+
+    expect(await aprobarCambioEmail(aprobacion)).toEqual({ ok: false, error: ERROR_ENLACE_APROBACION_CAMBIO_EMAIL })
+  })
+
+  it('una cuenta desactivada no avanza', async () => {
+    const cuenta = await crearCuenta()
+    const { aprobacion } = await pedir(cuenta.usuarioId, cuenta.email!)
+    await conTransaccionPropietario((c) => c.query('update usuarios set activo = false where id = $1', [cuenta.usuarioId]))
+    sendMail.mockClear()
+
+    expect(await aprobarCambioEmail(aprobacion)).toEqual({ ok: false, error: ERROR_ENLACE_APROBACION_CAMBIO_EMAIL })
+    expect(sendMail).not.toHaveBeenCalled()
+  })
+})
+
+describe('confirmarCambioEmail', () => {
+  const pedirCambio = pedirYAprobar
+
+  it('aplica el correo nuevo, avisa al anterior, mantiene la cuenta de Google y el enlace no vuelve a servir', async () => {
     const cuenta = await crearCuenta({ google: true })
-    const { nuevo, token } = await pedirCambio(cuenta.usuarioId)
+    const { nuevo, token } = await pedirCambio(cuenta.usuarioId, cuenta.email!)
     const googleAntes = await googleIdDe(cuenta.usuarioId)
+    sendMail.mockClear()
 
     expect(await confirmarCambioEmail(token)).toEqual({ ok: true })
 
     expect((await leerCuenta(cuenta.usuarioId)).email).toBe(nuevo)
+    expect(sendMail).toHaveBeenCalledTimes(1)
+    expect(sendMail.mock.calls[0][0]).toMatchObject({ to: cuenta.email, subject: 'El correo de tu cuenta ha cambiado' })
+    expect(sendMail.mock.calls[0][0].text).toContain(nuevo)
+    expect(sendMail.mock.calls[0][0].text).not.toContain('token=')
     const googleDespues = await googleIdDe(cuenta.usuarioId)
     expect(googleDespues).toBe(googleAntes)
     expect(await confirmarCambioEmail(token)).toEqual({ ok: false, error: ERROR_ENLACE_CAMBIO_EMAIL })
@@ -355,8 +459,8 @@ describe('confirmarCambioEmail', () => {
 
   it('pedir otro cambio anula el enlace anterior', async () => {
     const cuenta = await crearCuenta()
-    const primero = await pedirCambio(cuenta.usuarioId)
-    const segundo = await pedirCambio(cuenta.usuarioId)
+    const primero = await pedirCambio(cuenta.usuarioId, cuenta.email!)
+    const segundo = await pedirCambio(cuenta.usuarioId, cuenta.email!)
 
     expect(await confirmarCambioEmail(primero.token)).toEqual({ ok: false, error: ERROR_ENLACE_CAMBIO_EMAIL })
     expect(await confirmarCambioEmail(segundo.token)).toEqual({ ok: true })
@@ -365,7 +469,7 @@ describe('confirmarCambioEmail', () => {
 
   it('un enlace caducado no sirve', async () => {
     const cuenta = await crearCuenta()
-    const { token } = await pedirCambio(cuenta.usuarioId)
+    const { token } = await pedirCambio(cuenta.usuarioId, cuenta.email!)
     await conTransaccionPropietario((c) =>
       c.query(`update tokens_credencial set expira_en = now() - interval '1 minute' where usuario_id = $1 and tipo = 'cambio_email'`, [cuenta.usuarioId])
     )
@@ -384,7 +488,7 @@ describe('confirmarCambioEmail', () => {
 
   it('una cuenta desactivada no cambia de correo', async () => {
     const cuenta = await crearCuenta()
-    const { token } = await pedirCambio(cuenta.usuarioId)
+    const { token } = await pedirCambio(cuenta.usuarioId, cuenta.email!)
     await conTransaccionPropietario((c) => c.query('update usuarios set activo = false where id = $1', [cuenta.usuarioId]))
 
     expect(await confirmarCambioEmail(token)).toEqual({ ok: false, error: ERROR_ENLACE_CAMBIO_EMAIL })
@@ -393,7 +497,7 @@ describe('confirmarCambioEmail', () => {
 
   it('si otra cuenta ha cogido el correo entretanto, no se aplica', async () => {
     const cuenta = await crearCuenta()
-    const { nuevo, token } = await pedirCambio(cuenta.usuarioId)
+    const { nuevo, token } = await pedirCambio(cuenta.usuarioId, cuenta.email!)
     await crearCuenta({ email: nuevo })
 
     expect(await confirmarCambioEmail(token)).toEqual({
@@ -403,12 +507,13 @@ describe('confirmarCambioEmail', () => {
     expect((await leerCuenta(cuenta.usuarioId)).email).toBe(cuenta.email)
   })
 
-  it('la base de datos exige el email nuevo solo en los tokens de cambio de email', async () => {
+  it.each(['cambio_email', 'aprobacion_cambio_email'])('la base de datos exige el email nuevo solo en los tokens de cambio de email (%s)', async (tipo) => {
     const cuenta = await crearCuenta()
     await expect(
       conTransaccionPropietario((c) =>
-        c.query(`insert into tokens_credencial (usuario_id, tipo, token_hash, expira_en) values ($1, 'cambio_email', $2, now())`, [
+        c.query(`insert into tokens_credencial (usuario_id, tipo, token_hash, expira_en) values ($1, $2, $3, now())`, [
           cuenta.usuarioId,
+          tipo,
           randomUUID(),
         ])
       )

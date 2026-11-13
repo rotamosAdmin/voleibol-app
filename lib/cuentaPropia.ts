@@ -2,7 +2,7 @@ import { conTransaccion, conTransaccionSistema } from '@/lib/db/conTransaccion'
 import type { IdentidadUsuario, Rol } from '@/lib/auth/roles'
 import { NOMBRE_ROL, privilegiosDe } from '@/lib/auth/privilegios'
 import { personasConEmailDeRecuperacion } from '@/lib/auth/recuperacion'
-import { emailPendienteDeConfirmar } from '@/lib/auth/tokens'
+import { emailPendienteDeConfirmar, type CambioEmailPendiente } from '@/lib/auth/tokens'
 import { estadoSegundoFactor, type EstadoSegundoFactor } from '@/lib/auth/segundoFactor'
 import { inicialesDe } from '@/lib/inicialesPersona'
 import { cerrarSesion } from '@/lib/actions/auth'
@@ -34,8 +34,12 @@ export type PersonaCuenta = {
   direccion: string | null
 }
 
-/** La cuenta de la sesión, con el correo pendiente de confirmar si lo hay y su verificación en dos pasos (techdebt #1056). */
-export type CuentaPropia = PersonaCuenta & { emailPendiente: string | null; segundoFactor: EstadoSegundoFactor }
+/**
+ * La cuenta de la sesión, con el cambio de correo pendiente si lo hay (de
+ * aprobar o de confirmar, feature #1084) y su verificación en dos pasos
+ * (techdebt #1056).
+ */
+export type CuentaPropia = PersonaCuenta & { emailPendiente: CambioEmailPendiente | null; segundoFactor: EstadoSegundoFactor }
 
 export type FilaPersonaCuenta = {
   persona_id: string

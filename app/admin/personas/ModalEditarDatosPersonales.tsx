@@ -50,6 +50,10 @@ type ModalEditarDatosPersonalesProps = {
  * El DNI no llega por props: las fichas solo tienen el enmascarado (feature
  * #581), así que el completo se pide al abrir. Hasta tenerlo no se puede
  * guardar — se borraría el DNI guardado.
+ *
+ * Un email de login nuevo no se aplica al guardar (feature #1084): se pide el
+ * cambio, que aprueba el correo de quien lo pide y confirma la dirección
+ * nueva. El modal lo dice en vez de cerrarse sin más.
  */
 export default function ModalEditarDatosPersonales({ persona, onCerrar, onGuardado }: ModalEditarDatosPersonalesProps) {
   const [nombre, setNombre] = useState({
@@ -68,6 +72,7 @@ export default function ModalEditarDatosPersonales({ persona, onCerrar, onGuarda
   const editaFechaNacimiento = persona.fechaNacimiento !== undefined
   const [guardando, setGuardando] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [emailPedido, setEmailPedido] = useState<string | null>(null)
 
   useEffect(() => {
     let vigente = true
@@ -109,7 +114,27 @@ export default function ModalEditarDatosPersonales({ persona, onCerrar, onGuarda
       setError(resultado.error)
       return
     }
+    if (resultado.emailPendiente) {
+      setEmailPedido(resultado.emailPendiente)
+      return
+    }
     onGuardado()
+  }
+
+  if (emailPedido) {
+    return (
+      <Modal titulo="Datos guardados" onCerrar={onGuardado} conCerrar>
+        <div className="flex flex-col gap-4">
+          <p role="status" className="text-sm font-body text-ink">
+            El email de login todavía no ha cambiado. Te hemos enviado a tu correo un enlace para aprobar el cambio a{' '}
+            <span className="font-medium">{emailPedido}</span>; después tendrá que confirmarlo esa dirección.
+          </p>
+          <PrimaryButton type="button" onClick={onGuardado} className="self-end">
+            Entendido
+          </PrimaryButton>
+        </div>
+      </Modal>
+    )
   }
 
   return (
@@ -145,7 +170,11 @@ export default function ModalEditarDatosPersonales({ persona, onCerrar, onGuarda
         )}
         {persona.tieneCuenta && (
           <>
-            <FormField label="Email de login" htmlFor="edicion-email">
+            <FormField
+              label="Email de login"
+              htmlFor="edicion-email"
+              helper="Si lo cambias, lo aprobarás desde tu correo y lo confirmará la dirección nueva: no cambia al guardar."
+            >
               <input
                 id="edicion-email"
                 type="email"

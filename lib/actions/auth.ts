@@ -27,7 +27,7 @@ import { comprobarContrasenaElegida } from '@/lib/auth/contrasenaFiltrada'
 import { consumirToken, tokenVigente, type TipoTokenCredencial } from '@/lib/auth/tokens'
 import { enviarEnlaceRecuperacion, registrarSolicitudRestablecimiento } from '@/lib/auth/recuperacion'
 import { registrarAcuse } from '@/lib/acuseTextosLegales'
-import { confirmarCambioEmail } from '@/lib/auth/cambioEmail'
+import { aprobarCambioEmail, confirmarCambioEmail } from '@/lib/auth/cambioEmail'
 import { ipYUserAgentActuales } from '@/lib/origenPeticion'
 import {
   buscarCuentaParaRecuperacion,
@@ -241,9 +241,14 @@ export async function aceptarInvitacion(token: string, contrasena: string): Prom
   return fijarContrasenaDesdeToken(token, 'invitacion', contrasena, ERROR_INVITACION_CADUCADA)
 }
 
-// /confirmar-email (feature #675): aplica el cambio de email pedido desde
-// Ajustes › Administrador. Con un botón, no al abrir el enlace, para que los
-// escáneres de enlaces del correo no gasten el token.
+// /aprobar-cambio-email y /confirmar-email (features #675 y #1084): los dos
+// pasos de un cambio de email — lo aprueba el buzón de quien lo pidió y lo
+// confirma la dirección nueva. Con un botón, no al abrir el enlace, para que
+// los escáneres de enlaces del correo no gasten el token.
+export async function aprobarCambioEmailDesdeEnlace(token: string): Promise<ResultadoAuth> {
+  return aprobarCambioEmail(token)
+}
+
 export async function confirmarEmailDesdeEnlace(token: string): Promise<ResultadoAuth> {
   return confirmarCambioEmail(token)
 }

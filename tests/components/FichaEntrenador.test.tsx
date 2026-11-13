@@ -176,6 +176,24 @@ describe('FichaEntrenador', () => {
     expect(vi.mocked(actualizarDatosPersona).mock.calls[0][1]).not.toHaveProperty('username')
   })
 
+  // Feature #1084: un email de login nuevo no cambia al guardar.
+  it('con un email de login nuevo, dice que queda pendiente de aprobar en vez de cerrarse sin más', async () => {
+    vi.mocked(actualizarDatosPersona).mockResolvedValue({ ok: true, emailPendiente: 'roberto.nuevo@email.com' })
+    const usuario = userEvent.setup()
+    render(<FichaEntrenador datos={DATOS_BASE} />)
+
+    await usuario.click(screen.getByRole('button', { name: 'Editar' }))
+    await screen.findByDisplayValue('12345678A')
+    await usuario.clear(screen.getByLabelText('Email de login'))
+    await usuario.type(screen.getByLabelText('Email de login'), 'roberto.nuevo@email.com')
+    await usuario.click(screen.getByRole('button', { name: 'Guardar' }))
+
+    expect(await screen.findByRole('status')).toHaveTextContent('El email de login todavía no ha cambiado')
+    expect(screen.getByRole('status')).toHaveTextContent('roberto.nuevo@email.com')
+    await usuario.click(screen.getByRole('button', { name: 'Entendido' }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
   it('si no se puede leer el DNI completo, no deja guardar (se borraría el guardado)', async () => {
     vi.mocked(obtenerDniPersona).mockResolvedValue({ ok: false, error: 'No tienes permiso para hacer esto.' })
     const usuario = userEvent.setup()

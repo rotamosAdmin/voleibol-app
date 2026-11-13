@@ -33,7 +33,8 @@ async function comprobarCuentaPropia(client: PoolClient, usuarioId: string): Pro
  * escriben ya con `actualizar_nombre_cuenta_propia` (solo esas columnas y
  * solo de la persona de la sesión; la base de datos recalcula el nombre de
  * usuario, feature #144); un correo distinto del actual no se aplica — se
- * pide su confirmación (`solicitarCambioEmail`) y queda pendiente.
+ * pide el cambio (`solicitarCambioEmail`): lo aprueba el correo actual y lo
+ * confirma el nuevo (feature #1084). `emailPendiente` es el correo pedido.
  */
 export async function guardarDatosCuentaPropia(entrada: {
   nombre: string
@@ -67,13 +68,13 @@ export async function guardarDatosCuentaPropia(entrada: {
   }
 
   try {
-    const cambio = await solicitarCambioEmail(guardado.usuarioId, emailNuevo)
+    const cambio = await solicitarCambioEmail(guardado.usuarioId, guardado.usuarioId, emailNuevo)
     if (!cambio.ok) return { ok: false, error: 'El nombre se ha guardado, pero el correo no.', errorEmail: cambio.error }
   } catch (error) {
     console.error('guardarDatosCuentaPropia:', datosSeguros(error))
     return {
       ok: false,
-      error: 'El nombre se ha guardado, pero no se ha podido enviar el enlace de confirmación del correo. Inténtalo de nuevo.',
+      error: 'El nombre se ha guardado, pero no se ha podido enviar el enlace para aprobar el cambio de correo. Inténtalo de nuevo.',
     }
   }
   return { ok: true, emailPendiente: emailNuevo }

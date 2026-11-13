@@ -4919,8 +4919,8 @@ CREATE TABLE IF NOT EXISTS "public"."tokens_credencial" (
     "expira_en" timestamp with time zone NOT NULL,
     "usado_en" timestamp with time zone,
     "email_nuevo" "text",
-    CONSTRAINT "tokens_credencial_email_nuevo_chk" CHECK ((("tipo" = 'cambio_email'::"text") = ("email_nuevo" IS NOT NULL))),
-    CONSTRAINT "tokens_credencial_tipo_check" CHECK (("tipo" = ANY (ARRAY['recuperacion'::"text", 'invitacion'::"text", 'cambio_email'::"text", 'segundo_factor'::"text"])))
+    CONSTRAINT "tokens_credencial_email_nuevo_chk" CHECK ((("tipo" = ANY (ARRAY['cambio_email'::"text", 'aprobacion_cambio_email'::"text"])) = ("email_nuevo" IS NOT NULL))),
+    CONSTRAINT "tokens_credencial_tipo_check" CHECK (("tipo" = ANY (ARRAY['recuperacion'::"text", 'invitacion'::"text", 'cambio_email'::"text", 'aprobacion_cambio_email'::"text", 'segundo_factor'::"text"])))
 );
 
 

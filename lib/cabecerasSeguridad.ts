@@ -6,7 +6,7 @@
  * Rutas cuyo enlace lleva un token en la query (`?token=…`): sin Referer, ni
  * siquiera hacia el propio origen.
  */
-export const RUTAS_CON_TOKEN = ['/restablecer-contrasena', '/aceptar-invitacion', '/confirmar-email'] as const
+export const RUTAS_CON_TOKEN = ['/restablecer-contrasena', '/aceptar-invitacion', '/aprobar-cambio-email', '/confirmar-email'] as const
 
 /** Las mismas en todas las respuestas, incluidos los ficheros de `_next/static`. */
 export const CABECERAS_FIJAS: { key: string; value: string }[] = [

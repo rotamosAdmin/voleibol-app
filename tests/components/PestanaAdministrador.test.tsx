@@ -132,7 +132,7 @@ describe('PestanaAdministrador', () => {
     expect(within(resumen()).getByText('Google y contraseña')).toBeInTheDocument()
   })
 
-  it('guarda el nombre y avisa de que el correo nuevo queda pendiente de confirmar', async () => {
+  it('guarda el nombre y avisa de que el correo nuevo queda pendiente de aprobar desde el actual (feature #1084)', async () => {
     guardarDatosCuentaPropia.mockResolvedValue({ ok: true, emailPendiente: 'nueva@club.test' })
     montar()
 
@@ -141,16 +141,16 @@ describe('PestanaAdministrador', () => {
     expect(screen.getByText('Tienes cambios sin guardar.')).toBeInTheDocument()
     fireEvent.click(guardar())
 
-    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent(/enlace a nueva@club\.test/))
+    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent(/aprobar el cambio a nueva@club\.test/))
     expect(guardarDatosCuentaPropia).toHaveBeenCalledWith({
       nombre: 'Ana María',
       primerApellido: 'Ortiz',
       segundoApellido: '',
       email: 'nueva@club.test',
     })
-    // El correo actual se mantiene hasta confirmar el nuevo.
+    // El correo actual se mantiene hasta aprobar y confirmar el nuevo.
     expect(screen.getByLabelText('Correo electrónico')).toHaveValue('ana@club.test')
-    expect(screen.getByText(/Pendiente de confirmar:/)).toHaveTextContent('nueva@club.test')
+    expect(screen.getByText(/pendiente de aprobar/)).toHaveTextContent('nueva@club.test')
     expect(guardar()).toBeDisabled()
   })
 

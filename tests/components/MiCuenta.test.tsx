@@ -105,7 +105,7 @@ describe('MiCuenta', () => {
     expect(screen.getByText('Añade un correo a tu cuenta para poder recibir el enlace.')).toBeInTheDocument()
   })
 
-  it('guarda y avisa de que el correo nuevo queda pendiente de confirmar', async () => {
+  it('guarda y avisa de que el correo nuevo queda pendiente de aprobar desde el actual (feature #1084)', async () => {
     const usuario = userEvent.setup()
     guardarDatosCuentaPropia.mockResolvedValue({ ok: true, emailPendiente: 'nuevo@club.test' })
     render(<MiCuenta verNoPuede={false} cuenta={cuenta()} />)
@@ -122,7 +122,7 @@ describe('MiCuenta', () => {
       segundoApellido: '',
       email: 'nuevo@club.test',
     })
-    expect(screen.getByText(/Pendiente de confirmar/)).toHaveTextContent('nuevo@club.test')
+    expect(screen.getByText(/pendiente de aprobar/)).toHaveTextContent('nuevo@club.test')
   })
 
   // Feature #1057: «Cerrar las demás sesiones», con o sin contraseña local.

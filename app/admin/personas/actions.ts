@@ -8,9 +8,10 @@ import { fechaHoyEnZonaClub } from '@/lib/zonaHoraria'
 import { interpretarFechaNacimiento, type FechaNacimiento } from '@/lib/fechaNacimiento'
 import { validarNombrePersona } from '@/lib/personas/nombrePersona'
 import { validarEmailOpcional } from '@/lib/validacionEmail'
+import { solicitarCambioEmail } from '@/lib/auth/cambioEmail'
 import { obtenerZonaClub, zonaClubDe } from '@/lib/club'
 import { ERROR_NO_ADMIN, type ResultadoPersonas, esLaPersonaActual } from './personasComun'
-import { errorDeAccion, mensajeDeAccion } from '@/lib/actions/erroresBD'
+import { datosSeguros, ErrorDeNegocio, errorDeAccion } from '@/lib/actions/erroresBD'
 
 /**
  * Sustituye a `actualizarNombreEntrenador`/`actualizarNombreDeportista`/
@@ -32,7 +33,15 @@ import { errorDeAccion, mensajeDeAccion } from '@/lib/actions/erroresBD'
  * fecha) solo lo envía la ficha de deportista; sin él, la fecha no cambia.
  * Con él va `mayorDe14SinFecha` (feature #622): sin fecha, el admin declara
  * que ya ha cumplido 14; con fecha se descarta (manda la fecha).
+ *
+ * Feature #1084: un email de login nuevo no se aplica aquí — desde una sesión
+ * de administración abierta bastaría para quedarse con cualquier cuenta. Se
+ * pide el cambio (`solicitarCambioEmail`): lo aprueba el correo de quien lo
+ * pide y lo confirma la dirección nueva; si se ha pedido, `emailPendiente`
+ * es el correo pedido. Vaciarlo sí se aplica al momento: no da acceso a nadie.
  */
+export type ResultadoActualizarDatosPersona = { ok: true; emailPendiente?: string } | { ok: false; error: string }
+
 export async function actualizarDatosPersona(
   personaId: string,
   datos: {
@@ -47,7 +56,7 @@ export async function actualizarDatosPersona(
     fechaNacimiento?: string
     mayorDe14SinFecha?: boolean
   }
-): Promise<ResultadoPersonas> {
+): Promise<ResultadoActualizarDatosPersona> {
   const validacionNombre = validarNombrePersona(datos)
   if (validacionNombre.error !== null) return { ok: false, error: validacionNombre.error }
   const nombre = validacionNombre.nombre
@@ -56,9 +65,11 @@ export async function actualizarDatosPersona(
   const validacionEmailLogin = datos.email === undefined ? null : validarEmailOpcional(datos.email)
   if (validacionEmailLogin && !validacionEmailLogin.ok) return { ok: false, error: validacionEmailLogin.error }
 
-  const resultado = await accionConPermiso<ResultadoPersonas>(
+  type CambioPedido = { solicitanteId: string; usuarioId: string; email: string }
+  type Guardado = { ok: true; cambioEmail: CambioPedido | null } | { ok: false; error: string }
+  const resultado = await accionConPermiso<Guardado>(
     (client) => comprobarPermisoSobrePersonas(client, [personaId]),
-    async (client) => {
+    async (client, solicitanteId) => {
       // La zona del club se lee ya con sesión y permiso: sin sesión no se toca la base (techdebt #895).
       let fecha: FechaNacimiento | null = null
       if (datos.fechaNacimiento !== undefined) {
@@ -95,23 +106,45 @@ export async function actualizarDatosPersona(
           [fecha?.fechaISO ?? null, fecha?.soloAnio ?? false, !fecha && datos.mayorDe14SinFecha === true, personaId]
         )
       }
+      let cambioEmail: CambioPedido | null = null
       if (validacionEmailLogin?.ok) {
-        await client.query('update usuarios set email = $1 where persona_id = $2', [validacionEmailLogin.email, personaId])
+        const { rows } = await client.query<{ id: string; email: string | null }>(
+          'select id, email from usuarios_completos where persona_id = $1',
+          [personaId]
+        )
+        const cuenta = rows[0]
+        const nuevo = validacionEmailLogin.email
+        if (cuenta && !nuevo) {
+          await client.query('update usuarios set email = null where id = $1', [cuenta.id])
+        } else if (cuenta && nuevo && nuevo.toLowerCase() !== (cuenta.email ?? '').toLowerCase()) {
+          // Quien gestiona personas ya ve los emails de las cuentas del club:
+          // aquí avisarle de uno repetido no descubre nada (techdebt #1039).
+          const { rows: enUso } = await client.query('select 1 from usuarios_completos where lower(email) = lower($1) and id <> $2', [
+            nuevo,
+            cuenta.id,
+          ])
+          if (enUso.length > 0) throw new ErrorDeNegocio('Ya existe otra cuenta con ese email. Elige uno distinto.')
+          cambioEmail = { solicitanteId, usuarioId: cuenta.id, email: nuevo }
+        }
       }
-      return { ok: true }
+      return { ok: true, cambioEmail }
     },
-    opcionesAccion('No se ha podido guardar', {
-      errorSinPermiso: ERROR_NO_ADMIN,
-      traducirError: (error) => {
-        const { constraint } = error as { constraint?: string }
-        const duplicado =
-          constraint === 'usuarios_email_unico' ? 'Ya existe otra cuenta con ese email. Elige uno distinto.' : 'Ya existe otro registro con esos datos.'
-        return mensajeDeAccion(error, 'No se ha podido guardar', { duplicado })
-      },
-    })
+    opcionesAccion('No se ha podido guardar', { errorSinPermiso: ERROR_NO_ADMIN })
   )
-  if (resultado.ok) refresh()
-  return resultado
+  if (!resultado.ok) return resultado
+  refresh()
+  const cambio = resultado.cambioEmail
+  if (!cambio) return { ok: true }
+
+  const sinCorreo = 'Los demás datos se han guardado, pero el email de login no'
+  try {
+    const solicitud = await solicitarCambioEmail(cambio.solicitanteId, cambio.usuarioId, cambio.email)
+    if (!solicitud.ok) return { ok: false, error: `${sinCorreo}: ${solicitud.error}` }
+  } catch (error) {
+    console.error('actualizarDatosPersona:', datosSeguros(error))
+    return { ok: false, error: `${sinCorreo}: no se ha podido enviar el enlace para aprobar el cambio. Inténtalo de nuevo.` }
+  }
+  return { ok: true, emailPendiente: cambio.email }
 }
 
 /**

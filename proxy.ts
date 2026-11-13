@@ -21,8 +21,9 @@ const RUTAS_PUBLICAS = [
   // Segundo paso del login (techdebt #1056): aún sin sesión, con la cookie
   // del login a medias.
   '/verificar-codigo',
-  // Confirmación de un cambio de email (feature #675): el enlace puede
-  // abrirse en otro navegador o sin sesión; basta el token.
+  // Aprobación y confirmación de un cambio de email (features #675 y #1084):
+  // el enlace puede abrirse en otro navegador o sin sesión; basta el token.
+  '/aprobar-cambio-email',
   '/confirmar-email',
   '/api/auth/google',
   // Política de privacidad (feature #577): se informa antes de tener cuenta

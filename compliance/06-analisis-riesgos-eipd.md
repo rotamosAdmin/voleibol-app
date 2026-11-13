@@ -123,10 +123,12 @@ residual es el que queda **cuando se cierre** la medida prevista.
   email (24 horas, #675) y del login pendiente del código (10 minutos,
   #1056) guardados como hash y de un solo uso (`tokens_credencial`). Solo vale el último enlace de cada tipo, y fijar la
   contraseña anula los pendientes y cierra las sesiones abiertas (#1042).
-- El email de acceso de la cuenta propia solo cambia tras confirmarlo desde
-  la dirección nueva, y se avisa a la anterior (#675): quien tenga una
-  sesión abierta ajena no puede desviar la recuperación de contraseña a su
-  propio correo sin acceso a él.
+- El email de acceso de una cuenta (la propia o, desde la ficha, la de otra
+  persona) solo cambia tras aprobarlo desde el correo de quien lo pide y
+  confirmarlo desde la dirección nueva, y se avisa a la anterior (#675,
+  #1084): quien tenga una sesión abierta ajena no puede desviar la
+  recuperación de contraseña a su propio correo sin el buzón de la persona
+  de esa sesión.
 - Una cuenta sin ningún email recupera el acceso con una contraseña
   temporal aleatoria que genera el club (solo quien gestiona personas), se
   muestra una sola vez y hay que cambiar en el primer acceso (#646) — nunca
