@@ -140,6 +140,41 @@ describe('WebPublicaClub', () => {
     expect(leerSeleccionEquipos(SLUG, ['eq-cadete', 'eq-infantil'])).toEqual({ modo: 'equipos', ids: ['eq-infantil'] })
   })
 
+  describe('«Tipo de liga» (feature #1088)', () => {
+    function servirConAds() {
+      servir({
+        json: async () => ({
+          ...DATOS,
+          partidos: [partido('p-cadete', 'eq-cadete', 'Cadete Negro'), { ...partido('p-infantil', 'eq-infantil', 'Infantil Verde'), tipoLiga: 'ads' }],
+        }),
+      })
+    }
+
+    it('los partidos de ADS no se ven de entrada y aparecen al marcar ADS', async () => {
+      servirConAds()
+      window.localStorage.setItem(claveSeleccionEquipos(SLUG), JSON.stringify({ modo: 'club' }))
+      render(<WebPublicaClub slug={SLUG} pagina="partidos" />)
+      await screen.findByText(/Actualizado el/)
+
+      expect(filas().some((f) => f.includes('Cadete Negro'))).toBe(true)
+      expect(filas().some((f) => f.includes('Infantil Verde'))).toBe(false)
+
+      fireEvent.click(screen.getByRole('button', { name: /^Tipo de liga:/ }))
+      fireEvent.click(screen.getByRole('checkbox', { name: 'ADS' }))
+      expect(filas().some((f) => f.includes('Infantil Verde'))).toBe(true)
+    })
+
+    it('quien solo sigue un equipo ADS lo ve, sin filtro de tipo (solo hay un tipo)', async () => {
+      servirConAds()
+      window.localStorage.setItem(claveSeleccionEquipos(SLUG), JSON.stringify({ modo: 'equipos', ids: ['eq-infantil'] }))
+      render(<WebPublicaClub slug={SLUG} pagina="partidos" />)
+      await screen.findByText(/Actualizado el/)
+
+      expect(filas().some((f) => f.includes('Infantil Verde'))).toBe(true)
+      expect(screen.queryByRole('button', { name: /^Tipo de liga:/ })).not.toBeInTheDocument()
+    })
+  })
+
   it('"Cambiar equipos" vuelve a abrir la elección con la actual marcada', async () => {
     window.localStorage.setItem(claveSeleccionEquipos(SLUG), JSON.stringify({ modo: 'equipos', ids: ['eq-cadete'] }))
     render(<WebPublicaClub slug={SLUG} pagina="partidos" />)

@@ -1,10 +1,13 @@
 import { ReactNode } from 'react'
+import SelectorMultiple from './SelectorMultiple'
 
 type FilterBarFiltro = {
   id: string
   etiqueta: string
   icono?: ReactNode
   opciones: readonly { value: string; label: string }[]
+  /** Selección múltiple (feature #1088): `SelectorMultiple`; su valor es la lista de opciones marcadas separada por comas. */
+  multiple?: boolean
 }
 
 type FilterBarProps = {
@@ -41,6 +44,11 @@ export const CLASE_SELECT_FILTRO = `${CLASE_SELECT_BASE} min-w-[160px]`
 /** Misma anatomía a todo el ancho de su columna, sin ancho mínimo (feature #741, panel de filtros de Partidos en móvil). */
 export const CLASE_SELECT_FILTRO_BLOQUE = `${CLASE_SELECT_BASE} w-full min-w-0`
 
+/** Valor de un filtro sin filtrar: «todos» (`TODOS`) o, en uno múltiple, todas sus opciones marcadas (feature #1088). */
+export function valorSinFiltrar(filtro: Pick<FilterBarFiltro, 'multiple' | 'opciones'>, todos = 'todos'): string {
+  return filtro.multiple ? filtro.opciones.map((o) => o.value).join(',') : todos
+}
+
 /**
  * Rótulo + control de un filtro (feature #704, extraído de los selects de
  * esta barra): los controles propios que van en `inicio` (Partidos:
@@ -75,17 +83,27 @@ export default function FilterBar({ filtros, valores, onCambiar, resultados, ini
     <div className="flex flex-wrap gap-4">
       {filtros.map((filtro) => (
         <CampoFilterBar key={filtro.id} etiqueta={filtro.etiqueta} icono={filtro.icono}>
-          <select
-            value={valores[filtro.id] ?? ''}
-            onChange={(e) => onCambiar(filtro.id, e.target.value)}
-            className={CLASE_SELECT_FILTRO}
-          >
-            {filtro.opciones.map((opcion) => (
-              <option key={opcion.value} value={opcion.value}>
-                {opcion.label}
-              </option>
-            ))}
-          </select>
+          {filtro.multiple ? (
+            <SelectorMultiple
+              etiqueta={filtro.etiqueta}
+              opciones={filtro.opciones}
+              valor={(valores[filtro.id] ?? valorSinFiltrar(filtro)).split(',')}
+              onCambiar={(marcados) => onCambiar(filtro.id, marcados.join(','))}
+              claseCampo={CLASE_SELECT_FILTRO}
+            />
+          ) : (
+            <select
+              value={valores[filtro.id] ?? ''}
+              onChange={(e) => onCambiar(filtro.id, e.target.value)}
+              className={CLASE_SELECT_FILTRO}
+            >
+              {filtro.opciones.map((opcion) => (
+                <option key={opcion.value} value={opcion.value}>
+                  {opcion.label}
+                </option>
+              ))}
+            </select>
+          )}
         </CampoFilterBar>
       ))}
     </div>

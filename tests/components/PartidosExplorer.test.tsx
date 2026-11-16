@@ -108,9 +108,9 @@ const ALEVIN_FINALIZADO = partido({
 })
 
 const EQUIPOS = [
-  { id: 'eq-alevin', nombre: 'Alevín Blanco' },
-  { id: 'eq-cadete', nombre: 'Cadete Negro' },
-  { id: 'eq-infantil', nombre: 'Infantil Verde' },
+  { id: 'eq-alevin', nombre: 'Alevín Blanco', tipoLiga: null },
+  { id: 'eq-cadete', nombre: 'Cadete Negro', tipoLiga: null },
+  { id: 'eq-infantil', nombre: 'Infantil Verde', tipoLiga: null },
 ]
 
 const ENTRENADORES = [
@@ -955,6 +955,178 @@ describe('PartidosExplorer', () => {
       it('no en un partido con fecha por confirmar', () => {
         renderizar({ partidos: [partido({ fechaPorConfirmar: true })] })
         expect(screen.queryByRole('button', { name: 'Guardar en calendario' })).not.toBeInTheDocument()
+      })
+    })
+  })
+
+  describe('filtro «Tipo de liga» (feature #1088)', () => {
+    const FEDERADO = { ...CADETE, tipoLiga: 'federado' }
+    const ADS = { ...INFANTIL, tipoLiga: 'ads' }
+    const NACIONAL = { ...ALEVIN_FINALIZADO, tipoLiga: 'nacional' }
+    const SIN_TIPO = partido({ id: 'p4', equipoId: 'eq-sin-tipo', equipoNombre: 'Juvenil Gris', tipoLiga: null, fechaHora: construirFechaHora(zona, '2031-10-11', '10:00') })
+    const EQUIPOS_CON_TIPO = [
+      { id: 'eq-alevin', nombre: 'Alevín Blanco', tipoLiga: 'nacional' },
+      { id: 'eq-cadete', nombre: 'Cadete Negro', tipoLiga: 'federado' },
+      { id: 'eq-infantil', nombre: 'Infantil Verde', tipoLiga: 'ads' },
+    ]
+
+    function conTipos(props: Partial<Parameters<typeof PartidosExplorer>[0]> = {}) {
+      return renderizar({ ...EN_MES_ACTUAL, partidos: [FEDERADO, ADS, NACIONAL], equipos: EQUIPOS_CON_TIPO, ...props })
+    }
+
+    function campoTipo(): HTMLElement {
+      return screen.getByRole('button', { name: /^Tipo de liga:/ })
+    }
+
+    function marcar(tipo: string) {
+      fireEvent.click(campoTipo())
+      fireEvent.click(screen.getByRole('checkbox', { name: tipo }))
+    }
+
+    it('de entrada están marcados Federado y Nacional: los partidos de ADS no se ven', () => {
+      conTipos()
+
+      expect(campoTipo()).toHaveAccessibleName('Tipo de liga: Federado, Nacional')
+      expect(ordenLista()).toEqual(['Cadete Negro', 'Alevín Blanco'])
+      expect(screen.getAllByText('2 resultados').length).toBeGreaterThan(0)
+    })
+
+    it('marcar ADS muestra sus partidos y lo guarda en la URL; desmarcarlo vuelve a la de entrada', () => {
+      conTipos()
+
+      marcar('ADS')
+      expect(ordenLista()).toEqual(['Infantil Verde', 'Cadete Negro', 'Alevín Blanco'])
+      expect(new URLSearchParams(window.location.search).get('tipo')).toBe('federado,ads,nacional')
+
+      fireEvent.click(screen.getByRole('checkbox', { name: 'ADS' }))
+      expect(ordenLista()).toEqual(['Cadete Negro', 'Alevín Blanco'])
+      expect(new URLSearchParams(window.location.search).has('tipo')).toBe(false)
+    })
+
+    it('el tipo de la URL manda; uno que no existe se ignora', () => {
+      const { unmount } = conTipos({ filtrosIniciales: { ...SIN_FILTROS, tipo: 'ads' } })
+      expect(ordenLista()).toEqual(['Infantil Verde'])
+      unmount()
+
+      conTipos({ filtrosIniciales: { ...SIN_FILTROS, tipo: 'otro' } })
+      expect(ordenLista()).toEqual(['Cadete Negro', 'Alevín Blanco'])
+    })
+
+    it('el último tipo marcado no se puede desmarcar', () => {
+      conTipos({ filtrosIniciales: { ...SIN_FILTROS, tipo: 'ads' } })
+      fireEvent.click(campoTipo())
+
+      expect(screen.getByRole('checkbox', { name: 'ADS' })).toBeDisabled()
+      expect(screen.getByRole('checkbox', { name: 'Federado' })).toBeEnabled()
+    })
+
+    it('elegir un equipo concreto prevalece sobre el tipo: se ven sus partidos aunque su tipo esté desmarcado', () => {
+      conTipos()
+
+      cambiarFiltro('Equipo', 'eq-infantil')
+      expect(ordenLista()).toEqual(['Infantil Verde'])
+    })
+
+    it('la clasificación de la derecha sigue el filtro: solo los equipos de los tipos marcados', () => {
+      const clasificaciones = [
+        ...CLASIFICACIONES,
+        { equipoId: 'eq-alevin', competicionId: 'c-alevin', competicionEtiqueta: 'Liga alevín', filas: [fila('Alevín Blanco', 1, 'eq-alevin')] },
+      ]
+      conTipos({ clasificaciones, equiposClasificacion: EQUIPOS_CON_TIPO })
+
+      // Infantil (ADS) fuera: quedan Alevín (Nacional) y Cadete (Federado).
+      const selector = screen.getByRole('combobox', { name: 'Equipo de la clasificación' })
+      expect([...(selector as HTMLSelectElement).options].map((o) => o.text)).toEqual(['Alevín Blanco', 'Cadete Negro'])
+
+      marcar('ADS')
+      expect([...(screen.getByRole('combobox', { name: 'Equipo de la clasificación' }) as HTMLSelectElement).options].map((o) => o.text)).toEqual([
+        'Alevín Blanco',
+        'Cadete Negro',
+        'Infantil Verde',
+      ])
+    })
+
+    it('con un equipo ADS elegido en «Equipo», su clasificación se ve aunque ADS esté desmarcado', () => {
+      conTipos({ clasificaciones: CLASIFICACIONES, equiposClasificacion: EQUIPOS_CON_TIPO })
+
+      cambiarFiltro('Equipo', 'eq-infantil')
+      expect(screen.getByText('Liga infantil', { exact: false })).toBeInTheDocument()
+    })
+
+    it('un partido sin tipo de liga se ve siempre', () => {
+      conTipos({ partidos: [FEDERADO, ADS, SIN_TIPO] })
+
+      expect(screen.getAllByRole('listitem')).toHaveLength(2)
+      expect(filaDe('Juvenil Gris')).toBeInTheDocument()
+    })
+
+    it('con un solo tipo entre los equipos, el filtro no se ofrece', () => {
+      conTipos({ equipos: EQUIPOS_CON_TIPO.map((e) => ({ ...e, tipoLiga: 'federado' })) })
+
+      expect(screen.queryByRole('button', { name: /^Tipo de liga:/ })).not.toBeInTheDocument()
+      expect(ordenLista()).toEqual(['Infantil Verde', 'Cadete Negro', 'Alevín Blanco'])
+    })
+
+    it('sin equipos Federado ni Nacional, entran marcados todos los tipos', () => {
+      conTipos({
+        partidos: [ADS, SIN_TIPO],
+        equipos: [
+          { id: 'eq-infantil', nombre: 'Infantil Verde', tipoLiga: 'ads' },
+          { id: 'eq-sin-tipo', nombre: 'Juvenil Gris', tipoLiga: 'adultos' },
+        ],
+      })
+
+      expect(campoTipo()).toHaveAccessibleName('Tipo de liga: Todos')
+      expect(filaDe('Infantil Verde')).toBeInTheDocument()
+    })
+
+    it('«Quitar filtros» marca todos los tipos', () => {
+      conTipos({ filtrosIniciales: { ...SIN_FILTROS, jornada: '9' } })
+      expect(screen.getByText('Demasiados filtros')).toBeInTheDocument()
+
+      fireEvent.click(screen.getByRole('button', { name: 'Quitar filtros' }))
+      expect(ordenLista()).toEqual(['Infantil Verde', 'Cadete Negro', 'Alevín Blanco'])
+      expect(campoTipo()).toHaveAccessibleName('Tipo de liga: Todos')
+    })
+
+    describe('en móvil', () => {
+      function abrirPanel(): HTMLElement {
+        fireEvent.click(screen.getByRole('button', { name: /^Filtros \(\d+\)$/ }))
+        return screen.getByRole('dialog', { name: 'Filtros' })
+      }
+
+      it('«Filtros (n)» cuenta el tipo mientras no estén todos marcados; en el panel va el primero, en la misma fila que Equipo', () => {
+        conTipos()
+        expect(screen.getByRole('button', { name: 'Filtros (1)' })).toBeInTheDocument()
+
+        const panel = abrirPanel()
+        const campo = within(panel).getByRole('button', { name: 'Tipo de liga: Federado, Nacional' })
+        // Rejilla de 2 columnas: Tipo de liga | Equipo, y debajo Jornada | Sede.
+        const rejilla = campo.closest('.grid')!
+        expect(rejilla.children[0]).toContainElement(campo)
+        expect(rejilla.children[1]).toContainElement(within(panel).getByRole('combobox', { name: 'Equipo' }))
+        expect(rejilla.children[2]).toContainElement(within(panel).getByRole('combobox', { name: 'Jornada' }))
+        expect(rejilla.children[3]).toContainElement(within(panel).getByRole('combobox', { name: 'Sede' }))
+      })
+
+      it('las casillas no se aplican hasta «Aplicar»; «Limpiar filtros» las marca todas', () => {
+        conTipos()
+        const panel = abrirPanel()
+
+        fireEvent.click(within(panel).getByRole('button', { name: /^Tipo de liga:/ }))
+        fireEvent.click(within(panel).getByRole('checkbox', { name: 'ADS' }))
+        expect(ordenLista()).toEqual(['Cadete Negro', 'Alevín Blanco'])
+        fireEvent.click(within(panel).getByRole('button', { name: 'Aplicar' }))
+        expect(ordenLista()).toEqual(['Infantil Verde', 'Cadete Negro', 'Alevín Blanco'])
+        // Con los tres tipos marcados ya no hay filtro de tipo activo.
+        expect(screen.getByRole('button', { name: 'Filtros (0)' })).toBeInTheDocument()
+
+        const otraVez = abrirPanel()
+        fireEvent.click(within(otraVez).getByRole('button', { name: /^Tipo de liga:/ }))
+        fireEvent.click(within(otraVez).getByRole('checkbox', { name: 'Federado' }))
+        expect(within(otraVez).getByRole('button', { name: 'Tipo de liga: ADS, Nacional' })).toBeInTheDocument()
+        fireEvent.click(within(otraVez).getByRole('button', { name: 'Limpiar filtros' }))
+        expect(within(otraVez).getByRole('button', { name: 'Tipo de liga: Todos' })).toBeInTheDocument()
       })
     })
   })

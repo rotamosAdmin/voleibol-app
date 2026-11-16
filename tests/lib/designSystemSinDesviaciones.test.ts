@@ -36,6 +36,7 @@ const CON_SOMBRA = [
   'components/ui/Modal.tsx',
   'components/ui/MenuAcciones.tsx',
   'components/ui/MenuUsuario.tsx',
+  'components/ui/SelectorMultiple.tsx',
   'components/ui/TextoRecortado.tsx',
   'components/ui/TrainingCard.tsx',
   'app/admin/pabellones/MenuFilaPabellon.tsx',

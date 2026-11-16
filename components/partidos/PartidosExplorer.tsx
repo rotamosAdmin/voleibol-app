@@ -10,10 +10,16 @@ import DetalleProximoPartidoModal from '@/components/deportista/DetalleProximoPa
 import DetallePartidoJugadoModal from '@/components/deportista/DetallePartidoJugadoModal'
 import { puedeActualizarResultadoPartido } from '@/lib/partidos/puedeActualizarResultadoPartido'
 import { guardarIntervaloPreferido, type IntervaloPartidos } from '@/lib/partidos/intervaloPartidos'
-import { compararJornadas, jornadaActual, jornadasDePartidos, jornadasVecinas } from '@/lib/partidos/jornadaPartidos'
 import { puedeGuardarEnCalendario } from '@/lib/partidos/eventoCalendario'
-import { TODOS, coincideFiltros, hrefPartidos, opcionesFiltrosPartidos, partidoEditableDe } from '@/lib/partidos/filtrosPartidos'
-import { fechaHoyEnZonaClub } from '@/lib/zonaHoraria'
+import {
+  TODOS,
+  hrefPartidos,
+  opcionesFiltrosPartidos,
+  partidoEditableDe,
+  tiposLigaDeUrl,
+  tiposLigaDisponibles,
+  tiposLigaPorDefecto,
+} from '@/lib/partidos/filtrosPartidos'
 import type { EntrenadorFiltroPartidos, EquipoFiltroPartidos, PartidoAdmin } from '@/lib/partidos/obtenerPartidosAdmin'
 import type { ClasificacionDeEquipo } from '@/lib/competiciones/obtenerClasificaciones'
 import type { AccionesGestionPartidos, OpcionesGestionPartidos, PartidoEditable } from '@/lib/partidos/gestionPartidos'
@@ -23,7 +29,7 @@ import ModalPartido from './ModalPartido'
 import GuardarEnCalendario from './GuardarEnCalendario'
 import { construirNavegacionPeriodo, PeriodoMovil, SelectorPeriodo } from './PeriodoPartidos'
 import SeccionListaPartidos from './SeccionListaPartidos'
-import { useZonaClub } from '@/components/ProveedorZonaClub'
+import { usePartidosFiltrados } from './usePartidosFiltrados'
 
 /** Filas que se pintan de entrada y que añade cada "Mostrar más" (una temporada entera son cientos). */
 const MENSAJE_SUSTITUIR_RESULTADO_MANUAL =
@@ -76,9 +82,10 @@ type PartidosExplorerProps = {
   /**
    * Filtros de la URL. `jugados` (feature #807): `'mostrar'` si se ha
    * desmarcado «Ocultar partidos jugados»; cualquier otro valor la deja
-   * marcada, como al entrar.
+   * marcada, como al entrar. `tipo` (feature #1088): los tipos de liga
+   * marcados, separados por comas; sin él, Federado y Nacional.
    */
-  filtrosIniciales: { equipo: string; jornada: string; sede: string; entrenador: string; jugados?: string }
+  filtrosIniciales: { equipo: string; jornada: string; sede: string; entrenador: string; jugados?: string; tipo?: string }
   /** Feature #807: nombre del club, en la descripción del evento de «Guardar en calendario». */
   nombreClub?: string
 }
@@ -129,9 +136,15 @@ export default function PartidosExplorer({
   filtrosIniciales,
   nombreClub,
 }: PartidosExplorerProps) {
-  const zona = useZonaClub()
   const router = useRouter()
-  const [filtros, setFiltros] = useState<Record<string, string>>(filtrosIniciales)
+  // Feature #1088: «Tipo de liga» solo se ofrece con más de un tipo entre los equipos; entra con Federado y Nacional.
+  const tiposDisponibles = useMemo(() => tiposLigaDisponibles(equipos), [equipos])
+  const conTipo = tiposDisponibles.length > 1
+  const tiposPorDefecto = tiposLigaPorDefecto(tiposDisponibles).join(',')
+  const [filtros, setFiltros] = useState<Record<string, string>>(() => {
+    const { tipo, ...resto } = filtrosIniciales
+    return conTipo ? { ...resto, tipo: tiposLigaDeUrl(tipo, tiposDisponibles).join(',') } : resto
+  })
   const [partidoAbierto, setPartidoAbierto] = useState<PartidoAdmin | null>(null)
   const [partidoGestionado, setPartidoGestionado] = useState<PartidoEditable | null>(null)
   const [actualizandoId, setActualizandoId] = useState<string | null>(null)
@@ -140,7 +153,13 @@ export default function PartidosExplorer({
   const [filasVisibles, setFilasVisibles] = useState(FILAS_POR_TANDA)
   const [mostrarJugados, setMostrarJugados] = useState(filtrosIniciales.jugados === 'mostrar')
   const esAdmin = modo === 'admin'
-  const idsFiltro = esAdmin ? (['equipo', 'jornada', 'sede', 'entrenador'] as const) : (['equipo', 'jornada', 'sede'] as const)
+  const idsFiltro = [
+    'equipo',
+    'jornada',
+    'sede',
+    ...(conTipo ? ['tipo'] : []),
+    ...(esAdmin ? ['entrenador'] : []),
+  ]
 
   const enJornada = intervalo === 'jornada'
 
@@ -149,7 +168,7 @@ export default function PartidosExplorer({
     valores: Record<string, string> = filtros,
     jugados: boolean = mostrarJugados
   ): string {
-    return hrefPartidos({ ruta, intervalo, idsFiltro, valores, jugados, cambios })
+    return hrefPartidos({ ruta, intervalo, idsFiltro, valores, jugados, cambios, omitidos: { tipo: tiposPorDefecto } })
   }
 
   /**
@@ -228,36 +247,14 @@ export default function PartidosExplorer({
     )
   }
 
-  const jornadas = useMemo(() => {
-    const valores = new Set(jornadasDePartidos(partidos))
-    if (filtros.jornada !== TODOS) valores.add(filtros.jornada)
-    return [...valores].sort(compararJornadas)
-  }, [partidos, filtros.jornada])
-
-  // Periodo Jornada (feature #807): se navega por las jornadas de los
-  // partidos con los demás filtros; sin una elegida, la del próximo
-  // partido pendiente (`jornadaActual`).
-  const navegacionJornada = useMemo(() => {
-    if (!enJornada) return null
-    const base = partidos.filter((p) => coincideFiltros(p, { ...filtros, jornada: TODOS }))
-    const lista = jornadasDePartidos(base)
-    const actual = jornadaActual(base, fechaHoyEnZonaClub(zona).fechaISO, zona)
-    const vista = filtros.jornada === TODOS ? actual : filtros.jornada
-    return { lista, actual, vista, ...jornadasVecinas(lista, vista) }
-  }, [enJornada, partidos, filtros, zona])
-
-  const partidosFiltrados = useMemo(() => {
-    // Con Jornada y ninguna jornada en la temporada, ningún partido (no todos).
-    const efectivos = navegacionJornada ? { ...filtros, jornada: navegacionJornada.vista ?? '' } : filtros
-    return partidos
-      .filter((p) => coincideFiltros(p, efectivos))
-      .sort((a, b) => new Date(a.fechaHora).getTime() - new Date(b.fechaHora).getTime())
-  }, [partidos, filtros, navegacionJornada])
-  // Feature #807: «Ocultar partidos jugados» (marcada al entrar) quita los finalizados.
-  const partidosVisibles = useMemo(
-    () => (mostrarJugados ? partidosFiltrados : partidosFiltrados.filter((p) => p.estado !== 'finalizado')),
-    [partidosFiltrados, mostrarJugados]
-  )
+  const { jornadas, navegacionJornada, partidosFiltrados, partidosVisibles, equiposDelPanel } = usePartidosFiltrados({
+    partidos,
+    equipos,
+    equiposClasificacion,
+    filtros,
+    enJornada,
+    mostrarJugados,
+  })
   // Feature #799: casilla de posición en todas las filas si alguna la tiene, para que los equipos queden alineados.
   const conPosicion = partidosVisibles.some((p) => p.posicionPropia != null || p.posicionRival != null)
 
@@ -344,7 +341,7 @@ export default function PartidosExplorer({
           conPosicion={conPosicion}
           errorActualizar={errorActualizar}
           onCambiarJugados={cambiarJugados}
-          onQuitarFiltros={() => aplicarFiltros(Object.fromEntries(idsFiltro.map((id) => [id, TODOS])))}
+          onQuitarFiltros={() => aplicarFiltros(Object.fromEntries(idsFiltro.map((id) => [id, id === 'tipo' ? tiposDisponibles.join(',') : TODOS])))}
           onMostrarMas={() => setFilasVisibles((n) => n + FILAS_POR_TANDA)}
           onAbrir={abrir}
           accionesFila={accionesFila}
@@ -352,7 +349,7 @@ export default function PartidosExplorer({
 
         <PanelClasificacionPartidos
           clasificaciones={clasificaciones}
-          equipos={equiposClasificacion}
+          equipos={equiposDelPanel}
           equipoFiltrado={filtros.equipo === TODOS ? null : filtros.equipo}
           hrefCompleta={hrefClasificacionCompleta}
         />
