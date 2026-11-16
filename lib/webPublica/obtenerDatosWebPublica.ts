@@ -11,6 +11,7 @@ import { marcarResultadosManuales } from '@/lib/competiciones/filaRivalClasifica
 import { SQL_ORDEN_COMPETICIONES_WEB_PUBLICA } from '@/lib/competiciones/reglasCompeticion'
 import { jornadaTerminada } from '@/lib/partidos/descanso'
 import { mapearPartidoCompeticion, type FilaPartidoCompeticion } from '@/lib/competiciones/obtenerPartidosCompeticion'
+import { clavesDeDerbi } from '@/lib/competiciones/derbis'
 
 type FilaClub = {
   id: string
@@ -102,7 +103,7 @@ export async function obtenerDatosWebPublica(
     `select * from web_publica_clasificaciones where club_id = $1 order by ${SQL_ORDEN_COMPETICIONES_WEB_PUBLICA}, posicion`,
     [club.id]
   )
-  const { rows: filasPartidosCompeticion } = await client.query<FilaPartidoCompeticion>(
+  const { rows: filasPartidosCompeticion } = await client.query<FilaPartidoCompeticion & { proveedor_code: string }>(
     'select * from web_publica_partidos_competicion where club_id = $1 order by competicion_id, fecha_hora',
     [club.id]
   )
@@ -115,6 +116,19 @@ export async function obtenerDatosWebPublica(
   )
 
   const partidosCompeticion = filasPartidosCompeticion.map(mapearPartidoCompeticion)
+
+  // Feature #1089: los partidos entre dos equipos del club (la misma clave en la competición de cada
+  // equipo) llevan su clave; la web enseña uno solo y destaca también al rival. La clave sale del id del
+  // partido en el proveedor (`web_publica_partidos_competicion`), sin datos de personas.
+  const clavePorPartido = new Map<string, string>()
+  for (const f of filasPartidosCompeticion) if (f.partido_id) clavePorPartido.set(f.partido_id, `${f.proveedor_code}:${f.external_id}`)
+  const derbis = clavesDeDerbi(
+    filasPartidos.flatMap((p) => {
+      const clave = clavePorPartido.get(p.id)
+      return clave ? [{ clave, rival: p.rival, clubIdExterno: p.club_id_externo, rivalClubIdExterno: p.rival_club_id_externo }] : []
+    })
+  )
+
   const partidos: PartidoAdmin[] = filasPartidos.map((p) => ({
     ...mapearPartidoCalendario(p),
     // ISO estricto: el formato de Postgres (`2026-10-12 10:00:00+00`) no lo
@@ -135,6 +149,7 @@ export async function obtenerDatosWebPublica(
     resultadoSincronizable: false,
     // Feature #870
     jornadaTerminada: jornadaTerminada(p.competicion_id ?? null, p.jornada ?? null, partidosCompeticion),
+    derbiClave: derbis.has(clavePorPartido.get(p.id) ?? '') ? clavePorPartido.get(p.id)! : null,
     entrenadorId: null,
     entrenadorNombre: null,
   }))
