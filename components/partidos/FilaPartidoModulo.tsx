@@ -147,7 +147,7 @@ export default function FilaPartidoModulo({ partido, onAbrir, acciones, huecoAcc
           {textoPosicion(lado.posicion)}
         </span>
       )}
-      <EscudoEquipo clubIdExterno={lado.clubIdExterno} proveedorCode={partido.proveedorCode} grande />
+      <EscudoEquipo clubIdExterno={lado.clubIdExterno} proveedorCode={partido.proveedorCode} grande propio={lado.propio} />
       {!lado.propio && rivalConAnalisis ? (
         <span
           onClick={(e) => {
@@ -235,7 +235,7 @@ export default function FilaPartidoModulo({ partido, onAbrir, acciones, huecoAcc
            */}
           {descansa ? (
             <div className="mt-1.5 flex min-w-0 items-center gap-2">
-              <EscudoEquipo clubIdExterno={partido.clubIdExterno} proveedorCode={partido.proveedorCode} grande />
+              <EscudoEquipo clubIdExterno={partido.clubIdExterno} proveedorCode={partido.proveedorCode} grande propio />
               <span className="truncate font-body text-sm text-ink">
                 <span className="font-semibold">{partido.equipoNombre}</span>
                 {' · '}

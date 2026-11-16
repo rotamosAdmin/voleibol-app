@@ -22,6 +22,7 @@ import ProveedorAnalisisRivalWebPublica from './ProveedorAnalisisRivalWebPublica
 import { fechaCorta, horaEnZona } from '@/lib/formatoFecha'
 import { ZONA_HORARIA_POR_DEFECTO } from '@/lib/zonaHoraria'
 import ProveedorZonaClub from '@/components/ProveedorZonaClub'
+import ProveedorEscudoClub from '@/components/ProveedorEscudoClub'
 
 type WebPublicaClubProps = {
   slug: string
@@ -121,6 +122,7 @@ export default function WebPublicaClub({ slug, pagina }: WebPublicaClubProps) {
 
   const { datos, patrocinadores } = estado
   const zona = datos.club.zonaHoraria ?? ZONA_HORARIA_POR_DEFECTO
+  const escudoClubUrl = datos.club.escudoUrl ? `${prefijoWebPublica()}${datos.club.escudoUrl}` : null
   const visibles = new Set(idsVisibles(seleccion, datos.equipos.map((e) => e.id)))
   const equipos = datos.equipos.filter((e) => visibles.has(e.id))
   const partidos = datos.partidos.filter((p) => visibles.has(p.equipoId))
@@ -134,12 +136,13 @@ export default function WebPublicaClub({ slug, pagina }: WebPublicaClubProps) {
 
   return (
     <ProveedorZonaClub zona={zona}>
+      <ProveedorEscudoClub url={escudoClubUrl}>
       {datos.club.paleta && <style id="paleta-club">{cssPaleta(datos.club.paleta)}</style>}
       <AppLayout
         club={{
           nombre: datos.club.nombre,
           nombreCorto: datos.club.nombreCorto,
-          escudoUrl: datos.club.escudoUrl ? `${prefijoWebPublica()}${datos.club.escudoUrl}` : null,
+          escudoUrl: escudoClubUrl,
         }}
         acciones={
           <button
@@ -200,6 +203,7 @@ export default function WebPublicaClub({ slug, pagina }: WebPublicaClubProps) {
           onCerrar={() => setEligiendo(false)}
         />
       )}
+      </ProveedorEscudoClub>
     </ProveedorZonaClub>
   )
 }

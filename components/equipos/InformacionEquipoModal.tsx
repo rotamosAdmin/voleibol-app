@@ -123,7 +123,7 @@ export default function InformacionEquipoModal({ equipoId, nombre, clubIdExterno
       titulo={`Información de ${nombre}`}
       cabecera={
         <div className="mb-3 flex items-center gap-3 pr-8">
-          <EscudoEquipo clubIdExterno={clubIdExterno} proveedorCode={proveedorCode} grande />
+          <EscudoEquipo clubIdExterno={clubIdExterno} proveedorCode={proveedorCode} grande propio />
           <div className="min-w-0">
             <h2 className="font-body text-base font-bold text-ink">{nombre}</h2>
             {cifras?.posicion != null && (

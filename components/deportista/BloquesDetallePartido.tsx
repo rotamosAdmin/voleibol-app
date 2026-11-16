@@ -4,6 +4,8 @@ import { ReactNode } from 'react'
 import { Hash, Layers, MapPin, Shield, Tag, User } from 'lucide-react'
 import { CATEGORIAS, etiquetaDe, etiquetaTipoPartido } from '@/lib/clasificacionEquipos'
 import { urlEscudo } from '@/lib/competiciones/urlEscudo'
+import { proveedorUsaEscudoDelClub } from '@/lib/competiciones/escudoDelClubPropio'
+import { useEscudoClub } from '@/components/ProveedorEscudoClub'
 import { esEquipoDescanso, textoContraRival } from '@/lib/partidos/descanso'
 import { textoLugarPartido } from '@/lib/partidos/lugarPartido'
 import EquipoDetallePartido from '@/components/partidos/EquipoDetallePartido'
@@ -65,8 +67,14 @@ export function EncabezadoPartido({
 export function EscudosPartido({ partido, centro }: { partido: PartidoCabeceraDetalle; centro: ReactNode }) {
   const descansa = esEquipoDescanso(partido.rival)
   const esSincronizado = partido.origen === 'sincronizado' && !!partido.proveedorCode
+  const escudoClub = useEscudoClub()
+  // Feature #1090: sin escudo del organizador (ADS), el de nuestro equipo es el del club.
   const escudoPropioSrc =
-    esSincronizado && partido.clubIdExterno ? urlEscudo(partido.proveedorCode!, partido.clubIdExterno) : null
+    esSincronizado && partido.clubIdExterno
+      ? urlEscudo(partido.proveedorCode!, partido.clubIdExterno)
+      : proveedorUsaEscudoDelClub(partido.proveedorCode)
+        ? escudoClub
+        : null
   const escudoRivalSrc =
     esSincronizado && partido.rivalClubIdExterno ? urlEscudo(partido.proveedorCode!, partido.rivalClubIdExterno) : null
 

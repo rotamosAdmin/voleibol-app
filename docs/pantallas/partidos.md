@@ -163,7 +163,8 @@ el club. De arriba abajo:
   * "EQUIPO · competición": el equipo en mayúsculas `text-ink`, la
     competición en `text-text-secondary`.
   * Debajo, los dos equipos en orden local–visitante, con escudo de 28 px
-    (`EscudoEquipo grande`, `Shield` sin escudo real) y el propio en
+    (`EscudoEquipo grande`, `Shield` sin escudo real; en una competición ADS
+    nuestro equipo lleva el escudo del club, feature #1090) y el propio en
     negrita. Entre ellos, "-" si está pendiente o el marcador en sets
     visto desde el local (Oswald, caja `bg-marfil`, `text-club` si se
     ganó y `text-danger` si no). "—" si está finalizado sin sets.
