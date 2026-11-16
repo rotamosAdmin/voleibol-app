@@ -118,7 +118,7 @@ export function opcionesFiltrosPartidos(args: {
   const tipos = tiposLigaDisponibles(equipos)
   const opcionesEquipo = [...equipos]
   if (filtros.equipo !== TODOS && !opcionesEquipo.some((e) => e.id === filtros.equipo)) {
-    opcionesEquipo.push({ id: filtros.equipo, nombre: 'Equipo seleccionado' })
+    opcionesEquipo.push({ id: filtros.equipo, nombre: 'Equipo seleccionado', tipoLiga: null })
   }
   const opcionesEntrenador = [...entrenadores]
   if (filtros.entrenador !== TODOS && filtros.entrenador !== SIN_ENTRENADOR && !opcionesEntrenador.some((e) => e.id === filtros.entrenador)) {
