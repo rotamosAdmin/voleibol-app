@@ -3,12 +3,13 @@
 import { useState, type ReactNode } from 'react'
 import { RotateCcw } from 'lucide-react'
 import PanelFiltrosMovil, { BarraFiltrosMovil } from '@/components/ui/PanelFiltrosMovil'
-import { CampoFilterBar, CLASE_SELECT_FILTRO_BLOQUE } from '@/components/ui/FilterBar'
+import { CampoFilterBar, CLASE_SELECT_FILTRO_BLOQUE, valorSinFiltrar } from '@/components/ui/FilterBar'
+import SelectorMultiple from '@/components/ui/SelectorMultiple'
 import type { IntervaloPartidos } from '@/lib/partidos/intervaloPartidos'
 
 const TODOS = 'todos'
 
-type FiltroMovil = { id: string; etiqueta: string; opciones: readonly { value: string; label: string }[] }
+type FiltroMovil = { id: string; etiqueta: string; opciones: readonly { value: string; label: string }[]; multiple?: boolean }
 
 type FiltrosPartidosMovilProps = {
   /** Periodo mostrado: con Jornada, el filtro Jornada no se ofrece (la jornada se recorre en `periodo`). */
@@ -45,7 +46,7 @@ export default function FiltrosPartidosMovil({ intervalo, periodo, filtros, valo
   const [borrador, setBorrador] = useState<Record<string, string> | null>(null)
   // Con Jornada, la jornada vista no es un filtro (feature #807).
   const visibles = filtros.filter((f) => !(f.id === 'jornada' && intervalo === 'jornada'))
-  const activos = visibles.filter((f) => (valores[f.id] ?? TODOS) !== TODOS).length
+  const activos = visibles.filter((f) => (valores[f.id] ?? valorSinFiltrar(f)) !== valorSinFiltrar(f)).length
 
   function aplicar() {
     if (borrador) onAplicar(borrador)
@@ -68,7 +69,7 @@ export default function FiltrosPartidosMovil({ intervalo, periodo, filtros, valo
           accionSecundaria={
             <button
               type="button"
-              onClick={() => setBorrador(Object.fromEntries(filtros.map((f) => [f.id, TODOS])))}
+              onClick={() => setBorrador(Object.fromEntries(filtros.map((f) => [f.id, valorSinFiltrar(f)])))}
               className="flex h-11 items-center gap-2 font-body text-[15px] font-medium text-club hover:underline"
             >
               <RotateCcw size={20} strokeWidth={1.75} className="shrink-0" aria-hidden="true" />
@@ -79,18 +80,29 @@ export default function FiltrosPartidosMovil({ intervalo, periodo, filtros, valo
           <div className="grid grid-cols-2 gap-x-4 gap-y-3">
             {visibles.map((filtro) => (
               <CampoFilterBar key={filtro.id} etiqueta={filtro.etiqueta}>
-                <select
-                  aria-label={filtro.etiqueta}
-                  value={borrador[filtro.id] ?? TODOS}
-                  onChange={(e) => setBorrador({ ...borrador, [filtro.id]: e.target.value })}
-                  className={CLASE_SELECT_FILTRO_BLOQUE}
-                >
-                  {filtro.opciones.map((opcion) => (
-                    <option key={opcion.value} value={opcion.value}>
-                      {opcion.label}
-                    </option>
-                  ))}
-                </select>
+                {filtro.multiple ? (
+                  // Feature #1088: el mismo desplegable con casillas que en escritorio, en su media fila.
+                  <SelectorMultiple
+                    etiqueta={filtro.etiqueta}
+                    opciones={filtro.opciones}
+                    valor={(borrador[filtro.id] ?? valorSinFiltrar(filtro)).split(',')}
+                    onCambiar={(marcados) => setBorrador({ ...borrador, [filtro.id]: marcados.join(',') })}
+                    claseCampo={CLASE_SELECT_FILTRO_BLOQUE}
+                  />
+                ) : (
+                  <select
+                    aria-label={filtro.etiqueta}
+                    value={borrador[filtro.id] ?? TODOS}
+                    onChange={(e) => setBorrador({ ...borrador, [filtro.id]: e.target.value })}
+                    className={CLASE_SELECT_FILTRO_BLOQUE}
+                  >
+                    {filtro.opciones.map((opcion) => (
+                      <option key={opcion.value} value={opcion.value}>
+                        {opcion.label}
+                      </option>
+                    ))}
+                  </select>
+                )}
               </CampoFilterBar>
             ))}
           </div>

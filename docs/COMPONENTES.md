@@ -40,7 +40,8 @@ Convenciones de ubicación:
 | `StatusBadge` | Insignias de estado. Prop `punto`. No se hacen insignias a mano. | #72, #843 |
 | `FormField` | Rótulo + campo + error (`error` junto al campo). Prop `tonoEtiqueta`. | #72, #843, #844 |
 | `CampoTexto`, `CampoSelect`, `CampoAreaTexto` | El control de todo formulario (`components/ui/Campo.tsx`): 44 px, borde `border-line`, foco `border-club`. Prop `invalido` (booleano o texto de error); `claseCampo()` para un control no nativo. | #910 |
-| `FilterBar` | Barra de filtros de los listados. Props `inicio` (controles a la izquierda de los filtros, p. ej. intervalo y `‹ Hoy ›`) y `fin`; `CLASE_SELECT_FILTRO_BLOQUE` para selects en bloque. Anatomía de referencia para cualquier control de periodo (ver `docs/WORKFLOW.md`). | #276, #636, #741, #843 |
+| `FilterBar` | Barra de filtros de los listados. Props `inicio` (controles a la izquierda de los filtros, p. ej. intervalo y `‹ Hoy ›`) y `fin`; `CLASE_SELECT_FILTRO_BLOQUE` para selects en bloque; un filtro con `multiple` se pinta con `SelectorMultiple` y su valor es la lista marcada separada por comas (`valorSinFiltrar` da el de «sin filtrar»). Anatomía de referencia para cualquier control de periodo (ver `docs/WORKFLOW.md`). | #276, #636, #741, #843, #1088 |
+| `SelectorMultiple` | Selección múltiple con casillas nativas `accent-club`: campo de 44 px con el resumen de lo marcado y un popover con una casilla por opción (cierra con Escape, sin llegar al modal que lo contenga, o pulsando fuera). `claseCampo` (la del `<select>` de `FilterBar`), `alMenosUna` (por defecto, la última marcada no se desmarca). | #1088 |
 | `BarraFiltrosMovil`, `PanelFiltrosMovil` (`PanelFiltrosMovil.tsx`) | Barra plegada «Filtros (n)» y panel con «Aplicar» en móvil. | #741, #743 |
 | `SegmentTabs` | Pestañas segmentadas de estado local. Opciones con `href` cuando cada pestaña es una ruta (Ajustes; en `"subrayado"`, las pestañas por hijo de Familia); `variante="bloque"` (pestañas de Ajustes) y `"subrayado"`. | #276, #670, #672, #1072 |
 | `SelectorArea` | Cambio de área de una persona con varios roles (Entrenador / Mi actividad / Familia): `SegmentTabs` en bloque con enlaces, encima del contenido. Lo pinta `LayoutArea` (prop `area`), no cada pantalla; solo con más de un área, y en móvil solo en la pantalla de inicio del área. | #613 |
@@ -128,7 +129,7 @@ Convenciones de ubicación:
 | `FilaPartidoModulo` | Fila de partido del módulo. Prop `conPosicion`; rival «DESCANSA…» (`esEquipoDescanso`, `lib/partidos/descanso.ts`). | #704, #799, #870 |
 | `PanelClasificacionPartidos` | Clasificación de un equipo, columna derecha. | #704 |
 | `CabeceraPartidos`, `PestanasPartidos` | Cabecera (con `NuevoPartido` por la prop `acciones`) y pestañas (solo Admin). | #704, #755 |
-| `FiltrosPartidosMovil` | Filtros en móvil (en lugar de `FilterBar` por debajo de `md`). Prop `periodo` (selector de periodo como rótulo y navegación, fuera del panel). | #741, #810 |
+| `FiltrosPartidosMovil` | Filtros en móvil (en lugar de `FilterBar` por debajo de `md`). Prop `periodo` (selector de periodo como rótulo y navegación, fuera del panel). Los filtros `multiple` llevan `SelectorMultiple` en su celda de la rejilla de 2 columnas. | #741, #810, #1088 |
 | `FormularioPartido`, `ModalPartido`, `NuevoPartido` | Alta y edición de partidos manuales; Server Actions por la prop `acciones`. **Comparten mucho código: unificar en #908.** | #755 |
 | `BloqueResultadoManual` | Bloque «Resultado» de `ModalPartido`. | #799 |
 | `SelectorOcupacionPartido` | Pabellón + «Pabellón completo» / «Solo algunas canchas» de un partido local. | #841 |

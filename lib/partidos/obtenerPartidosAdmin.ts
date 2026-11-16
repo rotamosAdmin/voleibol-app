@@ -53,7 +53,8 @@ export type DatosEdicionPartido = {
   setsPorPartido: number | null
 }
 
-export type EquipoFiltroPartidos = { id: string; nombre: string }
+/** `tipoLiga` (feature #1088): las opciones del filtro «Tipo de liga»; `null` si el equipo no tiene tipo. */
+export type EquipoFiltroPartidos = { id: string; nombre: string; tipoLiga: string | null }
 
 export type EntrenadorFiltroPartidos = { id: string; nombre: string }
 
@@ -237,14 +238,14 @@ async function consultarPartidos(
   const { rows: equiposTemporada } = temporada
     ? await client.query<EquipoFiltroPartidos>(
         entrenadorId
-          ? 'select id, nombre from equipos where temporada_id = $1 and (entrenador_principal_id = $2 or entrenador_secundario_id = $2)'
-          : 'select id, nombre from equipos where temporada_id = $1',
+          ? 'select id, nombre, tipo_liga as "tipoLiga" from equipos where temporada_id = $1 and (entrenador_principal_id = $2 or entrenador_secundario_id = $2)'
+          : 'select id, nombre, tipo_liga as "tipoLiga" from equipos where temporada_id = $1',
         entrenadorId ? [temporada.id, entrenadorId] : [temporada.id]
       )
     : { rows: [] as EquipoFiltroPartidos[] }
 
-  const equipos = new Map(equiposTemporada.map((e) => [e.id, e.nombre]))
-  for (const p of partidos) equipos.set(p.equipoId, p.equipoNombre)
+  const equipos = new Map(equiposTemporada.map((e) => [e.id, { nombre: e.nombre, tipoLiga: e.tipoLiga }]))
+  for (const p of partidos) equipos.set(p.equipoId, { nombre: p.equipoNombre, tipoLiga: p.tipoLiga ?? null })
 
   // Los responsables de toda la temporada, no solo del intervalo: así un
   // entrenador elegido en el filtro sigue en la lista al cambiar de semana.
@@ -270,7 +271,7 @@ async function consultarPartidos(
 
   return {
     partidos,
-    equipos: [...equipos].map(([id, nombre]) => ({ id, nombre })).sort(porNombre),
+    equipos: [...equipos].map(([id, equipo]) => ({ id, ...equipo })).sort(porNombre),
     entrenadores: [...entrenadores].map(([id, nombre]) => ({ id, nombre })).sort(porNombre),
     temporada,
     error: null,

@@ -190,7 +190,7 @@ describe('obtenerPartidosAdmin (feature #632)', () => {
     const ids = partidos.map((p) => p.id)
     expect(ids).toContain(partidoActivo)
     expect(ids).not.toContain(partidoInactivo)
-    expect(equipos).toContainEqual({ id: equipoActivo, nombre: nombreActivo })
+    expect(equipos).toContainEqual({ id: equipoActivo, nombre: nombreActivo, tipoLiga: null })
     expect(equipos.some((e) => e.id === equipoInactivo)).toBe(false)
   })
 
@@ -200,7 +200,7 @@ describe('obtenerPartidosAdmin (feature #632)', () => {
 
     const { equipos } = await obtenerPartidosAdmin(idAdmin, SEMANA)
 
-    expect(equipos).toContainEqual({ id, nombre })
+    expect(equipos).toContainEqual({ id, nombre, tipoLiga: null })
   })
 
   it('entrenador responsable (feature #636): el reasignado si lo hay, si no el asignado; null sin ninguno; y opciones del filtro', async () => {
@@ -282,7 +282,7 @@ describe('obtenerPartidosEntrenador (feature #704)', () => {
     expect(ids).toContain(deSuEquipo)
     expect(ids).toContain(reasignadoAEl)
     expect(ids).not.toContain(ajeno)
-    expect(equipos).toContainEqual({ id, nombre: nombreSuyo })
+    expect(equipos).toContainEqual({ id, nombre: nombreSuyo, tipoLiga: null })
     expect(entrenadores).toEqual([])
   })
 })

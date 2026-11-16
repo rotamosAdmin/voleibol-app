@@ -71,8 +71,8 @@ el club. De arriba abajo:
     flecha de la primera o la última jornada, deshabilitada
     (`sinAnterior`/`sinSiguiente`, opacidad 40 %). Sin el filtro Jornada.
 
-  A la derecha los filtros Equipo, Jornada y Sede
-  (Admin también Entrenador) y el contador. No hay búsqueda ni filtro de
+  A la derecha los filtros Tipo de liga (feature #1088), Equipo, Jornada,
+  Sede y, en Admin, Entrenador, y el contador. No hay búsqueda ni filtro de
   Estado, Competición o Temporada del mockup: la usuaria pidió estos
   filtros, y la temporada es siempre la activa.
 * **Móvil (`<768px`, feature #741, mockups
@@ -106,6 +106,35 @@ el club. De arriba abajo:
     "Limpiar filtros" deja Mes (feature #758), el mes actual y todo en "Todos" (en
     escritorio sigue sin haberlo, decisión de la #704; aquí lo pide el
     mockup).
+* **Tipo de liga (feature #1088, sin mockup propio):** filtro de selección
+  múltiple (`SelectorMultiple`, `components/ui/`), el primero de los filtros
+  (antes de Equipo), con la anatomía de los demás filtros (rótulo encima, campo de 44 px con borde
+  de 1 px y radio de 8 px, sin píldoras). El campo resume lo marcado
+  («Federado, Nacional», o «Todos») con `ChevronDown`; al pulsarlo, un
+  popover (`shadow-md`, como `MenuAcciones`) con una casilla nativa
+  `accent-club` por tipo, que se cierra con Escape o pulsando fuera.
+  * Las opciones son los tipos de liga de los equipos de la lista (Federado,
+    ADS, Nacional, Adultos, en ese orden); con uno solo no se ofrece. En la
+    web pública, el tipo de cada equipo es el de sus partidos de
+    `datos.json`.
+  * De entrada, Federado y Nacional (todos, si el club no tiene ninguno de
+    los dos): los partidos de ADS quedan ocultos hasta marcarlo. La última
+    casilla marcada está deshabilitada.
+  * Un partido sin tipo se ve siempre. Con un equipo concreto en «Equipo»
+    se ven sus partidos aunque su tipo esté desmarcado.
+  * Lo mismo con la clasificación de la derecha (`PanelClasificacionPartidos`):
+    con Equipo en «Todos», su selector solo lista los equipos de los tipos
+    marcados (la misma regla, `coincideTipoLiga`); con un equipo elegido,
+    se muestra la suya. La pestaña Clasificación de Admin no lleva este
+    filtro.
+  * URL: `?tipo=federado,ads,nacional`, solo si no es la selección de
+    entrada.
+  * «Quitar filtros» (estado «Demasiados filtros») marca todos los tipos.
+  * Móvil: en el panel «Filtros» es el primer campo, en la misma fila que
+    Equipo (Tipo de liga | Equipo, y debajo Jornada | Sede), con el mismo
+    desplegable con casillas y los cambios provisionales hasta «Aplicar».
+    Escape cierra solo el desplegable, no el panel. «Limpiar filtros» las
+    marca todas y «Filtros (n)» lo cuenta mientras no estén todas marcadas.
 * Dos columnas desde `xl` (`minmax(0,1fr)` + 26rem); en pantallas más
   estrechas se apilan.
   * **Izquierda:** tarjeta "Partidos" (`CalendarDays`). Contiene todos los

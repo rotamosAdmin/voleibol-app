@@ -1596,6 +1596,22 @@ las que no han terminado y después las terminadas (bugfix #1030).
   responsable ("Sin asignar" incluido; feature #636). Se aplican en el
   navegador y se guardan en la URL, así se conservan al cambiar de semana o
   de intervalo.
+- **Tipo de liga (feature #1088).** Además, el filtro de selección múltiple
+  «Tipo de liga» (Federado, ADS, Nacional, Adultos: el `tipoLiga` del equipo,
+  `equipos.tipo_liga`), en Administración, Entrenador y la web pública. De
+  entrada solo están marcados Federado y Nacional: los partidos de ADS
+  (Clupik, que se actualizan con menos agilidad) quedan ocultos hasta que se
+  marca ADS. Un partido sin tipo se ve siempre; elegir un equipo concreto en
+  «Equipo» prevalece (se ven sus partidos aunque su tipo esté desmarcado); la
+  última casilla marcada no se puede desmarcar. Solo se ofrece con más de un
+  tipo entre los equipos de la lista, y sin equipos Federado ni Nacional
+  entran marcados todos. Va en la URL (`?tipo=federado,ads,nacional`; sin él,
+  la selección de entrada). «Quitar filtros» y «Limpiar filtros» (móvil)
+  marcan todos los tipos, y «Filtros (n)» cuenta el tipo mientras no estén
+  todos marcados. Lo mismo vale para la clasificación de la derecha de la
+  pestaña Partidos: con «Equipo: Todos» solo ofrece los equipos de los tipos
+  marcados; con un equipo elegido se ve la suya. La pestaña Clasificación de
+  Admin no cambia.
 - Feature #758: si el intervalo tiene partidos pero los filtros los ocultan
   todos, el estado vacío dice "Demasiados filtros" / "No hay partidos con
   estos filtros." con el botón "Quitar filtros" (todos a "Todos", mismo

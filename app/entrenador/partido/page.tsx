@@ -19,7 +19,7 @@ import { obtenerPartidosEntrenador } from '@/lib/partidos/obtenerPartidosAdmin'
 import { obtenerClasificacionesPartidos } from '@/lib/partidos/obtenerClasificacionesPartidos'
 import { exigirPermiso } from '@/lib/auth/permisos'
 
-type SearchParams = { intervalo?: string; inicio?: string; equipo?: string; jornada?: string; sede?: string; jugados?: string }
+type SearchParams = { intervalo?: string; inicio?: string; equipo?: string; jornada?: string; sede?: string; jugados?: string; tipo?: string }
 
 /**
  * Partidos del entrenador (issue #347; rehecha en la feature #704, épica
@@ -77,7 +77,7 @@ export default async function PaginaPartidosEntrenador({ searchParams }: { searc
         navegacion={navegacionDelIntervalo(intervalo)}
         temporadaNombre={temporada?.nombre ?? null}
         nombreClub={(await obtenerClubActual()).nombre}
-        filtrosIniciales={{ equipo: sp.equipo || 'todos', jornada: sp.jornada || 'todos', sede, entrenador: 'todos', jugados: sp.jugados }}
+        filtrosIniciales={{ equipo: sp.equipo || 'todos', jornada: sp.jornada || 'todos', sede, entrenador: 'todos', jugados: sp.jugados, tipo: sp.tipo }}
       />
     </div>
   )

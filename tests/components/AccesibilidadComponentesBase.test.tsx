@@ -1,5 +1,5 @@
 import { describe, it, vi } from 'vitest'
-import { render } from '@testing-library/react'
+import { fireEvent, render } from '@testing-library/react'
 import { Users } from 'lucide-react'
 import { esperarSinInfraccionesAxe } from './setup/axe'
 import { CampoAreaTexto, CampoSelect, CampoTexto } from '@/components/ui/Campo'
@@ -12,6 +12,7 @@ import PrimaryButton from '@/components/ui/PrimaryButton'
 import SecondaryButton from '@/components/ui/SecondaryButton'
 import SegmentTabs from '@/components/ui/SegmentTabs'
 import SelectorArea from '@/components/ui/SelectorArea'
+import SelectorMultiple from '@/components/ui/SelectorMultiple'
 import StatusBadge from '@/components/ui/StatusBadge'
 
 vi.mock('next/navigation', () => ({ usePathname: () => '/entrenador' }))
@@ -57,6 +58,17 @@ describe('Accesibilidad (axe) de los componentes base', () => {
         <EmptyState icono={<Users size={48} aria-hidden="true" />} titulo="Sin equipos" descripcion="Aún no hay equipos" />
       </main>,
     )
+    await esperarSinInfraccionesAxe(container)
+  })
+
+  it('selector múltiple desplegado', async () => {
+    const opciones = [{ value: 'federado', label: 'Federado' }, { value: 'ads', label: 'ADS' }]
+    const { container, getByRole } = render(
+      <main>
+        <SelectorMultiple etiqueta="Tipo de liga" opciones={opciones} valor={['federado']} onCambiar={() => {}} />
+      </main>,
+    )
+    fireEvent.click(getByRole('button', { name: /^Tipo de liga/ }))
     await esperarSinInfraccionesAxe(container)
   })
 

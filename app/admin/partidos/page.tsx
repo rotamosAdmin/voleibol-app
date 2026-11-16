@@ -38,7 +38,7 @@ const ACCIONES_GESTION: AccionesGestionPartidos = {
   quitarResultado: quitarResultadoPartido,
 }
 
-type SearchParams = { intervalo?: string; inicio?: string; equipo?: string; jornada?: string; sede?: string; entrenador?: string; jugados?: string }
+type SearchParams = { intervalo?: string; inicio?: string; equipo?: string; jornada?: string; sede?: string; entrenador?: string; jugados?: string; tipo?: string }
 
 /**
  * Pantalla de Partidos de Administración (feature #632): todos los partidos
@@ -110,7 +110,7 @@ export default async function PaginaPartidos({ searchParams }: { searchParams: P
         navegacion={navegacionDelIntervalo(intervalo)}
         temporadaNombre={temporada?.nombre ?? null}
         nombreClub={(await obtenerClubActual()).nombre}
-        filtrosIniciales={{ equipo: sp.equipo || 'todos', jornada: sp.jornada || 'todos', sede, entrenador: sp.entrenador || 'todos', jugados: sp.jugados }}
+        filtrosIniciales={{ equipo: sp.equipo || 'todos', jornada: sp.jornada || 'todos', sede, entrenador: sp.entrenador || 'todos', jugados: sp.jugados, tipo: sp.tipo }}
       />
     </div>
   )

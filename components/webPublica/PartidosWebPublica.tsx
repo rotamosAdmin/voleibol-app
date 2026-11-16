@@ -38,6 +38,9 @@ export default function PartidosWebPublica({ slug, partidos, equipos, clasificac
   const intervalo = resolverIntervaloPartidos(sp.get('intervalo') ?? leerIntervaloPreferidoNavegador(), sp.get('inicio') ?? undefined, hoy)
   const sede = sp.get('sede') === 'local' || sp.get('sede') === 'visitante' ? sp.get('sede')! : 'todos'
   const equipo = sp.get('equipo')
+  // Feature #1088: el tipo de liga de cada equipo, el de sus partidos (`datos.json` no lo lleva en `equipos`).
+  const tiposPorEquipo = new Map(partidos.map((p) => [p.equipoId, p.tipoLiga ?? null]))
+  const equiposConTipo = equipos.map((e) => ({ ...e, tipoLiga: tiposPorEquipo.get(e.id) ?? null }))
 
   return (
     <PartidosExplorer
@@ -45,7 +48,7 @@ export default function PartidosWebPublica({ slug, partidos, equipos, clasificac
       modo="publico"
       ruta={`/${slug}/`}
       partidos={partidosDelIntervalo(partidos, intervalo, zona)}
-      equipos={equipos}
+      equipos={equiposConTipo}
       entrenadores={[]}
       clasificaciones={clasificaciones}
       equiposClasificacion={equipos}
@@ -61,6 +64,7 @@ export default function PartidosWebPublica({ slug, partidos, equipos, clasificac
         sede,
         entrenador: 'todos',
         jugados: sp.get('jugados') ?? undefined,
+        tipo: sp.get('tipo') ?? undefined,
       }}
     />
   )
