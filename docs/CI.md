@@ -1111,7 +1111,7 @@ cambiarla en los tres sitios.
 ### Versión de Node
 
 Todos los workflows instalan Node con `actions/setup-node@v7` y la versión
-exacta fijada (`node-version: '24.22.1'`), no `'24'` ni `check-latest`
+exacta fijada (`node-version: '24.22.3'`), no `'24'` ni `check-latest`
 (ver `docs/DECISIONES.md`). Con `'24'` a secas, `setup-node` usaría el
 Node 24 que traiga la imagen del runner, que va días o semanas por detrás
 de los parches de seguridad. El paso «Instalar Node» del log muestra la
