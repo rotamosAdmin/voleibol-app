@@ -39,7 +39,8 @@ type FilaPartidoModuloProps = {
   conPosicion?: boolean
 }
 
-type Lado = { nombre: string; clubIdExterno: string | null; propio: boolean; posicion: number | null | undefined }
+/** `propio`: el equipo de la fila; `destacado`: en negrita (el propio y, en un derbi, también su rival, que es del club). */
+type Lado = { nombre: string; clubIdExterno: string | null; propio: boolean; destacado: boolean; posicion: number | null | undefined }
 
 /**
  * Fila de un partido del módulo Partidos (feature #704, épica #703 ·
@@ -100,8 +101,15 @@ export default function FilaPartidoModulo({ partido, onAbrir, acciones, huecoAcc
   const [equipoAbierto, setEquipoAbierto] = useState(false)
   const equipoPulsable = useEquipoPulsable(partido.equipoId)
 
-  const propio: Lado = { nombre: partido.equipoNombre, clubIdExterno: partido.clubIdExterno, propio: true, posicion: partido.posicionPropia }
-  const rival: Lado = { nombre: partido.rival, clubIdExterno: partido.rivalClubIdExterno, propio: false, posicion: partido.posicionRival }
+  const propio: Lado = { nombre: partido.equipoNombre, clubIdExterno: partido.clubIdExterno, propio: true, destacado: true, posicion: partido.posicionPropia }
+  // Feature #1089: en un derbi el rival también es del club y va resaltado como el propio.
+  const rival: Lado = {
+    nombre: partido.rival,
+    clubIdExterno: partido.rivalClubIdExterno,
+    propio: false,
+    destacado: !!partido.derbiClave,
+    posicion: partido.posicionRival,
+  }
   const [local, visitante] = partido.esLocal ? [propio, rival] : [rival, propio]
 
   const descansa = esEquipoDescanso(partido.rival)
@@ -139,7 +147,7 @@ export default function FilaPartidoModulo({ partido, onAbrir, acciones, huecoAcc
           {textoPosicion(lado.posicion)}
         </span>
       )}
-      <EscudoEquipo clubIdExterno={lado.clubIdExterno} proveedorCode={partido.proveedorCode} grande />
+      <EscudoEquipo clubIdExterno={lado.clubIdExterno} proveedorCode={partido.proveedorCode} grande propio={lado.propio} />
       {!lado.propio && rivalConAnalisis ? (
         <span
           onClick={(e) => {
@@ -147,7 +155,9 @@ export default function FilaPartidoModulo({ partido, onAbrir, acciones, huecoAcc
             setAnalisisAbierto(true)
           }}
           title="Ver análisis del rival"
-          className="min-w-0 cursor-pointer truncate font-body text-sm text-club underline decoration-dotted underline-offset-2 hover:text-club/80"
+          className={`min-w-0 cursor-pointer truncate font-body text-sm text-club underline decoration-dotted underline-offset-2 hover:text-club/80 ${
+            lado.destacado ? 'font-semibold' : ''
+          }`}
         >
           {lado.nombre}
         </span>
@@ -164,7 +174,7 @@ export default function FilaPartidoModulo({ partido, onAbrir, acciones, huecoAcc
             {lado.nombre}
           </span>
         ) : (
-          <span className={`truncate font-body text-sm ${lado.propio ? 'font-semibold text-ink' : 'text-ink'}`}>{lado.nombre}</span>
+          <span className={`truncate font-body text-sm ${lado.destacado ? 'font-semibold text-ink' : 'text-ink'}`}>{lado.nombre}</span>
         )
       )}
     </span>
@@ -225,7 +235,7 @@ export default function FilaPartidoModulo({ partido, onAbrir, acciones, huecoAcc
            */}
           {descansa ? (
             <div className="mt-1.5 flex min-w-0 items-center gap-2">
-              <EscudoEquipo clubIdExterno={partido.clubIdExterno} proveedorCode={partido.proveedorCode} grande />
+              <EscudoEquipo clubIdExterno={partido.clubIdExterno} proveedorCode={partido.proveedorCode} grande propio />
               <span className="truncate font-body text-sm text-ink">
                 <span className="font-semibold">{partido.equipoNombre}</span>
                 {' · '}

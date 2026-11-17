@@ -171,6 +171,32 @@ describe('obtenerDatosWebPublica (feature #728)', () => {
     )
   })
 
+  it('marca con la misma clave las dos filas de un derbi entre dos equipos del club (feature #1089), y solo ellas', async () => {
+    const { id: equipoA, clubId } = await crearEquipo()
+    const { id: equipoB } = await crearEquipo()
+    const competicionA = await crearCompeticion(equipoA)
+    const competicionB = await crearCompeticion(equipoB)
+    const idDerbi = randomUUID()
+    const idExterno = randomUUID()
+    const fecha = construirFechaHora(zona, '2031-11-15', '10:00')
+    const deA = await crearPartido(equipoA, fecha, { origen: 'sincronizado', competicion_id: competicionA, external_id: idDerbi, rival: 'Equipo B' })
+    const deB = await crearPartido(equipoB, fecha, { origen: 'sincronizado', competicion_id: competicionB, external_id: idDerbi, rival: 'Equipo A' })
+    const contraExterno = await crearPartido(equipoA, fecha, { origen: 'sincronizado', competicion_id: competicionA, external_id: idExterno, rival: 'Rival externo' })
+    const comun = { jornada: '1', fecha_hora: fecha, estado: 'pendiente', local_nombre: 'Equipo A', visitante_nombre: 'Equipo B' }
+    await admin.from('partidos_competicion').insert([
+      { ...comun, competicion_id: competicionA, external_id: idDerbi },
+      { ...comun, competicion_id: competicionB, external_id: idDerbi },
+      { ...comun, competicion_id: competicionA, external_id: idExterno, visitante_nombre: 'Rival externo' },
+    ])
+
+    const { datos } = await datosWebPublica(clubId)
+
+    const clave = (id: string) => datos.partidos.find((p) => p.id === id)!.derbiClave
+    expect(clave(deA)).toBe(`fmvb:${idDerbi}`)
+    expect(clave(deB)).toBe(clave(deA))
+    expect(clave(contraExterno)).toBeNull()
+  })
+
   it('el JSON no contiene el nombre de ningún entrenador ni de la tabla personas', async () => {
     const idPrincipal = await idPerfilPorEmail('principal@test.local')
     const { data: nombres } = await admin.rpc('nombres_usuarios', { p_ids: [idPrincipal] })

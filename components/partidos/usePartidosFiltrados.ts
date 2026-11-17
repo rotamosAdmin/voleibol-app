@@ -1,6 +1,7 @@
 import { useMemo } from 'react'
 import { compararJornadas, jornadaActual, jornadasDePartidos, jornadasVecinas } from '@/lib/partidos/jornadaPartidos'
 import { TODOS, coincideFiltros, coincideTipoLiga } from '@/lib/partidos/filtrosPartidos'
+import { sinDerbisRepetidos } from '@/lib/competiciones/derbis'
 import { fechaHoyEnZonaClub } from '@/lib/zonaHoraria'
 import { useZonaClub } from '@/components/ProveedorZonaClub'
 import type { EquipoFiltroPartidos, PartidoAdmin } from '@/lib/partidos/obtenerPartidosAdmin'
@@ -48,9 +49,12 @@ export function usePartidosFiltrados({ partidos, equipos, equiposClasificacion, 
   const partidosFiltrados = useMemo(() => {
     // Con Jornada y ninguna jornada en la temporada, ningún partido (no todos).
     const efectivos = navegacionJornada ? { ...filtros, jornada: navegacionJornada.vista ?? '' } : filtros
-    return partidos
-      .filter((p) => coincideFiltros(p, efectivos))
-      .sort((a, b) => new Date(a.fechaHora).getTime() - new Date(b.fechaHora).getTime())
+    // Feature #1089: un derbi (dos equipos del club) se ve una sola vez, después de filtrar: con
+    // «Equipo» elegido sale desde ese equipo; con «Todos», solo una de sus dos filas.
+    return sinDerbisRepetidos(
+      partidos.filter((p) => coincideFiltros(p, efectivos)),
+      (p) => p.derbiClave
+    ).sort((a, b) => new Date(a.fechaHora).getTime() - new Date(b.fechaHora).getTime())
   }, [partidos, filtros, navegacionJornada])
 
   // Feature #807: «Ocultar partidos jugados» (marcada al entrar) quita los finalizados.

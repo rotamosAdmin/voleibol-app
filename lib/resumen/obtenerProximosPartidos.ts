@@ -6,6 +6,7 @@ import { fechaHoyEnZonaClub } from '@/lib/zonaHoraria'
 import { partesFechaCaja } from '@/lib/formatoFecha'
 import { obtenerZonaClub } from '@/lib/club'
 import { SQL_RIVAL_NO_DESCANSA } from '@/lib/partidos/descanso'
+import { SQL_DERBI_CLAVE, derbisDeLasClaves, sinDerbisRepetidos } from '@/lib/competiciones/derbis'
 
 // fecha_hora (timestamptz) llega como texto — lib/db/pool.ts.
 type FilaProximoPartido = {
@@ -21,6 +22,7 @@ type FilaProximoPartido = {
   pabellon_nombre: string | null
   posicion_propia: number | null
   posicion_rival: number | null
+  derbi_clave: string | null
 }
 
 export type ProximoPartido = {
@@ -70,18 +72,26 @@ export async function obtenerProximosPartidos(usuarioId?: string): Promise<{ par
          p.id, p.rival, p.es_local, p.lugar, p.fecha_por_confirmar, p.posicion_propia, p.posicion_rival,
          e.fecha_hora,
          eq.nombre as equipo_nombre, eq.tipo_liga,
-         ca.nombre as cancha_nombre, pa.nombre as pabellon_nombre
+         ca.nombre as cancha_nombre, pa.nombre as pabellon_nombre,
+         ${SQL_DERBI_CLAVE}
        from partidos p
        join eventos e on e.id = p.evento_id
        join equipos eq on eq.id = e.equipo_id
+       left join competiciones c on c.id = p.competicion_id
+       left join proveedores_competicion pc on pc.id = c.proveedor_id
        left join canchas ca on ca.id = e.cancha_id
        left join pabellones pa on pa.id = pabellon_efectivo(e.cancha_id, e.pabellon_id)
        where e.fecha_hora >= now() and p.estado <> 'cancelado' and ${SQL_RIVAL_NO_DESCANSA}
        order by e.fecha_hora asc
-       limit 2`
+       limit 20`
     )
 
-    return { filas, error: null as string | null }
+    // Feature #1089: un derbi entre dos equipos del club cuenta una sola vez; se leen
+    // más de dos para que, al quitar su segunda copia, sigan saliendo dos partidos.
+    const derbis = await derbisDeLasClaves(client, filas.map((f) => f.derbi_clave))
+    const sinRepetir = sinDerbisRepetidos(filas, (f) => (f.derbi_clave && derbis.has(f.derbi_clave) ? f.derbi_clave : null))
+
+    return { filas: sinRepetir.slice(0, 2), error: null as string | null }
   }, usuarioId)
 
   if (datos.error) {

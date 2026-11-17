@@ -135,6 +135,14 @@ el club. De arriba abajo:
     desplegable con casillas y los cambios provisionales hasta «Aplicar».
     Escape cierra solo el desplegable, no el panel. «Limpiar filtros» las
     marca todas y «Filtros (n)» lo cuenta mientras no estén todas marcadas.
+* **Derbi (feature #1089, sin mockup propio):** un partido entre dos equipos
+  del club sale **una sola vez** en la lista y con **los dos nombres en
+  negrita** (en `FilaPartidoModulo`, `Lado.destacado`: el propio siempre y el
+  rival si `partido.derbiClave`; el rival conserva su estilo pulsable
+  `text-club`, ahora en negrita). La lista se deduplica después de aplicar los
+  filtros (`usePartidosFiltrados` con `sinDerbisRepetidos`): con un equipo
+  elegido en «Equipo» sale desde ese equipo; con «Todos», una sola fila. El
+  detalle del partido no cambia.
 * Dos columnas desde `xl` (`minmax(0,1fr)` + 26rem); en pantallas más
   estrechas se apilan.
   * **Izquierda:** tarjeta "Partidos" (`CalendarDays`). Contiene todos los
@@ -155,7 +163,8 @@ el club. De arriba abajo:
   * "EQUIPO · competición": el equipo en mayúsculas `text-ink`, la
     competición en `text-text-secondary`.
   * Debajo, los dos equipos en orden local–visitante, con escudo de 28 px
-    (`EscudoEquipo grande`, `Shield` sin escudo real) y el propio en
+    (`EscudoEquipo grande`, `Shield` sin escudo real; en una competición ADS
+    nuestro equipo lleva el escudo del club, feature #1090) y el propio en
     negrita. Entre ellos, "-" si está pendiente o el marcador en sets
     visto desde el local (Oswald, caja `bg-marfil`, `text-club` si se
     ganó y `text-danger` si no). "—" si está finalizado sin sets.

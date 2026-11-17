@@ -1612,6 +1612,26 @@ las que no han terminado y después las terminadas (bugfix #1030).
   pestaña Partidos: con «Equipo: Todos» solo ofrece los equipos de los tipos
   marcados; con un equipo elegido se ve la suya. La pestaña Clasificación de
   Admin no cambia.
+- **Derbi: dos equipos del club (feature #1089).** Un partido entre dos
+  equipos del club —en liga propia, federado (FMVB/RFEVB) o ADS (Clupik)— se
+  guarda como una fila por equipo (calendario, convocatoria y asistencia de
+  cada uno), pero se ve **una sola vez** en Partidos de Administración y
+  Entrenador, en la pestaña Partidos de la web pública, en «Hoy en el club» y
+  en «Próximos partidos» del Resumen de Admin, y con **los dos nombres en
+  negrita** (el rival es del club, como el propio). Es la misma regla para las
+  cuatro fuentes (`lib/competiciones/derbis.ts`): el mismo partido del
+  proveedor (`proveedor_id` + `external_id`) guardado en dos competiciones del
+  club y con el rival del club (mismo `club_id_externo` en los dos lados en
+  federado, o un rival distinto en cada copia en liga y ADS). Dos copias que no
+  cumplen eso (un partido del otro equipo contra un tercero) no son un derbi.
+  En Partidos la deduplicación es **después** de filtrar: con «Equipo» elegido
+  se ve el derbi desde ese equipo, y con «Todos» una sola fila (la de menor
+  id). Un entrenador de uno solo de los equipos lo ve una vez, con el rival en
+  negrita. `PartidoAdmin.derbiClave` lo rellenan `obtenerPartidosAdmin` y
+  `obtenerDatosWebPublica` (un `datos.json` anterior no la trae: se ve como
+  antes). Calendario, cuadrante, Deportista y Familia no cambian. Pendiente: la
+  sincronización federada no distingue el equipo dentro de un grupo (filtra por
+  club), así que en un derbi federado `es_local` sale `true` en las dos filas.
 - Feature #758: si el intervalo tiene partidos pero los filtros los ocultan
   todos, el estado vacío dice "Demasiados filtros" / "No hay partidos con
   estos filtros." con el botón "Quitar filtros" (todos a "Todos", mismo
@@ -3236,8 +3256,8 @@ con permiso `gestionarDeportivo` (admin y director técnico; el entrenador no).
     resultados con sets y la clasificación, igual que FMVB. Un partido
     `no_jugado` deja de ser un partido del equipo (se retira al sincronizar). El
     **derbi** (dos equipos del club) es una fila por equipo —calendario,
-    convocatoria y asistencia de cada uno— y una sola vez en Partidos
-    (Admin/Entrenador) y en Hoy (`lib/competiciones/derbisDeLiga.ts`). Se
+    convocatoria y asistencia de cada uno— y una sola vez en las listas
+    generales (ver «Derbi: dos equipos del club» en Partidos). Se
     **retira la huella** de la #830/#831 (`partidos.origen = 'liga'`,
     `eventos.liga_partido_id`): un partido de liga ocupa cancha como uno de
     federación, cuando se juega en un pabellón del club (ver «Los partidos en

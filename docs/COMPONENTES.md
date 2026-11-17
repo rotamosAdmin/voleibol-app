@@ -113,7 +113,7 @@ Convenciones de ubicación:
 | `MarcadorPartido` | Marcador en sets en una fila de agenda. | #599 |
 | `DetalleMiEquipoModal` | Detalle de un equipo (plantilla, capitanía, contacto del tutor solo para el entrenador). | #529, #605, #640 |
 | `ProximoEntrenamientoCard`, `ProximoPartidoCard` | Próximo entrenamiento / partido con su detalle. Props `deportistaId` (responder por un hijo) y `deportistaNombre` (el hijo, bajo el título, en la fila común de Familia). | #435, #436, #580, #1072 |
-| `ClasificacionCard` | Exporta `TablaClasificacionCompacta` (prop `expandida`: todas las columnas, Pos y Equipo fijos al hacer scroll y «Leyenda», donde hay sitio; compacta en dashboards y columna derecha de Partidos; prop `significados` por columna) y `EscudoEquipo` (prop `grande`). | #704, #742, #832 |
+| `ClasificacionCard` | Exporta `TablaClasificacionCompacta` (prop `expandida`: todas las columnas, Pos y Equipo fijos al hacer scroll y «Leyenda», donde hay sitio; compacta en dashboards y columna derecha de Partidos; prop `significados` por columna) y `EscudoEquipo` (prop `grande`; prop `propio`: nuestro equipo en una competición ADS lleva el escudo del club, de `useEscudoClub()`). | #704, #742, #832, #1090 |
 
 ## Familia (`components/familia/`)
 
@@ -135,6 +135,7 @@ Convenciones de ubicación:
 | `SelectorOcupacionPartido` | Pabellón + «Pabellón completo» / «Solo algunas canchas» de un partido local. | #841 |
 | `EquipoDetallePartido` | Escudo + nombre + «3º en la tabla» de cada equipo en los detalles; el rival abre `AnalisisRivalModal` y nuestro equipo abre `ModalEquipo` (información del equipo en la app, últimos resultados en la web pública). | #799, #1066 |
 | `ProveedorZonaClub` (`components/`) | Zona horaria del club para los componentes cliente: `useZonaClub()`. La siembra `app/layout.tsx` (y `WebPublicaClub` con la de `datos.json`); todo formateo de fechas en el cliente la usa con `lib/formatoFecha.ts`. | #720 |
+| `ProveedorEscudoClub` (`components/`) | Escudo del club (`clubes.escudo_url`) para los componentes cliente: `useEscudoClub()`. Lo pinta `EscudoEquipo` en nuestro equipo cuando el organizador no trae escudos (ADS, `proveedorUsaEscudoDelClub`). La siembra `app/layout.tsx` (y `WebPublicaClub` con el de `datos.json`). | #1090 |
 | `ProveedorAnalisisRival` | Origen del análisis del rival: Server Action en la app (`cargar` y `cargarJornada`), `datos.json` en la web pública (`ProveedorAnalisisRivalWebPublica`); `cargarEquipo` + `equipo.ruta` (app) o `equipo.ultimosResultados` (web pública) deciden qué abre el nombre de nuestro equipo. | #799, #868, #1066 |
 | `AnalisisRivalModal`, `ResultadosRival` | Análisis del rival; desplegable «Resultados del rival (N)». | #799, #868 |
 | `SeccionInformacionEquipo` (`components/equipos/`) | Información de un equipo en la temporada: resumen y racha, evolución por jornada, resultados, local/visitante y próximos partidos; la usan la pestaña Evolución de Admin y `PantallaEquipoLectura` (Entrenador, Deportista, Familia). Bloques nuevos entran como `Bloque`. | #1066 |

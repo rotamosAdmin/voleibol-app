@@ -16,3 +16,13 @@ export function escudoDelClubPropio(
   if (proveedorCode !== 'fmvb' && proveedorCode !== 'rfevb') return undefined
   return clubIdExterno ? urlEscudo(proveedorCode, clubIdExterno) : undefined
 }
+
+/**
+ * Feature #1090: el organizador no publica escudos (ADS, cuyo `code` es
+ * `clupik-<slug>`, `proveedores_competicion_code_clupik_check`) y el de
+ * nuestro equipo es el del club (`clubes.escudo_url`). Lo usa `EscudoEquipo`
+ * con el escudo que da `useEscudoClub()`; los rivales no tienen escudo.
+ */
+export function proveedorUsaEscudoDelClub(proveedorCode: string | null | undefined): boolean {
+  return !!proveedorCode && proveedorCode.startsWith('clupik-')
+}

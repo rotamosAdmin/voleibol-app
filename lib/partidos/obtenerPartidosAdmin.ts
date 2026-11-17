@@ -1,4 +1,4 @@
-import { SQL_DERBI_CLAVE, sinDerbisRepetidos } from '@/lib/competiciones/derbisDeLiga'
+import { SQL_DERBI_CLAVE, derbisDeLasClaves } from '@/lib/competiciones/derbis'
 import type { OcupacionPartido } from '@/lib/partidos/ocupacionPartido'
 import type { PoolClient } from 'pg'
 import { conTransaccion } from '@/lib/db/conTransaccion'
@@ -33,6 +33,13 @@ export type PartidoAdmin = PartidoCalendarioDeportista & {
    * un equipo que descansa, que nunca pasa a finalizado.
    */
   jornadaTerminada?: boolean
+  /**
+   * Feature #1089: clave del partido si es un derbi (dos equipos del club;
+   * `derbisDeLasClaves`), igual en la fila de cada equipo; `null` si no lo es.
+   * Las listas muestran una sola fila por clave y destacan también al rival.
+   * Opcional: un `datos.json` de la web pública anterior no la trae.
+   */
+  derbiClave?: string | null
   /**
    * Feature #755: lo que `ModalPartido` necesita y el detalle no trae —
    * solo en Administración (`obtenerPartidosAdmin`); ni Entrenador ni la web
@@ -199,10 +206,11 @@ async function consultarPartidos(
     parametros
   )
 
-  // Feature #833: un derbi de liga entre dos equipos del club, una sola vez.
-  const rows = sinDerbisRepetidos(filas)
-  const detalles = await obtenerPartidosCalendarioPorIds(client, rows.map((r) => r.id), usuarioId)
-  const filaPorId = new Map(rows.map((r) => [r.id, r]))
+  // Feature #1089: las dos filas de un derbi llegan a la pantalla, que muestra una sola
+  // después de filtrar (con «Equipo» elegido se ve desde ese equipo).
+  const derbis = await derbisDeLasClaves(client, filas.map((f) => f.derbi_clave))
+  const detalles = await obtenerPartidosCalendarioPorIds(client, filas.map((r) => r.id), usuarioId)
+  const filaPorId = new Map(filas.map((r) => [r.id, r]))
 
   const partidos: PartidoAdmin[] = detalles.map((detalle) => {
     const fila = filaPorId.get(detalle.id)!
@@ -220,6 +228,7 @@ async function consultarPartidos(
         : fila.competicion_libre || null,
       resultadoSincronizable: fila.resultado_sincronizable,
       jornadaTerminada: fila.jornada_terminada,
+      derbiClave: fila.derbi_clave && derbis.has(fila.derbi_clave) ? fila.derbi_clave : null,
       entrenadorId: fila.entrenador_id,
       entrenadorNombre: fila.entrenador_id ? fila.entrenador_nombre : null,
       ...(entrenadorId

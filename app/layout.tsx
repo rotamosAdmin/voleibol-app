@@ -5,6 +5,7 @@ import { cssPaleta } from '@/lib/paletaClub'
 import { versionIconoClub } from '@/lib/imagenesClub'
 import { NOMBRE_PRODUCTO } from '@/lib/producto'
 import ProveedorZonaClub from '@/components/ProveedorZonaClub'
+import ProveedorEscudoClub from '@/components/ProveedorEscudoClub'
 import './globals.css'
 
 // Techdebt #902: el layout lee el club de la base (paleta, zona horaria,
@@ -63,7 +64,9 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         </head>
       )}
       <body className="antialiased">
-        <ProveedorZonaClub zona={club.zonaHoraria}>{children}</ProveedorZonaClub>
+        <ProveedorZonaClub zona={club.zonaHoraria}>
+          <ProveedorEscudoClub url={club.escudoUrl}>{children}</ProveedorEscudoClub>
+        </ProveedorZonaClub>
       </body>
     </html>
   )

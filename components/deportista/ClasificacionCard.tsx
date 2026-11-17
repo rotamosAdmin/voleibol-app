@@ -9,6 +9,8 @@ import type { ClasificacionDeEquipo, FilaClasificacion } from '@/lib/competicion
 import type { ResultadosDeEquipo } from '@/lib/competiciones/obtenerResultados'
 import DetalleClasificacionModal from './DetalleClasificacionModal'
 import { urlEscudo } from '@/lib/competiciones/urlEscudo'
+import { proveedorUsaEscudoDelClub } from '@/lib/competiciones/escudoDelClubPropio'
+import { useEscudoClub } from '@/components/ProveedorEscudoClub'
 
 /** Respaldo antes de medir el contenedor (issue #516) — mismo valor que el límite fijo previo. */
 const FILAS_VISIBLES_INICIAL = 5
@@ -260,7 +262,7 @@ export function TablaClasificacionCompacta({
               <td className={`left-0 rounded-l-lg py-2 pl-2 ${claseTexto} ${fijaFila}`}>{fila.posicion ?? '—'}</td>
               <td className={`left-8 py-2 ${expandida ? 'pr-2' : ''} ${claseTexto} ${fijaFila}`}>
                 <span className="flex min-w-0 items-center gap-2">
-                  <EscudoEquipo clubIdExterno={fila.clubIdExterno} proveedorCode={fila.proveedorCode} />
+                  <EscudoEquipo clubIdExterno={fila.clubIdExterno} proveedorCode={fila.proveedorCode} propio={esPropio} />
                   {/* Feature #797: nombre completo en un popover cuando no cabe. */}
                   <TextoRecortado texto={fila.equipoNombre} />
                   {/* Feature #799: le falta sumar un resultado manual. */}
@@ -356,20 +358,29 @@ function LeyendaClasificacion({ columnas }: { columnas: ColumnaClasificacion[] }
  *
  * Feature #704: exportado para las filas de partido del módulo Partidos
  * (`FilaPartidoModulo`), con `grande` (28 px, como el mockup) en vez de 20.
+ *
+ * Feature #1090: `propio` (nuestro equipo) en una competición cuyo organizador
+ * no trae escudos (ADS, `proveedorUsaEscudoDelClub`) lleva el escudo del club
+ * (`useEscudoClub()`); el rival y cualquier otro caso, el de siempre.
  */
 export function EscudoEquipo({
   clubIdExterno,
   proveedorCode,
   grande = false,
+  propio = false,
 }: {
   clubIdExterno: string | null
   proveedorCode: string | null
   grande?: boolean
+  propio?: boolean
 }) {
   const [fallo, setFallo] = useState(false)
+  const escudoClub = useEscudoClub()
   const caja = grande ? 'h-7 w-7' : 'h-5 w-5'
+  const src =
+    clubIdExterno && proveedorCode ? urlEscudo(proveedorCode, clubIdExterno) : propio && proveedorUsaEscudoDelClub(proveedorCode) ? escudoClub : null
 
-  if (!clubIdExterno || !proveedorCode || fallo) {
+  if (!src || fallo) {
     return (
       <span className={`flex ${caja} shrink-0 items-center justify-center text-text-secondary`} aria-hidden="true">
         <Shield size={grande ? 22 : 16} strokeWidth={1.75} />
@@ -380,7 +391,7 @@ export function EscudoEquipo({
   return (
     // eslint-disable-next-line @next/next/no-img-element -- escudo de /api/escudos o de la web pública estática (output: "export"), sin optimizador de next/image
     <img
-      src={urlEscudo(proveedorCode, clubIdExterno)}
+      src={src}
       alt=""
       className={`${caja} shrink-0 rounded object-contain`}
       onError={() => setFallo(true)}

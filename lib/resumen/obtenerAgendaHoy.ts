@@ -1,4 +1,4 @@
-import { SQL_DERBI_CLAVE, sinDerbisRepetidos } from '@/lib/competiciones/derbisDeLiga'
+import { SQL_DERBI_CLAVE, derbisDeLasClaves, sinDerbisRepetidos } from '@/lib/competiciones/derbis'
 import { esEquipoDescanso, TEXTO_DESCANSA_JORNADA } from '@/lib/partidos/descanso'
 import { conTransaccion } from '@/lib/db/conTransaccion'
 import { comprobarPermiso } from '@/lib/auth/permisos'
@@ -197,8 +197,9 @@ export async function obtenerAgendaHoy(usuarioId?: string): Promise<{ entradas: 
       [inicioDia, finDia]
     )
 
-    // Feature #833: un derbi de liga entre dos equipos del club, una sola vez.
-    const partidos = sinDerbisRepetidos(partidosCargados)
+    // Feature #833/#1089: un derbi entre dos equipos del club (liga, federado o ADS), una sola vez.
+    const derbis = await derbisDeLasClaves(client, partidosCargados.map((p) => p.derbi_clave))
+    const partidos = sinDerbisRepetidos(partidosCargados, (p) => (p.derbi_clave && derbis.has(p.derbi_clave) ? p.derbi_clave : null))
     const detallesPartidos = await obtenerPartidosCalendarioPorIds(
       client,
       partidos.map((p) => p.id),

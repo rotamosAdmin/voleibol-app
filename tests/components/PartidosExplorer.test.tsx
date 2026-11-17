@@ -1131,3 +1131,44 @@ describe('PartidosExplorer', () => {
     })
   })
 })
+
+// Feature #1089: un partido entre dos equipos del club (un derbi) llega con una fila por equipo y se
+// ve una sola vez, con los dos nombres en negrita.
+describe('PartidosExplorer: derbi entre dos equipos del club', () => {
+  const DERBI_DEL_CADETE = partido({ id: 'd1', rival: 'Infantil Verde', derbiClave: 'prov:77' })
+  const DERBI_DEL_INFANTIL = partido({ id: 'd2', equipoId: 'eq-infantil', equipoNombre: 'Infantil Verde', rival: 'Cadete Negro', esLocal: false, derbiClave: 'prov:77' })
+  const CONTRA_UN_EXTERNO = partido({ id: 'ext', rival: 'Leganés', fechaHora: construirFechaHora(zona, '2031-10-09', '18:00') })
+
+  const esNegrita = (el: HTMLElement) => el.classList.contains('font-semibold')
+
+  it('con «Equipo: Todos» sale una sola vez, con el rival, que es del club, en negrita', () => {
+    renderizar({ partidos: [DERBI_DEL_CADETE, DERBI_DEL_INFANTIL, CONTRA_UN_EXTERNO] })
+
+    expect(screen.getAllByRole('listitem')).toHaveLength(2)
+    const derbi = filaDe('Infantil Verde')
+    expect(within(derbi).getAllByText('Infantil Verde').some(esNegrita)).toBe(true)
+    expect(within(derbi).getAllByText('Cadete Negro').some(esNegrita)).toBe(true)
+  })
+
+  it('con un equipo elegido se ve desde ese equipo', () => {
+    renderizar({ partidos: [DERBI_DEL_CADETE, DERBI_DEL_INFANTIL, CONTRA_UN_EXTERNO], filtrosIniciales: { ...SIN_FILTROS, equipo: 'eq-infantil' } })
+
+    expect(screen.getAllByRole('listitem')).toHaveLength(1)
+    expect(screen.queryByText('Leganés')).not.toBeInTheDocument()
+    const derbi = filaDe('Infantil Verde')
+    expect(within(derbi).getAllByText('Cadete Negro').some(esNegrita)).toBe(true)
+  })
+
+  it('un rival externo no va en negrita', () => {
+    renderizar({ partidos: [CONTRA_UN_EXTERNO] })
+
+    expect(within(filaDe('Cadete Negro')).getAllByText('Leganés').some(esNegrita)).toBe(false)
+  })
+
+  it('un entrenador que solo lleva uno de los dos equipos ve el derbi una vez, con el rival en negrita', () => {
+    renderizar({ modo: 'entrenador', partidos: [DERBI_DEL_CADETE] })
+
+    expect(screen.getAllByRole('listitem')).toHaveLength(1)
+    expect(within(filaDe('Cadete Negro')).getAllByText('Infantil Verde').some(esNegrita)).toBe(true)
+  })
+})

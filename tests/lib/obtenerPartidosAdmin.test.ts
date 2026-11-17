@@ -286,3 +286,44 @@ describe('obtenerPartidosEntrenador (feature #704)', () => {
     expect(entrenadores).toEqual([])
   })
 })
+
+// Feature #1089: un partido entre dos equipos del club llega con una fila por equipo y la misma clave.
+describe('obtenerPartidosAdmin: derbi entre dos equipos del club (feature #1089)', () => {
+  async function crearCompeticion(equipoId: string): Promise<string> {
+    const { data: proveedor } = await admin.from('proveedores_competicion').select('id').eq('code', 'fmvb').single()
+    const { data: competicion } = await admin
+      .from('competiciones')
+      .insert({ equipo_id: equipoId, proveedor_id: proveedor!.id, external_id: randomUUID(), temporada_externa: '2031-2032', categoria: 'infantil', genero: 'femenino' })
+      .select('id')
+      .single()
+    return limpieza.competicion(competicion!.id as string)
+  }
+
+  it('las dos filas del derbi llevan la misma clave, también en el ámbito de un entrenador de uno solo de los equipos; un partido contra un externo, ninguna', async () => {
+    const idAdmin = await idPerfilPorEmail('admin@test.local')
+    const idEntrenador = await idPerfilPorEmail('ajeno@test.local')
+    const equipoA = randomUUID()
+    await admin.from('equipos').insert({ id: equipoA, nombre: `Equipo A ${equipoA}`, entrenador_secundario_id: idEntrenador })
+    limpieza.equipo(equipoA)
+    const { id: equipoB } = await crearEquipoDePrueba()
+    const competicionA = await crearCompeticion(equipoA)
+    const competicionB = await crearCompeticion(equipoB)
+    const idDerbi = randomUUID()
+    const fecha = construirFechaHora(zona, '2031-10-08', '18:00')
+    const sincronizado = (competicion: string, externalId: string, rival: string) => ({ origen: 'sincronizado', competicion_id: competicion, external_id: externalId, rival })
+    const deA = await crearPartido(equipoA, fecha, sincronizado(competicionA, idDerbi, 'Equipo B'))
+    const deB = await crearPartido(equipoB, fecha, sincronizado(competicionB, idDerbi, 'Equipo A'))
+    const externo = await crearPartido(equipoA, fecha, sincronizado(competicionA, randomUUID(), 'Rival externo'))
+
+    const { partidos } = await obtenerPartidosAdmin(idAdmin, SEMANA)
+    const claveAdmin = new Map(partidos.map((p) => [p.id, p.derbiClave]))
+    expect(claveAdmin.get(deA)).toBeTruthy()
+    expect(claveAdmin.get(deB)).toBe(claveAdmin.get(deA))
+    expect(claveAdmin.get(externo)).toBeNull()
+
+    const delEntrenador = await obtenerPartidosEntrenador(idEntrenador, SEMANA)
+    const claveEntrenador = new Map(delEntrenador.partidos.map((p) => [p.id, p.derbiClave]))
+    expect(claveEntrenador.has(deB)).toBe(false)
+    expect(claveEntrenador.get(deA)).toBe(claveAdmin.get(deA))
+  })
+})
