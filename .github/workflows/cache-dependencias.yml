@@ -40,7 +40,7 @@ jobs:
         # dependen de ella (y la clave también).
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: '24.22.1'
+          node-version: '24.22.3'
 
       - name: Comprobar si la caché ya existe
         # `lookup-only` no descarga nada: solo mira si la clave existe.
