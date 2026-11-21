@@ -395,6 +395,51 @@ describe('RFEVBAdapter: hora local del pabellón (feature #720)', () => {
     expect(fetchMock.mock.calls.filter(([url]) => url.toString().includes('getPabellonesClub'))).toHaveLength(3)
   })
 
+  // Desde nov-2026 la API añade a los locales canarios la hora de la península
+  // («12:00 (13:00 en la Península)») y `horaCanarias`; antes, ese texto
+  // rompía la sincronización entera de la competición.
+  it('un partido con la hora de la península entre paréntesis se lee en hora de Canarias sin consultar pabellones', async () => {
+    const fetchMock = mockFetchConRespuestas({
+      'competiciones/getJornadasGrupo?grupoId=226': [{ id: 672, fecha: '17/10/2026', numero: '5' }],
+      'competiciones/getPartidosByJornada?jornadaId=672': [
+        { ...partido(1, '500', CLUB_ID, '12:00 (13:00 en la Península)'), horaCanarias: '12:00' },
+        { ...partido(2, CLUB_ID, '600', '18:00'), horaCanarias: null },
+      ],
+      ...pabellonesEn(CLUB_ID, '28400'),
+    })
+
+    const fixtures = await new RFEVBAdapter(CONTEXTO).getFixtures({ externalId: '226', temporadaExterna: '2026-2027' })
+
+    expect(fixtures.map((f) => [f.externalId, f.fechaHoraISO, f.fechaPorConfirmar])).toEqual([
+      ['1', '2026-10-17T12:00:00+01:00', false], // 12:00 en Canarias = 13:00 en Madrid
+      ['2', '2026-10-17T18:00:00+02:00', false],
+    ])
+    expect(fetchMock.mock.calls.filter(([url]) => url.toString().includes('getPabellonesClub'))).toHaveLength(1)
+  })
+
+  it('un partido sin programar con la hora de la península entre paréntesis sigue marcado como fecha por confirmar', async () => {
+    mockFetchConRespuestas({
+      'competiciones/getJornadasGrupo?grupoId=226': [{ id: 672, fecha: '17/10/2026', numero: '5' }],
+      'competiciones/getPartidosByJornada?jornadaId=672': [partido(1, '500', CLUB_ID, '0:00 (1:00 en la Península)')],
+    })
+
+    const [fixture] = await new RFEVBAdapter(CONTEXTO).getFixtures({ externalId: '226', temporadaExterna: '2026-2027' })
+
+    expect(fixture.fechaPorConfirmar).toBe(true)
+  })
+
+  it('una hora que no se puede leer da un error claro en vez de un timestamp inválido', async () => {
+    mockFetchConRespuestas({
+      'competiciones/getJornadasGrupo?grupoId=226': [{ id: 672, fecha: '17/10/2026', numero: '5' }],
+      'competiciones/getPartidosByJornada?jornadaId=672': [partido(1, CLUB_ID, '600', 'por determinar')],
+      ...pabellonesEn(CLUB_ID, '28400'),
+    })
+
+    await expect(new RFEVBAdapter(CONTEXTO).getFixtures({ externalId: '226', temporadaExterna: '2026-2027' })).rejects.toThrow(
+      'Hora de partido no reconocida'
+    )
+  })
+
   it('si no se pueden leer los pabellones del local, hora de la península sin cortar la sincronización', async () => {
     const errorConsola = vi.spyOn(console, 'error').mockImplementation(() => {})
     mockFetchConRespuestas({

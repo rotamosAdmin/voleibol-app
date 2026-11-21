@@ -13,6 +13,7 @@ import type {
 } from './CompetitionProvider'
 import { ClienteFontventa } from './ClienteFontventa'
 import {
+  horaEnCanarias,
   obtenerEscudoFederacion,
   obtenerPabellonesClubFederacion,
   obtenerPabellonesDeClub,
@@ -114,13 +115,16 @@ export class RFEVBAdapter implements CompetitionProvider {
     return promesa
   }
 
+  private async zonaDelPartido(p: PartidoFederacion): Promise<string> {
+    if (sinProgramar(p) || !p.clubLocalId) return ZONA_PENINSULA
+    // Un partido que la propia API marca como de hora canaria no necesita consultar pabellones.
+    if (horaEnCanarias(p)) return ZONA_CANARIAS
+    return this.zonaDelClubLocal(p.clubLocalId)
+  }
+
   /** Zona de la hora de cada partido, por id. Uno sin programar no tiene hora real: la de la península, sin consultar. */
   private readonly zonasDeLosPartidos = async (partidos: PartidoFederacion[]): Promise<(partido: PartidoFederacion) => string> => {
-    const zonas = new Map(
-      await Promise.all(
-        partidos.map(async (p) => [p.id, sinProgramar(p) || !p.clubLocalId ? ZONA_PENINSULA : await this.zonaDelClubLocal(p.clubLocalId)] as const)
-      )
-    )
+    const zonas = new Map(await Promise.all(partidos.map(async (p) => [p.id, await this.zonaDelPartido(p)] as const)))
     return (p) => zonas.get(p.id)!
   }
 
