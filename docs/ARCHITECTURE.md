@@ -131,9 +131,12 @@ UTC) ni un `'Europe/Madrid'` escrito a mano:
   zona_horaria_club()`), no un `(fecha_hora at time zone …)::date = dia`.
 - **Federaciones:** no usan la zona del club. FMVB publica la hora de
   Madrid. RFEVB publica la local del pabellón, que es el del club local: el
-  adaptador consulta una vez por club local sus pabellones
-  (`getPabellonesClub`) y, si alguno tiene código postal de Canarias (35, 38),
-  usa `Atlantic/Canary`; si no, o si la consulta falla, `Europe/Madrid`.
+  adaptador usa `Atlantic/Canary` cuando el propio partido lo marca (la API
+  añade `horaCanarias` y la de la península entre paréntesis a la hora:
+  «12:00 (13:00 en la Península)»; se lee siempre la primera, con
+  `horaDelPartido`) y, si no, consulta una vez por club local sus pabellones
+  (`getPabellonesClub`): con código postal de Canarias (35, 38), también
+  `Atlantic/Canary`; si no, o si la consulta falla, `Europe/Madrid`.
   Clupik da el instante en UTC (atributo `data-sort` de la fecha; el texto
   visible pone siempre «GMT+1», también en verano).
 

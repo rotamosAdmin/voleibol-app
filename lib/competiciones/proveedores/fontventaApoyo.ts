@@ -47,6 +47,9 @@ export type PartidoFederacion = {
   clubVisitanteId: string
   finalizado: boolean
   esAplazado: boolean
+  // Hora de Canarias, solo en los partidos cuyo local es canario (la RFEVB la
+  // añade desde nov-2026; en el resto es `null`). Ver `horaDelPartido`.
+  horaCanarias?: string | null
   // Solo presentes (y solo fiables) cuando `finalizado` es true.
   sets_local?: string
   sets_visitante?: string
@@ -197,12 +200,37 @@ export function obtenerPabellonesDeClub(config: ConfigFederacion, clubId: string
   return obtenerJSONFederacion<PabellonClub[]>(config, 'equipos/getPabellonesClub', { clubId })
 }
 
-// fecha: "DD/MM/YYYY", hora: "H:mm" (sin cero a la izquierda) — formato propio
-// del backend, distinto del YYYY-MM-DD/HH:MM que espera construirFechaHora.
+const RE_HORA_PRINCIPAL = /^\s*(\d{1,2}):(\d{2})/
+
+/**
+ * Hora (HH:MM) de un partido a partir del campo `hora` de la API: "H:mm", sin
+ * cero a la izquierda. En los partidos con local canario la RFEVB añade la
+ * equivalente en la península: «12:00 (13:00 en la Península)». La hora
+ * principal, la primera, es siempre la del pabellón donde se juega; la del
+ * paréntesis se ignora. `null` si no hay una hora reconocible.
+ */
+export function horaDelPartido(hora: string): string | null {
+  const coincidencia = RE_HORA_PRINCIPAL.exec(hora ?? '')
+  return coincidencia ? `${coincidencia[1].padStart(2, '0')}:${coincidencia[2]}` : null
+}
+
+/**
+ * El partido trae su hora en hora de Canarias: la API da `horaCanarias` o
+ * añade la de la península entre paréntesis. Es más fiable que deducirlo del
+ * código postal de los pabellones del local.
+ */
+export function horaEnCanarias(p: Pick<PartidoFederacion, 'hora' | 'horaCanarias'>): boolean {
+  return Boolean(p.horaCanarias) || /\ben la pen[ií]nsula\b/i.test(p.hora ?? '')
+}
+
+// fecha: "DD/MM/YYYY", hora: "H:mm" (sin cero a la izquierda, con sufijo de la
+// península en los locales canarios; ver `horaDelPartido`) — formato propio del
+// backend, distinto del YYYY-MM-DD/HH:MM que espera construirFechaHora.
 export function fechaHoraISO(fecha: string, hora: string, zona: string): string {
   const [dia, mes, anio] = fecha.split('/')
-  const [h, m] = hora.split(':')
-  return construirFechaHora(zona, `${anio}-${mes}-${dia}`, `${h.padStart(2, '0')}:${m.padStart(2, '0')}`)
+  const horaHHMM = horaDelPartido(hora)
+  if (!horaHHMM) throw new Error(`Hora de partido no reconocida en la API de la federación: «${hora}».`)
+  return construirFechaHora(zona, `${anio}-${mes}-${dia}`, horaHHMM)
 }
 
 export function numeroONulo(valor: string | undefined): number | null {
@@ -241,7 +269,7 @@ export function setsDetalle(p: PartidoFederacion, esLocal: boolean): { favor: nu
 // federación todavía no ha programado el partido y prevalece sobre los otros
 // dos campos.
 export function sinProgramar(p: PartidoFederacion): boolean {
-  return p.hora === '0:00'
+  return horaDelPartido(p.hora) === '00:00'
 }
 
 export function estadoPartido(p: PartidoFederacion): EstadoPartido {
