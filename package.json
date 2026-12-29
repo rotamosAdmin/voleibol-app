@@ -29,8 +29,8 @@
     "clupik:subir": "tsx --conditions=react-server scripts/clupik/subir.ts"
   },
   "dependencies": {
-    "@supabase/supabase-js": "^2.120.1",
-    "lucide-react": "^1.94.0",
+    "@supabase/supabase-js": "^2.121.0",
+    "lucide-react": "^1.96.0",
     "next": "16.5.3",
     "nodemailer": "^10.6.8",
     "parse5": "^8.1.1",
@@ -59,7 +59,7 @@
     "eslint-config-next": "16.5.3",
     "jsdom": "^31.3.0",
     "node-pg-migrate": "^9.0.1",
-    "supabase": "^3.7.0",
+    "supabase": "^3.8.0",
     "tailwindcss": "^4",
     "tsx": "^4.23.16",
     "typescript": "^6",
