@@ -14,7 +14,7 @@ import { join } from 'node:path'
 
 const RAIZ = process.cwd()
 
-const MODULOS_CON_SECRETOS = ['lib/db/pool.ts', 'lib/supabaseAdmin.ts', 'lib/auth/google.ts', 'lib/auth/secretoCron.ts', 'lib/auth/cifradoTotp.ts']
+const MODULOS_CON_SECRETOS = ['lib/db/pool.ts', 'lib/supabaseAdmin.ts', 'lib/auth/google.ts', 'lib/auth/secretoCron.ts', 'lib/auth/cifradoTotp.ts', 'lib/marcador/configuracion.ts']
 
 describe('módulos con secretos solo en el servidor (techdebt #1043)', () => {
   it.each(MODULOS_CON_SECRETOS)('%s importa server-only', (modulo) => {

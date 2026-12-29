@@ -92,6 +92,12 @@ Plazos detallados en `compliance/09-politica-conservacion.md`. Decisiones de la 
 - **La categoría de Clupik va con la competición, no con la temporada**: un club juega varias a la vez, así que `external_id` es la carpeta de la competición (`<categoría>/<fase>/<grupo>`; `<categoría>/<fase>` si la fase no tiene grupos; `<categoría>` si es una sola competición, monofase y monogrupo), y `temporada_externa` la carpeta de la temporada (su nombre en minúsculas y con guiones). ADS Sierra no pide datos del club en Temporadas › Organizadores. *(feature #1062, 2026-11-03; feature #1063, 2026-11-10)*
 - **ADS Sierra es un organizador de `tipo = 'ads'`**, no una federación (no tiene pabellones del club que importar), con `adaptador = 'clupik'` y un `code` que empieza por `clupik-` (`clupik-ads-sierra`). *(feature #1062, 2026-11-03)*
 
+## Marcador en directo
+
+- **La integración se activa por club y viene desactivada**; no por equipo ni por partido. El ajuste no viaja en «Exportar configuración»: depende de la credencial de cada instalación. *(épica #1107, 2026-12-28)*
+- **Anotan cualquier familia del equipo y sus entrenadores; siguen el partido las familias, los deportistas y los entrenadores del equipo.** Los permisos los comprueba Rotamos: el marcador no tiene cuentas. Otra persona autorizada puede tomar el relevo, con confirmación. *(épica #1107, 2026-12-28)*
+- **Rotamos guarda el resultado y la cronología**; el resultado del marcador es provisional y manda el de la federación. Con el partido finalizado (resultado federado o puesto a mano) no se ofrece anotarlo, aunque no hayan pasado las 4 horas. *(épica #1107, 2026-12-28)*
+
 ## Comunicación y notificaciones
 
 Decisiones del análisis #344 (Fase 9), 2026-11-20. El análisis absorbe #691 y #40; #39 (SMS) y #919 (Telegram) se descartan.

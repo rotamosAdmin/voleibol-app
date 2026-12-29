@@ -12,7 +12,7 @@ type InterruptorProps = {
  * Interruptor on/off (feature #812, mockup
  * `docs/mockups/ads/Ajustes_Patrocinadores_Desktop.png`: «Activo» de cada
  * patrocinador). Pista verde institucional encendido, `line` apagado;
- * actúa al momento, sin "Guardar". `role="switch"` con `aria-checked`.
+ * no trae "Guardar": cuándo se aplica lo decide quien lo usa. `role="switch"` con `aria-checked`.
  */
 export default function Interruptor({ activo, onCambiar, etiqueta, nombreAccesible, disabled = false }: InterruptorProps) {
   return (

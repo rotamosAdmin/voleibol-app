@@ -17,12 +17,20 @@ const OPCIONES_ZONA = [
   { valor: 'Europe/Madrid', etiqueta: 'Europe/Madrid (GMT+02:00)' },
 ]
 
-function montar(eventosFuturos = 12) {
+function montar(eventosFuturos = 12, marcadorConfigurado = true) {
   return render(
-    <PestanaGeneral duracionEntrenamientoMinutos={90} zonaHoraria="Europe/Madrid" opcionesZona={OPCIONES_ZONA} eventosFuturos={eventosFuturos} />
+    <PestanaGeneral
+      duracionEntrenamientoMinutos={90}
+      zonaHoraria="Europe/Madrid"
+      opcionesZona={OPCIONES_ZONA}
+      eventosFuturos={eventosFuturos}
+      marcadorDirecto={false}
+      marcadorConfigurado={marcadorConfigurado}
+    />
   )
 }
 
+const marcador = () => screen.getByRole('switch', { name: 'Marcador en directo' })
 const duracion = () => screen.getByLabelText('Duración por defecto de entrenamiento') as HTMLInputElement
 const zona = () => screen.getByLabelText('Zona horaria') as HTMLSelectElement
 const guardar = () => screen.getByRole('button', { name: /Guardar cambios/ })
@@ -62,7 +70,7 @@ describe('PestanaGeneral', () => {
   })
 
   it('guarda la duración sin pedir confirmación y muestra el resultado', async () => {
-    guardarAjustesGenerales.mockResolvedValue({ ok: true, duracionEntrenamientoMinutos: 60, zonaHoraria: 'Europe/Madrid' })
+    guardarAjustesGenerales.mockResolvedValue({ ok: true, duracionEntrenamientoMinutos: 60, zonaHoraria: 'Europe/Madrid', marcadorDirecto: false })
     montar()
 
     fireEvent.change(duracion(), { target: { value: '60' } })
@@ -70,7 +78,7 @@ describe('PestanaGeneral', () => {
     fireEvent.click(guardar())
 
     await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent(/Cambios guardados/))
-    expect(guardarAjustesGenerales).toHaveBeenCalledWith({ duracionEntrenamientoMinutos: 60, zonaHoraria: 'Europe/Madrid' })
+    expect(guardarAjustesGenerales).toHaveBeenCalledWith({ duracionEntrenamientoMinutos: 60, zonaHoraria: 'Europe/Madrid', marcadorDirecto: false })
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(screen.queryByText('Cambios sin guardar')).not.toBeInTheDocument()
     expect(guardar()).toBeDisabled()
@@ -95,7 +103,7 @@ describe('PestanaGeneral', () => {
   })
 
   it('confirmado el cambio de zona, la guarda', async () => {
-    guardarAjustesGenerales.mockResolvedValue({ ok: true, duracionEntrenamientoMinutos: 90, zonaHoraria: 'Atlantic/Canary' })
+    guardarAjustesGenerales.mockResolvedValue({ ok: true, duracionEntrenamientoMinutos: 90, zonaHoraria: 'Atlantic/Canary', marcadorDirecto: false })
     montar(0)
 
     fireEvent.change(zona(), { target: { value: 'Atlantic/Canary' } })
@@ -105,7 +113,7 @@ describe('PestanaGeneral', () => {
     fireEvent.click(within(dialogo).getByRole('button', { name: 'Cambiar zona horaria' }))
 
     await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent(/nueva zona horaria/))
-    expect(guardarAjustesGenerales).toHaveBeenCalledWith({ duracionEntrenamientoMinutos: 90, zonaHoraria: 'Atlantic/Canary' })
+    expect(guardarAjustesGenerales).toHaveBeenCalledWith({ duracionEntrenamientoMinutos: 90, zonaHoraria: 'Atlantic/Canary', marcadorDirecto: false })
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(zona()).toHaveDisplayValue('Atlantic/Canary (GMT+01:00)')
     expect(screen.queryByText('Cambios sin guardar')).not.toBeInTheDocument()
@@ -120,5 +128,28 @@ describe('PestanaGeneral', () => {
 
     await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent(/No tienes permiso/))
     expect(screen.getByText('Cambios sin guardar')).toBeInTheDocument()
+  })
+
+  it('el marcador en directo sale desactivado y se activa con «Guardar cambios»', async () => {
+    guardarAjustesGenerales.mockResolvedValue({ ok: true, duracionEntrenamientoMinutos: 90, zonaHoraria: 'Europe/Madrid', marcadorDirecto: true })
+    montar()
+    expect(marcador()).toHaveAttribute('aria-checked', 'false')
+
+    fireEvent.click(marcador())
+    expect(screen.getByText('Cambios sin guardar')).toBeInTheDocument()
+    expect(guardarAjustesGenerales).not.toHaveBeenCalled()
+    fireEvent.click(guardar())
+
+    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('El marcador en directo está activado.'))
+    expect(guardarAjustesGenerales).toHaveBeenCalledWith({ duracionEntrenamientoMinutos: 90, zonaHoraria: 'Europe/Madrid', marcadorDirecto: true })
+    expect(marcador()).toHaveAttribute('aria-checked', 'true')
+    expect(screen.queryByText('Cambios sin guardar')).not.toBeInTheDocument()
+  })
+
+  it('sin la conexión configurada, el interruptor está deshabilitado y lo explica', () => {
+    montar(12, false)
+
+    expect(marcador()).toBeDisabled()
+    expect(screen.getByText('Falta configurar la conexión con el marcador')).toBeInTheDocument()
   })
 })

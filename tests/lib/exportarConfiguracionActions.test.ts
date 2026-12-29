@@ -94,6 +94,19 @@ describe('exportarConfiguracionClub', () => {
     expect(configuracion.imagenes).toEqual({ escudo: null, login: null })
   })
 
+  it('no lleva el marcador en directo ni su credencial (feature #1108)', async () => {
+    vi.stubEnv('MARCADOR_URL', 'https://marcador.example')
+    vi.stubEnv('MARCADOR_TOKEN', 'credencial-de-prueba')
+    await fijarClub({ marcador_directo: true })
+
+    const resultado = await accionComo('admin', () => exportarConfiguracionClub())
+    vi.unstubAllEnvs()
+
+    expect(resultado.ok).toBe(true)
+    if (!resultado.ok) return
+    expect(resultado.contenido).not.toMatch(/marcador|credencial-de-prueba/i)
+  })
+
   it('la paleta por defecto (NULL) se exporta como null', async () => {
     await fijarClub({ paleta: null })
 

@@ -25,10 +25,11 @@ export type Club = {
  */
 const leerClub = cache(async () => {
   return conTransaccionSistema(async (client) => {
-    const { rows } = await client.query<Club & { nombreApp: string | null; paleta: unknown; duracionEntrenamientoMinutos: number }>(
+    const { rows } = await client.query<Club & { nombreApp: string | null; paleta: unknown; duracionEntrenamientoMinutos: number; marcadorDirecto: boolean }>(
       `select nombre, nombre_corto as "nombreCorto", escudo_url as "escudoUrl",
               login_imagen_url as "loginImagenUrl", zona_horaria as "zonaHoraria",
-              nombre_app as "nombreApp", paleta, duracion_entrenamiento_minutos as "duracionEntrenamientoMinutos"
+              nombre_app as "nombreApp", paleta, duracion_entrenamiento_minutos as "duracionEntrenamientoMinutos",
+              marcador_directo as "marcadorDirecto"
        from clubes limit 1`
     )
     return rows[0]
@@ -114,6 +115,15 @@ export async function obtenerClubYPaleta(): Promise<{ club: Club; nombreApp: str
  */
 export async function obtenerDuracionEntrenamientoClub(): Promise<number> {
   return (await leerClub()).duracionEntrenamientoMinutos
+}
+
+/**
+ * El ajuste «Marcador en directo» (feature #1108, Ajustes › General). Solo es
+ * lo que eligió el club: para saber si la función está disponible,
+ * `marcadorDisponible()` (lib/marcador/disponible.ts).
+ */
+export async function obtenerMarcadorDirectoClub(): Promise<boolean> {
+  return (await leerClub()).marcadorDirecto
 }
 
 export type IdentidadClub = DatosIdentidadClub & {

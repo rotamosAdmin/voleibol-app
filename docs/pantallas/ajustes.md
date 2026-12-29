@@ -134,6 +134,13 @@ a la derecha, `StatusBadge` advertencia "Cambios sin guardar" (solo con
 cambios) + `PrimaryButton` "Guardar cambios" (`Save`). Sin "Descartar":
 el mockup no lo tiene.
 
+«Marcador en directo» (feature #1108, sin mockup propio): parámetro a todo
+el ancho bajo la duración, icono `Radio` y un `Interruptor`
+(«Activado»/«Desactivado») que se aplica con "Guardar cambios". Desactivado
+de entrada. Sin las variables `MARCADOR_URL` y `MARCADOR_TOKEN`, el
+interruptor está deshabilitado y debajo se lee «Falta configurar la conexión
+con el marcador».
+
 ### Administrador (feature #675) y Mi cuenta (feature #723)
 
 Mockup `docs/mockups/adjustments/Administrador_Desktop.png`. La cuenta

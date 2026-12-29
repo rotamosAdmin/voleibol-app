@@ -189,7 +189,9 @@ Todo desde la cuenta del administrador.
 
 1. **Ajustes › Identidad**: datos del club, escudo e imagen del login.
 2. **Ajustes › Apariencia**: paleta de colores (o dejar la de por defecto).
-3. **Ajustes › General**: duración por defecto de los entrenamientos.
+3. **Ajustes › General**: duración por defecto de los entrenamientos y, si
+   el club lo quiere y la instalación tiene `MARCADOR_URL` y
+   `MARCADOR_TOKEN`, «Marcador en directo».
    Atajo: "Importar configuración" (pie de Identidad) carga el fichero que
    genera "Exportar configuración" en otro club (identidad, imágenes,
    paleta y duración). Revisar el modal de cambios antes de confirmar:
@@ -485,6 +487,7 @@ monoclub, así que un despliegue lleva las variables de un solo club. Plan
    | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM` | las del proveedor de email |
    | `FMVB_API_BASE_URL`, `RFEVB_API_BASE_URL` | las de la plantilla |
    | `APP_URL` | `https://<club>.rotamos.es` |
+   | `MARCADOR_URL`, `MARCADOR_TOKEN` | opcionales, solo si el club quiere el marcador en directo: `https://marcador.rotamos.es` y una credencial propia de este club (*Sensitive*), cuyo resumen SHA-256 se da de alta en el marcador (`PARTNER_TOKENS`) |
    | `WEB_PUBLICA_SLUG` | el slug de su web pública (el mismo del `.env.local.<club>`); solo si publica su web. Es el que acepta el contador de visitas |
    | `CRON_SECRET` | un valor propio de cada club (64 caracteres hexadecimales) |
    | `TOTP_CLAVE_CIFRADO` | otro valor propio de cada club (64 caracteres hexadecimales: `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`), el mismo para siempre: cifra la verificación en dos pasos de las cuentas y, si cambia, nadie con la verificación activa puede entrar hasta que se la quiten. Sin ella la app no arranca |
