@@ -1,7 +1,7 @@
 # Backlog
 
 El backlog vive **solo en GitHub**: proyecto «Voleibol App»
-(`gh project view 1 --owner oianer`), columna *Backlog*. Toda tarea
+(`gh project view 1 --owner rotamosAdmin`), columna *Backlog*. Toda tarea
 pendiente es una issue. Cómo se crean, con qué plantilla y cómo se enlazan:
 `docs/WORKFLOW.md` §«Crear issues».
 

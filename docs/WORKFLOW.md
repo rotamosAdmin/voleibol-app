@@ -14,10 +14,10 @@ backlog.
 ## Crear issues (obligatorio, cualquier tipo)
 
 Toda issue nueva creada con `gh issue create` debe quedar asociada al
-proyecto "Voleibol App" (`gh project list --owner oianer` /
-`gh project item-add 1 --owner oianer --url <url-de-la-issue>`) con
+proyecto "Voleibol App" (`gh project list --owner rotamosAdmin` /
+`gh project item-add 1 --owner rotamosAdmin --url <url-de-la-issue>`) con
 Status = Backlog (campo `Status`, opción `Backlog` — ver
-`gh project field-list 1 --owner oianer` para los IDs). Sin este paso la
+`gh project field-list 1 --owner rotamosAdmin` para los IDs). Sin este paso la
 issue no aparece en el tablero y es fácil perderla de vista.
 
 Esto aplica también a las issues generadas por una rama `analysis/<id>`
@@ -25,8 +25,8 @@ Esto aplica también a las issues generadas por una rama `analysis/<id>`
 
 Si una issue es parte de otra (una sub-tarea de una épica o de un
 análisis), se enlaza como **sub-issue nativa** de GitHub
-(`gh api repos/oianer/voleibol-app/issues/<padre>/sub_issues -X POST -F sub_issue_id=<id interno de la hija>`;
-el id interno es el campo `.id` de `gh api repos/oianer/voleibol-app/issues/<número>`,
+(`gh api repos/rotamosAdmin/voleibol-app/issues/<padre>/sub_issues -X POST -F sub_issue_id=<id interno de la hija>`;
+el id interno es el campo `.id` de `gh api repos/rotamosAdmin/voleibol-app/issues/<número>`,
 no el número visible), además de mencionarlo en el texto.
 
 Etiquetas: `bug` (bugfix), `tech` (techdebt), `feature`, `analysis`, y

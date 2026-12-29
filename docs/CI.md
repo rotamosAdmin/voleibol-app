@@ -547,8 +547,8 @@ disparador llama a los dos. Se reparten por frecuencia:
 | Competiciones de Clupik | `/api/actualizar-competiciones?grupo=clupik` | cada día, 16:00 | cron-job.org → `actualizar-competiciones.yml` (`grupo: clupik`) |
 | Purga de datos vencidos | `/api/purgar-datos-vencidos` | cada día, 03:45 | cron-job.org → `purgar-datos-vencidos.yml` |
 
-**Frecuentes, directos**: un repositorio privado tiene 2.000 min/mes de
-Actions. Son cuatro trabajos de cron-job.org (dos por club), `POST` a la ruta
+**Frecuentes, directos**: no pasan por Actions, para no lanzar una ejecución
+cada pocos minutos. Son cuatro trabajos de cron-job.org (dos por club), `POST` a la ruta
 con la cabecera `Authorization: Bearer <secreto del club>`. cron-job.org
 espera 30 s la respuesta, así que solo caben tareas rápidas.
 
@@ -571,8 +571,8 @@ falla, el otro se ejecuta igualmente. Leen, por club:
 Los trabajos de cron-job.org (por workflow, no por club) son:
 
 ```
-POST https://api.github.com/repos/oianer/voleibol-app/actions/workflows/actualizar-competiciones.yml/dispatches
-POST https://api.github.com/repos/oianer/voleibol-app/actions/workflows/purgar-datos-vencidos.yml/dispatches
+POST https://api.github.com/repos/rotamosAdmin/voleibol-app/actions/workflows/actualizar-competiciones.yml/dispatches
+POST https://api.github.com/repos/rotamosAdmin/voleibol-app/actions/workflows/purgar-datos-vencidos.yml/dispatches
 ```
 
 con las mismas cabeceras, cuerpo `{"ref":"main"}` y token que el de la web
@@ -752,7 +752,7 @@ usuaria en GitHub; el repo es público y lo ven familias y menores):
 | Repo › Actions › General | Actions desactivadas (el repo no tiene workflows) |
 | Repo › Deploy keys | `publicar-web-publica` con escritura; anotar su fecha de alta y rotarla una vez al año: clave nueva, actualizar `WEB_PUBLICA_DEPLOY_KEY`, borrar la vieja |
 | Org › Authentication security | 2FA obligatoria |
-| Org › Member privileges | Sin permiso para cambiar la visibilidad; permiso base «Read». «Sin repos públicos» no se puede aplicar: en el plan Free de la organización la casilla *Public* de «Repository creation» no se deja desmarcar. Es aceptable mientras `oianer` sea la única miembro; si entra alguien más, hay que volver a decidirlo |
+| Org › Member privileges | Sin permiso para cambiar la visibilidad; permiso base «Read». «Sin repos públicos» no se puede aplicar: en el plan Free de la organización la casilla *Public* de «Repository creation» no se deja desmarcar. Es aceptable mientras `rotamosAdmin` sea la única miembro; si entra alguien más, hay que volver a decidirlo |
 
 Tras tocar el ruleset, lanzar el workflow a mano y comprobar que publica.
 Verificación:
@@ -775,7 +775,7 @@ API de GitHub para lanzar el workflow con `workflow_dispatch`; el
 ejecuciones simultáneas. La petición:
 
 ```
-POST https://api.github.com/repos/oianer/voleibol-app/actions/workflows/publicar-web-publica.yml/dispatches
+POST https://api.github.com/repos/rotamosAdmin/voleibol-app/actions/workflows/publicar-web-publica.yml/dispatches
 Authorization: Bearer <token>
 Accept: application/vnd.github+json
 X-GitHub-Api-Version: 2026-03-10
@@ -795,7 +795,7 @@ Configuración (una vez; el token se renueva al caducar):
    Personal access tokens → Fine-grained tokens → Generate new token
    (directo: https://github.com/settings/personal-access-tokens/new): nombre
    `cron-web-publica`, caducidad 1 año, *Only select repositories* →
-   `oianer/voleibol-app`, *Repository permissions* → **Actions: Read and
+   `rotamosAdmin/voleibol-app`, *Repository permissions* → **Actions: Read and
    write** (Metadata: Read se añade solo) y nada más. Copiarlo en el
    momento: no se vuelve a mostrar.
 2. **Cuenta** en cron-job.org (gratis) y, en *Settings*, zona horaria
@@ -835,13 +835,9 @@ actualizar `POSTGRES_VERSION`.
 
 ## Cuándo se ejecuta la suite en GitHub Actions (techdebt #734)
 
-El repo es privado: Actions tiene un cupo gratuito de 2.000 min/mes y, con
-el límite de gasto en 0 $, al agotarse GitHub deja de ejecutar workflows.
-Antes de la #734, `tests.yml` corría la suite completa (~6 min) dos veces
-por PR: en el PR y otra vez tras el squash en `main`. A 10 de octubre de
-2026 llevaba 834 min, con una proyección de ~2.500 al mes.
-
-Ahora:
+El repo es público: los runners estándar de GitHub no consumen cupo de
+minutos. Aun así, la suite no se repite sobre un código que ya se ha
+probado:
 
 - **PR**: suite completa, como siempre. Es la comprobación definitiva:
   en local, antes del commit, solo se ejecutan los tests relacionados con
@@ -873,8 +869,8 @@ Que el árbol del squash sea el mismo que el del commit de merge probado se
 comprobó con los 5 últimos PR antes de la #734 (`git merge-tree
 --write-tree <main anterior> <cabeza del PR>` = árbol del squash).
 
-No se usa la regla de protección "Require branches to be up to date
-before merging": no está disponible en repos privados con GitHub Free.
+No está activada la regla de protección "Require branches to be up to date
+before merging".
 
 La PR sigue ejecutando siempre la suite completa: en la techdebt #912 se
 descartó ejecutar en la PR solo la integración «afectada» (`vitest list
@@ -910,8 +906,8 @@ aparecería después del merge.
 ### Límite de tiempo de los jobs (techdebt #973)
 
 Todo job de `.github/workflows/` lleva `timeout-minutes`. Sin él, GitHub
-deja correr un job colgado hasta 6 horas y se cobra: hasta 360 minutos por
-job, con 2.000 al mes en el plan gratuito de un repositorio privado.
+deja correr un job colgado hasta 6 horas, que ocupa un runner y retrasa las
+ejecuciones siguientes.
 
 Se elige en torno a **3 veces el máximo medido** (últimas ejecuciones
 correctas), para no cortar una ejecución lenta pero legítima:
@@ -968,12 +964,11 @@ Code security › «Dependabot alerts») están activadas.
 llega por una dependencia transitiva y su corrección está en un major que la
 dependencia directa no admite, `npm audit fix --force` no sirve (baja
 `eslint`, `eslint-config-next` o `node-pg-migrate` varias mayores): se fija la
-versión parcheada con `overrides` en `package.json`. Hoy hay dos:
+versión parcheada con `overrides` en `package.json`. Hoy hay uno:
 
 | `override` | Aviso | Quién lo arrastra |
 |------------|-------|-------------------|
-| `minimatch` `^11.0.4` | GHSA-g3hv-75wg-m249 (corregido desde la 11.0.1) | `eslint`, `typescript-eslint`, `eslint-config-next` y `glob` |
-| `glob` `^14.0.3` | GHSA-3g3m-2fjr-6pw4 (corregido desde la 14.0.2) | `node-pg-migrate`, que pide `~13.0.0` y solo usa la exportación `glob` |
+| `minimatch` `^11.0.8` | GHSA-cf2h-pxjq-68xw, GHSA-c859-jr93-m5j4 y GHSA-hqmv-qgp3-jx75 (corregidos desde la 11.0.8) | `eslint`, `typescript-eslint`, `eslint-config-next` y `glob` (este, de `node-pg-migrate`) |
 
 Al añadir o subir un `override` se comprueban `npm run lint`, la suite
 completa y que `node-pg-migrate` sigue arrancando. Cuando `eslint`,
@@ -1023,14 +1018,14 @@ en su `env` o en ese paso, si un job con secretos instala sin
 **Ajustes del repo** (los aplica la usuaria en GitHub, **después** de fusionar
 la PR: con `sha_pinning_required` un workflow con etiquetas dejaría de
 ejecutarse). Settings › Actions › General › «Actions permissions»: «Allow
-`oianer`, and select non-`oianer`, actions and reusable workflows» con solo
-«Allow actions created by GitHub» marcado y «Require actions to be pinned to a
+`rotamosAdmin`, and select non-`rotamosAdmin`, actions and reusable
+workflows» con solo «Allow actions created by GitHub» marcado y «Require actions to be pinned to a
 full-length commit SHA». Equivale a:
 
 ```
-gh api -X PUT repos/oianer/voleibol-app/actions/permissions \
+gh api -X PUT repos/rotamosAdmin/voleibol-app/actions/permissions \
   -F enabled=true -f allowed_actions=selected -F sha_pinning_required=true
-gh api -X PUT repos/oianer/voleibol-app/actions/permissions/selected-actions \
+gh api -X PUT repos/rotamosAdmin/voleibol-app/actions/permissions/selected-actions \
   -F github_owned_allowed=true -F verified_allowed=false
 ```
 

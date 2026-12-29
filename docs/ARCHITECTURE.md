@@ -420,10 +420,9 @@ ver `docs/CI.md` §"Versión de Node"; con Node 20 o inferior,
 desde aquí: lo hace Vercel al fusionar en `main` (`docs/WORKFLOW.md` §«Publicar una versión»).
 
 El check en rojo/verde se ve en la pestaña Actions y en la propia PR, pero
-todavía no bloquea la fusión: eso requiere activar "Require status checks
-to pass before merging" en la protección de la rama `main`, y GitHub exige
-plan Pro/Team para configurar branch protection en un repositorio privado
-(confirmado contra la API: `GET /repos/.../branches/main/protection` → 403).
+no bloquea la fusión: `main` no tiene activada la protección de rama con
+"Require status checks to pass before merging" (en un repositorio público
+está disponible en el plan gratuito).
 
 ## Flujo de navegación
 

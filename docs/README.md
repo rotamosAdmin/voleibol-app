@@ -23,4 +23,4 @@ enlazan a él. Las reglas de trabajo para Claude Code están en
 | [`PROJECT_HISTORY.md`](PROJECT_HISTORY.md) | Historia del proyecto y de la suite de tests: solo cuando el contexto histórico importa |
 | [`../compliance/`](../compliance/README.md) | Protección de datos (RGPD): registro de actividades, política de privacidad, contratos, conservación, brechas |
 
-El backlog vive en GitHub: proyecto «Voleibol App» (`gh project view 1 --owner oianer`).
+El backlog vive en GitHub: proyecto «Voleibol App» (`gh project view 1 --owner rotamosAdmin`).
