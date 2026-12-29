@@ -3422,8 +3422,18 @@ con permiso `gestionarDeportivo` (admin y director técnico; el entrenador no).
 - **Marcador en directo, activación por club (feature #1108):** interruptor
   en Ajustes › General, desactivado de entrada y solo para `gestionarClub`.
   Sin las variables `MARCADOR_URL` y `MARCADOR_TOKEN` sale deshabilitado.
-  Está el cliente del marcador (`lib/marcador/`), pero todavía ninguna
-  pantalla ofrece anotar ni seguir un partido (#1109, #1110).
+- **Anotar y seguir un partido en directo (feature #1109):** con el marcador
+  activado, las familias y los entrenadores del equipo tienen «Anotar» desde 60
+  minutos antes del partido hasta 4 horas después; una vez empezado, «Seguir en
+  directo» (también los deportistas) y «Anotar yo», hasta que termina o pasan
+  24 horas. También anotan la familia de un deportista de otro equipo convocado
+  y quien lleva el partido por reasignación. Con el partido finalizado no se
+  empieza a anotar, pero se puede seguir a quien ya lo hacía. Nada si está
+  cancelado, aplazado, por confirmar o es «DESCANSA». Salen en el detalle del
+  partido, en «Hoy» de Familia y en `/entrenador/partido/[id]`; abren el
+  marcador en otra pestaña con los equipos ya puestos. Un derbi tiene un solo
+  marcador. Una competición «sin número fijo» de sets va como amistoso, y un
+  partido sin competición, a 5 sets. El resultado todavía no se recoge (#1110).
 - **Administración (feature #675; pestaña renombrada de «Administrador» en
   la #879, misma ruta `/admin/ajustes/administrador`):** la cuenta de quien está en la
   sesión. Nombre y apellidos editables (el usuario de acceso se recalcula

@@ -36,3 +36,11 @@ Dashboard `app/entrenador/page.tsx` (issue #525), mockup
 * Por debajo de `xl` (tablet incluido: con el sidebar, 1024px no dan para
   3 columnas — issue #565) los bloques se apilan en el orden del DOM; el orden y
   las pantallas propias del mockup móvil son de la issue #535.
+
+## Marcador en directo (feature #1109)
+
+En `/entrenador/partido/[id]` y en el detalle de un partido visitante de
+«Hoy», debajo de los escudos: «Anotar», o «Seguir en directo» y «Anotar yo» si
+alguien lo está anotando (`AccionesMarcador`, la misma composición que en
+Familia: `docs/pantallas/deportista-familia.md`). Lo ven el entrenador
+principal, el segundo y quien lleva el partido por reasignación.

@@ -10,6 +10,7 @@ import StatusBadge from '@/components/ui/StatusBadge'
 import CounterField from '@/components/ui/CounterField'
 import PrimaryButton from '@/components/ui/PrimaryButton'
 import ChecklistCierreModal from '@/components/pabellones/ChecklistCierreModal'
+import AccionesMarcador from '@/components/partidos/AccionesMarcador'
 import AccionesPartidoEntrenador, { type ReasignacionPartido } from '@/components/entrenador/AccionesPartidoEntrenador'
 import { puedeGuardarEnCalendario } from '@/lib/partidos/eventoCalendario'
 import { cerrarPartidoMaterial } from '@/app/entrenador/cierre-pabellon/actions'
@@ -170,6 +171,7 @@ export default function PantallaPartido({ partido, entrenadores, usuarioId, acce
             sinComoLlegar={cancelado}
             conCalendario={puedeGuardarEnCalendario({ ...partido.cabecera, estado })}
             nombreClub={nombreClub}
+            acciones={<AccionesMarcador partido={{ ...partido.cabecera, estado }} className="mt-3" />}
           />
 
           <hr className="my-4 border-line" />

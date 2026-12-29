@@ -97,6 +97,7 @@ Plazos detallados en `compliance/09-politica-conservacion.md`. Decisiones de la 
 - **La integración se activa por club y viene desactivada**; no por equipo ni por partido. El ajuste no viaja en «Exportar configuración»: depende de la credencial de cada instalación. *(épica #1107, 2026-12-28)*
 - **Anotan cualquier familia del equipo y sus entrenadores; siguen el partido las familias, los deportistas y los entrenadores del equipo.** Los permisos los comprueba Rotamos: el marcador no tiene cuentas. Otra persona autorizada puede tomar el relevo, con confirmación. *(épica #1107, 2026-12-28)*
 - **Rotamos guarda el resultado y la cronología**; el resultado del marcador es provisional y manda el de la federación. Con el partido finalizado (resultado federado o puesto a mano) no se ofrece anotarlo, aunque no hayan pasado las 4 horas. *(épica #1107, 2026-12-28)*
+- **Un derbi tiene un solo marcador**, compartido por los dos equipos; una competición «sin número fijo» de sets se anota como amistoso y un partido sin competición, a 5. También anota quien lleva el partido por reasignación. *(feature #1109, 2026-12-29)*
 
 ## Comunicación y notificaciones
 

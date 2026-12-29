@@ -166,7 +166,8 @@ Iconos oficiales:
 * TriangleAlert
 * Trash2
 * Eye
-* Pencil
+* Pencil — editar; también «Anotar» un partido en el marcador en directo (feature #1109)
+* Radio — «Seguir en directo» un partido (feature #1109)
 * ArrowRight
 * Lock — cerrar temporada (histórico inmutable, issue #361): nunca `Trash2`, no es un borrado
 * ArrowLeftRight — cambiar los equipos de lado en el marcador del árbitro (feature #1019): solo interfaz, no cambia local ni visitante

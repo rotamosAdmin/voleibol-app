@@ -509,7 +509,14 @@ variantes visuales. `app/familia/page.tsx`, datos de
      `StatusBadge` y `ChevronRight`. Una cancelada se ve con `opacity-60` y
      «Cancelado» en `text-danger`, sin abrir nada (mismo criterio que «Su
      semana»). Sin actividades, `EmptyState` compacto «No hay actividades
-     hoy».
+     hoy». Debajo de un partido, `AccionesMarcador` (abajo).
+   * **Marcador en directo** (`AccionesMarcador`, feature #1109, sin
+     mockup), en «Hoy» y en los detalles de un partido, justo debajo de los
+     escudos y encima de «Ver en Google Maps»: «Anotar» o «Seguir en
+     directo» en verde y, debajo, «Anotar yo» como secundario. La familia
+     anota y sigue; el deportista solo sigue. Los plazos, en
+     `docs/CURRENT_STATE.md`. Si el marcador falla, el aviso sale debajo en
+     `text-danger` y se puede reintentar.
    * `ProximoEntrenamientoCard` y `ProximoPartidoCard`: los más cercanos de
      todos los hijos (no de la persona tutora: lo suyo está en «Mi
      actividad»), con el nombre del hijo bajo el título (prop
