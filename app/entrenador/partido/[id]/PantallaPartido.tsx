@@ -10,7 +10,12 @@ import StatusBadge from '@/components/ui/StatusBadge'
 import CounterField from '@/components/ui/CounterField'
 import PrimaryButton from '@/components/ui/PrimaryButton'
 import ChecklistCierreModal from '@/components/pabellones/ChecklistCierreModal'
+import MarcadorPartido from '@/components/deportista/MarcadorPartido'
 import AccionesMarcador from '@/components/partidos/AccionesMarcador'
+import EnlaceCronologia from '@/components/partidos/EnlaceCronologia'
+import RecogidaMarcador from '@/components/partidos/RecogidaMarcador'
+import type { PartidoCalendarioDeportista } from '@/lib/deportista/obtenerCalendarioPartidosDeportista'
+import type { CamposMarcador } from '@/lib/marcador/resultado'
 import AccionesPartidoEntrenador, { type ReasignacionPartido } from '@/components/entrenador/AccionesPartidoEntrenador'
 import { puedeGuardarEnCalendario } from '@/lib/partidos/eventoCalendario'
 import { cerrarPartidoMaterial } from '@/app/entrenador/cierre-pabellon/actions'
@@ -33,6 +38,8 @@ type Partido = {
   entrenadorRealId: string | null
   entrenadorRealNombre: string | null
   cabecera: PartidoCabeceraDetalle
+  /** Feature #1110: lo que dejó el marcador en directo. */
+  marcador?: CamposMarcador & Pick<PartidoCalendarioDeportista, 'setsFavor' | 'setsContra' | 'detalleSets'>
 }
 
 type PantallaPartidoProps = {
@@ -76,6 +83,7 @@ export default function PantallaPartido({ partido, entrenadores, usuarioId, acce
   const [entrenadorRealId, setEntrenadorRealId] = useState(partido.entrenadorRealId)
   const [nombreEntrenadorReal, setNombreEntrenadorReal] = useState(partido.entrenadorRealNombre)
 
+  const { marcador } = partido
   const cancelado = estado === 'cancelado'
   const aplazado = estado === 'aplazado'
   const sustituido = entrenadorRealId !== null
@@ -171,7 +179,22 @@ export default function PantallaPartido({ partido, entrenadores, usuarioId, acce
             sinComoLlegar={cancelado}
             conCalendario={puedeGuardarEnCalendario({ ...partido.cabecera, estado })}
             nombreClub={nombreClub}
-            acciones={<AccionesMarcador partido={{ ...partido.cabecera, estado }} className="mt-3" />}
+            acciones={
+              <>
+                <RecogidaMarcador partidos={[{ id: partido.id, marcadorPendiente: marcador?.marcadorPendiente }]} />
+                {marcador?.resultadoProvisional && estado !== 'finalizado' && (
+                  <div className="mt-3 text-center">
+                    <MarcadorPartido partido={marcador} />
+                  </div>
+                )}
+                <AccionesMarcador partido={{ ...partido.cabecera, estado }} className="mt-3" />
+                {marcador?.conCronologia && (
+                  <div className="mt-1 flex justify-center">
+                    <EnlaceCronologia partidoId={partido.id} />
+                  </div>
+                )}
+              </>
+            }
           />
 
           <hr className="my-4 border-line" />

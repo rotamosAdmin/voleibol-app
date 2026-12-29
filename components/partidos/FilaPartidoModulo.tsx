@@ -11,6 +11,7 @@ import { TEXTO_FECHA_POR_CONFIRMAR } from '@/lib/partidos/fechaPorConfirmar'
 import type { PartidoAdmin } from '@/lib/partidos/obtenerPartidosAdmin'
 import { esEquipoDescanso, TEXTO_DESCANSA_JORNADA } from '@/lib/partidos/descanso'
 import { textoPosicion } from '@/lib/partidos/posicionEquipo'
+import { claseResultado, ETIQUETA_RESULTADO_PROVISIONAL, partidoJugado } from '@/lib/partidos/resultadoProvisional'
 import { ETIQUETA_RESULTADO_MANUAL } from '@/lib/partidos/resultadoManual'
 import EnlaceActa from './EnlaceActa'
 import EnlaceResultadosJornada from './EnlaceResultadosJornada'
@@ -113,21 +114,20 @@ export default function FilaPartidoModulo({ partido, onAbrir, acciones, huecoAcc
   const [local, visitante] = partido.esLocal ? [propio, rival] : [rival, propio]
 
   const descansa = esEquipoDescanso(partido.rival)
-  const finalizado = partido.estado === 'finalizado'
-  const haySets = finalizado && partido.setsFavor !== null && partido.setsContra !== null
-  const gano = haySets && partido.setsFavor! > partido.setsContra!
+  const jugado = partidoJugado(partido)
+  const haySets = jugado && partido.setsFavor !== null && partido.setsContra !== null
   const marcador = haySets
     ? partido.esLocal
       ? `${partido.setsFavor} - ${partido.setsContra}`
       : `${partido.setsContra} - ${partido.setsFavor}`
     : null
-  const parciales = finalizado
+  const parciales = jugado
     ? formatearDetalleSets(
         partido.detalleSets && (partido.esLocal ? partido.detalleSets : partido.detalleSets.map((s) => ({ favor: s.contra, contra: s.favor })))
       )
     : null
   const lugar = textoLugarPartido(partido)
-  const etiquetaEstado = ETIQUETA_ESTADO_PARTIDO[partido.estado] ?? partido.estado
+  const etiquetaEstado = partido.resultadoProvisional ? ETIQUETA_RESULTADO_PROVISIONAL : (ETIQUETA_ESTADO_PARTIDO[partido.estado] ?? partido.estado)
 
   // Simétrico respecto al marcador, como un marcador deportivo: el local
   // pegado a él por la derecha (nombre · escudo), el visitante por la
@@ -180,7 +180,7 @@ export default function FilaPartidoModulo({ partido, onAbrir, acciones, huecoAcc
     </span>
   )
 
-  const detalle = descansa ? null : finalizado ? (
+  const detalle = descansa ? null : jugado ? (
     (parciales || partido.resultadoManual) && (
       <div className="flex flex-col items-start gap-1">
         {parciales && <p className="font-body text-xs text-text-secondary">{parciales}</p>}
@@ -247,11 +247,11 @@ export default function FilaPartidoModulo({ partido, onAbrir, acciones, huecoAcc
             {equipo(local, 'izquierda')}
             <span className="col-start-2 row-span-2 row-start-1 flex justify-center lg:row-span-1">
               {marcador ? (
-                <span className={`rounded-lg bg-marfil px-2 py-0.5 font-display text-base font-bold whitespace-nowrap ${gano ? 'text-club' : 'text-danger'}`}>
+                <span className={`rounded-lg bg-marfil px-2 py-0.5 font-display text-base font-bold whitespace-nowrap ${claseResultado(partido)}`}>
                   {marcador}
                 </span>
               ) : (
-                <span className="font-body text-sm font-bold text-text-secondary">{finalizado ? '—' : '-'}</span>
+                <span className="font-body text-sm font-bold text-text-secondary">{jugado ? '—' : '-'}</span>
               )}
             </span>
             {equipo(visitante, 'derecha')}
@@ -277,7 +277,7 @@ export default function FilaPartidoModulo({ partido, onAbrir, acciones, huecoAcc
             <EnlaceResultadosJornada partidoId={partido.id} competicionId={partido.competicionId} jornada={partido.jornada} variante="fila" />
           )
         ) : (
-          finalizado && (partido.actaUrl || partido.actaLiga || partido.competicionId) && (
+          jugado && (partido.actaUrl || partido.actaLiga || partido.competicionId) && (
           <div className="flex flex-col items-end">
             {(partido.actaUrl || partido.actaLiga) && <EnlaceActa url={partido.actaUrl} actaLiga={partido.actaLiga} />}
             {/* Feature #868 */}
@@ -288,7 +288,7 @@ export default function FilaPartidoModulo({ partido, onAbrir, acciones, huecoAcc
         {!descansa && acciones}
         {!descansa && (
           <button type="button" onClick={onAbrir} tabIndex={-1} aria-hidden="true" className="flex items-center gap-2 self-stretch">
-            <StatusBadge label={etiquetaEstado} tono={TONO_ESTADO_PARTIDO[partido.estado] ?? 'neutral'} />
+            <StatusBadge label={etiquetaEstado} tono={partido.resultadoProvisional ? 'neutral' : (TONO_ESTADO_PARTIDO[partido.estado] ?? 'neutral')} />
             <ChevronRight size={18} strokeWidth={1.75} className="text-text-secondary" />
           </button>
         )}

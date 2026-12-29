@@ -110,7 +110,7 @@ Convenciones de ubicación:
 | `EncabezadoPartido`, `EscudosPartido`, `InformacionPartido` (`BloquesDetallePartido`) | Bloques comunes del detalle de un partido por jugar y de uno jugado. | #909 |
 | `BloqueAsistencia`, `useRespuestaAsistencia` | «¿Asistirás?» (Sí asistiré / No puedo ir, motivo, Guardar) y su estado, de los detalles de próximo entrenamiento y partido. | #909 |
 | `DetallePartidoAbierto`, `LineaHoraLugarJornada` | El detalle que se abre desde una fila de partido (futuro o jugado) y la línea hora · lugar · jornada de sus filas. | #909 |
-| `MarcadorPartido` | Marcador en sets en una fila de agenda. | #599 |
+| `MarcadorPartido` | Marcador en sets en una fila de agenda, con «· manual» o «· provisional». | #599, #1110 |
 | `DetalleMiEquipoModal` | Detalle de un equipo (plantilla, capitanía, contacto del tutor solo para el entrenador). | #529, #605, #640 |
 | `ProximoEntrenamientoCard`, `ProximoPartidoCard` | Próximo entrenamiento / partido con su detalle. Props `deportistaId` (responder por un hijo) y `deportistaNombre` (el hijo, bajo el título, en la fila común de Familia). | #435, #436, #580, #1072 |
 | `ClasificacionCard` | Exporta `TablaClasificacionCompacta` (prop `expandida`: todas las columnas, Pos y Equipo fijos al hacer scroll y «Leyenda», donde hay sitio; compacta en dashboards y columna derecha de Partidos; prop `significados` por columna) y `EscudoEquipo` (prop `grande`; prop `propio`: nuestro equipo en una competición ADS lleva el escudo del club, de `useEscudoClub()`). | #704, #742, #832, #1090 |
@@ -131,13 +131,14 @@ Convenciones de ubicación:
 | `CabeceraPartidos`, `PestanasPartidos` | Cabecera (con `NuevoPartido` por la prop `acciones`) y pestañas (solo Admin). | #704, #755 |
 | `FiltrosPartidosMovil` | Filtros en móvil (en lugar de `FilterBar` por debajo de `md`). Prop `periodo` (selector de periodo como rótulo y navegación, fuera del panel). Los filtros `multiple` llevan `SelectorMultiple` en su celda de la rejilla de 2 columnas. | #741, #810, #1088 |
 | `FormularioPartido`, `ModalPartido`, `NuevoPartido` | Alta y edición de partidos manuales; Server Actions por la prop `acciones`. **Comparten mucho código: unificar en #908.** | #755 |
-| `BloqueResultadoManual` | Bloque «Resultado» de `ModalPartido`. | #799 |
+| `BloqueResultadoManual` | Bloque «Resultado» de `ModalPartido`; con `resultadoPropuesto`, trae puesto el del marcador en directo. | #799, #1110 |
 | `SelectorOcupacionPartido` | Pabellón + «Pabellón completo» / «Solo algunas canchas» de un partido local. | #841 |
 | `EquipoDetallePartido` | Escudo + nombre + «3º en la tabla» de cada equipo en los detalles; el rival abre `AnalisisRivalModal` y nuestro equipo abre `ModalEquipo` (información del equipo en la app, últimos resultados en la web pública). | #799, #1066 |
 | `ProveedorZonaClub` (`components/`) | Zona horaria del club para los componentes cliente: `useZonaClub()`. La siembra `app/layout.tsx` (y `WebPublicaClub` con la de `datos.json`); todo formateo de fechas en el cliente la usa con `lib/formatoFecha.ts`. | #720 |
 | `ProveedorEscudoClub` (`components/`) | Escudo del club (`clubes.escudo_url`) para los componentes cliente: `useEscudoClub()`. Lo pinta `EscudoEquipo` en nuestro equipo cuando el organizador no trae escudos (ADS, `proveedorUsaEscudoDelClub`). La siembra `app/layout.tsx` (y `WebPublicaClub` con el de `datos.json`). | #1090 |
 | `ProveedorAnalisisRival` | Origen del análisis del rival: Server Action en la app (`cargar` y `cargarJornada`), `datos.json` en la web pública (`ProveedorAnalisisRivalWebPublica`); `cargarEquipo` + `equipo.ruta` (app) o `equipo.ultimosResultados` (web pública) deciden qué abre el nombre de nuestro equipo. | #799, #868, #1066 |
-| `AccionesMarcador`, `ProveedorMarcador` (`components/partidos/`) | «Anotar», «Seguir en directo» y «Anotar yo» del marcador en directo: botones de 44 px a todo el ancho; no pinta nada si no toca. Las acciones llegan por `ProveedorMarcador`, que monta `LayoutArea` si el club tiene el marcador disponible. | #1109 |
+| `AccionesMarcador`, `ProveedorMarcador` (`components/partidos/`) | «Anotar», «Seguir en directo» y «Anotar yo» del marcador en directo: botones de 44 px a todo el ancho; no pinta nada si no toca. Las acciones llegan por `ProveedorMarcador`, que monta `LayoutArea`. | #1109 |
+| `EnlaceCronologia`, `ModalCronologiaPartido`, `RecogidaMarcador` (`components/partidos/`) | «Ver cronología» de un partido anotado en el marcador en directo, con los sets en `SetDelActa`; se monta si el partido trae `conCronologia`. `RecogidaMarcador` no pinta nada: va en las listas de partidos y pone al día los que se están anotando. | #1110 |
 | `AnalisisRivalModal`, `ResultadosRival` | Análisis del rival; desplegable «Resultados del rival (N)». | #799, #868 |
 | `SeccionInformacionEquipo` (`components/equipos/`) | Información de un equipo en la temporada: resumen y racha, evolución por jornada, resultados, local/visitante y próximos partidos; la usan la pestaña Evolución de Admin y `PantallaEquipoLectura` (Entrenador, Deportista, Familia). Bloques nuevos entran como `Bloque`. | #1066 |
 | `ModalEquipo`, `InformacionEquipoModal`, `UltimosResultadosEquipoModal` (`components/equipos/`) | Lo que abre el nombre de nuestro equipo en partidos: en la app, información básica + evolución mínima + enlace a la completa; en la web pública, los últimos 5 resultados. `useEquipoPulsable` decide si se puede pulsar. | #1066 |
@@ -154,7 +155,7 @@ Convenciones de ubicación:
 | `FilaPartidoLiga`, `EscudoPartidoLiga` | Fila (anatomía de `FilaPartidoModulo`) y escudo de un equipo de liga. | #831, #875 |
 | `ModalResultadoPartidoLiga` (con `DetallePartidoLiga` y `PanelNoPresentadoLiga`) | Flujo del árbitro: detalle, set en curso, «¿Finalizar partido?» (mockup `docs/mockups/league/Referee_Match_Detail_Mobile.png`). «No presentado» solo para el organizador. | #831, #876 |
 | `MarcadorSetEnCurso`, `ResumenFinalizarPartidoLiga`, `TablaSetsLiga`, `AvisoPuntosIrregulares` | Pasos del flujo del árbitro. `MarcadorSetEnCurso` lleva `invertido`/`onInvertir` (⇄, cambio de lado) y `tiemposMuertos`/`maximoTiemposMuertos`/`onTiempoMuerto` (#1019); su estado vive en `useMarcadorArbitro`. | #876, #1019 |
-| `ModalActaPartidoLiga`, `ContenidoActaPartidoLiga`, `SetDelActa` | Acta del partido de liga (sets desplegables con la evolución de los puntos). `ContenidoActaPartidoLiga` no usa Server Actions: sirve en la web pública. | #876, #877 |
+| `ModalActaPartidoLiga`, `ContenidoActaPartidoLiga`, `SetDelActa` | Acta del partido de liga (sets desplegables con la evolución de los puntos). `SetDelActa` admite un set sin puntos conocidos y uno empezado a mitad (`desde`), para la cronología del marcador (#1110). `ContenidoActaPartidoLiga` no usa Server Actions: sirve en la web pública. | #876, #877 |
 
 ## Pabellones, patrocinadores, cuenta y otros dominios
 

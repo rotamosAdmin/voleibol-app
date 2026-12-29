@@ -1,6 +1,7 @@
 import { type PartidoHoyEntrenador } from '@/lib/entrenador/obtenerEventosHoyEntrenador'
 import { etiquetaMotivoCancelacion } from '@/lib/motivosCancelacion'
 import { coloresTipoLiga } from '@/lib/clasificacionEquipos'
+import { ETIQUETA_RESULTADO_PROVISIONAL } from '@/lib/partidos/resultadoProvisional'
 import { ETIQUETA_ESTADO_PARTIDO, TONO_ESTADO_PARTIDO } from '@/lib/estadosPartido'
 import StatusBadge from '@/components/ui/StatusBadge'
 import { type EntradaHoyEntrenador } from '@/components/entrenador/BloqueHoyEntrenador'
@@ -166,6 +167,8 @@ export function entradaPartido(partido: PartidoHoyEntrenador, { usuarioId, zona 
   const etiquetaPartido = [partido.jornada, partido.competicion].filter(Boolean).join(' · ') || 'Partido'
   const responsableNombre = partido.entrenador_real_nombre ?? partido.entrenador_asignado_nombre
   const laHeCedido = !esComoSegundo && !!partido.entrenador_real_id && partido.entrenador_id === usuarioId
+  // Feature #1110: solo se carga el detalle de los visitantes.
+  const provisional = partido.detalle?.resultadoProvisional
   const laEstoyCubriendo = !esComoSegundo && partido.entrenador_real_id === usuarioId
 
   const notaExtra =
@@ -203,8 +206,8 @@ export function entradaPartido(partido: PartidoHoyEntrenador, { usuarioId, zona 
     contenidoExtra: notaExtra,
     estadoBadge: (
       <StatusBadge
-        label={ETIQUETA_ESTADO_PARTIDO[partido.estado] ?? partido.estado}
-        tono={TONO_ESTADO_PARTIDO[partido.estado] ?? 'neutral'}
+        label={provisional ? ETIQUETA_RESULTADO_PROVISIONAL : (ETIQUETA_ESTADO_PARTIDO[partido.estado] ?? partido.estado)}
+        tono={provisional ? 'neutral' : (TONO_ESTADO_PARTIDO[partido.estado] ?? 'neutral')}
         solido
       />
     ),

@@ -2,6 +2,7 @@
 
 import { ReactNode } from 'react'
 import { Clock, Hash, MapPin } from 'lucide-react'
+import { partidoJugado } from '@/lib/partidos/resultadoProvisional'
 import type { PartidoCalendarioDeportista } from '@/lib/deportista/obtenerCalendarioPartidosDeportista'
 import { textoLugarPartido } from '@/lib/partidos/lugarPartido'
 import { TEXTO_FECHA_POR_CONFIRMAR } from '@/lib/partidos/fechaPorConfirmar'
@@ -13,7 +14,7 @@ import DetallePartidoJugadoModal from './DetallePartidoJugadoModal'
 export const ESTADOS_NO_PROXIMOS = ['cancelado', 'finalizado']
 
 export function esPartidoFuturo(partido: PartidoCalendarioDeportista): boolean {
-  return !ESTADOS_NO_PROXIMOS.includes(partido.estado) && new Date(partido.fechaHora).getTime() >= Date.now()
+  return !partidoJugado(partido) && !ESTADOS_NO_PROXIMOS.includes(partido.estado) && new Date(partido.fechaHora).getTime() >= Date.now()
 }
 
 /**

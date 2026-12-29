@@ -6,7 +6,13 @@ import type { ActaPartidoLiga } from '@/lib/ligas/actaPartidoLigaDb'
 import { horaEnZona, horaConSegundos } from '@/lib/formatoFecha'
 import { useZonaClub } from '@/components/ProveedorZonaClub'
 
-type SetActa = ActaPartidoLiga['sets'][number]
+type SetActa = Omit<ActaPartidoLiga['sets'][number], 'local' | 'visitante'> & {
+  /** `null` (feature #1110): el set se jugó antes de empezar a anotar y no se saben sus puntos. */
+  local: number | null
+  visitante: number | null
+  /** Feature #1110: tanteo con el que se empezó a anotar un set ya en juego. */
+  desde?: { local: number; visitante: number }
+}
 
 const CLASE_ANOTACION = 'inline-flex items-center gap-1 rounded-lg border px-1.5 py-0.5 font-body text-xs tabular-nums'
 const CLASE_LOCAL = `${CLASE_ANOTACION} border-club/30 bg-club/10 font-semibold text-club`
@@ -26,6 +32,8 @@ const CLASE_MANUAL = `${CLASE_ANOTACION} border-dashed border-line bg-surface te
  * irregulares (aceptados por el árbitro tras el aviso) lleva su etiqueta, y
  * cada anotación irregular se distingue con el color de aviso. Debajo de la
  * fila, los tiempos muertos del set (feature #1019): el equipo y la hora.
+ * También pinta los sets de la cronología del marcador en directo (feature
+ * #1110, `ModalCronologiaPartido`).
  */
 export default function SetDelActa({ indice, set, localNombre, visitanteNombre }: { indice: number; set: SetActa; localNombre: string; visitanteNombre: string }) {
   const zona = useZonaClub()
@@ -38,16 +46,20 @@ export default function SetDelActa({ indice, set, localNombre, visitanteNombre }
   const fila = (
     <>
       <span className="w-12 shrink-0 text-left text-text-secondary">Set {indice + 1}</span>
-      <span className="font-display text-lg font-bold text-ink">
-        {set.local} - {set.visitante}
-      </span>
+      {set.local === null ? (
+        <span className="text-text-secondary">Sin puntos anotados</span>
+      ) : (
+        <span className="font-display text-lg font-bold text-ink">
+          {set.local} - {set.visitante}
+        </span>
+      )}
       {set.irregular && (
         <span className="flex items-center gap-1 rounded-lg border border-warning bg-warning/10 px-1.5 py-0.5 text-xs font-semibold text-ink">
           <TriangleAlert size={12} strokeWidth={1.75} aria-hidden="true" />
           Irregular
         </span>
       )}
-      <span className="ml-auto text-xs text-text-secondary">{horas}</span>
+      {set.local !== null && <span className="ml-auto text-xs text-text-secondary">{horas}</span>}
       {desplegable &&
         (abierto ? (
           <ChevronUp size={18} strokeWidth={1.75} className="shrink-0 text-text-secondary" aria-hidden="true" />
@@ -90,9 +102,14 @@ export default function SetDelActa({ indice, set, localNombre, visitanteNombre }
               <span className={CLASE_VISITANTE}>0-1</span> punto de {visitanteNombre}
             </span>
           </p>
+          {set.desde && (
+            <p className="font-body text-xs text-text-secondary">
+              Se empezó a anotar con {set.desde.local}-{set.desde.visitante}.
+            </p>
+          )}
           <ol className="flex flex-wrap gap-1" aria-label={`Marcador tras cada anotación del set ${indice + 1}`}>
             {puntos.map((p, i) => {
-              const clase = p.irregular ? `${CLASE_ANOTACION} ${CLASE_IRREGULAR}` : p.tipo === 'correccion' ? CLASE_CORRECCION : p.tipo === 'manual' ? CLASE_MANUAL : (puntos[i - 1]?.local ?? 0) < p.local ? CLASE_LOCAL : CLASE_VISITANTE
+              const clase = p.irregular ? `${CLASE_ANOTACION} ${CLASE_IRREGULAR}` : p.tipo === 'correccion' ? CLASE_CORRECCION : p.tipo === 'manual' ? CLASE_MANUAL : (puntos[i - 1]?.local ?? set.desde?.local ?? 0) < p.local ? CLASE_LOCAL : CLASE_VISITANTE
               const tipoTexto = p.tipo === 'correccion' ? 'corrección' : p.tipo === 'manual' ? 'puntos escritos' : 'punto'
               const etiqueta = p.irregular ? `${tipoTexto} irregular` : tipoTexto
               return (

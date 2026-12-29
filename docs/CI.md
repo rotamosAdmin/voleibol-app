@@ -547,6 +547,10 @@ disparador llama a los dos. Se reparten por frecuencia:
 | Competiciones de Clupik | `/api/actualizar-competiciones?grupo=clupik` | cada día, 16:00 | cron-job.org → `actualizar-competiciones.yml` (`grupo: clupik`) |
 | Purga de datos vencidos | `/api/purgar-datos-vencidos` | cada día, 03:45 | cron-job.org → `purgar-datos-vencidos.yml` |
 
+«Partidos jugados» y «Competiciones» (no la de Clupik) recogen además el
+resultado y la cronología de los partidos anotados en el marcador en directo
+(feature #1110); si el marcador falla, la tarea sigue igual.
+
 **Frecuentes, directos**: no pasan por Actions, para no lanzar una ejecución
 cada pocos minutos. Son cuatro trabajos de cron-job.org (dos por club), `POST` a la ruta
 con la cabecera `Authorization: Bearer <secreto del club>`. cron-job.org

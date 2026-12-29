@@ -36,6 +36,8 @@ export type PartidoEditable = {
   setsFavor: number | null
   setsContra: number | null
   detalleSets: { favor: number; contra: number }[] | null
+  /** Feature #1110: el del marcador en directo, en un partido sin federación ni resultado. Se guarda solo si alguien lo confirma. */
+  resultadoPropuesto?: DatosResultadoManual | null
   setsPorPartido: number | null
   resultadoManual: boolean
   /** Origen sincronizado: el resultado manual se marca y se puede volver a pedir el oficial. */

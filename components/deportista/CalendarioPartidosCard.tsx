@@ -5,6 +5,8 @@ import { ChevronRight } from 'lucide-react'
 import EmptyState from '@/components/ui/EmptyState'
 import { claseTipoLiga, etiquetaTipoPartido } from '@/lib/clasificacionEquipos'
 import { formatearDetalleSets } from '@/lib/formatearDetalleSets'
+import { claseResultado, origenResultado, partidoJugado } from '@/lib/partidos/resultadoProvisional'
+import RecogidaMarcador from '@/components/partidos/RecogidaMarcador'
 import type { PartidoCalendarioDeportista } from '@/lib/deportista/obtenerCalendarioPartidosDeportista'
 import DetallePartidoAbierto, { ESTADOS_NO_PROXIMOS, LineaHoraLugarJornada } from './DetallePartidoAbierto'
 import DetalleCalendarioPartidosModal from './DetalleCalendarioPartidosModal'
@@ -146,13 +148,15 @@ export default function CalendarioPartidosCard({
   const [ahora] = useState(() => Date.now())
 
   // Un descanso no se juega: no es «próximo» (sí sale en el calendario completo).
-  const proximos = partidos.filter((p) => !ESTADOS_NO_PROXIMOS.includes(p.estado) && !esEquipoDescanso(p.rival) && new Date(p.fechaHora).getTime() >= ahora)
-  const historicos = partidos.filter((p) => p.estado === 'finalizado').slice().reverse()
+  const proximos = partidos.filter((p) => !ESTADOS_NO_PROXIMOS.includes(p.estado) && !partidoJugado(p) && !esEquipoDescanso(p.rival) && new Date(p.fechaHora).getTime() >= ahora)
+  const historicos = partidos.filter(partidoJugado).slice().reverse()
   const lista = soloResultados ? historicos : proximos.length > 0 ? proximos : historicos
   const listaVisible = limite ? lista.slice(0, limite) : lista
 
   return (
     <>
+      {/* «Últimos resultados» comparte pantalla con «Próximos partidos»: pregunta solo una de las dos. */}
+      {!soloResultados && <RecogidaMarcador partidos={partidos} />}
       <div className="rounded-lg border border-line bg-surface p-4">
         <div className="flex flex-wrap items-center justify-between gap-3 pb-4">
           <div className="flex items-center gap-2">
@@ -218,7 +222,6 @@ function FilaPartido({ partido, onAbrir }: { partido: PartidoCalendarioDeportist
   const fecha = new Date(partido.fechaHora)
   const { diaSemana, dia: diaNumero, mes } = partesFechaCaja(fecha, zona)
   const haySets = partido.setsFavor !== null && partido.setsContra !== null
-  const gano = haySets && partido.setsFavor! > partido.setsContra!
   const detalleSetsTexto = formatearDetalleSets(partido.detalleSets)
 
   return (
@@ -239,9 +242,9 @@ function FilaPartido({ partido, onAbrir }: { partido: PartidoCalendarioDeportist
         </p>
         {haySets ? (
           <>
-            <p className={`mt-0.5 font-body text-xs font-bold ${gano ? 'text-club' : 'text-danger'}`}>
+            <p className={`mt-0.5 font-body text-xs font-bold ${claseResultado(partido)}`}>
               {partido.setsFavor} - {partido.setsContra}
-              {partido.resultadoManual && <span className="font-normal text-text-secondary"> · manual</span>}
+              {origenResultado(partido) && <span className="font-normal text-text-secondary">{origenResultado(partido)}</span>}
             </p>
             {detalleSetsTexto && <p className="mt-0.5 truncate font-body text-xs text-text-secondary">{detalleSetsTexto}</p>}
           </>

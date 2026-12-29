@@ -7,12 +7,14 @@ import StatusBadge from '@/components/ui/StatusBadge'
 import DetalleProximoPartidoModal from '@/components/deportista/DetalleProximoPartidoModal'
 import DetallePartidoJugadoModal from '@/components/deportista/DetallePartidoJugadoModal'
 import MarcadorPartido from '@/components/deportista/MarcadorPartido'
+import RecogidaMarcador from '@/components/partidos/RecogidaMarcador'
 import EnlaceActa from '@/components/partidos/EnlaceActa'
 import { ETIQUETA_ESTADO_PARTIDO, TONO_ESTADO_PARTIDO } from '@/lib/estadosPartido'
 import type { AgendaHoyEntrada, AgendaHoyTipo } from '@/lib/resumen/obtenerAgendaHoy'
 import type { PartidoCalendarioDeportista } from '@/lib/deportista/obtenerCalendarioPartidosDeportista'
 import { actualizarResultadoPartidoAction } from '@/app/admin/temporadas/competicionesSincronizacionActions'
 import EnlaceIrATemporada from '@/components/competiciones/EnlaceIrATemporada'
+import { ETIQUETA_RESULTADO_PROVISIONAL, partidoJugado } from '@/lib/partidos/resultadoProvisional'
 import { puedeActualizarResultadoPartido } from '@/lib/partidos/puedeActualizarResultadoPartido'
 
 type BloqueHoyEnElClubProps = {
@@ -88,6 +90,7 @@ export default function BloqueHoyEnElClub({ fechaLarga, entradas, hrefCuadrante,
 
   return (
     <>
+      <RecogidaMarcador partidos={entradas.flatMap((e) => e.partido ?? [])} />
       <div
         className="flex flex-col rounded-lg border border-line bg-surface p-4 md:p-6"
         style={alturaMaxima !== undefined ? { height: alturaMaxima } : undefined}
@@ -156,7 +159,7 @@ export default function BloqueHoyEnElClub({ fechaLarga, entradas, hrefCuadrante,
       </div>
 
       {partidoAbierto &&
-        (partidoAbierto.estado === 'finalizado' ? (
+        (partidoJugado(partidoAbierto) ? (
           <DetallePartidoJugadoModal partido={partidoAbierto} onCerrar={() => setPartidoAbierto(null)} />
         ) : (
           <DetalleProximoPartidoModal partido={partidoAbierto} onCerrar={() => setPartidoAbierto(null)} sinAsistencia />
@@ -177,7 +180,7 @@ function FilaEntrada({
   actualizando: boolean
 }) {
   const partido = entrada.tipo === 'partido' ? entrada.partido : undefined
-  const finalizado = partido?.estado === 'finalizado'
+  const jugado = !!partido && partidoJugado(partido)
 
   const hora = (
     <>
@@ -195,7 +198,7 @@ function FilaEntrada({
       <p className="truncate font-body text-sm font-semibold text-ink">
         {entrada.equipoNombre} · {entrada.detalle}
       </p>
-      {finalizado ? (
+      {jugado ? (
         <MarcadorPartido partido={partido!} />
       ) : (
         entrada.lugar && (
@@ -210,7 +213,9 @@ function FilaEntrada({
 
   const estado = (
     <>
-      {finalizado ? (
+      {partido?.resultadoProvisional ? (
+        <StatusBadge label={ETIQUETA_RESULTADO_PROVISIONAL} tono="neutral" />
+      ) : jugado ? (
         <StatusBadge label={ETIQUETA_ESTADO_PARTIDO.finalizado} tono={TONO_ESTADO_PARTIDO.finalizado} />
       ) : (
         <StatusBadge label={ETIQUETA_TIPO[entrada.tipo]} tono={TONO_TIPO[entrada.tipo]} />
@@ -231,7 +236,7 @@ function FilaEntrada({
         >
           {texto}
         </button>
-        {finalizado && <EnlaceActa url={partido.actaUrl} actaLiga={partido.actaLiga} className="relative z-10" />}
+        {jugado && <EnlaceActa url={partido.actaUrl} actaLiga={partido.actaLiga} className="relative z-10" />}
         {puedeActualizarResultadoPartido(partido, entrada.resultadoSincronizable) && (
           <button
             type="button"

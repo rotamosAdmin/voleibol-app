@@ -1195,6 +1195,22 @@ $$;
 ALTER FUNCTION "public"."crear_incidencia"("p_tipo" "text", "p_descripcion" "text", "p_reportado_por" "uuid", "p_sesion_id" "uuid", "p_partido_id" "uuid", "p_pabellon_id" "uuid", "p_cancha_id" "uuid", "p_foto_ruta" "text", "p_foto_error" "text", "p_tipo_balon" "text", "p_balones_faltantes" integer, "p_origen_balones" "text") OWNER TO "postgres";
 
 
+CREATE OR REPLACE FUNCTION "public"."cronologia_marcador"("p_partido_id" "uuid") RETURNS TABLE("terminado" boolean, "sets_local" smallint, "sets_visitante" smallint, "puntos_sets" "jsonb", "inicio" "jsonb", "cronologia" "jsonb")
+    LANGUAGE "sql" STABLE SECURITY DEFINER
+    SET "search_path" TO 'public'
+    AS $$
+  select m.estado = 'terminado', m.sets_local, m.sets_visitante, m.puntos_sets, m.inicio, m.cronologia
+    from resultados_marcador(array[p_partido_id]) r
+    join marcadores_partido m on p_partido_id in (m.partido_id, m.partido_derbi_id)
+   where r.con_cronologia
+   order by (m.partido_id = p_partido_id) desc
+   limit 1;
+$$;
+
+
+ALTER FUNCTION "public"."cronologia_marcador"("p_partido_id" "uuid") OWNER TO "postgres";
+
+
 CREATE OR REPLACE FUNCTION "public"."cuadrante_entrenamientos_puntuales"("p_desde" "date", "p_hasta" "date") RETURNS TABLE("id" "uuid", "fecha_hora" timestamp with time zone, "estado" "text", "motivo_cancelacion" "text", "equipo_nombre" "text", "equipo_tipo_liga" "text", "equipo_categoria" "text", "equipo_entrenador_principal_id" "uuid", "equipo_entrenador_secundario_id" "uuid", "entrenador_principal_nombre" "text", "entrenador_real_id" "uuid", "pabellon_id" "uuid", "pabellon_nombre" "text", "cancha_id" "uuid", "cancha_nombre" "text", "duracion_minutos" integer, "equipo_id" "uuid")
     LANGUAGE "sql" STABLE SECURITY DEFINER
     SET "search_path" TO 'public'
@@ -2918,6 +2934,34 @@ $$;
 ALTER FUNCTION "public"."relacion_marcador_partido"("p_partido_id" "uuid") OWNER TO "postgres";
 
 
+CREATE OR REPLACE FUNCTION "public"."resultados_marcador"("p_partido_ids" "uuid"[]) RETURNS TABLE("partido_id" "uuid", "sets_local" smallint, "sets_visitante" smallint, "puntos_sets" "jsonb", "pendiente" boolean, "con_cronologia" boolean)
+    LANGUAGE "sql" STABLE SECURITY DEFINER
+    SET "search_path" TO 'public'
+    AS $$
+  select distinct on (p.id)
+         p.id,
+         m.sets_local,
+         m.sets_visitante,
+         case when m.estado = 'terminado' then m.puntos_sets end,
+         m.codigo is not null and m.recogido_en is null and m.estado <> 'terminado'
+           and ev.fecha_hora <= now() + interval '1 hour' and ev.fecha_hora > now() - interval '24 hours',
+         case
+           when m.cronologia is null then false
+           when m.estado <> 'terminado' and ev.fecha_hora > now() - interval '24 hours' then false
+           else ve_cronologia_marcador(p.id)
+         end
+    from marcadores_partido m
+    join partidos p on p.id in (m.partido_id, m.partido_derbi_id)
+    join eventos ev on ev.id = p.evento_id
+   where p.id = any(p_partido_ids)
+     and ((select app_es_sistema()) or (select app_club_id()) is not null)
+   order by p.id, (m.partido_id = p.id) desc;
+$$;
+
+
+ALTER FUNCTION "public"."resultados_marcador"("p_partido_ids" "uuid"[]) OWNER TO "postgres";
+
+
 CREATE OR REPLACE FUNCTION "public"."sesion_sigue_en_conflicto"("p_sesion_id" "uuid") RETURNS boolean
     LANGUAGE "plpgsql" STABLE SECURITY DEFINER
     SET "search_path" TO 'public'
@@ -3548,6 +3592,24 @@ $$;
 
 
 ALTER FUNCTION "public"."validar_responsable_operacion"() OWNER TO "postgres";
+
+
+CREATE OR REPLACE FUNCTION "public"."ve_cronologia_marcador"("p_partido_id" "uuid") RETURNS boolean
+    LANGUAGE "sql" STABLE SECURITY DEFINER
+    SET "search_path" TO 'public'
+    AS $$
+  select puede_gestionar_deportivo()
+      or puede_gestionar_personas()
+      or relacion_marcador_partido(p_partido_id) is not null
+      or exists (
+        select 1 from marcadores_partido m
+         where p_partido_id in (m.partido_id, m.partido_derbi_id)
+           and (relacion_marcador_partido(m.partido_id) is not null or relacion_marcador_partido(m.partido_derbi_id) is not null)
+      );
+$$;
+
+
+ALTER FUNCTION "public"."ve_cronologia_marcador"("p_partido_id" "uuid") OWNER TO "postgres";
 
 
 CREATE OR REPLACE FUNCTION "public"."zona_horaria_club"() RETURNS "text"
@@ -4431,7 +4493,7 @@ CREATE TABLE IF NOT EXISTS "public"."marcadores_partido" (
     "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
     "partido_id" "uuid" NOT NULL,
     "marcador_id" "uuid" NOT NULL,
-    "clave_edicion" "text" NOT NULL,
+    "clave_edicion" "text",
     "codigo" "text",
     "enlace_seguir" "text",
     "estado" "text" DEFAULT 'sin_empezar'::"text" NOT NULL,
@@ -4439,8 +4501,20 @@ CREATE TABLE IF NOT EXISTS "public"."marcadores_partido" (
     "consultado_en" timestamp with time zone,
     "created_at" timestamp with time zone DEFAULT "now"() NOT NULL,
     "updated_at" timestamp with time zone DEFAULT "now"() NOT NULL,
+    "partido_derbi_id" "uuid",
+    "sets_local" smallint,
+    "sets_visitante" smallint,
+    "puntos_sets" "jsonb",
+    "inicio" "jsonb",
+    "cronologia" "jsonb",
+    "recogido_en" timestamp with time zone,
+    CONSTRAINT "marcadores_partido_clave_check" CHECK ((("recogido_en" IS NULL) = ("clave_edicion" IS NOT NULL))),
     CONSTRAINT "marcadores_partido_codigo_enlace_check" CHECK ((("codigo" IS NULL) = ("enlace_seguir" IS NULL))),
-    CONSTRAINT "marcadores_partido_estado_check" CHECK (("estado" = ANY (ARRAY['sin_empezar'::"text", 'en_juego'::"text", 'terminado'::"text"])))
+    CONSTRAINT "marcadores_partido_derbi_check" CHECK (("partido_derbi_id" <> "partido_id")),
+    CONSTRAINT "marcadores_partido_estado_check" CHECK (("estado" = ANY (ARRAY['sin_empezar'::"text", 'en_juego'::"text", 'terminado'::"text"]))),
+    CONSTRAINT "marcadores_partido_resultado_check" CHECK (((("sets_local" IS NULL) = ("sets_visitante" IS NULL)) AND (("sets_local" IS NULL) OR ("estado" = 'terminado'::"text")))),
+    CONSTRAINT "marcadores_partido_sets_local_check" CHECK ((("sets_local" >= 0) AND ("sets_local" <= 20))),
+    CONSTRAINT "marcadores_partido_sets_visitante_check" CHECK ((("sets_visitante" >= 0) AND ("sets_visitante" <= 20)))
 );
 
 
@@ -6038,6 +6112,10 @@ CREATE INDEX "idx_liga_sorteos_edicion_id" ON "public"."liga_sorteos" USING "btr
 
 
 
+CREATE INDEX "idx_marcadores_partido_partido_derbi_id" ON "public"."marcadores_partido" USING "btree" ("partido_derbi_id") WHERE ("partido_derbi_id" IS NOT NULL);
+
+
+
 CREATE INDEX "idx_mensajes_equipo_destinatarios_mensaje_id" ON "public"."mensajes_equipo_destinatarios" USING "btree" ("mensaje_id");
 
 
@@ -6953,6 +7031,11 @@ ALTER TABLE ONLY "public"."liga_sorteos"
 
 ALTER TABLE ONLY "public"."liga_sorteos"
     ADD CONSTRAINT "liga_sorteos_edicion_id_fkey" FOREIGN KEY ("edicion_id") REFERENCES "public"."liga_ediciones"("id") ON DELETE CASCADE;
+
+
+
+ALTER TABLE ONLY "public"."marcadores_partido"
+    ADD CONSTRAINT "marcadores_partido_partido_derbi_id_fkey" FOREIGN KEY ("partido_derbi_id") REFERENCES "public"."partidos"("id") ON DELETE SET NULL;
 
 
 
@@ -8385,6 +8468,12 @@ GRANT ALL ON FUNCTION "public"."crear_incidencia"("p_tipo" "text", "p_descripcio
 
 
 
+REVOKE ALL ON FUNCTION "public"."cronologia_marcador"("p_partido_id" "uuid") FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."cronologia_marcador"("p_partido_id" "uuid") TO "service_role";
+GRANT ALL ON FUNCTION "public"."cronologia_marcador"("p_partido_id" "uuid") TO "app_voleibol";
+
+
+
 REVOKE ALL ON FUNCTION "public"."cuadrante_entrenamientos_puntuales"("p_desde" "date", "p_hasta" "date") FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."cuadrante_entrenamientos_puntuales"("p_desde" "date", "p_hasta" "date") TO "service_role";
 GRANT ALL ON FUNCTION "public"."cuadrante_entrenamientos_puntuales"("p_desde" "date", "p_hasta" "date") TO "app_voleibol";
@@ -8685,6 +8774,12 @@ GRANT ALL ON FUNCTION "public"."relacion_marcador_partido"("p_partido_id" "uuid"
 
 
 
+REVOKE ALL ON FUNCTION "public"."resultados_marcador"("p_partido_ids" "uuid"[]) FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."resultados_marcador"("p_partido_ids" "uuid"[]) TO "service_role";
+GRANT ALL ON FUNCTION "public"."resultados_marcador"("p_partido_ids" "uuid"[]) TO "app_voleibol";
+
+
+
 REVOKE ALL ON FUNCTION "public"."sesion_sigue_en_conflicto"("p_sesion_id" "uuid") FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."sesion_sigue_en_conflicto"("p_sesion_id" "uuid") TO "service_role";
 GRANT ALL ON FUNCTION "public"."sesion_sigue_en_conflicto"("p_sesion_id" "uuid") TO "app_voleibol";
@@ -8784,6 +8879,12 @@ GRANT ALL ON FUNCTION "public"."validar_entrenadores_sesion"() TO "app_voleibol"
 REVOKE ALL ON FUNCTION "public"."validar_responsable_operacion"() FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."validar_responsable_operacion"() TO "service_role";
 GRANT ALL ON FUNCTION "public"."validar_responsable_operacion"() TO "app_voleibol";
+
+
+
+REVOKE ALL ON FUNCTION "public"."ve_cronologia_marcador"("p_partido_id" "uuid") FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."ve_cronologia_marcador"("p_partido_id" "uuid") TO "service_role";
+GRANT ALL ON FUNCTION "public"."ve_cronologia_marcador"("p_partido_id" "uuid") TO "app_voleibol";
 
 
 

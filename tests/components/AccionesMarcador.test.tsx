@@ -12,7 +12,7 @@ const URL_ANOTAR = 'https://marcador.example/#/anotar/1?k=clave'
 
 function pintar(cambios: Partial<typeof partido> = {}) {
   return render(
-    <ProveedorMarcador consultar={consultar} anotar={anotar}>
+    <ProveedorMarcador disponible consultar={consultar} anotar={anotar} recoger={vi.fn()} cronologia={vi.fn()}>
       <AccionesMarcador partido={{ ...partido, ...cambios }} />
     </ProveedorMarcador>
   )

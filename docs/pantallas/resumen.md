@@ -90,7 +90,9 @@ no cuentan.
   sets (`text-club` si se ganó, `text-danger` si no, "—" sin marcador) y su
   desglose por set, mismo criterio que la fila de resultados de
   `CalendarioPartidosCard`, y su badge pasa a "Finalizado"
-  (`ETIQUETA_ESTADO_PARTIDO`/`TONO_ESTADO_PARTIDO`). Entrenamientos y
+  (`ETIQUETA_ESTADO_PARTIDO`/`TONO_ESTADO_PARTIDO`). Con el resultado del
+  marcador en directo (feature #1110), lo mismo con el badge neutro
+  «Provisional». Entrenamientos y
   cancelados siguen sin navegación. Issue #620: un partido ya empezado, ni
   finalizado ni cancelado y de competición sincronizada con una federación
   lleva, a la izquierda del badge, un botón de icono `RefreshCw` (16px,

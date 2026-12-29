@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { autorizadoComoCron } from '@/lib/auth/secretoCron'
 import { esGrupoSincronizacion, sincronizarCompeticionesActivas } from '@/lib/competiciones/sincronizarCompeticionesActivas'
+import { recogerMarcadoresPendientes } from '@/lib/marcador/recogida'
 import { datosSeguros } from '@/lib/actions/erroresBD'
 
 // Endpoint de mantenimiento (issue #491): sincroniza todas las competiciones
@@ -28,6 +29,8 @@ export async function POST(peticion: Request) {
   }
 
   try {
+    // Feature #1110: también recoge lo que dejó el marcador en directo, que lo borra a los 30 días; no lanza nunca y, si el marcador no contesta, lo deja para la próxima vez.
+    await recogerMarcadoresPendientes()
     const resultados = await sincronizarCompeticionesActivas(grupo)
     const errores = resultados.filter((r) => !r.resultado.ok).length
     return NextResponse.json({ ok: true, sincronizadas: resultados.length, errores })

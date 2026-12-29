@@ -8,7 +8,12 @@ import { usuarioCabecera } from '@/lib/cuentaPropia'
 import type { IdentidadUsuario } from '@/lib/auth/roles'
 import { obtenerAnalisisRivalAction, obtenerResultadosJornadaAction } from '@/lib/actions/analisisRival'
 import { obtenerInformacionEquipoAction } from '@/lib/actions/informacionEquipo'
-import { anotarPartidoAction, obtenerSituacionMarcadorAction } from '@/lib/actions/marcador'
+import {
+  anotarPartidoAction,
+  obtenerCronologiaPartidoAction,
+  obtenerSituacionMarcadorAction,
+  recogerMarcadoresAction,
+} from '@/lib/actions/marcador'
 import { marcadorDisponible } from '@/lib/marcador/disponible'
 import { Home, User } from 'lucide-react'
 import VolleyballIcon from '@/components/ui/VolleyballIcon'
@@ -38,8 +43,7 @@ const ICONO_AREA: Record<Area, ReactNode> = {
  * de la cabecera, «Patrocinadores» a la izquierda del usuario (feature #814) y
  * la franja del pie (#815), cada uno en su `Suspense` para que ni la cabecera ni
  * el contenido esperen a su consulta, y el proveedor del análisis del rival en
- * los detalles de partido (#799). Con el marcador en directo disponible, también
- * el suyo (#1109). Cada área aporta su navegación.
+ * los detalles de partido (#799) y el del marcador en directo (#1109). Cada área aporta su navegación.
  */
 export default async function LayoutArea({ identidad, hrefCuenta, sinAnalisisRival, rutaEquipo, area, children, ...resto }: Props) {
   const selector = area ? (
@@ -49,14 +53,19 @@ export default async function LayoutArea({ identidad, hrefCuenta, sinAnalisisRiv
     />
   ) : null
   // Sale de la lectura del club que ya hace el layout (`cache()`): no abre otra transacción.
-  const contenido =
-    !sinAnalisisRival && (await marcadorDisponible()) ? (
-      <ProveedorMarcador consultar={obtenerSituacionMarcadorAction} anotar={anotarPartidoAction}>
-        {children}
-      </ProveedorMarcador>
-    ) : (
-      children
-    )
+  const contenido = sinAnalisisRival ? (
+    children
+  ) : (
+    <ProveedorMarcador
+      disponible={await marcadorDisponible()}
+      consultar={obtenerSituacionMarcadorAction}
+      anotar={anotarPartidoAction}
+      recoger={recogerMarcadoresAction}
+      cronologia={obtenerCronologiaPartidoAction}
+    >
+      {children}
+    </ProveedorMarcador>
+  )
   return (
     <AppLayout
       {...resto}

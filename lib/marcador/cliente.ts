@@ -30,6 +30,8 @@ export type EstadoMarcador = {
   setsWon: unknown
   sets: unknown
   winner: unknown
+  /** Solo si se empezó a anotar con el partido ya comenzado. */
+  startedAt?: unknown
   timeline: unknown
 }
 

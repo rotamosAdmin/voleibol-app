@@ -3433,7 +3433,19 @@ con permiso `gestionarDeportivo` (admin y director técnico; el entrenador no).
   partido, en «Hoy» de Familia y en `/entrenador/partido/[id]`; abren el
   marcador en otra pestaña con los equipos ya puestos. Un derbi tiene un solo
   marcador. Una competición «sin número fijo» de sets va como amistoso, y un
-  partido sin competición, a 5 sets. El resultado todavía no se recoge (#1110).
+  partido sin competición, a 5 sets.
+- **Resultado provisional y cronología (feature #1110):** al terminar un partido
+  anotado en el marcador, su resultado sale solo entre los jugados con la
+  etiqueta «Provisional» (Inicio, Partidos, calendario y «Hoy»), hasta que llega
+  el de la federación o se pone uno a mano. No cambia el estado del partido, la
+  clasificación, la pestaña Resultados ni los avisos de partidos sin resultado, y
+  no sale en la web pública. «Ver cronología», en el detalle, enseña los puntos,
+  los tiempos muertos y las horas de cada set a las familias, deportistas y
+  entrenadores del equipo y a Administración, también con el resultado oficial
+  (avisa si es otro) y con el marcador desactivado. Un partido dejado a medias
+  guarda su cronología a las 24 horas, sin resultado. En los partidos sin
+  federación, «Gestionar partido» propone el resultado del marcador y se guarda
+  solo si alguien lo confirma.
 - **Administración (feature #675; pestaña renombrada de «Administrador» en
   la #879, misma ruta `/admin/ajustes/administrador`):** la cuenta de quien está en la
   sesión. Nombre y apellidos editables (el usuario de acceso se recalcula
