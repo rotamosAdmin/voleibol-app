@@ -3419,6 +3419,11 @@ con permiso `gestionarDeportivo` (admin y director técnico; el entrenador no).
   cancelación" (esa regla no existe: solo se bloquea cancelar lo ya
   terminado, bugfix #146) ni "Organizaciones de competición" (son de
   Temporadas).
+- **Marcador en directo, activación por club (feature #1108):** interruptor
+  en Ajustes › General, desactivado de entrada y solo para `gestionarClub`.
+  Sin las variables `MARCADOR_URL` y `MARCADOR_TOKEN` sale deshabilitado.
+  Está el cliente del marcador (`lib/marcador/`), pero todavía ninguna
+  pantalla ofrece anotar ni seguir un partido (#1109, #1110).
 - **Administración (feature #675; pestaña renombrada de «Administrador» en
   la #879, misma ruta `/admin/ajustes/administrador`):** la cuenta de quien está en la
   sesión. Nombre y apellidos editables (el usuario de acceso se recalcula

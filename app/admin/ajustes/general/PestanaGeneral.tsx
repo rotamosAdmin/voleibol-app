@@ -1,7 +1,8 @@
 'use client'
 
 import { useState, type ReactNode } from 'react'
-import { CalendarDays, Clock, Globe, Info, Save, type LucideIcon } from 'lucide-react'
+import { CalendarDays, Clock, Globe, Info, Radio, Save, type LucideIcon } from 'lucide-react'
+import Interruptor from '@/components/ui/Interruptor'
 import Modal from '@/components/ui/Modal'
 import PrimaryButton from '@/components/ui/PrimaryButton'
 import SecondaryButton from '@/components/ui/SecondaryButton'
@@ -15,6 +16,8 @@ import { guardarAjustesGenerales } from './actions'
 import { useAvisoCambiosSinGuardar } from '@/lib/useAvisoCambiosSinGuardar'
 import { CampoSelect } from '@/components/ui/Campo'
 
+// Mismo texto que ERROR_MARCADOR_SIN_CONFIGURAR, que es solo del servidor.
+const ERROR_MARCADOR = 'Falta configurar la conexión con el marcador'
 const AVISO_SALIR = 'Tienes cambios sin guardar en General. ¿Salir y descartarlos?'
 
 type PestanaGeneralProps = {
@@ -25,22 +28,29 @@ type PestanaGeneralProps = {
   opcionesZona: { valor: string; etiqueta: string }[]
   /** Entrenamientos y partidos ya creados desde ahora: conservan su instante si cambia la zona. */
   eventosFuturos: number
+  /** `clubes.marcador_directo` (feature #1108). */
+  marcadorDirecto: boolean
+  /** La instalación tiene las variables de conexión con el marcador. */
+  marcadorConfigurado: boolean
 }
 
 /**
  * Ajustes › General (features #674 y #720, épica #669 · mockup
  * `docs/mockups/adjustments/General_Desktop.png`). Solo lo que tiene efecto
- * real: la zona horaria y la duración por defecto de un entrenamiento se
+ * real: la zona horaria, la duración por defecto de un entrenamiento y el
+ * marcador en directo (feature #1108) se
  * editan y se guardan con "Guardar cambios" (un cambio de zona se confirma
  * antes); el idioma (solo español) se muestra sin poder cambiarse. Sin
  * "Antelación máxima de cancelación" (esa regla no existe) ni
  * "Organizaciones de competición" (son de Temporadas).
  */
-export default function PestanaGeneral({ duracionEntrenamientoMinutos, zonaHoraria, opcionesZona, eventosFuturos }: PestanaGeneralProps) {
+export default function PestanaGeneral({ duracionEntrenamientoMinutos, zonaHoraria, opcionesZona, eventosFuturos, marcadorDirecto, marcadorConfigurado }: PestanaGeneralProps) {
   const [guardada, setGuardada] = useState(duracionEntrenamientoMinutos)
   const [duracion, setDuracion] = useState(String(duracionEntrenamientoMinutos))
   const [zonaGuardada, setZonaGuardada] = useState(zonaHoraria)
   const [zona, setZona] = useState(zonaHoraria)
+  const [marcadorGuardado, setMarcadorGuardado] = useState(marcadorDirecto)
+  const [marcador, setMarcador] = useState(marcadorDirecto)
   const [errorServidor, setErrorServidor] = useState<string | null>(null)
   const [errorZona, setErrorZona] = useState<string | null>(null)
   const [confirmandoZona, setConfirmandoZona] = useState(false)
@@ -49,7 +59,8 @@ export default function PestanaGeneral({ duracionEntrenamientoMinutos, zonaHorar
 
   const validacion = validarDuracionEntrenamiento(duracion)
   const cambiaZona = zona !== zonaGuardada
-  const hayCambios = !validacion.ok || validacion.minutos !== guardada || cambiaZona
+  const cambiaMarcador = marcador !== marcadorGuardado
+  const hayCambios = !validacion.ok || validacion.minutos !== guardada || cambiaZona || cambiaMarcador
   useAvisoCambiosSinGuardar(hayCambios, AVISO_SALIR)
 
   // Misma validación que la acción, en vivo; la del servidor prevalece si llega.
@@ -67,19 +78,27 @@ export default function PestanaGeneral({ duracionEntrenamientoMinutos, zonaHorar
     setGuardando(true)
     setResultado(null)
     try {
-      const respuesta = await guardarAjustesGenerales({ duracionEntrenamientoMinutos: validacion.minutos, zonaHoraria: zona })
+      const respuesta = await guardarAjustesGenerales({
+        duracionEntrenamientoMinutos: validacion.minutos,
+        zonaHoraria: zona,
+        marcadorDirecto: marcador,
+      })
       if (respuesta.ok) {
         setGuardada(respuesta.duracionEntrenamientoMinutos)
         setDuracion(String(respuesta.duracionEntrenamientoMinutos))
         setZonaGuardada(respuesta.zonaHoraria)
         setZona(respuesta.zonaHoraria)
+        setMarcadorGuardado(respuesta.marcadorDirecto)
+        setMarcador(respuesta.marcadorDirecto)
         setErrorServidor(null)
         setErrorZona(null)
         setResultado({
           ok: true,
           texto: cambiaZona
             ? 'Cambios guardados. Las fechas y horas se muestran ya en la nueva zona horaria.'
-            : 'Cambios guardados. La nueva duración se aplicará a los entrenamientos que se creen a partir de ahora.',
+            : validacion.minutos !== guardada
+              ? 'Cambios guardados. La nueva duración se aplicará a los entrenamientos que se creen a partir de ahora.'
+              : `Cambios guardados. El marcador en directo está ${respuesta.marcadorDirecto ? 'activado' : 'desactivado'}.`,
         })
       } else {
         setErrorServidor(respuesta.errorDuracion ?? null)
@@ -187,6 +206,28 @@ export default function PestanaGeneral({ duracionEntrenamientoMinutos, zonaHorar
             </div>
           </Bloque>
         </div>
+
+        <div className="border-b border-line md:col-span-2">
+          <Bloque
+            Icono={Radio}
+            titulo="Marcador en directo"
+            descripcion="Permite anotar un partido y seguirlo en directo desde la aplicación."
+            ayuda={marcadorConfigurado ? undefined : ERROR_MARCADOR}
+          >
+            <div>
+              <Interruptor
+                activo={marcador}
+                etiqueta={marcador ? 'Activado' : 'Desactivado'}
+                nombreAccesible="Marcador en directo"
+                disabled={!marcadorConfigurado || guardando}
+                onCambiar={(activo) => {
+                  setMarcador(activo)
+                  setResultado(null)
+                }}
+              />
+            </div>
+          </Bloque>
+        </div>
       </div>
 
       <div className="mt-6 flex flex-col gap-1 rounded-lg bg-marfil px-3 py-2" aria-live="polite">
@@ -246,7 +287,8 @@ export default function PestanaGeneral({ duracionEntrenamientoMinutos, zonaHorar
 
 type BloqueProps = {
   Icono: LucideIcon
-  id: string
+  /** El del campo al que rotula; sin él (un interruptor, con su propio nombre), el título es texto. */
+  id?: string
   titulo: string
   descripcion: string
   ayuda?: string
@@ -262,9 +304,13 @@ function Bloque({ Icono, id, titulo, descripcion, ayuda, error, className = '', 
       <Icono size={24} strokeWidth={1.75} className="mt-0.5 shrink-0 text-club" aria-hidden="true" />
       <div className="flex min-w-0 flex-1 flex-col gap-2">
         <div>
-          <label htmlFor={id} className="block text-sm font-semibold font-body text-ink">
-            {titulo}
-          </label>
+          {id ? (
+            <label htmlFor={id} className="block text-sm font-semibold font-body text-ink">
+              {titulo}
+            </label>
+          ) : (
+            <p className="text-sm font-semibold font-body text-ink">{titulo}</p>
+          )}
           <p className="mt-1 text-sm font-body text-text-secondary">{descripcion}</p>
         </div>
         {children}

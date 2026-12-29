@@ -3716,6 +3716,7 @@ CREATE TABLE IF NOT EXISTS "public"."clubes" (
     "patrocinadores_orden_aleatorio" boolean DEFAULT false NOT NULL,
     "zona_horaria" "text" DEFAULT 'Europe/Madrid'::"text" NOT NULL,
     "nombre_app" "text",
+    "marcador_directo" boolean DEFAULT false NOT NULL,
     CONSTRAINT "clubes_duracion_entrenamiento_rango" CHECK ((("duracion_entrenamiento_minutos" >= 15) AND ("duracion_entrenamiento_minutos" <= 180))),
     CONSTRAINT "clubes_paleta_objeto" CHECK ((("paleta" IS NULL) OR ("jsonb_typeof"("paleta") = 'object'::"text"))),
     CONSTRAINT "clubes_zona_horaria_valida" CHECK ("public"."es_zona_horaria_valida"("zona_horaria"))

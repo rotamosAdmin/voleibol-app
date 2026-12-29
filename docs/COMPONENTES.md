@@ -66,7 +66,7 @@ Convenciones de ubicación:
 | `ContactoPersona` | Teléfono, email y dirección de una persona, con su icono (dentro de `DataCard` completa y `PersonHeader`). | #908 |
 | `DistintivoCapitania` | «C»/«SC» junto al nombre de un deportista. | #640 |
 | `TextoRecortado` | Texto con «…» que, solo si no cabe, se lee entero en un popover (ratón o toque). | #797 |
-| `Interruptor` | `role="switch"`; actúa al momento (p. ej. «Activo» de un patrocinador). | #812 |
+| `Interruptor` | `role="switch"`; sin "Guardar" propio: actúa al momento (p. ej. «Activo» de un patrocinador) o se aplica con el guardado del formulario (Ajustes › General, «Marcador en directo»). | #812 |
 | `AvisoInstalarApp` | Banner solo móvil (`md:hidden`) para instalar la app: «Instalar» (aviso nativo en Android/Chrome) o guía «Añadir a pantalla de inicio» (Safari iOS); «Ahora no» lo oculta 30 días. Lo montan `AppLayout` y `AuthLayout`; reglas en `lib/instalarApp.ts`. | #1020 |
 | `EscudoClub` | Escudo de `clubes.escudo_url` o `Shield` si no hay; `alt` opcional. | #672, #1026 |
 | `LogoGoogle` | Logo «G» de Google (colores de marca de Google, única excepción a los tokens). | #675 |
