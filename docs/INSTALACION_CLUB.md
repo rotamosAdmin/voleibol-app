@@ -603,8 +603,9 @@ puede dejar fuera de la propia cuenta) y solo las personas que hagan falta.
 - [ ] Settings › Developer settings: sin tokens personales ni OAuth Apps que no
       se usen. El token de cron-job.org es *fine-grained*, solo con «Actions:
       Read and write» en los repos que lanza, y con caducidad.
-- [ ] Repo `voleibol-app` › Settings › Code security: «Dependabot alerts»
-      activadas.
+- [ ] Repo `voleibol-app` › Settings › Code security: «Dependabot alerts»,
+      «Secret scanning» y «Push protection» activados, sin alertas abiertas
+      (`docs/CI.md` §«Detección de secretos»).
 - [ ] Repo `voleibol-app` › Settings › Actions › General: solo acciones de
       GitHub y «Require actions to be pinned to a full-length commit SHA»
       (`docs/CI.md` §«Cadena de suministro de GitHub Actions»).
