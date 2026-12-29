@@ -496,8 +496,9 @@ monoclub, así que un despliegue lleva las variables de un solo club. Plan
    **Nunca** `DATABASE_URL` (el dueño de la base, solo para migrar), ni
    `COPIA_*` ni ningún `WEB_PUBLICA_*` salvo `WEB_PUBLICA_SLUG` (los demás son de los workflows de GitHub). Las tres
    URLs de Supabase deben ser del mismo `<ref>`.
-3. **Solo `main`**: Settings › Build and Deployment › Ignored Build Step →
-   *Only build production*. Sin previews.
+3. **Solo `main`**: no hay que configurar nada. Lo fija `vercel.json`
+   (`git.deploymentEnabled`) para todos los proyectos: una rama o una PR no
+   genera despliegue. Sin previews.
 4. **Dominio**: Settings › Domains → `<club>.rotamos.es`; Vercel muestra un
    `CNAME` propio del proyecto, que se crea en la zona DNS del dominio sin
    tocar los demás registros (los del correo).
