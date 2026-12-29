@@ -67,6 +67,7 @@ Plazos detallados en `compliance/09-politica-conservacion.md`. Decisiones de la 
 - **El histórico deportivo** (entrenamientos, partidos, asistencias) **se conserva** como historia del club.
 - **La asistencia y las convocatorias antiguas siguen ligadas a la persona** mientras esté en el club (sus estadísticas): la purga solo borra el `motivo`, y la persona se anonimiza al suprimirla (2026-10-23).
 - **El uso del almacenamiento se mide en Ajustes › Administración**, frente a los límites del plan gratuito.
+- **Avisos y registro de envíos: 90 días; comunicados, mensajes y respuestas: se borran al cerrarse la temporada siguiente.** *(análisis #344, 2026-11-20)*
 - **«Cerrar temporada» no borra nada**: solo bloquea la edición. El borrado lo hace la purga diaria. Su otro objetivo, generar una memoria de la temporada, está pendiente de definir (#915).
 
 ## Front y diseño
@@ -90,6 +91,20 @@ Plazos detallados en `compliance/09-politica-conservacion.md`. Decisiones de la 
 - **La clasificación de Clupik se lee de su página, no del Excel exportado**: el `.xls` es binario y pediría una dependencia nueva (la habitual tiene vulnerabilidades conocidas), y la página trae lo mismo. *(análisis #564, 2026-11-03)*
 - **La categoría de Clupik va con la competición, no con la temporada**: un club juega varias a la vez, así que `external_id` es la carpeta de la competición (`<categoría>/<fase>/<grupo>`; `<categoría>/<fase>` si la fase no tiene grupos; `<categoría>` si es una sola competición, monofase y monogrupo), y `temporada_externa` la carpeta de la temporada (su nombre en minúsculas y con guiones). ADS Sierra no pide datos del club en Temporadas › Organizadores. *(feature #1062, 2026-11-03; feature #1063, 2026-11-10)*
 - **ADS Sierra es un organizador de `tipo = 'ads'`**, no una federación (no tiene pabellones del club que importar), con `adaptador = 'clupik'` y un `code` que empieza por `clupik-` (`clupik-ads-sierra`). *(feature #1062, 2026-11-03)*
+
+## Comunicación y notificaciones
+
+Decisiones del análisis #344 (Fase 9), 2026-11-20. El análisis absorbe #691 y #40; #39 (SMS) y #919 (Telegram) se descartan.
+
+- **Tres canales: centro de avisos en la app (siempre), push en el móvil (Web Push) y email.** El centro de avisos guarda todos los avisos en la base, sin depender del dispositivo; el push necesita service worker y, en iPhone, la app instalada (iOS 16.4 o posterior).
+- **El email es de respaldo**: solo a quien no tiene el push activo o lo pide; lo no urgente va en un resumen diario por persona y lo urgente (p. ej. una cancelación de hoy) sale al momento, con contador diario y aviso al admin cerca del tope de Brevo. Brevo cuenta cada destinatario como un envío, también en copia oculta; se descartó una lista externa (Google Groups) por sincronizar miembros fuera de la app y sumar un encargado del tratamiento.
+- **Cada persona elige, por tipo de aviso, push y/o email** en «Mi cuenta»; los valores de entrada los fija el club.
+- **Avisos automáticos**: entrenamientos (cancelación, cambio de pista u hora, puntual nuevo), partidos (cambio de fecha, hora o pabellón, aplazamiento, convocatoria y desconvocatoria), mensajes y operaciones e incidencias para quien gestiona su ámbito (absorbe #926). «Pagos pendientes» queda fuera: no hay módulo de pagos.
+- **Comunicación**: comunicados del club (a todo el club, por rol o por equipo), mensajes de equipo con histórico (sustituyen al mensaje vigente único), mensajes en un entrenamiento o partido y **respuestas privadas**: un hilo solo entre quien responde y quien publicó, sin conversación visible para el equipo.
+- **El admin tiene un historial de envíos** (de #40); las plantillas editables no entran.
+- **Los dashboards de todos los roles** (Admin, Entrenador, Deportista/Familia, Dirección técnica y Material) evolucionan con un bloque «¿qué necesita mi atención ahora?».
+- **Fuera del análisis**: el aviso de entrenamientos sin registrar (#920) y la reserva del hueco desde el aviso (#927) siguen como issues propias.
+- **Los mockups los aporta la usuaria** (prompt en `docs/mockups/notificaciones/PROMPT_MOCKUPS.md`, pantallas M1-M12); ninguna feature visual empieza la UI sin su mockup.
 
 ## Calidad y CI
 
