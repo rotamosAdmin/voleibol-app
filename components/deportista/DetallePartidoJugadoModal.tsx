@@ -6,6 +6,7 @@ import { claseTipoLiga, etiquetaTipoPartido } from '@/lib/clasificacionEquipos'
 import { formatearDetalleSets } from '@/lib/formatearDetalleSets'
 import type { PartidoCalendarioDeportista } from '@/lib/deportista/obtenerCalendarioPartidosDeportista'
 import StatusBadge from '@/components/ui/StatusBadge'
+import AccionesMarcador from '@/components/partidos/AccionesMarcador'
 import EnlaceActa from '@/components/partidos/EnlaceActa'
 import EnlaceResultadosJornada from '@/components/partidos/EnlaceResultadosJornada'
 import { ETIQUETA_RESULTADO_MANUAL } from '@/lib/partidos/resultadoManual'
@@ -76,6 +77,9 @@ export default function DetallePartidoJugadoModal({ partido, onCerrar, pie }: De
           )
         }
       />
+
+      {/* Feature #1109: el resultado puede llegar antes de que se termine de anotar. */}
+      <AccionesMarcador partido={partido} className="mt-3" />
 
       {detalleSetsTexto && <p className="mt-2 text-center font-body text-xs text-text-secondary">{detalleSetsTexto}</p>}
       {partido.resultadoManual && (

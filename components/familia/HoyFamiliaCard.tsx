@@ -6,6 +6,7 @@ import EmptyState from '@/components/ui/EmptyState'
 import StatusBadge from '@/components/ui/StatusBadge'
 import DetalleProximoEntrenamientoModal from '@/components/deportista/DetalleProximoEntrenamientoModal'
 import DetalleProximoPartidoModal from '@/components/deportista/DetalleProximoPartidoModal'
+import AccionesMarcador from '@/components/partidos/AccionesMarcador'
 import type { ActividadHoyFamilia } from '@/lib/familia/obtenerHoyFamilia'
 import { textoEnfrentamiento } from '@/lib/partidos/posicionEquipo'
 import { textoLugarPartido } from '@/lib/partidos/lugarPartido'
@@ -23,6 +24,8 @@ type HoyFamiliaCardProps = {
  * Pulsar una actividad abre el mismo modal de detalle que esas tarjetas,
  * respondiendo por su deportista. Una cancelada no se oculta ni se abre:
  * atenuada y con «Cancelado» en `text-danger`, como en «Su semana».
+ *
+ * Feature #1109: debajo de un partido, «Anotar»/«Seguir en directo».
  */
 export default function HoyFamiliaCard({ actividades }: HoyFamiliaCardProps) {
   const [abierta, setAbierta] = useState<ActividadHoyFamilia | null>(null)
@@ -52,6 +55,7 @@ export default function HoyFamiliaCard({ actividades }: HoyFamiliaCardProps) {
           {actividades.map((actividad) => (
             <li key={actividad.clave}>
               <FilaActividad actividad={actividad} onAbrir={() => setAbierta(actividad)} />
+              {actividad.tipo === 'partido' && !actividad.cancelado && <AccionesMarcador partido={actividad.partido} className="pb-3" />}
             </li>
           ))}
         </ul>

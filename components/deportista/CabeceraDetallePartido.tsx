@@ -57,6 +57,8 @@ type CabeceraDetallePartidoProps = {
   conCalendario?: boolean
   /** Feature #807: nombre del club para la descripción del evento de «Guardar en calendario». */
   nombreClub?: string
+  /** Feature #1109: contenido entre los escudos y «Ver en Google Maps» (`AccionesMarcador`). */
+  acciones?: ReactNode
 }
 
 /**
@@ -68,7 +70,7 @@ type CabeceraDetallePartidoProps = {
  * Ver en `DetalleProximoPartidoModal` el porqué del badge de tipo, los
  * escudos reales (issues #460/#505/#520) y la fila "Jornada" (issue #488).
  */
-export default function CabeceraDetallePartido({ partido, estadoBadge, sinComoLlegar, huecoCerrar, conCalendario, nombreClub }: CabeceraDetallePartidoProps) {
+export default function CabeceraDetallePartido({ partido, estadoBadge, sinComoLlegar, huecoCerrar, conCalendario, nombreClub, acciones }: CabeceraDetallePartidoProps) {
   const zona = useZonaClub()
   const descansa = esEquipoDescanso(partido.rival)
   // Todo en la zona del club (nunca la zona horaria del navegador) — mismo
@@ -115,6 +117,8 @@ export default function CabeceraDetallePartido({ partido, estadoBadge, sinComoLl
         partido={partido}
         centro={<span className="whitespace-nowrap font-body text-xs font-medium text-text-secondary">vs</span>}
       />
+
+      {acciones}
 
       {(enlaceMaps || conCalendario) && !descansa && (
         // Feature #807: uno encima del otro (el detalle es un `Modal` estrecho: lado a lado, «Guardar en calendario» partía en dos líneas).

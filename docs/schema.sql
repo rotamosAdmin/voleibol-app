@@ -2883,6 +2883,41 @@ $$;
 ALTER FUNCTION "public"."registrar_resolucion_incidencia"() OWNER TO "postgres";
 
 
+CREATE OR REPLACE FUNCTION "public"."relacion_marcador_partido"("p_partido_id" "uuid") RETURNS "text"
+    LANGUAGE "sql" STABLE SECURITY DEFINER
+    SET "search_path" TO 'public'
+    AS $$
+  with deportistas as (
+    select ed.persona_id
+      from partidos p
+      join eventos ev on ev.id = p.evento_id
+      join equipo_deportistas ed on ed.equipo_id = ev.equipo_id and ed.fecha_baja is null
+     where p.id = p_partido_id
+    union
+    select cp.deportista_id from convocatorias_partido cp where cp.partido_id = p_partido_id
+  )
+  select case
+    when exists (
+      select 1 from partidos p
+        join eventos ev on ev.id = p.evento_id
+        join equipos e on e.id = ev.equipo_id
+       where p.id = p_partido_id
+         and app_current_user_id() in (e.entrenador_principal_id, e.entrenador_secundario_id, coalesce(p.entrenador_real_id, p.entrenador_id))
+    ) then 'anotar'
+    when exists (
+      select 1 from familia_tutores ft
+        join familiares_deportista fd on fd.familia_id = ft.familia_id
+        join deportistas d on d.persona_id = fd.persona_deportista_id
+       where ft.persona_id = app_persona_id() and fd.persona_deportista_id <> ft.persona_id
+    ) then 'anotar'
+    when exists (select 1 from deportistas d where d.persona_id = app_persona_id()) then 'seguir'
+  end
+$$;
+
+
+ALTER FUNCTION "public"."relacion_marcador_partido"("p_partido_id" "uuid") OWNER TO "postgres";
+
+
 CREATE OR REPLACE FUNCTION "public"."sesion_sigue_en_conflicto"("p_sesion_id" "uuid") RETURNS boolean
     LANGUAGE "plpgsql" STABLE SECURITY DEFINER
     SET "search_path" TO 'public'
@@ -4392,6 +4427,26 @@ CREATE TABLE IF NOT EXISTS "public"."liga_sorteos" (
 ALTER TABLE "public"."liga_sorteos" OWNER TO "postgres";
 
 
+CREATE TABLE IF NOT EXISTS "public"."marcadores_partido" (
+    "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
+    "partido_id" "uuid" NOT NULL,
+    "marcador_id" "uuid" NOT NULL,
+    "clave_edicion" "text" NOT NULL,
+    "codigo" "text",
+    "enlace_seguir" "text",
+    "estado" "text" DEFAULT 'sin_empezar'::"text" NOT NULL,
+    "ultimo_cambio_en" timestamp with time zone,
+    "consultado_en" timestamp with time zone,
+    "created_at" timestamp with time zone DEFAULT "now"() NOT NULL,
+    "updated_at" timestamp with time zone DEFAULT "now"() NOT NULL,
+    CONSTRAINT "marcadores_partido_codigo_enlace_check" CHECK ((("codigo" IS NULL) = ("enlace_seguir" IS NULL))),
+    CONSTRAINT "marcadores_partido_estado_check" CHECK (("estado" = ANY (ARRAY['sin_empezar'::"text", 'en_juego'::"text", 'terminado'::"text"])))
+);
+
+
+ALTER TABLE "public"."marcadores_partido" OWNER TO "postgres";
+
+
 CREATE TABLE IF NOT EXISTS "public"."mensajes_equipo" (
     "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
     "entrenador_id" "uuid",
@@ -5456,6 +5511,21 @@ ALTER TABLE ONLY "public"."liga_sorteos"
 
 
 
+ALTER TABLE ONLY "public"."marcadores_partido"
+    ADD CONSTRAINT "marcadores_partido_marcador_id_key" UNIQUE ("marcador_id");
+
+
+
+ALTER TABLE ONLY "public"."marcadores_partido"
+    ADD CONSTRAINT "marcadores_partido_partido_id_key" UNIQUE ("partido_id");
+
+
+
+ALTER TABLE ONLY "public"."marcadores_partido"
+    ADD CONSTRAINT "marcadores_partido_pkey" PRIMARY KEY ("id");
+
+
+
 ALTER TABLE ONLY "public"."mensajes_equipo_destinatarios"
     ADD CONSTRAINT "mensajes_equipo_destinatarios_pkey" PRIMARY KEY ("equipo_id");
 
@@ -6260,6 +6330,10 @@ CREATE OR REPLACE TRIGGER "fijar_updated_at" BEFORE UPDATE ON "public"."liga_edi
 
 
 
+CREATE OR REPLACE TRIGGER "fijar_updated_at" BEFORE UPDATE ON "public"."marcadores_partido" FOR EACH ROW EXECUTE FUNCTION "public"."fijar_updated_at"('updated_at');
+
+
+
 CREATE OR REPLACE TRIGGER "fijar_updated_at" BEFORE UPDATE ON "public"."operaciones_resumen_temporada" FOR EACH ROW EXECUTE FUNCTION "public"."fijar_updated_at"('updated_at');
 
 
@@ -6879,6 +6953,11 @@ ALTER TABLE ONLY "public"."liga_sorteos"
 
 ALTER TABLE ONLY "public"."liga_sorteos"
     ADD CONSTRAINT "liga_sorteos_edicion_id_fkey" FOREIGN KEY ("edicion_id") REFERENCES "public"."liga_ediciones"("id") ON DELETE CASCADE;
+
+
+
+ALTER TABLE ONLY "public"."marcadores_partido"
+    ADD CONSTRAINT "marcadores_partido_partido_id_fkey" FOREIGN KEY ("partido_id") REFERENCES "public"."partidos"("id") ON DELETE CASCADE;
 
 
 
@@ -7710,6 +7789,10 @@ CREATE POLICY "Sin acceso vía PostgREST" ON "public"."liga_sorteos" TO "authent
 
 
 
+CREATE POLICY "Sin acceso vía PostgREST" ON "public"."marcadores_partido" TO "authenticated", "anon" USING (false);
+
+
+
 CREATE POLICY "Sin acceso vía PostgREST" ON "public"."mensajes_equipo" TO "authenticated", "anon" USING (false);
 
 
@@ -7791,6 +7874,10 @@ CREATE POLICY "Solo el camino de sistema" ON "public"."historial_intentos_acceso
 
 
 CREATE POLICY "Solo el camino de sistema" ON "public"."intentos_acceso" TO "app_voleibol" USING (( SELECT "public"."app_es_sistema"() AS "app_es_sistema")) WITH CHECK (( SELECT "public"."app_es_sistema"() AS "app_es_sistema"));
+
+
+
+CREATE POLICY "Solo el camino de sistema" ON "public"."marcadores_partido" TO "app_voleibol" USING (( SELECT "public"."app_es_sistema"() AS "app_es_sistema")) WITH CHECK (( SELECT "public"."app_es_sistema"() AS "app_es_sistema"));
 
 
 
@@ -8032,6 +8119,9 @@ ALTER TABLE "public"."liga_partidos_tiempos_muertos" ENABLE ROW LEVEL SECURITY;
 
 
 ALTER TABLE "public"."liga_sorteos" ENABLE ROW LEVEL SECURITY;
+
+
+ALTER TABLE "public"."marcadores_partido" ENABLE ROW LEVEL SECURITY;
 
 
 ALTER TABLE "public"."mensajes_equipo" ENABLE ROW LEVEL SECURITY;
@@ -8589,6 +8679,12 @@ GRANT ALL ON FUNCTION "public"."registrar_resolucion_incidencia"() TO "app_volei
 
 
 
+REVOKE ALL ON FUNCTION "public"."relacion_marcador_partido"("p_partido_id" "uuid") FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."relacion_marcador_partido"("p_partido_id" "uuid") TO "service_role";
+GRANT ALL ON FUNCTION "public"."relacion_marcador_partido"("p_partido_id" "uuid") TO "app_voleibol";
+
+
+
 REVOKE ALL ON FUNCTION "public"."sesion_sigue_en_conflicto"("p_sesion_id" "uuid") FROM PUBLIC;
 GRANT ALL ON FUNCTION "public"."sesion_sigue_en_conflicto"("p_sesion_id" "uuid") TO "service_role";
 GRANT ALL ON FUNCTION "public"."sesion_sigue_en_conflicto"("p_sesion_id" "uuid") TO "app_voleibol";
@@ -8999,6 +9095,12 @@ GRANT SELECT ON SEQUENCE "public"."liga_partidos_tiempos_muertos_id_seq" TO "cop
 GRANT ALL ON TABLE "public"."liga_sorteos" TO "service_role";
 GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."liga_sorteos" TO "app_voleibol";
 GRANT SELECT ON TABLE "public"."liga_sorteos" TO "copia_seguridad";
+
+
+
+GRANT ALL ON TABLE "public"."marcadores_partido" TO "service_role";
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE "public"."marcadores_partido" TO "app_voleibol";
+GRANT SELECT ON TABLE "public"."marcadores_partido" TO "copia_seguridad";
 
 
 

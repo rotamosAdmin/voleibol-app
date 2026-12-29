@@ -3,6 +3,7 @@
 import { ReactNode } from 'react'
 import Modal from '@/components/ui/Modal'
 import StatusBadge from '@/components/ui/StatusBadge'
+import AccionesMarcador from '@/components/partidos/AccionesMarcador'
 import type { ProximoPartidoDeportista } from '@/lib/deportista/obtenerProximoPartidoDeportista'
 import BloqueAsistencia, { useRespuestaAsistencia, type EstadoAsistencia } from './BloqueAsistencia'
 import CabeceraDetallePartido from './CabeceraDetallePartido'
@@ -78,6 +79,9 @@ type DetalleProximoPartidoModalProps = {
  * la respuesta nueva) y cierra el modal; cerrarlo (clic fuera o Escape) con
  * una respuesta distinta de la guardada pide confirmación
  * (`respuestaSinGuardar.ts`). Con `sinAsistencia` no hay nada que guardar.
+ *
+ * Feature #1109: bajo los escudos, «Anotar»/«Seguir en directo» del marcador
+ * (`AccionesMarcador`), si le corresponden a quien mira.
  */
 export default function DetalleProximoPartidoModal({
   partido,
@@ -102,7 +106,13 @@ export default function DetalleProximoPartidoModal({
   return (
     <>
     <Modal etiqueta="Próximo partido" onCerrar={respuesta.cerrar} conCerrar>
-      <CabeceraDetallePartido partido={partido} huecoCerrar conCalendario={conCalendario} nombreClub={nombreClub} />
+      <CabeceraDetallePartido
+        partido={partido}
+        huecoCerrar
+        conCalendario={conCalendario}
+        nombreClub={nombreClub}
+        acciones={<AccionesMarcador partido={partido} className="mt-3" />}
+      />
 
       {sinAsistencia && pie}
 

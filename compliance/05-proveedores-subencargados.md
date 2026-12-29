@@ -44,6 +44,12 @@ Cuando se incorpora o se sustituye un subencargado, hay que:
   (`lib/competiciones/`). No se le envían datos personales. De ADS Sierra
   (Clupik) la app no pide nada: el admin guarda sus páginas públicas desde
   el navegador y las sube al Storage del club.
+- **Marcador en directo** (`marcador.rotamos.es`, feature #1109), solo en los
+  clubes que lo activan: al pulsar «Anotar», el servidor le envía el nombre de
+  los dos equipos, el color del club y el número de sets, y después le pregunta
+  cómo va el partido. No se le envía ningún dato de personas, tampoco quién
+  anota. Los enlaces se abren en el navegador de la persona, así que el
+  marcador recibe su IP como cualquier web.
 - **Have I Been Pwned** (servicio de contraseñas filtradas, techdebt
   #1042): al fijar una contraseña elegida por la persona, el servidor
   consulta `api.pwnedpasswords.com` con *k-anonymity*. Solo envía los 5

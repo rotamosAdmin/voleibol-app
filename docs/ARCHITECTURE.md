@@ -954,3 +954,12 @@ ficticias).
 Los tests fijan valores ficticios de `SMTP_*` en `tests/setup/config.ts` (nodemailer está mockeado, nunca se conecta).
 
 `vercel.json`, común a los proyectos de todos los clubes, fija la región de las funciones, `dub1` (Dublín, UE, junto a Supabase `eu-west-1`), y que solo se despliegue `main` (`git.deploymentEnabled`, techdebt #1118; lo comprueba `tests/lib/vercelSoloMain.test.ts`).
+
+### Marcador en directo (`lib/marcador/`, feature #1109)
+
+- `configuracion.ts`, `disponible.ts` y `cliente.ts`: la conexión, si el club lo usa y las dos rutas del marcador.
+- `plazos.ts`: reglas puras de cuándo se anota y se sigue (`accionesMarcador`, `puedeTenerMarcador`); las comparten el servidor y `AccionesMarcador`.
+- `partido.ts`: el partido visto desde el marcador (`obtenerContextoMarcador`): qué puede hacer quien mira (`relacion_marcador_partido()`), equipos, sets y las dos filas de un derbi.
+- `registro.ts`: `marcadores_partido`, por el camino de sistema. La clave de edición solo sale hacia el marcador y dentro del enlace que recibe quien puede anotar.
+- `lib/actions/marcador.ts`: `obtenerSituacionMarcadorAction` (qué botones salen, sin la clave) y `anotarPartidoAction` (vuelve a comprobarlo todo y devuelve el enlace). `LayoutArea` las pasa a `ProveedorMarcador` solo si `marcadorDisponible()`: con el ajuste desactivado no hay botones ni consultas, y la web pública no las importa.
+- Ninguna llamada al marcador se hace con una transacción abierta ni al pintar la página: `AccionesMarcador` pregunta al montarse y al volver a la pestaña.
