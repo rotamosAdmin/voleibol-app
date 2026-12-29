@@ -953,4 +953,4 @@ ficticias).
 
 Los tests fijan valores ficticios de `SMTP_*` en `tests/setup/config.ts` (nodemailer está mockeado, nunca se conecta).
 
-`vercel.json` (techdebt #586) solo fija la región de las funciones, `dub1` (Dublín, UE, junto a Supabase `eu-west-1`).
+`vercel.json`, común a los proyectos de todos los clubes, fija la región de las funciones, `dub1` (Dublín, UE, junto a Supabase `eu-west-1`), y que solo se despliegue `main` (`git.deploymentEnabled`, techdebt #1118; lo comprueba `tests/lib/vercelSoloMain.test.ts`).

@@ -262,8 +262,8 @@ Generación de issues:
 
 Cada club tiene su proyecto de Vercel (`rotamos-cv-villalba`,
 `rotamos-dragons`) conectado al mismo repositorio. Los dos despliegan **solo
-`main`** (sin previews) y a la vez: fusionar una PR es publicarla en los dos
-clubes. No hay despliegue manual.
+`main`** (sin previews; lo fija `vercel.json`, `git.deploymentEnabled`) y a la
+vez: fusionar una PR es publicarla en los dos clubes. No hay despliegue manual.
 
 1. **La versión se sube en la propia PR**, en `package.json` y en las dos
    entradas de `package-lock.json` (las compara
