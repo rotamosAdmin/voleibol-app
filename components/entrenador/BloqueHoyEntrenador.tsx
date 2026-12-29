@@ -8,7 +8,9 @@ import StatusBadge from '@/components/ui/StatusBadge'
 import TrainingCard from '@/components/ui/TrainingCard'
 import DetalleProximoPartidoModal from '@/components/deportista/DetalleProximoPartidoModal'
 import DetallePartidoJugadoModal from '@/components/deportista/DetallePartidoJugadoModal'
+import RecogidaMarcador from '@/components/partidos/RecogidaMarcador'
 import MarcadorPartido from '@/components/deportista/MarcadorPartido'
+import { partidoJugado } from '@/lib/partidos/resultadoProvisional'
 import type { PartidoCalendarioDeportista } from '@/lib/deportista/obtenerCalendarioPartidosDeportista'
 import type { ConvocatoriaPartido, DeportistaOtroEquipo, ResultadoGuardarConvocatoria } from '@/lib/entrenador/convocatoriaPartido'
 import ConvocatoriaPartidoEntrenador from './ConvocatoriaPartidoEntrenador'
@@ -83,7 +85,8 @@ type BloqueHoyEntrenadorProps = {
  * Feature #599: un partido visitante no cancelado no navega a
  * `/entrenador/partido/[id]` (sus balones no aplican fuera de casa): su
  * botón dice "Ver" y abre el detalle de partido de Deportista tal cual —
- * `DetallePartidoJugadoModal` si está finalizado (como "Últimos
+ * `DetallePartidoJugadoModal` si está finalizado o tiene resultado provisional
+ * del marcador en directo (#1110) (como "Últimos
  * resultados", con el marcador también en la fila) y
  * `DetalleProximoPartidoModal` sin "¿Asistirás?" y con la convocatoria en
  * cualquier otro estado (como "Próximos partidos"). Mismo criterio de
@@ -114,6 +117,7 @@ export default function BloqueHoyEntrenador({
 
   return (
     <>
+      <RecogidaMarcador partidos={entradas.flatMap((e) => e.partidoVisitante ?? [])} />
       <div className="flex flex-col rounded-lg border border-line bg-surface p-4 md:p-6">
         <div className="flex flex-wrap items-center justify-between gap-3 pb-4">
           <div className="flex items-center gap-3">
@@ -155,7 +159,7 @@ export default function BloqueHoyEntrenador({
                   acciones={entrada.acciones}
                   textoAccion={entrada.partidoVisitante ? 'Ver' : undefined}
                   sustitutoLugar={
-                    entrada.partidoVisitante?.estado === 'finalizado' ? <MarcadorPartido partido={entrada.partidoVisitante} /> : undefined
+                    entrada.partidoVisitante && partidoJugado(entrada.partidoVisitante) ? <MarcadorPartido partido={entrada.partidoVisitante} /> : undefined
                   }
                 />
               )
@@ -189,7 +193,7 @@ export default function BloqueHoyEntrenador({
       </div>
 
       {partidoAbierto &&
-        (partidoAbierto.estado === 'finalizado' ? (
+        (partidoJugado(partidoAbierto) ? (
           <DetallePartidoJugadoModal partido={partidoAbierto} onCerrar={() => setAbiertaId(null)} />
         ) : (
           <DetalleProximoPartidoModal

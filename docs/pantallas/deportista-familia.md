@@ -517,6 +517,16 @@ variantes visuales. `app/familia/page.tsx`, datos de
      anota y sigue; el deportista solo sigue. Los plazos, en
      `docs/CURRENT_STATE.md`. Si el marcador falla, el aviso sale debajo en
      `text-danger` y se puede reintentar.
+   * **Resultado provisional y cronología** (feature #1110, sin mockup): un
+     partido terminado en el marcador pasa a los jugados con «· provisional»
+     en `text-text-secondary` tras el marcador y, en el detalle, `StatusBadge`
+     neutro «Provisional» bajo los escudos; en empate el marcador va en
+     `text-ink`. «Ver cronología» (`EnlaceCronologia`, icono `History`, como
+     «Resultados de la jornada») abre `ModalCronologiaPartido`: equipos y sets
+     en Oswald, una nota en `text-xs` (desde qué set se anotó, si no se
+     terminó, si el resultado es otro) y los sets como en el acta de liga
+     (`SetDelActa`, `docs/pantallas/ligas.md`); un set anterior a la anotación
+     dice «Sin puntos anotados».
    * `ProximoEntrenamientoCard` y `ProximoPartidoCard`: los más cercanos de
      todos los hijos (no de la persona tutora: lo suyo está en «Mi
      actividad»), con el nombre del hijo bajo el título (prop

@@ -1,78 +1,50 @@
 import 'server-only'
 import { randomBytes, randomUUID } from 'node:crypto'
 import { conTransaccionSistema } from '@/lib/db/conTransaccion'
-import {
-  consultarPartidoMarcador,
-  crearPartidoMarcador,
-  type EnlacesMarcador,
-  type EstadoMarcador,
-  type NuevoPartidoMarcador,
-  type RespuestaMarcador,
-} from './cliente'
+import { crearPartidoMarcador, type EnlacesMarcador, type NuevoPartidoMarcador, type RespuestaMarcador } from './cliente'
 import { configuracionMarcador } from './configuracion'
 import type { EstadoMarcadorPartido } from './plazos'
+import { consultarYGuardar, SEGUNDOS_ENTRE_CONSULTAS, type PartidoPorConsultar } from './recogida'
 
 /**
  * `marcadores_partido` (feature #1109): el partido del marcador con el que se
  * anota uno del club. Todo por el camino de sistema: la clave de edición no
- * sale de este fichero más que hacia el marcador. Quien lo llama ha comprobado
+ * sale de aquí ni de `recogida.ts` más que hacia el marcador. Quien lo llama ha comprobado
  * antes el permiso (`relacion_marcador_partido()`).
  */
 
-/** Como mucho una consulta al marcador por partido en este tiempo, la pida quien la pida. */
-export const SEGUNDOS_ENTRE_CONSULTAS = 30
-
 /** Lo que se puede enseñar del marcador de un partido: nunca la clave. */
-export type MarcadorGuardado = { estado: EstadoMarcadorPartido; enlaceSeguir: string | null }
-
-const ESTADO_SEGUN_MARCADOR: Record<EstadoMarcador['status'], EstadoMarcadorPartido> = {
-  pending: 'sin_empezar',
-  playing: 'en_juego',
-  finished: 'terminado',
+export type MarcadorGuardado = {
+  estado: EstadoMarcadorPartido
+  enlaceSeguir: string | null
+  /** Lo estaban anotando y esta consulta ha visto que ha terminado. */
+  recienTerminado: boolean
 }
 
 /** El marcador de un partido (de cualquiera de sus filas, si es un derbi), preguntando antes cómo va si toca. */
 export async function obtenerMarcadorGuardado(partidoIds: string[]): Promise<MarcadorGuardado | null> {
   const { guardado, consultar } = await conTransaccionSistema(async (client) => {
     // La hora se apunta antes de preguntar: de varias personas a la vez, solo pregunta una.
-    const { rows: pendientes } = await client.query<{ id: string; marcador_id: string; clave_edicion: string }>(
+    const { rows: pendientes } = await client.query<PartidoPorConsultar>(
       `update marcadores_partido set consultado_en = now()
-        where partido_id = any($1::uuid[]) and codigo is not null
+        where partido_id = any($1::uuid[]) and codigo is not null and recogido_en is null
           and (consultado_en is null or consultado_en < now() - make_interval(secs => $2))
-        returning id, marcador_id, clave_edicion`,
+        returning id, marcador_id, clave_edicion, estado, false as cerrar, false as caducado`,
       [partidoIds, SEGUNDOS_ENTRE_CONSULTAS]
     )
-    const { rows } = await client.query<MarcadorGuardado>(
-      `select estado, enlace_seguir as "enlaceSeguir" from marcadores_partido where partido_id = any($1::uuid[]) order by partido_id limit 1`,
+    // Uno ya recogido no se puede seguir anotando, aunque se dejara a medias.
+    const { rows } = await client.query<Omit<MarcadorGuardado, 'recienTerminado'>>(
+      `select case when recogido_en is null then estado else 'terminado' end as estado, enlace_seguir as "enlaceSeguir"
+         from marcadores_partido where partido_id = any($1::uuid[]) order by partido_id limit 1`,
       [partidoIds]
     )
     return { guardado: rows[0] ?? null, consultar: pendientes[0] ?? null }
   })
-  if (!guardado || !consultar) return guardado
+  if (!guardado) return null
+  if (!consultar) return { ...guardado, recienTerminado: false }
 
-  const respuesta = await consultarPartidoMarcador(consultar.marcador_id, consultar.clave_edicion)
-  const cambio = cambioSegunRespuesta(respuesta)
-  if (!cambio) return guardado
-  await conTransaccionSistema((client) =>
-    client.query('update marcadores_partido set estado = $2, ultimo_cambio_en = coalesce($3, ultimo_cambio_en) where id = $1', [
-      consultar.id,
-      cambio.estado,
-      cambio.ultimoCambioEn,
-    ])
-  )
-  return { ...guardado, estado: cambio.estado }
-}
-
-/** Sin respuesta, se queda lo último que se supo. */
-function cambioSegunRespuesta(respuesta: RespuestaMarcador<EstadoMarcador>): { estado: EstadoMarcadorPartido; ultimoCambioEn: string | null } | null {
-  if (!respuesta.ok) {
-    // El marcador ya no lo tiene (borrado): se puede volver a empezar.
-    return respuesta.motivo === 'rechazado' ? { estado: 'sin_empezar', ultimoCambioEn: null } : null
-  }
-  const estado = ESTADO_SEGUN_MARCADOR[respuesta.datos.status]
-  if (!estado) return null
-  const { updatedAt } = respuesta.datos
-  return { estado, ultimoCambioEn: typeof updatedAt === 'string' && !Number.isNaN(Date.parse(updatedAt)) ? updatedAt : null }
+  const { estado } = await consultarYGuardar(consultar)
+  return { ...guardado, estado, recienTerminado: estado === 'terminado' && guardado.estado !== 'terminado' }
 }
 
 /**
@@ -87,7 +59,7 @@ export async function abrirMarcador(
   const fila = await conTransaccionSistema(async (client) => {
     const leer = async () =>
       (
-        await client.query<{ id: string; marcador_id: string; clave_edicion: string }>(
+        await client.query<{ id: string; marcador_id: string; clave_edicion: string | null }>(
           'select id, marcador_id, clave_edicion from marcadores_partido where partido_id = any($1::uuid[]) order by partido_id limit 1',
           [partidoIds]
         )
@@ -102,6 +74,9 @@ export async function abrirMarcador(
     return leer()
   })
 
+  // Ya recogido: sin clave no se puede volver a anotar.
+  if (!fila.clave_edicion) return { ok: false, motivo: 'error' }
+
   const respuesta = await crearPartidoMarcador({ id: fila.marcador_id, ...datos }, fila.clave_edicion)
   if (!respuesta.ok) return respuesta
   const { code, editUrl, followUrl } = respuesta.datos
@@ -112,9 +87,10 @@ export async function abrirMarcador(
 
   await conTransaccionSistema((client) =>
     client.query(
-      `update marcadores_partido set codigo = $2, enlace_seguir = $3
-        where id = $1 and (codigo, enlace_seguir) is distinct from ($2, $3)`,
-      [fila.id, code, followUrl]
+      `update marcadores_partido m set codigo = $2, enlace_seguir = $3, partido_derbi_id = otra.id
+         from (select (select x from unnest($4::uuid[]) x, marcadores_partido f where f.id = $1 and x <> f.partido_id limit 1) as id) otra
+        where m.id = $1 and (m.codigo, m.enlace_seguir, m.partido_derbi_id) is distinct from ($2, $3, otra.id)`,
+      [fila.id, code, followUrl, partidoIds]
     )
   )
   return respuesta

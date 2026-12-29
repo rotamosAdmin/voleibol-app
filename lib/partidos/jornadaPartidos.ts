@@ -1,6 +1,7 @@
 import { construirFechaHora } from '@/lib/zonaHoraria'
+import { partidoJugado } from './resultadoProvisional'
 
-type PartidoConJornada = { jornada: string | null; fechaHora: string; estado: string }
+type PartidoConJornada = { jornada: string | null; fechaHora: string; estado: string; resultadoProvisional?: boolean }
 
 /** Mismo orden que el desplegable Jornada: numérico si lo es ("2" antes de "10"). */
 export function compararJornadas(a: string, b: string): number {
@@ -14,14 +15,14 @@ export function jornadasDePartidos(partidos: readonly PartidoConJornada[]): stri
 
 /**
  * Jornada por defecto del periodo Jornada y de su «Hoy» (feature #807): la
- * del próximo partido pendiente — ni finalizado ni cancelado, desde hoy
+ * del próximo partido pendiente — ni jugado ni cancelado, desde hoy
  * (en la zona del club) — de los partidos dados; si ya no queda ninguno, la
  * última. `null` si ninguno tiene jornada.
  */
 export function jornadaActual(partidos: readonly PartidoConJornada[], hoy: string, zona: string): string | null {
   const desde = new Date(construirFechaHora(zona, hoy, '00:00')).getTime()
   const proximo = partidos
-    .filter((p) => p.jornada && p.estado !== 'finalizado' && p.estado !== 'cancelado' && new Date(p.fechaHora).getTime() >= desde)
+    .filter((p) => p.jornada && !partidoJugado(p) && p.estado !== 'cancelado' && new Date(p.fechaHora).getTime() >= desde)
     .sort((a, b) => new Date(a.fechaHora).getTime() - new Date(b.fechaHora).getTime())[0]
   if (proximo) return proximo.jornada
   return jornadasDePartidos(partidos).at(-1) ?? null

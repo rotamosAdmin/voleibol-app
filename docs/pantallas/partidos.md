@@ -341,6 +341,12 @@ Sin mockup: se reutilizan los componentes de los detalles de partido.
   descartará y se aplicará el que publique la federación», acción
   «Actualizar», tono `club`): es la única vía que libera el resultado
   manual para que la sincronización vuelva a tocarlo (feature #1022).
+* **Resultado provisional** (feature #1110): el del marcador en directo, con
+  `StatusBadge` neutro «Provisional» en lugar del estado y «· provisional» en
+  las listas compactas; cuenta como jugado para «Ocultar partidos jugados» y
+  la jornada actual. En un partido sin federación, `BloqueResultadoManual` lo
+  trae puesto con el aviso «Es el resultado del marcador en directo…» y se
+  guarda solo al pulsar «Guardar resultado».
 * **Bloque «Resultado» de `ModalPartido`** (`BloqueResultadoManual`, entre
   el estado y el formulario, solo con el partido empezado): rejilla de dos
   filas (nuestro equipo y el rival) con «Sets» y «Set 1»…«Set 5», campos

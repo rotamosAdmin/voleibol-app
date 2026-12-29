@@ -23,6 +23,8 @@ import {
 import type { EntrenadorFiltroPartidos, EquipoFiltroPartidos, PartidoAdmin } from '@/lib/partidos/obtenerPartidosAdmin'
 import type { ClasificacionDeEquipo } from '@/lib/competiciones/obtenerClasificaciones'
 import type { AccionesGestionPartidos, OpcionesGestionPartidos, PartidoEditable } from '@/lib/partidos/gestionPartidos'
+import { partidoJugado } from '@/lib/partidos/resultadoProvisional'
+import RecogidaMarcador from './RecogidaMarcador'
 import PanelClasificacionPartidos from './PanelClasificacionPartidos'
 import FiltrosPartidosMovil from './FiltrosPartidosMovil'
 import ModalPartido from './ModalPartido'
@@ -355,8 +357,10 @@ export default function PartidosExplorer({
         />
       </div>
 
+      <RecogidaMarcador partidos={partidos} />
+
       {partidoAbierto &&
-        (partidoAbierto.estado === 'finalizado' ? (
+        (partidoJugado(partidoAbierto) ? (
           <DetallePartidoJugadoModal partido={partidoAbierto} onCerrar={() => setPartidoAbierto(null)} pie={pieGestion(partidoAbierto)} />
         ) : (
           <DetalleProximoPartidoModal

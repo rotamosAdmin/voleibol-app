@@ -32,12 +32,16 @@ function numero(valor: string): number {
  * opcionales, en una rejilla de dos filas (nuestro equipo y el rival). En
  * un partido sincronizado queda marcado como resultado manual: ninguna
  * sincronización lo toca hasta que el organizador pide el oficial (#1022).
+ * Feature #1110: un partido sin federación trae puesto el del marcador en
+ * directo, a falta de que alguien lo guarde.
  */
 export default function BloqueResultadoManual({ partido, equipoNombre, acciones, onGuardado }: BloqueResultadoManualProps) {
-  const [setsFavor, setSetsFavor] = useState(texto(partido.setsFavor))
-  const [setsContra, setSetsContra] = useState(texto(partido.setsContra))
+  const propuesto = partido.resultadoPropuesto
+  const puntos = partido.detalleSets ?? propuesto?.parciales
+  const [setsFavor, setSetsFavor] = useState(texto(partido.setsFavor ?? propuesto?.setsFavor))
+  const [setsContra, setSetsContra] = useState(texto(partido.setsContra ?? propuesto?.setsContra))
   const [parciales, setParciales] = useState(() =>
-    SETS.map((i) => ({ favor: texto(partido.detalleSets?.[i]?.favor), contra: texto(partido.detalleSets?.[i]?.contra) }))
+    SETS.map((i) => ({ favor: texto(puntos?.[i]?.favor), contra: texto(puntos?.[i]?.contra) }))
   )
   const [error, setError] = useState<string | null>(null)
   const [guardando, setGuardando] = useState(false)
@@ -143,6 +147,7 @@ export default function BloqueResultadoManual({ partido, equipoNombre, acciones,
         ))}
       </div>
 
+      {propuesto && <p className="font-body text-xs text-ink">Es el resultado del marcador en directo. Compruébalo y guárdalo para confirmarlo.</p>}
       <p className="font-body text-xs text-text-secondary">
         Los puntos de cada set son opcionales.
         {partido.sincronizado && ' Quedará como resultado manual: la sincronización no lo tocará hasta que pidas el oficial con «Actualizar resultado».'}

@@ -1,6 +1,7 @@
 import { INTERVALO_POR_DEFECTO, type IntervaloPartidos } from './intervaloPartidos'
 import type { EntrenadorFiltroPartidos, EquipoFiltroPartidos, PartidoAdmin } from './obtenerPartidosAdmin'
 import type { OpcionesGestionPartidos, PartidoEditable } from './gestionPartidos'
+import { validarResultadoManual, type DatosResultadoManual } from './resultadoManual'
 import { TIPOS_LIGA } from '@/lib/clasificacionEquipos'
 
 export const TODOS = 'todos'
@@ -72,9 +73,18 @@ export function hrefPartidos(args: {
   return `${ruta}${query ? `?${query}` : ''}`
 }
 
+/** El resultado del marcador en directo para «Gestionar partido», si el partido no espera el de una federación y se podría guardar (un empate, no). */
+function resultadoPropuesto(partido: PartidoAdmin): DatosResultadoManual | null {
+  if (!partido.resultadoProvisional || partido.origen === 'sincronizado') return null
+  const datos = { setsFavor: partido.setsFavor!, setsContra: partido.setsContra!, parciales: partido.detalleSets ?? [] }
+  return validarResultadoManual(datos, partido.edicion?.setsPorPartido ?? null) === null ? datos : null
+}
+
 /** Partido tal como lo edita `ModalPartido`, o `null` si no se puede gestionar desde aquí (solo Admin, equipo de `opciones.equipos`). */
 export function partidoEditableDe(partido: PartidoAdmin, esAdmin: boolean, opciones: OpcionesGestionPartidos | undefined): PartidoEditable | null {
   if (!esAdmin || !opciones || !partido.edicion || !opciones.equipos.some((e) => e.id === partido.equipoId)) return null
+  // Feature #1110: el provisional no es el resultado del partido, solo una propuesta.
+  const provisional = !!partido.resultadoProvisional
   return {
     id: partido.id,
     equipoId: partido.equipoId,
@@ -89,9 +99,10 @@ export function partidoEditableDe(partido: PartidoAdmin, esAdmin: boolean, opcio
     competicion: partido.edicion.competicionLibre,
     entrenadorId: partido.edicion.entrenadorAsignadoId,
     estado: partido.estado,
-    setsFavor: partido.setsFavor,
-    setsContra: partido.setsContra,
-    detalleSets: partido.detalleSets,
+    setsFavor: provisional ? null : partido.setsFavor,
+    setsContra: provisional ? null : partido.setsContra,
+    detalleSets: provisional ? null : partido.detalleSets,
+    resultadoPropuesto: resultadoPropuesto(partido),
     setsPorPartido: partido.edicion.setsPorPartido,
     resultadoManual: partido.resultadoManual ?? false,
     sincronizado: partido.origen === 'sincronizado',

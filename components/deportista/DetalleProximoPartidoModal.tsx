@@ -4,12 +4,14 @@ import { ReactNode } from 'react'
 import Modal from '@/components/ui/Modal'
 import StatusBadge from '@/components/ui/StatusBadge'
 import AccionesMarcador from '@/components/partidos/AccionesMarcador'
+import EnlaceCronologia from '@/components/partidos/EnlaceCronologia'
+import type { CamposMarcador } from '@/lib/marcador/resultado'
 import type { ProximoPartidoDeportista } from '@/lib/deportista/obtenerProximoPartidoDeportista'
 import BloqueAsistencia, { useRespuestaAsistencia, type EstadoAsistencia } from './BloqueAsistencia'
 import CabeceraDetallePartido from './CabeceraDetallePartido'
 
 type DetalleProximoPartidoModalProps = {
-  partido: ProximoPartidoDeportista
+  partido: ProximoPartidoDeportista & CamposMarcador
   estadoInicial?: EstadoAsistencia | null
   onCerrar: () => void
   /** Issue #532: oculta "¿Asistirás?" (toggle + motivo + Guardar) — el entrenador ve el mismo detalle de solo lectura; ese guardado va a `/api/deportistas/asistencia` y no le corresponde. */
@@ -111,7 +113,17 @@ export default function DetalleProximoPartidoModal({
         huecoCerrar
         conCalendario={conCalendario}
         nombreClub={nombreClub}
-        acciones={<AccionesMarcador partido={partido} className="mt-3" />}
+        acciones={
+          <>
+            <AccionesMarcador partido={partido} className="mt-3" />
+            {/* Feature #1110: lo que se anotó de un partido que se dejó a medias. */}
+            {partido.conCronologia && (
+              <div className="mt-1 flex justify-center">
+                <EnlaceCronologia partidoId={partido.id} />
+              </div>
+            )}
+          </>
+        }
       />
 
       {sinAsistencia && pie}

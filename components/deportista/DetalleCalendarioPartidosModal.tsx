@@ -8,6 +8,7 @@ import EmptyState from '@/components/ui/EmptyState'
 import { claseTipoLiga, claveTipoPartido, etiquetaTipoPartido } from '@/lib/clasificacionEquipos'
 import { formatearDetalleSets } from '@/lib/formatearDetalleSets'
 import { fechaHoyEnZonaClub } from '@/lib/zonaHoraria'
+import { claseResultado, origenResultado, partidoJugado } from '@/lib/partidos/resultadoProvisional'
 import type { PartidoCalendarioDeportista } from '@/lib/deportista/obtenerCalendarioPartidosDeportista'
 import DetallePartidoAbierto, { LineaHoraLugarJornada } from './DetallePartidoAbierto'
 import { textoEnfrentamiento } from '@/lib/partidos/posicionEquipo'
@@ -87,7 +88,7 @@ export default function DetalleCalendarioPartidosModal({
   const [pestanaActiva, setPestanaActiva] = useState('todos')
   const [partidoAbierto, setPartidoAbierto] = useState<PartidoCalendarioDeportista | null>(null)
 
-  const partidosBase = soloResultados ? partidos.filter((p) => p.estado === 'finalizado') : partidos
+  const partidosBase = soloResultados ? partidos.filter(partidoJugado) : partidos
   const gruposPresentes = new Map<string, string>()
   for (const p of partidosBase) {
     const clave = claveTipoPartido(p)
@@ -179,7 +180,6 @@ function FilaCalendario({ partido, onAbrir }: { partido: PartidoCalendarioDeport
   const diaSemana = formatearEnZona(fecha, zona, { weekday: 'short' }).slice(0, 3)
   const diaNumero = formatearEnZona(fecha, zona, { day: 'numeric' })
   const haySets = partido.setsFavor !== null && partido.setsContra !== null
-  const gano = haySets && partido.setsFavor! > partido.setsContra!
   const detalleSetsTexto = formatearDetalleSets(partido.detalleSets)
 
   const contenido = (
@@ -204,9 +204,9 @@ function FilaCalendario({ partido, onAbrir }: { partido: PartidoCalendarioDeport
           {cancelado ? (
             <span className="font-body text-sm font-bold text-danger">Cancelado</span>
           ) : (
-            <span className={`font-body text-sm font-bold ${!haySets ? 'text-text-secondary' : gano ? 'text-club' : 'text-danger'}`}>
+            <span className={`font-body text-sm font-bold ${!haySets ? 'text-text-secondary' : claseResultado(partido)}`}>
               {haySets ? `${partido.setsFavor} - ${partido.setsContra}` : '- - -'}
-              {haySets && partido.resultadoManual && <span className="font-normal text-text-secondary"> · manual</span>}
+              {haySets && origenResultado(partido) && <span className="font-normal text-text-secondary">{origenResultado(partido)}</span>}
             </span>
           )}
           <span

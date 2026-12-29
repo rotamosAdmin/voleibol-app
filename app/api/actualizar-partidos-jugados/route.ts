@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { autorizadoComoCron } from '@/lib/auth/secretoCron'
 import { actualizarPartidosJugados } from '@/lib/competiciones/actualizarPartidosJugados'
+import { recogerMarcadoresPendientes } from '@/lib/marcador/recogida'
 import { datosSeguros } from '@/lib/actions/erroresBD'
 
 // Endpoint de mantenimiento (feature #601): busca el resultado de los
@@ -15,6 +16,8 @@ export async function POST(peticion: Request) {
   }
 
   try {
+    // Feature #1110: no lanza nunca y, si el marcador no contesta, lo deja para la próxima vez.
+    await recogerMarcadoresPendientes()
     const { sincronizadas, errores, alertas } = await actualizarPartidosJugados()
     return NextResponse.json({ ok: true, sincronizadas, errores, alertas: alertas.length })
   } catch (error) {

@@ -2,9 +2,15 @@ import type { PoolClient } from 'pg'
 import { conTransaccion } from '@/lib/db/conTransaccion'
 import type { ActaLigaClub } from '@/lib/partidos/actaLiga'
 import type { ProximoPartidoDeportista } from './obtenerProximoPartidoDeportista'
+import { conResultadoMarcador, obtenerResultadosMarcador, type CamposMarcador } from '@/lib/marcador/resultado'
 import { sqlConvocadaEnPartido, sqlEstadoConvocatoria, type EstadoConvocatoria } from './convocatoria'
 
-export type PartidoCalendarioDeportista = ProximoPartidoDeportista & {
+/**
+ * Con `resultadoProvisional` (feature #1110), `setsFavor`/`setsContra`/
+ * `detalleSets` son los del marcador en directo: el partido no está
+ * finalizado y manda el oficial en cuanto llega.
+ */
+export type PartidoCalendarioDeportista = ProximoPartidoDeportista & CamposMarcador & {
   equipoId: string
   /** Resultado en sets si el partido está `finalizado` y `origen = 'sincronizado'` (mismo criterio que `obtenerResultados.ts`, issue #467) — `null` en cualquier otro caso. */
   setsFavor: number | null
@@ -181,8 +187,10 @@ async function consultarPartidosCalendario(
     [ids, usuarioId ?? null, personaDeportistaId ?? null]
   )
 
+  const marcadores = await obtenerResultadosMarcador(client, rows.map((p) => p.id))
+
   return rows.map((p) => ({
-    ...mapearPartidoCalendario(p),
+    ...conResultadoMarcador(mapearPartidoCalendario(p), marcadores.get(p.id)),
     respuestaActual:
       p.asistencia_estado && p.asistencia_estado !== 'pendiente'
         ? { estado: p.asistencia_estado, motivo: p.asistencia_motivo }

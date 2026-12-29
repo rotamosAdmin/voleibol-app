@@ -4,6 +4,8 @@ import { ReactNode } from 'react'
 import Modal from '@/components/ui/Modal'
 import { claseTipoLiga, etiquetaTipoPartido } from '@/lib/clasificacionEquipos'
 import { formatearDetalleSets } from '@/lib/formatearDetalleSets'
+import { claseResultado, ETIQUETA_RESULTADO_PROVISIONAL } from '@/lib/partidos/resultadoProvisional'
+import EnlaceCronologia from '@/components/partidos/EnlaceCronologia'
 import type { PartidoCalendarioDeportista } from '@/lib/deportista/obtenerCalendarioPartidosDeportista'
 import StatusBadge from '@/components/ui/StatusBadge'
 import AccionesMarcador from '@/components/partidos/AccionesMarcador'
@@ -46,7 +48,6 @@ type DetallePartidoJugadoModalProps = {
 export default function DetallePartidoJugadoModal({ partido, onCerrar, pie }: DetallePartidoJugadoModalProps) {
   const zona = useZonaClub()
   const haySets = partido.setsFavor !== null && partido.setsContra !== null
-  const gano = haySets && partido.setsFavor! > partido.setsContra!
   const detalleSetsTexto = formatearDetalleSets(partido.detalleSets)
 
   return (
@@ -69,7 +70,7 @@ export default function DetallePartidoJugadoModal({ partido, onCerrar, pie }: De
         partido={partido}
         centro={
           haySets ? (
-            <span className={`whitespace-nowrap font-display text-2xl font-bold ${gano ? 'text-club' : 'text-danger'}`}>
+            <span className={`whitespace-nowrap font-display text-2xl font-bold ${claseResultado(partido)}`}>
               {partido.setsFavor} - {partido.setsContra}
             </span>
           ) : (
@@ -87,10 +88,21 @@ export default function DetallePartidoJugadoModal({ partido, onCerrar, pie }: De
           <StatusBadge label={ETIQUETA_RESULTADO_MANUAL} tono="neutral" />
         </div>
       )}
+      {partido.resultadoProvisional && (
+        <div className="mt-2 flex justify-center">
+          <StatusBadge label={ETIQUETA_RESULTADO_PROVISIONAL} tono="neutral" />
+        </div>
+      )}
       {/* Features #860 y #877 */}
       {(partido.actaUrl || partido.actaLiga) && (
         <div className="mt-1 flex justify-center">
           <EnlaceActa url={partido.actaUrl} actaLiga={partido.actaLiga} variante="detalle" />
+        </div>
+      )}
+      {/* Feature #1110: también con el resultado oficial. */}
+      {partido.conCronologia && (
+        <div className="flex justify-center">
+          <EnlaceCronologia partidoId={partido.id} />
         </div>
       )}
       {/* Feature #868: bajo el acta; solo con competición sincronizada y jornada. */}

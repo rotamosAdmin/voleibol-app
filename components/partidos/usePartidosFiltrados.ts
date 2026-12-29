@@ -2,6 +2,7 @@ import { useMemo } from 'react'
 import { compararJornadas, jornadaActual, jornadasDePartidos, jornadasVecinas } from '@/lib/partidos/jornadaPartidos'
 import { TODOS, coincideFiltros, coincideTipoLiga } from '@/lib/partidos/filtrosPartidos'
 import { sinDerbisRepetidos } from '@/lib/competiciones/derbis'
+import { partidoJugado } from '@/lib/partidos/resultadoProvisional'
 import { fechaHoyEnZonaClub } from '@/lib/zonaHoraria'
 import { useZonaClub } from '@/components/ProveedorZonaClub'
 import type { EquipoFiltroPartidos, PartidoAdmin } from '@/lib/partidos/obtenerPartidosAdmin'
@@ -14,7 +15,7 @@ type Args = {
   filtros: Record<string, string>
   /** Periodo Jornada (feature #807). */
   enJornada: boolean
-  /** Feature #807: con `false`, «Ocultar partidos jugados» quita los finalizados. */
+  /** Feature #807: con `false`, «Ocultar partidos jugados» quita los finalizados y los que tienen resultado provisional (#1110). */
   mostrarJugados: boolean
 }
 
@@ -59,7 +60,7 @@ export function usePartidosFiltrados({ partidos, equipos, equiposClasificacion, 
 
   // Feature #807: «Ocultar partidos jugados» (marcada al entrar) quita los finalizados.
   const partidosVisibles = useMemo(
-    () => (mostrarJugados ? partidosFiltrados : partidosFiltrados.filter((p) => p.estado !== 'finalizado')),
+    () => (mostrarJugados ? partidosFiltrados : partidosFiltrados.filter((p) => !partidoJugado(p))),
     [partidosFiltrados, mostrarJugados]
   )
 

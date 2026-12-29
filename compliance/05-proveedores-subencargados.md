@@ -47,7 +47,7 @@ Cuando se incorpora o se sustituye un subencargado, hay que:
 - **Marcador en directo** (`marcador.rotamos.es`, feature #1109), solo en los
   clubes que lo activan: al pulsar «Anotar», el servidor le envía el nombre de
   los dos equipos, el color del club y el número de sets, y después le pregunta
-  cómo va el partido. No se le envía ningún dato de personas, tampoco quién
+  cómo va el partido y guarda su resultado y sus puntos. No se le envía ningún dato de personas, tampoco quién
   anota. Los enlaces se abren en el navegador de la persona, así que el
   marcador recibe su IP como cualquier web.
 - **Have I Been Pwned** (servicio de contraseñas filtradas, techdebt

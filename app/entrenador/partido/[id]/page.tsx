@@ -4,6 +4,7 @@ import { obtenerUsuarioActual } from '@/lib/auth/sesion'
 import { obtenerClubActual } from '@/lib/club'
 import { obtenerEntrenadoresActivos } from '@/lib/entrenador/listaEntrenadores'
 import { obtenerPartidoDeEntrenador } from '@/lib/partidos/detallePartidoEntrenador'
+import { conResultadoMarcador, obtenerResultadosMarcador } from '@/lib/marcador/resultado'
 import PantallaPartido from './PantallaPartido'
 import { exigirPermiso } from '@/lib/auth/permisos'
 
@@ -17,11 +18,15 @@ export default async function PaginaPartido({ params }: { params: Promise<{ id: 
   const datos = await conTransaccion(async (client) => {
     const fila = await obtenerPartidoDeEntrenador(client, id, usuarioId)
     if (!fila) return null
-    return { fila, entrenadores: await obtenerEntrenadoresActivos(client) }
+    return {
+      fila,
+      entrenadores: await obtenerEntrenadoresActivos(client),
+      marcador: (await obtenerResultadosMarcador(client, [id])).get(id),
+    }
   }, usuarioId)
 
   if (!datos) notFound()
-  const { fila, entrenadores } = datos
+  const { fila, entrenadores, marcador } = datos
 
   return (
     <PantallaPartido
@@ -29,6 +34,11 @@ export default async function PaginaPartido({ params }: { params: Promise<{ id: 
         id: fila.id,
         estado: fila.estado,
         esLocal: fila.es_local,
+        // Feature #1110: el oficial no se enseña aquí, solo el provisional mientras no llega.
+        marcador: conResultadoMarcador(
+          { estado: fila.estado, esLocal: fila.es_local, setsFavor: null, setsContra: null, detalleSets: null },
+          marcador
+        ),
         balonesEntregados: fila.balones_entregados,
         todosDevueltos: fila.todos_devueltos,
         balonesNoDevueltos: fila.balones_no_devueltos,
