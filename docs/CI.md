@@ -976,6 +976,28 @@ completa y que `node-pg-migrate` sigue arrancando. Cuando `eslint`,
 corrección, se quita el `override` correspondiente y se vuelve a pasar
 `npm audit`.
 
+### Detección de secretos (techdebt #1117)
+
+`voleibol-app` es público: tiene activados «Secret scanning» y «Push
+protection» (Settings › Code security). El primero revisa todo el historial y
+abre una alerta por cada secreto que reconoce; el segundo rechaza el `push`
+que lleva uno. Ambos reconocen los formatos de los proveedores que colaboran
+con GitHub, no una contraseña cualquiera ni una URL de Postgres: no
+sustituyen el cuidado al hacer commit.
+
+- **Si un `push` se rechaza**: quitar el secreto de los commits sin subir
+  (borrarlo en un commit nuevo no basta) y volver a subir. El *bypass* solo se
+  usa con un valor de ejemplo, marcando que es de test o falso positivo.
+- **Si salta una alerta**: un secreto real se revoca o rota en su proveedor y
+  después se cierra la alerta; quitarlo del código no lo invalida.
+
+Verificación (la segunda orden no debe devolver ninguna alerta):
+
+```
+gh api repos/rotamosAdmin/voleibol-app --jq .security_and_analysis
+gh api "repos/rotamosAdmin/voleibol-app/secret-scanning/alerts?state=open" --jq length
+```
+
 ### Cadena de suministro de GitHub Actions (techdebt #1038)
 
 Los workflows manejan los secretos más valiosos: las bases con el rol
