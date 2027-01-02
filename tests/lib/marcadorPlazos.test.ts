@@ -66,7 +66,13 @@ const FILA = {
   sets_por_partido: null as number | null,
   derbi_clave: null as string | null,
   relacion: 'anotar' as string | null,
+  club_escudo_url: null as string | null,
+  rival_escudo_url: null as string | null,
 }
+
+const ALMACEN = `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public`
+const ESCUDO_CLUB = `${ALMACEN}/club/escudo-1.png`
+const ESCUDO_RIVAL = `${ALMACEN}/escudos/fmvb/42.png`
 
 /** Cliente que devuelve cada lista de filas, en orden, a cada consulta. */
 function clienteCon(...respuestas: object[][]): PoolClient {
@@ -101,6 +107,40 @@ describe('obtenerContextoMarcador', () => {
     expect(contexto.relacion).toBe('seguir')
     expect(contexto.partido.estado).toBe('finalizado')
     expect(equiposParaMarcador(contexto.equipos, '#0F5A2A')).toEqual({ A: { name: 'Cadete Negro', color: '#0f5a2a' }, B: { name: 'Cadete Verde' } })
+  })
+
+  it.each([
+    ['en casa', true, 'A', 'B'],
+    ['fuera', false, 'B', 'A'],
+  ] as const)('%s, cada equipo lleva su escudo', async (_, es_local, propio, rival) => {
+    const fila = { ...FILA, es_local, club_escudo_url: ESCUDO_CLUB, rival_escudo_url: ESCUDO_RIVAL }
+    const equipos = equiposParaMarcador((await obtenerContextoMarcador(clienteCon([fila]), 'a'))!.equipos, '#0F5A2A')
+    expect(equipos[propio].logoUrl).toBe(ESCUDO_CLUB)
+    expect(equipos[rival].logoUrl).toBe(ESCUDO_RIVAL)
+  })
+
+  it.each([
+    ['el escudo inicial', '/escudo.png'],
+    ['sin escudo', null],
+    ['de otro almacenamiento', 'https://otro.example/storage/v1/object/public/club/escudo.png'],
+    ['demasiado larga', `${ALMACEN}/club/${'a'.repeat(500)}.png`],
+  ])('%s no se envía', async (_, url) => {
+    const fila = { ...FILA, club_escudo_url: url, rival_escudo_url: null }
+    const equipos = equiposParaMarcador((await obtenerContextoMarcador(clienteCon([fila]), 'a'))!.equipos, '#0F5A2A')
+    expect(equipos.A).not.toHaveProperty('logoUrl')
+    expect(equipos.B).not.toHaveProperty('logoUrl')
+  })
+
+  it('en un derbi, los dos llevan el del club', async () => {
+    const clave = 'prov:10'
+    const local = { ...FILA, rival: 'Verde', derbi_clave: clave, club_escudo_url: ESCUDO_CLUB, rival_escudo_url: ESCUDO_RIVAL }
+    const visitante = { ...local, id: 'b', es_local: false, equipo_nombre: 'Cadete Verde', rival: 'Negro' }
+    const copias = [local, visitante].map((c) => ({ clave, rival: c.rival, club_id_externo: null, rival_club_id_externo: null }))
+
+    const contexto = (await obtenerContextoMarcador(clienteCon([local], copias, [local, visitante]), 'a'))!
+    const equipos = equiposParaMarcador(contexto.equipos, '#0F5A2A')
+
+    expect([equipos.A.logoUrl, equipos.B.logoUrl]).toEqual([ESCUDO_CLUB, ESCUDO_CLUB])
   })
 
   it('un partido que no existe es null', async () => {
