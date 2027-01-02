@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { describe, it, expect, vi, beforeAll, beforeEach, afterAll } from 'vitest'
 import { anotarPartidoAction, obtenerSituacionMarcadorAction } from '@/lib/actions/marcador'
 import { crearSesion } from '@/lib/auth/sesion'
+import { equiposParaMarcador, obtenerContextoMarcador } from '@/lib/marcador/partido'
 import { almacenCookiePeticion } from '../setup/mockNextHeaders'
 import { construirCookieSesion } from '../setup/peticionComo'
 import { crearPerfilDePrueba, personaIdDe } from '../setup/seedUsuarios'
@@ -159,11 +160,48 @@ describe('anotar', () => {
   it('envía los equipos y los sets, el local primero, sin nombres de persona', async () => {
     await anotar('familia')
     const [datos] = marcador.crear.mock.calls[0]
+    // El equipo propio puede llevar además el escudo que tenga el club; el rival, escrito a mano, ninguno.
     expect(datos).toEqual({
       id: (await filas())[0].marcador_id,
-      teams: { A: { name: expect.stringContaining('Equipo marcador'), color: expect.stringMatching(/^#[0-9a-f]{6}$/) }, B: { name: 'Rival marcador' } },
+      teams: { A: expect.objectContaining({ name: expect.stringContaining('Equipo marcador'), color: expect.stringMatching(/^#[0-9a-f]{6}$/) }), B: { name: 'Rival marcador' } },
       bestOf: 5,
     })
+  })
+
+  it('el escudo del rival es el guardado de su proveedor, y el del club el de Ajustes en ese momento', async () => {
+    const almacen = `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public`
+    const rival = `marcador-${randomUUID()}`
+    const deshacer = new Error('deshacer')
+
+    // Todo en una transacción que se deshace: el escudo del club lo comparten otros tests.
+    await expect(
+      conTransaccionPropietario(async (client) => {
+        const equipos = async () => equiposParaMarcador((await obtenerContextoMarcador(client, partidoId))!.equipos, '#0F5A2A')
+        const { rows } = await client.query<{ id: string }>(
+          `insert into competiciones (equipo_id, proveedor_id, external_id)
+           select $1, id, $2 from proveedores_competicion where code = 'fmvb' returning id`,
+          [equipoId, rival]
+        )
+        await client.query('update partidos set competicion_id = $2, rival_club_id_externo = $3 where id = $1', [partidoId, rows[0].id, rival])
+        await client.query('update clubes set escudo_url = $1', [`${almacen}/club/escudo-1.png`])
+
+        // Sin escudo guardado todavía, solo el propio.
+        expect((await equipos()).B).not.toHaveProperty('logoUrl')
+
+        await client.query("insert into escudos_clubes (proveedor_code, club_id_externo, url, descargado_en) values ('fmvb', $1, $2, now())", [
+          rival,
+          `${almacen}/escudos/fmvb/${rival}.png`,
+        ])
+        expect(await equipos()).toMatchObject({
+          A: { logoUrl: `${almacen}/club/escudo-1.png` },
+          B: { logoUrl: `${almacen}/escudos/fmvb/${rival}.png` },
+        })
+
+        await client.query('update clubes set escudo_url = $1', [`${almacen}/club/escudo-2.png`])
+        expect((await equipos()).A.logoUrl).toBe(`${almacen}/club/escudo-2.png`)
+        throw deshacer
+      })
+    ).rejects.toBe(deshacer)
   })
 
   it('con el marcador del club desactivado no hay nada, ni llamando a la acción', async () => {

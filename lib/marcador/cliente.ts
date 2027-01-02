@@ -11,11 +11,14 @@ import { configuracionMarcador } from './configuracion'
 
 export const ESPERA_MAXIMA_MARCADOR_MS = 5_000
 
+/** `logoUrl`: escudo del almacenamiento público de la instalación (contrato D1 del cambio `escudos-desde-rotamos`). */
+export type EquipoNuevoPartido = { name: string; color?: string; logoUrl?: string }
+
 export type NuevoPartidoMarcador = {
   /** Lo genera Rotamos y lo guarda antes de llamar: repetir no crea otro. */
   id: string
   /** El equipo A es el local. */
-  teams: { A: { name: string; color?: string }; B: { name: string; color?: string } }
+  teams: { A: EquipoNuevoPartido; B: EquipoNuevoPartido }
   bestOf: 3 | 5 | 'friendly'
   playAllSets?: boolean
 }

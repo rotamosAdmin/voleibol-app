@@ -3434,6 +3434,12 @@ con permiso `gestionarDeportivo` (admin y director técnico; el entrenador no).
   marcador en otra pestaña con los equipos ya puestos. Un derbi tiene un solo
   marcador. Una competición «sin número fijo» de sets va como amistoso, y un
   partido sin competición, a 5 sets.
+- **Escudos en el marcador (feature #1122):** al anotar, cada equipo lleva su
+  escudo: el propio, el de Ajustes › Identidad (en un derbi, los dos); el rival
+  de federación o de una liga del club, el que ya esté guardado. Sin escudo para
+  un rival escrito a mano, de un organizador sin escudos o aún no descargado, ni
+  para el club si tiene el escudo inicial. Un partido ya creado en el marcador
+  conserva los de la primera vez.
 - **Resultado provisional y cronología (feature #1110):** al terminar un partido
   anotado en el marcador, su resultado sale solo entre los jugados con la
   etiqueta «Provisional» (Inicio, Partidos, calendario y «Hoy»), hasta que llega
